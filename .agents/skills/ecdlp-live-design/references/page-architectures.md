@@ -24,10 +24,10 @@ Vertical flow (`space-y-5` / `space-y-7`) keeping the daily key and results firs
 3. **Cryptographic Evidence Panel:** `#FAF7F1` `<dl>` grid (`grid-cols-1 md:grid-cols-2`) with signed payload, RFC 9380 suite, full public key `Q`, canonical signature, and offline Rust CLI verify command.
 
 ## 4. How It Works (`/how-it-works` & `/protocol`, `max-w-[920px]`)
-Strict **3-section, zero-column** single-column editorial architecture separated by `border-b border-[#1B1414]/14 pb-10`:
-1. **`#the-game`:** Watchful canary illustration (`mix-blend-multiply` with subtle horizontal edge feather mask) + `max-w-[66ch]` warm prose explaining the daily ladder, ECDLP, handle-bound signatures, and the verifiable-upper-bounds caveat.
-2. **`#trust-model`:** 3 plain narrative subsections (`max-w-[66ch]`): drand + RFC 9380 keylessness, nonce rules & anti-malleability, offline verifiability.
-3. **`#protocol`:** Full-width `overflow-x-auto` `<pre>` anchor formula (`whitespace-pre`, zero jagged wrapping), concise `max-w-[68ch]` wire-format bullets, full-width single-line horizontally scrollable `REST API` list (`GET` moss `#27543E`, `POST` oxblood `#6D2222`), and two collapsed `<details>` parameter tables.
+Three sections separated by `border-b border-[#1B1414]/14 pb-10`:
+1. **`#overview`:** `md:grid-cols-[minmax(0,1fr)_224px]` with 3 concise `max-w-[66ch]` paragraphs on the left and the `216×216` watchful canary illustration (`md:sticky md:top-24`, `mix-blend-multiply` with subtle horizontal edge feather mask) filling the right column.
+2. **`#fairness`:** Clean single-column narrative (`max-w-[66ch]`) explaining why `drand` + RFC 9380 prevents precomputation or early starts, plus local/offline verification.
+3. **`#protocol`:** Full-width single-column `overflow-x-auto` `<pre>` derivation formula (`whitespace-pre`), scannable 2-column key & signature format table, full-width single-line horizontally scrollable `REST API` list (`GET` moss `#27543E`, `POST` oxblood `#6D2222`), and two collapsed `<details>` parameter tables.
 
 ## 5. Algorithms & Visual Deep Dive (`/algorithms`, `max-w-[1060px]`)
 1. **Header** with anchor links (`Visual walkthrough`, `Algorithms`, `10-curve parameters`).
