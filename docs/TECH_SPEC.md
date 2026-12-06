@@ -1,6 +1,6 @@
 # Technical Specification & Execution Plan: `ecdlp.live`
 
-**Version:** 1.0.0  
+**Version:** 3.0.0  
 **Owner:** Engineering Management  
 **Target Platform:** Cloudflare Workers (Static Assets + Worker API + Cloudflare D1 SQLite)  
 **Client Stack:** Vite + React 19 + TypeScript + Tailwind CSS v4 + shadcn/ui + WebCrypto + Rust/WASM Web Worker  
@@ -123,13 +123,13 @@ digest   = SHA-512(preimage)   // 64 bytes
 
 - **Payload (UTF-8 bytes):**
   `ecdlp.live|v1|<curve_id>|<round>|<handle>`
-- **Handle Constraint:** `^[a-zA-Z0-9._-]{1,32}$`
-- **Verification Rules:**
-  - `p256`: ECDSA-SHA256 (`z = SHA-256(payload) mod n`), raw P1363 64-byte `r || s` hex (DER auto-accepted and normalized). Verified via WebCrypto `ECDSA` + `SHA-256` in browser and Worker!
-  - `p384`: ECDSA-SHA384 (`z = SHA-384(payload) mod n`), raw P1363 96-byte `r || s` hex (DER auto-accepted and normalized). Verified via WebCrypto `ECDSA` + `SHA-384` in browser and Worker!
-  - `ed25519`: Standard RFC 8032 Ed25519 64-byte `R || S` hex. Verified via WebCrypto `Ed25519` (with `@noble/curves/ed25519` / WASM fallback).
-  - `secp256k1`: ECDSA-SHA256 (`z = SHA-256(payload) mod n`), 64-byte `r || s` hex (DER auto-accepted). Verified via Rust/WASM (`ecdlp-wasm`) in browser and `@noble/curves/secp256k1` in Cloudflare Worker.
-  - `ecdlp-36`, `ecdlp-52`, `ecdlp-64`, `secp112r1`: ECDSA-SHA256 (`z = int_from_be_bytes(SHA-256(payload)) mod n`), fixed-width big-endian `r || s` hex (`10, 14, 16, 28` bytes total = `20, 28, 32, 56` hex chars). Verified via `ecdlp-wasm` in browser and exact shared BigInt Weierstrass verifier in Cloudflare Worker (cross-checked by automated test vectors against `ecdlp-core`!).
+- **Handle Constraint:** `^[A-Za-z0-9_]{1,15}$` (Twitter/X handle rules; prevents delimiter, SQL, and markup injection).
+- **Verification Rules (strict canonical anti-malleability; ASN.1 DER disallowed everywhere):**
+  - `p256`: ECDSA-SHA256 (`z = SHA-256(payload) mod n`), strict fixed-width 64-byte P1363 `r || s` hex with canonical low-s (`1 <= s <= floor(n/2)`). Verified via WebCrypto `ECDSA` + `SHA-256` with `@noble/curves/p256` fallback.
+  - `p384`: ECDSA-SHA384 (`z = SHA-384(payload) mod n`), strict fixed-width 96-byte P1363 `r || s` hex with canonical low-s (`1 <= s <= floor(n/2)`). Verified via WebCrypto `ECDSA` + `SHA-384` with `@noble/curves/p384` fallback.
+  - `ed25519`: Strict RFC 8032 Ed25519 64-byte `R || S` hex with `S < L`, non-small-order torsion-free `R`, and cofactorless `[S]B == R + [h]A`. Verified via WebCrypto `Ed25519` with `@noble/curves/ed25519` fallback.
+  - `secp256k1`: ECDSA-SHA256 (`z = SHA-256(payload) mod n`), strict fixed-width 64-byte P1363 `r || s` hex with canonical low-s (`1 <= s <= floor(n/2)`). Verified via `@noble/curves/secp256k1`.
+  - `ecdlp-36`, `ecdlp-52`, `ecdlp-64`, `secp112r1`, `p160`, `p192`: ECDSA-SHA256 (`z = bits2int(SHA-256(payload), qlen) mod n`), fixed-width big-endian P1363 `r || s` hex (`10, 14, 16, 28, 42, 48` bytes total) with canonical low-s (`1 <= s <= floor(n/2)`). Verified via slim `ecdlp-wasm` (36/52/64-bit) or exact BigInt Weierstrass verifier (`secp112r1`, `p160`, `p192`) with explicit on-curve public key checks.
 
 ---
 
