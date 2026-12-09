@@ -817,7 +817,7 @@ export function FamousKeyDetailPage({
                           data-testid="special-binding-input"
                           type="text"
                           maxLength={BINDING_MAX_LEN}
-                          pattern="[A-Za-z0-9_-]{1,256}"
+                          pattern="[A-Za-z0-9_\-]{1,256}"
                           value={binding}
                           onChange={(e) => {
                             setBinding(e.target.value.slice(0, BINDING_MAX_LEN));
