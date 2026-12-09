@@ -1,19 +1,19 @@
 {
   "majorMinor": "4.13",
   "version": "4.13.1",
-  "generatedAtUtc": "2026-12-09T02:52:39.289Z",
+  "generatedAtUtc": "2026-12-09T03:27:36.518Z",
   "images": {
     "og-image.png": {
       "width": 1200,
       "height": 630,
-      "bytes": 840926,
-      "sha256": "7502aa082fa263f9903e5b721f15bd9e2e895cb368ce5f3aa698f1dc744d7085"
+      "bytes": 854922,
+      "sha256": "54cf9e630ba97d7a1c5562ab18f1eb85e109f83e21c306b4825773ac87fe4e6f"
     },
     "og-pairings.png": {
       "width": 1200,
       "height": 630,
-      "bytes": 780601,
-      "sha256": "142b6d0d2985b7a0c76836d29bef59415a6d5c58d4839883fa2a68a563218718"
+      "bytes": 785637,
+      "sha256": "5f4961d4a68f02666736d0844cb82789cc3738f3365c34203a64e96e6586a9c6"
     }
   }
 }
