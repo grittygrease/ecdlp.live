@@ -278,6 +278,13 @@ function buildOgCaptureCss(track, rowCount = 12) {
       line-height: 1.06 !important;
     }
 
+    main > section:first-of-type > p {
+      max-width: none !important;
+      font-size: ${isDense ? "11.5px" : "12.5px"} !important;
+      line-height: 1.3 !important;
+      margin-top: 3px !important;
+    }
+
     main > section:first-of-type > div {
       display: none !important;
     }
@@ -361,14 +368,22 @@ function buildOgCaptureCss(track, rowCount = 12) {
       display: none !important;
     }
 
-    /* Production Use Line + Audubon crimson finch proportions */
+    /* Production Use Line + Audubon crimson finch proportions (zero row overlap) */
     [data-testid="production-use-line"] {
-      padding-top: ${prodPadY} !important;
-      padding-bottom: ${prodPadY} !important;
+      padding-top: ${isDense ? "34px" : "40px"} !important;
+      padding-bottom: ${isDense ? "3px" : "6px"} !important;
     }
 
-    [data-testid="production-line-canary"] svg {
-      height: ${birdHeight} !important;
+    [data-testid="production-use-line"] [data-canary-state] > span:last-of-type {
+      width: ${isDense ? "38px" : "44px"} !important;
+      height: ${isDense ? "37px" : "43px"} !important;
+      right: 296px !important;
+      bottom: 0px !important;
+    }
+
+    [data-testid="audit-threshold-line"] {
+      padding-top: ${isDense ? "3px" : "5px"} !important;
+      padding-bottom: ${isDense ? "3px" : "5px"} !important;
     }
 
     /* Tighten tier-break spacing slightly on dense Prime OG card so bottom curve has clean paper margin */
