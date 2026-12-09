@@ -189,51 +189,51 @@ export function ProofDetailPage() {
   const canonicalUrl = validId ? `${siteOrigin}/proof/${proofId}` : `${siteOrigin}/`;
 
   return (
-    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-6 sm:px-8 space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-        <Link
-          to={curveMeta?.track === "pairing" ? "/pairings" : "/"}
-          className="inline-flex items-center gap-1.5 py-1.5 text-ink-secondary hover:text-oxblood transition-colors"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>
-            {curveMeta?.track === "pairing"
-              ? "Back to pairing-friendly ladder"
-              : "Back to leaderboard"}
-          </span>
-        </Link>
-
-        {bundle && pres && (
+    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-8 sm:px-8 space-y-10">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
           <Link
-            to={`/curve/${bundle.curve.id}?date=${bundle.drand.utcDate}`}
-            className="inline-flex items-center gap-1 py-1.5 font-medium text-oxblood hover:underline"
+            to={curveMeta?.track === "pairing" ? "/pairings" : "/"}
+            className="inline-flex items-center gap-1.5 py-1.5 text-ink-secondary hover:text-oxblood transition-colors"
           >
-            <span>Open {pres.curveName} ({bundle.drand.utcDate} UTC)</span>
-            <ArrowRight className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>
+              {curveMeta?.track === "pairing"
+                ? "Back to pairing ladder"
+                : "Back to leaderboard"}
+            </span>
           </Link>
-        )}
-      </div>
 
-      {error && (
-        <div className="border-y border-crimson/30 py-4 flex items-center justify-between gap-3 text-sm text-crimson">
-          <span>{error}</span>
-          {validId && (
-            <Button variant="outline" size="sm" onClick={() => void load()}>
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>Retry</span>
-            </Button>
+          {bundle && pres && (
+            <Link
+              to={`/curve/${bundle.curve.id}?date=${bundle.drand.utcDate}`}
+              className="inline-flex items-center gap-1 py-1.5 font-medium text-oxblood hover:underline"
+            >
+              <span>Open {pres.curveName} ({bundle.drand.utcDate} UTC)</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           )}
         </div>
-      )}
 
-      {loading && !bundle ? (
-        <div className="space-y-4">
-          <div className="h-52 rounded-[2px] bg-linen/45 animate-pulse" />
-          <div className="h-44 rounded-[2px] bg-linen/30 animate-pulse" />
-        </div>
-      ) : bundle && pres && curveMeta && h2c && enc ? (
-        <>
-          {/* Archival Verified Result Specimen Plate */}
+        {error && (
+          <div className="border-y border-crimson/30 py-4 flex items-center justify-between gap-3 text-sm text-crimson">
+            <span>{error}</span>
+            {validId && (
+              <Button variant="outline" size="sm" onClick={() => void load()}>
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>Retry</span>
+              </Button>
+            )}
+          </div>
+        )}
+
+        {loading && !bundle ? (
+          <div className="space-y-4">
+            <div className="h-52 rounded-[2px] bg-linen/45 animate-pulse" />
+            <div className="h-44 rounded-[2px] bg-linen/30 animate-pulse" />
+          </div>
+        ) : bundle && pres && curveMeta && h2c && enc ? (
+          /* Archival Verified Result Specimen Plate */
           <section
             aria-labelledby="proof-cert-heading"
             style={{
@@ -268,7 +268,7 @@ export function ProofDetailPage() {
 
                 <h1
                   id="proof-cert-heading"
-                  className="font-editorial text-[26px] sm:text-[36px] font-medium tracking-[-0.02em] text-ink leading-[1.1]"
+                  className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-[1.1]"
                 >
                   <Link
                     to={`/solver/${encodeURIComponent(bundle.proof.handle)}`}
@@ -303,7 +303,7 @@ export function ProofDetailPage() {
                   ) : (
                     <>
                       <Share2 className="h-3.5 w-3.5" />
-                      <span>Copy proof link</span>
+                      <span>Copy link</span>
                     </>
                   )}
                 </Button>
@@ -326,16 +326,16 @@ export function ProofDetailPage() {
             >
               <div className="space-y-1">
                 <div className="text-xs text-ink-muted">
-                  Verified solve time · elapsed since 00:00 UTC
+                  Elapsed since 00:00 UTC
                 </div>
-                <div className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.02em] leading-none text-ink tabular">
+                <div className="text-[28px] sm:text-[34px] font-semibold tracking-[-0.02em] leading-none text-ink tabular">
                   {formatDurationMs(bundle.proof.solveMs)}
                 </div>
                 {(bundle.proof.computeMsSelfReported !== null || clientMetaLabel) && (
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 pt-0.5 text-xs text-ink-muted tabular">
                     {bundle.proof.computeMsSelfReported !== null && (
                       <span title="Unverified local compute time supplied by the submitter; official ranking uses verifiable elapsed time since 00:00 UTC">
-                        Self-reported compute:{" "}
+                        Self-reported:{" "}
                         <span className="font-medium text-ink-body">
                           {formatDurationMs(bundle.proof.computeMsSelfReported)}
                         </span>
@@ -428,7 +428,7 @@ export function ProofDetailPage() {
                   onClick={() => setPreviewOpen((v) => !v)}
                   className="editorial-link py-1 text-ink-secondary cursor-pointer"
                 >
-                  {previewOpen ? "Hide share card" : "Preview share card"}
+                  {previewOpen ? "Hide card" : "Share card"}
                 </button>
                 <button
                   type="button"
@@ -448,11 +448,15 @@ export function ProofDetailPage() {
               </div>
             </div>
           </section>
+        ) : null}
+      </div>
 
+      {bundle && pres && curveMeta && h2c && enc ? (
+        <>
           {previewOpen && (
             <section className="space-y-2 animate-reveal">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
-                <span>1200×630 share card preview</span>
+                <span>1200×630 share card</span>
                 <button
                   type="button"
                   onClick={handleDownloadPng}
@@ -464,7 +468,7 @@ export function ProofDetailPage() {
               <img
                 src={proofOgImageUrl(bundle.proof.id)}
                 alt={`Shareable verified proof card for ${bundle.proof.handle} solving ${pres.curveName}`}
-                className="w-full rounded-[2px] border border-ink/15"
+                className="w-full rounded-[2px] border border-ink/12"
               />
             </section>
           )}
@@ -472,13 +476,13 @@ export function ProofDetailPage() {
           {/* Full Cryptographic Evidence & Offline Verification Ledger (Booktabs) */}
           <section className="space-y-4 text-xs">
             <div className="space-y-2">
-              <div aria-hidden="true" className="h-[1.5px] w-12 bg-ink/32" />
-              <h2 className="font-editorial text-[22px] sm:text-[24px] font-medium tracking-[-0.015em] text-ink">
-                Cryptographic evidence &amp; offline verification
+              <div aria-hidden="true" className="h-px w-12 bg-ink/24" />
+              <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
+                Cryptographic evidence
               </h2>
             </div>
 
-            <dl className="divide-y divide-ink/10 border-t-[1.5px] border-t-ink/24 border-b border-b-ink/18">
+            <dl className="divide-y divide-ink/12 border-t border-ink/24 border-b border-ink/12">
               {/* Signed payload */}
               <div className="py-3 grid grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)] gap-x-6 gap-y-1">
                 <dt className="flex items-center justify-between md:block font-sans text-ink-muted">
@@ -493,7 +497,7 @@ export function ProofDetailPage() {
                   </button>
                 </dt>
                 <dd className="flex items-start justify-between gap-3 min-w-0">
-                  <span className="font-mono text-[11.5px] text-oxblood [overflow-wrap:anywhere] select-all">
+                  <span className="font-mono text-xs text-oxblood [overflow-wrap:anywhere] select-all">
                     {bundle.proof.canonicalMessage}
                   </span>
                   <button
@@ -521,13 +525,13 @@ export function ProofDetailPage() {
                       <span>{copiedKey === "q" ? "Copied" : "Copy Q"}</span>
                     </button>
                   </div>
-                  <div className="font-mono text-[10.5px] text-ink-faint">
+                  <div className="font-mono text-[11px] text-ink-faint">
                     {enc.standard} · {enc.formatFormula}
                   </div>
                 </dt>
                 <dd className="space-y-2 min-w-0">
                   <div className="flex items-start justify-between gap-3 min-w-0">
-                    <span className="font-mono text-[11.5px] text-ink [overflow-wrap:anywhere] select-all">
+                    <span className="font-mono text-xs text-ink [overflow-wrap:anywhere] select-all">
                       {bundle.curve.derivedPublicKey.compressedHex}
                     </span>
                     <button
@@ -541,7 +545,7 @@ export function ProofDetailPage() {
                   </div>
 
                   {bundle.curve.derivedPublicKey.x25519UHex && (
-                    <div className="pt-1 border-t border-ink/8 space-y-0.5">
+                    <div className="pt-1 border-t border-ink/12 space-y-0.5">
                       <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
                         <span>{secondaryCoordLabel(bundle.curve.id)}</span>
                         <button
@@ -575,12 +579,12 @@ export function ProofDetailPage() {
                       <span>{copiedKey === "sig" ? "Copied" : "Copy sig"}</span>
                     </button>
                   </div>
-                  <div className="font-mono text-[10.5px] text-ink-faint">
+                  <div className="font-mono text-[11px] text-ink-faint">
                     {bundle.curve.sigScheme}
                   </div>
                 </dt>
                 <dd className="flex items-start justify-between gap-3 min-w-0">
-                  <span className="font-mono text-[11.5px] text-ink [overflow-wrap:anywhere] select-all">
+                  <span className="font-mono text-xs text-ink [overflow-wrap:anywhere] select-all">
                     {bundle.proof.signatureHex}
                   </span>
                   <button
@@ -598,7 +602,7 @@ export function ProofDetailPage() {
               <div className="py-3 grid grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)] gap-x-6 gap-y-1.5">
                 <dt className="space-y-0.5 font-sans">
                   <div className="text-ink-muted">drand quicknet beacon</div>
-                  <div className="font-mono text-[10.5px] text-ink-faint tabular">
+                  <div className="font-mono text-[11px] text-ink-faint tabular">
                     Round #{bundle.drand.round.toLocaleString("en-US")} · {bundle.drand.utcDate}
                   </div>
                   <div>
@@ -630,7 +634,7 @@ export function ProofDetailPage() {
                       {bundle.drand.randomnessHex}
                     </div>
                   </div>
-                  <div className="space-y-0.5 pt-1 border-t border-ink/8">
+                  <div className="space-y-0.5 pt-1 border-t border-ink/12">
                     <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
                       <span>BLS12-381 signature (48B G1)</span>
                       <button
@@ -653,11 +657,11 @@ export function ProofDetailPage() {
               <div className="py-3 grid grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)] gap-x-6 gap-y-1">
                 <dt className="space-y-0.5 font-sans">
                   <div className="text-ink-muted">RFC 9380 derivation</div>
-                  <div className="font-mono text-[10.5px] text-ink-faint">
+                  <div className="font-mono text-[11px] text-ink-faint">
                     {bundle.derivation?.version ?? H2C_DERIVATION_VERSION} · {h2c.rfcSection}
                   </div>
                 </dt>
-                <dd className="space-y-1 min-w-0 font-mono text-[11.5px]">
+                <dd className="space-y-1 min-w-0 font-mono text-xs">
                   <div className="text-ink [overflow-wrap:anywhere]">
                     {h2c.suiteId} (L={h2c.L}B, Z={h2c.zSigned})
                   </div>
@@ -679,7 +683,7 @@ export function ProofDetailPage() {
             {/* Offline Rust CLI verification command */}
             <div className="py-3.5 border-b border-ink/12 space-y-2 text-xs">
               <div className="flex flex-wrap items-baseline justify-between gap-2 font-sans text-ink-muted">
-                <span>Verify completely offline with ecdlp-solver CLI</span>
+                <span>Offline verification (ecdlp-solver CLI)</span>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <button
                     type="button"
@@ -704,12 +708,12 @@ export function ProofDetailPage() {
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 py-1 -my-1 editorial-link text-oxblood"
                   >
-                    <span>Download prebuilt binary</span>
+                    <span>Prebuilt binary</span>
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
               </div>
-              <pre className="border-l-2 border-ink/22 pl-3 py-1 font-mono text-[11px] leading-relaxed text-ink whitespace-pre-wrap [overflow-wrap:anywhere] select-all">
+              <pre className="border-l-2 border-ink/24 pl-3 py-1 font-mono text-[11px] leading-relaxed text-ink whitespace-pre-wrap [overflow-wrap:anywhere] select-all">
                 {bundle.offlineVerifyCommands.verifyWithRustCli}
               </pre>
             </div>

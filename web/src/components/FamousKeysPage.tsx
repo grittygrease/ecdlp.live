@@ -71,8 +71,8 @@ export function FamousKeysPage({
   }, [load]);
 
   return (
-    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-6 sm:px-8 space-y-6">
-      <section className="space-y-2">
+    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-8 sm:px-8 space-y-10">
+      <section className="space-y-3">
         <Link
           to="/"
           className="inline-flex items-center gap-1.5 py-1.5 text-xs text-ink-secondary hover:text-oxblood transition-colors"
@@ -86,9 +86,8 @@ export function FamousKeysPage({
         </h1>
 
         <p className="text-sm text-ink-secondary leading-relaxed max-w-[66ch]">
-          {SPECIAL_KEYS.length} famous real-world public keys on curves below the Production Use
-          Line, ordered from easiest to hardest. Valid signatures enter offline validation before
-          publishing or flipping the global canary.
+          {SPECIAL_KEYS.length} famous real-world public keys below the Production Use Line,
+          easiest to hardest. Valid submissions enter offline audit before publication.
         </p>
       </section>
 
@@ -142,7 +141,7 @@ export function FamousKeysPage({
                             <CurveGlyph curveId={item.curveId} color={pres.accent} size={14} />
                           </span>
                           <div className="min-w-0">
-                            <span className="text-[15px] leading-[1.25] font-semibold tracking-[-0.015em] text-ink group-hover:text-oxblood transition-colors">
+                            <span className="text-sm leading-[1.25] font-semibold tracking-[-0.015em] text-ink group-hover:text-oxblood transition-colors">
                               {renderVaultKeyName(item.name)}
                             </span>
                             <span className="ml-2 text-xs text-ink-muted tabular whitespace-nowrap">
@@ -161,7 +160,7 @@ export function FamousKeysPage({
                         </span>
                       </div>
 
-                      <p className="mt-0.5 pl-[22px] text-[12.5px] leading-snug text-ink-body sm:truncate">
+                      <p className="mt-0.5 pl-[22px] text-xs leading-snug text-ink-body sm:truncate">
                         {item.shortContext}
                       </p>
                     </div>
@@ -169,7 +168,7 @@ export function FamousKeysPage({
                     <div className="hidden sm:flex items-baseline gap-2 min-w-0">
                       <span
                         style={{ color: pres.accent }}
-                        className="text-[13px] font-medium whitespace-nowrap"
+                        className="text-xs font-medium whitespace-nowrap"
                       >
                         {shortCurveName(item.curveId)}
                       </span>
@@ -185,7 +184,7 @@ export function FamousKeysPage({
                             <div className="text-xs font-semibold text-crimson whitespace-nowrap">
                               Breached · {item.firstBreak.handle}
                             </div>
-                            <div className="text-[11.5px] text-ink-muted tabular whitespace-nowrap">
+                            <div className="text-[11px] text-ink-muted tabular whitespace-nowrap">
                               {formatReadableUtcDate(breachedUtcDate)}
                             </div>
                           </>
