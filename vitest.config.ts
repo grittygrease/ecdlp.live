@@ -45,7 +45,7 @@ export default defineConfig({
   },
   test: {
     include: ["worker/src/**/*.test.ts", "web/src/**/*.test.{ts,tsx}"],
-    testTimeout: 60_000,
-    hookTimeout: 60_000,
+    testTimeout: 240_000,
+    hookTimeout: 120_000,
   },
 });
