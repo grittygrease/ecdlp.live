@@ -480,7 +480,7 @@ export function DrandHistoryPage({
                 {isFirstProd && (
                   <li role="separator" aria-label="Production use line" className="py-2.5 px-1">
                     <div className="flex items-center gap-3">
-                      <span className="font-editorial italic text-[12.5px] font-medium text-prod-line shrink-0">
+                      <span className="font-editorial italic text-xs font-medium text-prod-line shrink-0">
                         Production use line
                       </span>
                       <div
@@ -500,12 +500,12 @@ export function DrandHistoryPage({
                   <div className="flex items-center justify-between gap-2 min-w-0">
                     <Link
                       to={`/curve/${ch.curveId}?date=${day.utcDate}`}
-                      className="group inline-flex items-center gap-2 min-w-0 text-[13px] font-semibold text-ink hover:text-oxblood transition-colors"
+                      className="group inline-flex items-center gap-2 min-w-0 text-sm font-semibold text-ink hover:text-oxblood transition-colors"
                     >
                       <CurveGlyph curveId={ch.curveId} color={pres.accent} size={14} />
                       <span className="truncate">{pres.curveName}</span>
                       {getCurveMeta(ch.curveId).auxiliary && (
-                        <span className="text-[10px] font-normal text-ink-muted shrink-0">aux</span>
+                        <span className="text-[11px] font-normal text-ink-muted shrink-0">aux</span>
                       )}
                     </Link>
 
@@ -519,7 +519,7 @@ export function DrandHistoryPage({
                   </div>
 
                   {/* Public key Q + copy controls */}
-                  <div className="mt-1 pl-[22px] sm:mt-0 sm:pl-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0 font-mono text-[11.5px] text-ink">
+                  <div className="mt-1 pl-[22px] sm:mt-0 sm:pl-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0 font-mono text-[11px] text-ink">
                     <span
                       title={ch.publicKey.compressedHex}
                       className="tabular truncate max-w-full"
@@ -530,7 +530,7 @@ export function DrandHistoryPage({
                       type="button"
                       onClick={() => copy(pkKey, ch.publicKey.compressedHex)}
                       aria-label={`Copy ${ch.displayName} public key for ${day.utcDate}`}
-                      className="inline-flex items-center p-1.5 -m-1.5 text-ink-faint hover:text-oxblood shrink-0 cursor-pointer transition-colors"
+                      className="inline-flex items-center p-1.5 -m-1.5 text-ink-muted hover:text-oxblood shrink-0 cursor-pointer transition-colors"
                     >
                       {copiedKey === pkKey ? (
                         <Check className="h-3 w-3 text-moss" />
@@ -544,7 +544,7 @@ export function DrandHistoryPage({
                         onClick={() => copy(uKey, ch.publicKey.x25519UHex!)}
                         aria-label={`Copy ${ch.displayName} ${secondaryCoord.label} for ${day.utcDate}`}
                         title={`${secondaryCoord.title}: ${ch.publicKey.x25519UHex}`}
-                        className="font-sans text-[10.5px] text-ink-muted hover:text-oxblood shrink-0 cursor-pointer transition-colors"
+                        className="font-sans text-[11px] text-ink-muted hover:text-oxblood shrink-0 cursor-pointer transition-colors"
                       >
                         {copiedKey === uKey ? "u copied" : secondaryCoord.label}
                       </button>
@@ -602,12 +602,12 @@ export function DrandHistoryPage({
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to leaderboard</span>
           </Link>
-          <h1 className="font-editorial text-[28px] sm:text-[36px] font-medium tracking-[-0.02em] text-ink leading-[1.12]">
+          <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-[1.12]">
             drand History
           </h1>
           <p className="text-sm leading-relaxed text-ink-secondary">
             Daily 00:00 UTC drand quicknet beacons and derived public keys across all{" "}
-            {activeCurves.length} curves. Select any day to inspect derived keys and seeds.
+            {activeCurves.length} curves.
           </p>
         </div>
 
@@ -712,7 +712,7 @@ export function DrandHistoryPage({
               aria-selected={trackFilter === t.id}
               onClick={() => selectTrackFilter(t.id)}
               className={cn(
-                "inline-flex items-baseline gap-1.5 pb-2.5 text-[13.5px] border-b-2 transition-colors cursor-pointer whitespace-nowrap",
+                "inline-flex items-baseline gap-1.5 pb-2.5 text-sm border-b-2 transition-colors cursor-pointer whitespace-nowrap",
                 trackFilter === t.id
                   ? "border-oxblood text-ink font-semibold"
                   : "border-transparent text-ink-secondary hover:text-ink"
@@ -838,7 +838,7 @@ export function DrandHistoryPage({
                     onClick={() => toggleDay(day.utcDate)}
                     className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-left cursor-pointer group"
                   >
-                    <span className="self-center text-ink-faint group-hover:text-oxblood transition-colors">
+                    <span className="self-center text-ink-muted group-hover:text-oxblood transition-colors">
                       {isOpen ? (
                         <ChevronDown className="h-4 w-4" />
                       ) : (
@@ -847,7 +847,7 @@ export function DrandHistoryPage({
                     </span>
                     <h2
                       id={`day-${day.utcDate}`}
-                      className="font-editorial text-[20px] sm:text-[22px] font-medium tracking-[-0.015em] text-ink group-hover:text-oxblood transition-colors leading-none"
+                      className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink group-hover:text-oxblood transition-colors leading-none"
                     >
                       {formatReadableUtcDate(day.utcDate)}
                     </h2>
@@ -861,7 +861,7 @@ export function DrandHistoryPage({
                       <span className="text-xs text-oxblood">· launch</span>
                     )}
                     {day.isPreAnnouncement && (
-                      <span className="text-xs text-ink-faint">· archive</span>
+                      <span className="text-xs text-ink-muted">· archive</span>
                     )}
                   </button>
 
@@ -872,7 +872,7 @@ export function DrandHistoryPage({
                         {formatSolveCount(digest.totalBreaks)}
                       </span>
                     ) : (
-                      <span className="font-editorial italic text-ink-faint">Unbroken</span>
+                      <span className="font-editorial italic text-ink-muted">Unbroken</span>
                     )}
 
                     {check?.status === "valid" ? (
@@ -912,7 +912,7 @@ export function DrandHistoryPage({
                 {/* Collapsed Day Break Digest: hardest curve broken + other cracked curves at a glance */}
                 {!isOpen && digest.hardest && hardestPres && digest.hardest.fastestSolveMs !== null && (
                   <div className="mt-2 pl-0 sm:pl-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-secondary">
-                    <span className="text-ink-faint">Hardest:</span>
+                    <span className="text-ink-muted">Hardest:</span>
                     <Link
                       to={`/curve/${digest.hardest.curveId}?date=${day.utcDate}`}
                       className="inline-flex items-center gap-1.5 font-semibold text-ink hover:text-oxblood transition-colors"
@@ -937,7 +937,7 @@ export function DrandHistoryPage({
                     )}
                     {digest.others.length > 0 && (
                       <>
-                        <span aria-hidden="true" className="hidden sm:inline text-ink-faint">
+                        <span aria-hidden="true" className="hidden sm:inline text-ink-muted">
                           ·
                         </span>
                         <span className="text-ink-muted">
@@ -966,7 +966,7 @@ export function DrandHistoryPage({
                     <div className="border-l-2 border-oxblood/40 pl-3.5 py-0.5 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
                       <div className="flex items-center justify-between gap-2 min-w-0">
                         <div className="min-w-0 truncate">
-                          <span className="text-ink-faint mr-2">Seed</span>
+                          <span className="text-ink-muted mr-2">Seed</span>
                           <span
                             title={day.beacon.randomnessHex}
                             className="font-mono text-[11px] text-ink tabular"
@@ -990,7 +990,7 @@ export function DrandHistoryPage({
 
                       <div className="flex items-center justify-between gap-2 min-w-0">
                         <div className="min-w-0 truncate">
-                          <span className="text-ink-faint mr-2">BLS sig</span>
+                          <span className="text-ink-muted mr-2">BLS sig</span>
                           <span
                             title={day.beacon.signatureHex}
                             className="font-mono text-[11px] text-ink-secondary tabular"
@@ -1019,7 +1019,7 @@ export function DrandHistoryPage({
                         {trackGroups.map((group) => (
                           <div key={group.key} className="space-y-2">
                             {group.heading && (
-                              <h3 className="font-editorial italic text-[14.5px] font-medium text-ink-secondary">
+                              <h3 className="font-editorial italic text-sm font-medium text-ink-secondary">
                                 {group.heading}
                               </h3>
                             )}
