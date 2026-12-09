@@ -706,4 +706,256 @@ describe("Offline validation quarantine lifecycle & independent Python audit", (
       }
     }
   });
+
+  it("supports >512-bit case-preserving optional binding end-to-end across verify, quarantine, admin approve, bundles, and Python audit", async () => {
+    const { d1, rawDb } = createSqliteTestD1({ applyAllMigrations: true });
+    seedBeacon(rawDb);
+    const pyScript = path.resolve(process.cwd(), "scripts/independent-verify-bundle.py");
+
+    const app = createApp({
+      derivePublicKeyFn: (curveId, round) => {
+        if (curveId === "secp256k1") return testSecp256k1PubKey(round);
+        throw new Error(`unexpected curve ${curveId}`);
+      },
+      resolveSpecialPublicKeyFn: () => testEd25519PubKey(),
+    });
+    const env = { DB: d1, ADMIN_TOKEN };
+
+    // 172-char case-sensitive base64url (~1,032 bits entropy, well over 512 bits)
+    const binding =
+      "Commit512b_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdEfGhI";
+    expect(binding.length).toBe(172);
+
+    const handle = "anon_bound";
+    const boundMsg = canonicalMessage("secp256k1", LIVE_BEACON.round, handle, binding);
+    const sigHex = signSecp256k1(boundMsg);
+
+    // 1. Stateless /api/verify rejects malformed binding (pipe delimiter) with 400
+    const badBindResp = await app.fetch(
+      new Request("https://ecdlp.live/api/verify", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          curve_id: "secp256k1",
+          round: LIVE_BEACON.round,
+          handle,
+          binding: "bad|pipe",
+          signature_hex: sigHex,
+        }),
+      }),
+      env
+    );
+    expect(badBindResp.status).toBe(400);
+
+    // 2. Stateless /api/verify passes with exact binding and fails if binding is stripped or lowercased
+    const okVerify = await app.fetch(
+      new Request("https://ecdlp.live/api/verify", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          curve_id: "secp256k1",
+          round: LIVE_BEACON.round,
+          handle,
+          binding,
+          signature_hex: sigHex,
+        }),
+      }),
+      env
+    );
+    expect(okVerify.status).toBe(200);
+    const okBody = (await okVerify.json()) as { valid: boolean; binding?: string; message: string };
+    expect(okBody.valid).toBe(true);
+    expect(okBody.binding).toBe(binding);
+    expect(okBody.message).toBe(boundMsg);
+
+    const strippedVerify = await app.fetch(
+      new Request("https://ecdlp.live/api/verify", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          curve_id: "secp256k1",
+          round: LIVE_BEACON.round,
+          handle,
+          signature_hex: sigHex,
+        }),
+      }),
+      env
+    );
+    expect(((await strippedVerify.json()) as { valid: boolean }).valid).toBe(false);
+
+    const lowerVerify = await app.fetch(
+      new Request("https://ecdlp.live/api/verify", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          curve_id: "secp256k1",
+          round: LIVE_BEACON.round,
+          handle,
+          binding: binding.toLowerCase(),
+          signature_hex: sigHex,
+        }),
+      }),
+      env
+    );
+    expect(((await lowerVerify.json()) as { valid: boolean }).valid).toBe(false);
+
+    // 3. Submit bound secp256k1 proof -> 202 pending_validation preserves exact binding
+    const subResp = await app.fetch(
+      new Request("https://ecdlp.live/api/submissions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          curve_id: "secp256k1",
+          round: LIVE_BEACON.round,
+          handle,
+          binding,
+          signature_hex: sigHex,
+        }),
+      }),
+      env
+    );
+    expect(subResp.status).toBe(202);
+    const queued = (await subResp.json()) as {
+      receipt: { id: number; binding?: string; signatureSha256: string };
+    };
+    expect(queued.receipt.binding).toBe(binding);
+
+    // 4. Admin pending list & pending bundle expose exact binding and --binding CLI flag
+    const adminListResp = await app.fetch(
+      new Request("https://ecdlp.live/api/admin/pending?status=pending_validation", {
+        headers: { authorization: `Bearer ${ADMIN_TOKEN}` },
+      }),
+      env
+    );
+    const adminList = (await adminListResp.json()) as {
+      items: Array<{ id: number; binding?: string | null; signatureFingerprintSha256: string }>;
+    };
+    expect(adminList.items[0].binding).toBe(binding);
+    expect(adminList.items[0].signatureFingerprintSha256).toBe(queued.receipt.signatureSha256);
+
+    const pendingBundleResp = await app.fetch(
+      new Request(`https://ecdlp.live/api/admin/pending/curve/${queued.receipt.id}/bundle`, {
+        headers: { authorization: `Bearer ${ADMIN_TOKEN}` },
+      }),
+      env
+    );
+    expect(pendingBundleResp.status).toBe(200);
+    const pendingBundle = (await pendingBundleResp.json()) as {
+      proof: { binding?: string; canonicalMessage: string };
+      offlineVerifyCommands: { verifyWithRustCli: string };
+    };
+    expect(pendingBundle.proof.binding).toBe(binding);
+    expect(pendingBundle.proof.canonicalMessage).toBe(boundMsg);
+    expect(pendingBundle.offlineVerifyCommands.verifyWithRustCli).toContain(`--binding ${binding}`);
+
+    // 5. Approve quarantined bound curve proof (exercises defense-in-depth re-verification WITH binding!)
+    const approveResp = await app.fetch(
+      new Request(`https://ecdlp.live/api/admin/pending/curve/${queued.receipt.id}/approve`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${ADMIN_TOKEN}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ expectedFingerprint: queued.receipt.signatureSha256 }),
+      }),
+      env
+    );
+    expect(approveResp.status).toBe(200);
+    const approved = (await approveResp.json()) as { acceptedSubmissionId: number };
+
+    // 6. Published proof bundle preserves exact binding
+    const pubBundleResp = await app.fetch(
+      new Request(`https://ecdlp.live/api/proof/${approved.acceptedSubmissionId}/bundle`),
+      env
+    );
+    expect(pubBundleResp.status).toBe(200);
+    const pubBundle = (await pubBundleResp.json()) as {
+      proof: { binding?: string; canonicalMessage: string };
+    };
+    expect(pubBundle.proof.binding).toBe(binding);
+    expect(pubBundle.proof.canonicalMessage).toBe(boundMsg);
+
+    // 7. Vault (Ed25519) bound proof: verify -> 202 quarantine -> approve -> public Vault bundle + Python audit!
+    const vaultMsg = specialCanonicalMessage("github-ssh-ed25519", "anon_vault", binding);
+    const vaultSig = signEd25519(vaultMsg);
+
+    const vVerify = await app.fetch(
+      new Request("https://ecdlp.live/api/special/github-ssh-ed25519/verify", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ handle: "anon_vault", binding, signature_hex: vaultSig }),
+      }),
+      env
+    );
+    const vVerifyBody = (await vVerify.json()) as { valid: boolean; binding?: string; message: string };
+    expect(vVerifyBody.valid).toBe(true);
+    expect(vVerifyBody.binding).toBe(binding);
+    expect(vVerifyBody.message).toBe(vaultMsg);
+
+    const vSub = await app.fetch(
+      new Request("https://ecdlp.live/api/special/github-ssh-ed25519/submissions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ handle: "anon_vault", binding, signature_hex: vaultSig }),
+      }),
+      env
+    );
+    expect(vSub.status).toBe(202);
+    const vQueued = (await vSub.json()) as { receipt: { id: number; binding?: string } };
+    expect(vQueued.receipt.binding).toBe(binding);
+
+    const vApprove = await app.fetch(
+      new Request(`https://ecdlp.live/api/admin/pending/special/${vQueued.receipt.id}/approve`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${ADMIN_TOKEN}` },
+      }),
+      env
+    );
+    expect(vApprove.status).toBe(200);
+    const vApproved = (await vApprove.json()) as { acceptedSubmissionId: number };
+
+    const vBundleResp = await app.fetch(
+      new Request(`https://ecdlp.live/api/special/proof/${vApproved.acceptedSubmissionId}/bundle`),
+      env
+    );
+    expect(vBundleResp.status).toBe(200);
+    const vBundle = (await vBundleResp.json()) as {
+      specialKey: Record<string, unknown>;
+      proof: Record<string, unknown>;
+    };
+    expect(vBundle.proof.binding).toBe(binding);
+    expect(vBundle.proof.canonicalMessage).toBe(vaultMsg);
+
+    // Independent Python audit passes on bound Vault proof and rejects tampered binding!
+    const customVaultMsg = `ecdlp.live|v1|special|custom-bound-ed25519|anon_vault|${binding}`;
+    const customVaultBundle = {
+      ...vBundle,
+      specialKey: { ...vBundle.specialKey, slug: "custom-bound-ed25519" },
+      proof: {
+        ...vBundle.proof,
+        slug: "custom-bound-ed25519",
+        binding,
+        canonicalMessage: customVaultMsg,
+        signatureHex: signEd25519(customVaultMsg),
+      },
+    };
+    const pyOut = execFileSync("python3", [pyScript, "--no-drand", "-"], {
+      input: JSON.stringify(customVaultBundle),
+      encoding: "utf8",
+    });
+    expect(pyOut).toContain(`Identity binding : ${binding}`);
+    expect(pyOut).toContain("VERDICT: INDEPENDENT VAULT AUDIT PASSED.");
+
+    const tamperedVaultBundle = {
+      ...customVaultBundle,
+      proof: { ...customVaultBundle.proof, binding: "tampered_binding" },
+    };
+    expect(() =>
+      execFileSync("python3", [pyScript, "--no-drand", "-"], {
+        input: JSON.stringify(tamperedVaultBundle),
+        encoding: "utf8",
+        stdio: ["pipe", "pipe", "pipe"],
+      })
+    ).toThrow(/Canonical Vault message mismatch/);
+  });
 });

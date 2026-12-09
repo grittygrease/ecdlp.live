@@ -1,4 +1,5 @@
 import {
+  BINDING_MAX_LEN,
   CLIENT_META_MAX_LEN,
   DRAND_QUICKNET,
   getActiveCurves,
@@ -64,6 +65,7 @@ export function buildPlainTextProtocolSpec(
     "The key words MUST, MUST NOT, SHOULD, and MAY are interpreted as in RFC 2119.",
     "- Byte order: Big-endian (I2OSP) for SEC 1 Weierstrass points, IEEE P1363 ECDSA (r || s), and drand round u64_be; little-endian for RFC 8032 Ed25519/Ed448 and FourQlib encodings.",
     "- Handle grammar: `^[A-Za-z0-9_]{1,15}$` (ASCII, trimmed, case-preserving).",
+    `- Optional identity binding (\`binding\`): \`^[A-Za-z0-9_-]{1,${BINDING_MAX_LEN}}$\` (ASCII, trimmed, case-preserving; up to 1,024 bits in hex or 1,536 bits in base64url). Enables anonymous commit-and-reveal identity commitments (>512 bits of entropy) without changing handles, leaderboards, or OG cards.`,
     `- Client metadata: optional printable ASCII up to ${CLIENT_META_MAX_LEN} chars (control, BiDi, and HTML/shell metacharacters stripped).`,
     "- Hex inputs: even-length ASCII hex (`^(?:0x)?[0-9a-fA-F\\s:]+$`), max 512 chars.",
     "- Activation gate: curves with a `startDate` MUST reject any round whose UTC anchor date precedes `startDate`.",
@@ -105,8 +107,9 @@ export function buildPlainTextProtocolSpec(
     "",
     "## 4. Canonical Signing Messages",
     "",
-    "- Daily curve challenge (UTF-8): `ecdlp.live|v1|<curve_id>|<round>|<handle>`",
-    "- The Vault (UTF-8): `ecdlp.live|v1|special|<slug>|<handle>`",
+    "- Daily curve challenge (UTF-8): `ecdlp.live|v1|<curve_id>|<round>|<handle>` when `binding` is omitted/empty, or `ecdlp.live|v1|<curve_id>|<round>|<handle>|<binding>` when `binding` is present.",
+    "- The Vault (UTF-8): `ecdlp.live|v1|special|<slug>|<handle>` when `binding` is omitted/empty, or `ecdlp.live|v1|special|<slug>|<handle>|<binding>` when `binding` is present.",
+    "- Injectivity & backwards compatibility: because neither `<handle>` nor `<binding>` may contain `|`, the 5-field and 6-field encodings are strictly injective and 100% backwards-compatible with existing proofs.",
     `- Digest assignment: SHA-256 on all ECDSA curves except P-384 (SHA-384)${hasP521 ? " and P-521 (SHA-512)" : ""}; SHA-512 inside Ed25519${hasFourQ ? " and FourQ SchnorrQ" : ""}${hasEd448 ? "; SHAKE256 (114B output with dom4(0, \"\")) inside Ed448" : ""}.`,
     "",
     "## 5. Wire Formats",
@@ -147,7 +150,7 @@ export function buildPlainTextProtocolSpec(
     "Because every daily key `Q` is derived solely from public `drand quicknet` randomness and RFC 9380, `ecdlp.live-v1` supports three method-private disclosure modes:",
     "- Method-private scaling ladders: submitting handle-bound signatures across stepping-stone curves (`ECDLP-96` through `P-160`; `MNT4-126`, `MNT4-298`, `BLS12-256`, `BN254`) publicly establishes empirical wall-clock upper bounds without revealing the private scalar `d`, algorithm, or hardware.",
     `- Server-timestamped quarantine (HTTP 202 \`pending_validation\`): submissions at \`>= 2^${OFFLINE_VALIDATION_MIN_SECURITY_BITS}\`, below the Production Use Line, or targeting The Vault record a server-side receipt timestamp (\`verifiedAtMs\`, \`solveMs\`), surface an anonymous pending indicator, and issue an opaque \`receiptToken\` while keeping handle, signature, and bundle private until independent offline audit.`,
-    "- Zero-server Private Bilateral Proof (under NDA): a researcher who breaks a stepping-stone or production curve (`P-160`, `MNT4-298`, `BN254`, `P-256`, `BLS12-381`) can sign `ecdlp.live|v1|<curve_id>|<round>|<handle>` offline without contacting `ecdlp.live` and deliver a minimal JSON bundle (`schema`, `drand.{round,randomnessHex,signatureHex}`, `curve.id`, `proof.{handle,signatureHex}`) privately to a standards body (NIST, IETF CFRG, Ethereum Foundation) or journal referee for air-gapped verification.",
+    "- Zero-server Private Bilateral Proof (under NDA): a researcher who breaks a stepping-stone or production curve (`P-160`, `MNT4-298`, `BN254`, `P-256`, `BLS12-381`) can sign `ecdlp.live|v1|<curve_id>|<round>|<handle>` (or append `|<binding>` for an anonymous >512-bit identity commitment such as `SHA-512(identity || salt)` in hex/base64url) offline without contacting `ecdlp.live` and deliver a minimal JSON bundle (`schema`, `drand.{round,randomnessHex,signatureHex}`, `curve.id`, `proof.{handle,binding?,signatureHex}`) privately to a standards body (NIST, IETF CFRG, Ethereum Foundation) or journal referee for air-gapped verification.",
     "",
   ].join("\n");
 }

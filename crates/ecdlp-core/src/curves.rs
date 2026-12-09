@@ -728,6 +728,8 @@ pub const ALL_CURVES: &[CurveSpec] = &[
     },
 ];
 
+pub const BINDING_MAX_LEN: usize = 256;
+
 pub fn validate_handle(handle: &str) -> bool {
     let len = handle.len();
     if len == 0 || len > 15 {
@@ -738,8 +740,30 @@ pub fn validate_handle(handle: &str) -> bool {
         .all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
+pub fn validate_binding(binding: &str) -> bool {
+    let len = binding.len();
+    if len == 0 || len > BINDING_MAX_LEN {
+        return false;
+    }
+    binding
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+pub fn canonical_message_with_binding(
+    curve_id: CurveId,
+    round: u64,
+    handle: &str,
+    binding: Option<&str>,
+) -> String {
+    match binding.map(str::trim).filter(|b| !b.is_empty()) {
+        Some(b) => format!("ecdlp.live|v1|{}|{}|{}|{}", curve_id.as_str(), round, handle, b),
+        None => format!("ecdlp.live|v1|{}|{}|{}", curve_id.as_str(), round, handle),
+    }
+}
+
 pub fn canonical_message(curve_id: CurveId, round: u64, handle: &str) -> String {
-    format!("ecdlp.live|v1|{}|{}|{}", curve_id.as_str(), round, handle)
+    canonical_message_with_binding(curve_id, round, handle, None)
 }
 
 #[cfg(test)]
@@ -761,5 +785,43 @@ mod tests {
         assert!(!validate_handle("'; DROP TABLE"));
         assert!(!validate_handle("user name"));
         assert!(!validate_handle("üser"));
+    }
+
+    #[test]
+    fn test_binding_validation_and_canonical_message() {
+        let sha512_hex = "a".repeat(128);
+        let b64url_172 = "AbCdEf0123456789_-".repeat(9) + "AbCdEf0123";
+        let max_256 = "Z".repeat(256);
+        let too_long_257 = "Z".repeat(257);
+
+        assert!(validate_binding("x"));
+        assert!(validate_binding(&sha512_hex));
+        assert!(validate_binding(&b64url_172));
+        assert!(validate_binding(&max_256));
+
+        assert!(!validate_binding(""));
+        assert!(!validate_binding(&too_long_257));
+        assert!(!validate_binding("abc|def"));
+        assert!(!validate_binding("abc def"));
+        assert!(!validate_binding("abc+def/ghi="));
+        assert!(!validate_binding("abc.def"));
+        assert!(!validate_binding("übinding"));
+
+        assert_eq!(
+            canonical_message(CurveId::Secp256k1, 12345, "anon_1"),
+            "ecdlp.live|v1|secp256k1|12345|anon_1"
+        );
+        assert_eq!(
+            canonical_message_with_binding(CurveId::Secp256k1, 12345, "anon_1", None),
+            "ecdlp.live|v1|secp256k1|12345|anon_1"
+        );
+        assert_eq!(
+            canonical_message_with_binding(CurveId::Secp256k1, 12345, "anon_1", Some("")),
+            "ecdlp.live|v1|secp256k1|12345|anon_1"
+        );
+        assert_eq!(
+            canonical_message_with_binding(CurveId::Secp256k1, 12345, "anon_1", Some("AbC_123-xYz")),
+            "ecdlp.live|v1|secp256k1|12345|anon_1|AbC_123-xYz"
+        );
     }
 }

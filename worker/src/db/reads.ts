@@ -40,12 +40,33 @@ import {
   queryPendingValidationSummaryCounts,
 } from "./pending";
 
-const PUBLIC_SUBMISSION_JOIN_COLS = `
+const PUBLIC_SUBMISSION_JOIN_COLS_LEGACY = `
   s.id, s.curve_id, s.round, s.utc_date, s.handle,
   s.signature_hex, s.public_key_hex, s.verified_at_ms,
   s.solve_ms, s.compute_ms, s.client_meta,
   b.randomness_hex AS beacon_randomness_hex
 `;
+
+const PUBLIC_SUBMISSION_JOIN_COLS = `
+  s.id, s.curve_id, s.round, s.utc_date, s.handle, s.binding,
+  s.signature_hex, s.public_key_hex, s.verified_at_ms,
+  s.solve_ms, s.compute_ms, s.client_meta,
+  b.randomness_hex AS beacon_randomness_hex
+`;
+
+function isMissingBindingColumnErr(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /no such column/i.test(msg) && /binding/i.test(msg);
+}
+
+async function withSubmissionColsFallback<T>(run: (cols: string) => Promise<T>): Promise<T> {
+  try {
+    return await run(PUBLIC_SUBMISSION_JOIN_COLS);
+  } catch (err) {
+    if (!isMissingBindingColumnErr(err)) throw err;
+    return await run(PUBLIC_SUBMISSION_JOIN_COLS_LEGACY);
+  }
+}
 
 const CANARY_BREACHES_SQL = `
   SELECT submission_id, curve_id, handle, round, utc_date, solve_ms, verified_at_ms
@@ -250,60 +271,62 @@ export async function getCurveDetailData(
   usePersisted = true
 ) {
   const [batchRes, breachedSpecialKeys, pendingCounts] = await Promise.all([
-    db.batch([
-      db
-        .prepare(
-          "SELECT round, utc_date, beacon_time_sec, randomness_hex, signature_hex, verified_at_ms FROM beacons WHERE round = ?"
-        )
-        .bind(anchor.round),
-      db
-        .prepare(
-          `SELECT round, curve_id, derivation_version, counter, compressed_hex, uncompressed_hex, x_hex, y_hex, x25519_u_hex, derived_at_ms
-           FROM daily_challenges
-           WHERE round = ? AND curve_id = ?`
-        )
-        .bind(anchor.round, curveId),
-      db
-        .prepare(
-          `SELECT ${PUBLIC_SUBMISSION_JOIN_COLS}
-           FROM submissions s
-           INNER JOIN beacons b ON b.round = s.round
-           WHERE s.curve_id = ? AND s.round = ?
-           ORDER BY s.solve_ms ASC, s.verified_at_ms ASC
-           LIMIT 50`
-        )
-        .bind(curveId, anchor.round),
-      db
-        .prepare(
-          `SELECT ${PUBLIC_SUBMISSION_JOIN_COLS}
-           FROM submissions s
-           INNER JOIN beacons b ON b.round = s.round
-           WHERE s.curve_id = ?
-           ORDER BY s.solve_ms ASC, s.verified_at_ms ASC
-           LIMIT 50`
-        )
-        .bind(curveId),
-      db
-        .prepare(
-          `SELECT solve_count
-           FROM daily_winners
-           WHERE curve_id = ? AND round = ?`
-        )
-        .bind(curveId, anchor.round),
-      db
-        .prepare(
-          `SELECT utc_date, round, solve_count, fastest_solve_ms, fastest_compute_ms, winner_handle
-           FROM daily_winners
-           WHERE curve_id = ?
-           ORDER BY round DESC
-           LIMIT 30`
-        )
-        .bind(curveId),
-      db
-        .prepare("SELECT total_solves FROM curve_records WHERE curve_id = ?")
-        .bind(curveId),
-      db.prepare(CANARY_BREACHES_SQL),
-    ]),
+    withSubmissionColsFallback((cols) =>
+      db.batch([
+        db
+          .prepare(
+            "SELECT round, utc_date, beacon_time_sec, randomness_hex, signature_hex, verified_at_ms FROM beacons WHERE round = ?"
+          )
+          .bind(anchor.round),
+        db
+          .prepare(
+            `SELECT round, curve_id, derivation_version, counter, compressed_hex, uncompressed_hex, x_hex, y_hex, x25519_u_hex, derived_at_ms
+             FROM daily_challenges
+             WHERE round = ? AND curve_id = ?`
+          )
+          .bind(anchor.round, curveId),
+        db
+          .prepare(
+            `SELECT ${cols}
+             FROM submissions s
+             INNER JOIN beacons b ON b.round = s.round
+             WHERE s.curve_id = ? AND s.round = ?
+             ORDER BY s.solve_ms ASC, s.verified_at_ms ASC
+             LIMIT 50`
+          )
+          .bind(curveId, anchor.round),
+        db
+          .prepare(
+            `SELECT ${cols}
+             FROM submissions s
+             INNER JOIN beacons b ON b.round = s.round
+             WHERE s.curve_id = ?
+             ORDER BY s.solve_ms ASC, s.verified_at_ms ASC
+             LIMIT 50`
+          )
+          .bind(curveId),
+        db
+          .prepare(
+            `SELECT solve_count
+             FROM daily_winners
+             WHERE curve_id = ? AND round = ?`
+          )
+          .bind(curveId, anchor.round),
+        db
+          .prepare(
+            `SELECT utc_date, round, solve_count, fastest_solve_ms, fastest_compute_ms, winner_handle
+             FROM daily_winners
+             WHERE curve_id = ?
+             ORDER BY round DESC
+             LIMIT 30`
+          )
+          .bind(curveId),
+        db
+          .prepare("SELECT total_solves FROM curve_records WHERE curve_id = ?")
+          .bind(curveId),
+        db.prepare(CANARY_BREACHES_SQL),
+      ])
+    ),
     queryBreachedSpecialKeys(db),
     queryPendingCountForCurve(db, curveId, anchor.round),
   ]);
@@ -531,18 +554,18 @@ export async function getHallOfFameData(
   utcDate: string = todayUtcDate(),
   ignoreStartDate = false
 ) {
-  const [batchRes, breachedSpecialKeys, pendingSummary] = await Promise.all([
+  const runHofBatch = (includeBinding: boolean) =>
     db.batch([
       db.prepare(
         `SELECT
            cr.curve_id, cr.total_solves,
            fs.id AS f_id, fs.round AS f_round, fs.utc_date AS f_utc_date,
-           fs.handle AS f_handle, fs.signature_hex AS f_signature_hex,
+           fs.handle AS f_handle${includeBinding ? ", fs.binding AS f_binding" : ""}, fs.signature_hex AS f_signature_hex,
            fs.public_key_hex AS f_public_key_hex, fs.verified_at_ms AS f_verified_at_ms,
            fs.solve_ms AS f_solve_ms, fs.compute_ms AS f_compute_ms,
            fs.client_meta AS f_client_meta, fb.randomness_hex AS f_randomness_hex,
            fe.id AS e_id, fe.round AS e_round, fe.utc_date AS e_utc_date,
-           fe.handle AS e_handle, fe.signature_hex AS e_signature_hex,
+           fe.handle AS e_handle${includeBinding ? ", fe.binding AS e_binding" : ""}, fe.signature_hex AS e_signature_hex,
            fe.public_key_hex AS e_public_key_hex, fe.verified_at_ms AS e_verified_at_ms,
            fe.solve_ms AS e_solve_ms, fe.compute_ms AS e_compute_ms,
            fe.client_meta AS e_client_meta, eb.randomness_hex AS e_randomness_hex
@@ -563,11 +586,11 @@ export async function getHallOfFameData(
       db.prepare("SELECT COUNT(*) AS unique_solvers FROM solver_stats"),
       db.prepare(CANARY_BREACHES_SQL),
       db.prepare(
-        `SELECT id, curve_id, round, utc_date, handle, signature_hex, public_key_hex,
+        `SELECT id, curve_id, round, utc_date, handle${includeBinding ? ", binding" : ""}, signature_hex, public_key_hex,
                 verified_at_ms, solve_ms, compute_ms, client_meta, randomness_hex, rn
          FROM (
            SELECT
-             s.id, s.curve_id, s.round, s.utc_date, s.handle, s.signature_hex, s.public_key_hex,
+             s.id, s.curve_id, s.round, s.utc_date, s.handle${includeBinding ? ", s.binding" : ""}, s.signature_hex, s.public_key_hex,
              s.verified_at_ms, s.solve_ms, s.compute_ms, s.client_meta, b.randomness_hex,
              ROW_NUMBER() OVER (
                PARTITION BY s.curve_id
@@ -579,7 +602,13 @@ export async function getHallOfFameData(
          WHERE rn <= 5
          ORDER BY curve_id ASC, rn ASC`
       ),
-    ]),
+    ]);
+
+  const [batchRes, breachedSpecialKeys, pendingSummary] = await Promise.all([
+    runHofBatch(true).catch((err) => {
+      if (isMissingBindingColumnErr(err)) return runHofBatch(false);
+      throw err;
+    }),
     queryBreachedSpecialKeys(db),
     queryPendingValidationSummaryCounts(db),
   ]);
@@ -591,6 +620,7 @@ export async function getHallOfFameData(
     f_round: number | null;
     f_utc_date: string | null;
     f_handle: string | null;
+    f_binding?: string | null;
     f_signature_hex: string | null;
     f_public_key_hex: string | null;
     f_verified_at_ms: number | null;
@@ -602,6 +632,7 @@ export async function getHallOfFameData(
     e_round: number | null;
     e_utc_date: string | null;
     e_handle: string | null;
+    e_binding?: string | null;
     e_signature_hex: string | null;
     e_public_key_hex: string | null;
     e_verified_at_ms: number | null;
@@ -630,6 +661,7 @@ export async function getHallOfFameData(
     round: number;
     utc_date: string;
     handle: string;
+    binding?: string | null;
     signature_hex: string;
     public_key_hex: string;
     verified_at_ms: number;
@@ -650,6 +682,7 @@ export async function getHallOfFameData(
       round: row.round,
       utcDate: row.utc_date,
       handle: row.handle,
+      ...(row.binding ? { binding: row.binding } : {}),
       signatureHex: row.signature_hex,
       publicKeyHex: row.public_key_hex,
       verifiedAtMs: row.verified_at_ms,
@@ -704,6 +737,7 @@ export async function getHallOfFameData(
             round: r.f_round!,
             utcDate: r.f_utc_date!,
             handle: r.f_handle!,
+            ...(r.f_binding ? { binding: r.f_binding } : {}),
             signatureHex: r.f_signature_hex!,
             publicKeyHex: r.f_public_key_hex!,
             verifiedAtMs: r.f_verified_at_ms!,
@@ -723,6 +757,7 @@ export async function getHallOfFameData(
             round: r.e_round!,
             utcDate: r.e_utc_date!,
             handle: r.e_handle!,
+            ...(r.e_binding ? { binding: r.e_binding } : {}),
             signatureHex: r.e_signature_hex!,
             publicKeyHex: r.e_public_key_hex!,
             verifiedAtMs: r.e_verified_at_ms!,
@@ -809,26 +844,25 @@ export async function getLeaderboardEntries(
 ): Promise<PublicLeaderboardEntry[]> {
   if (scope === "daily" && anchorRound === null) return [];
 
-  let rows: PublicSubmissionRow[];
-
-  if (curve !== "all") {
-    if (isLedgerFastestOnlyCurve(curve)) {
-      if (scope === "daily") {
+  const rows: PublicSubmissionRow[] = await withSubmissionColsFallback(async (cols) => {
+    if (curve !== "all") {
+      if (isLedgerFastestOnlyCurve(curve)) {
+        if (scope === "daily") {
+          const res = await db
+            .prepare(
+              `SELECT ${cols}
+               FROM daily_winners dw
+               INNER JOIN submissions s ON s.id = dw.winner_submission_id
+               INNER JOIN beacons b ON b.round = s.round
+               WHERE dw.curve_id = ? AND dw.round = ?`
+            )
+            .bind(curve, anchorRound)
+            .all<PublicSubmissionRow>();
+          return res.results;
+        }
         const res = await db
           .prepare(
-            `SELECT ${PUBLIC_SUBMISSION_JOIN_COLS}
-             FROM daily_winners dw
-             INNER JOIN submissions s ON s.id = dw.winner_submission_id
-             INNER JOIN beacons b ON b.round = s.round
-             WHERE dw.curve_id = ? AND dw.round = ?`
-          )
-          .bind(curve, anchorRound)
-          .all<PublicSubmissionRow>();
-        rows = res.results;
-      } else {
-        const res = await db
-          .prepare(
-            `SELECT ${PUBLIC_SUBMISSION_JOIN_COLS}
+            `SELECT ${cols}
              FROM curve_records cr
              INNER JOIN submissions s ON s.id = cr.fastest_submission_id
              INNER JOIN beacons b ON b.round = s.round
@@ -836,25 +870,25 @@ export async function getLeaderboardEntries(
           )
           .bind(curve)
           .all<PublicSubmissionRow>();
-        rows = res.results;
+        return res.results;
       }
-    } else if (scope === "daily") {
+      if (scope === "daily") {
+        const res = await db
+          .prepare(
+            `SELECT ${cols}
+             FROM submissions s
+             INNER JOIN beacons b ON b.round = s.round
+             WHERE s.curve_id = ? AND s.round = ?
+             ORDER BY s.solve_ms ASC, s.verified_at_ms ASC, s.id ASC
+             LIMIT 250`
+          )
+          .bind(curve, anchorRound)
+          .all<PublicSubmissionRow>();
+        return res.results;
+      }
       const res = await db
         .prepare(
-          `SELECT ${PUBLIC_SUBMISSION_JOIN_COLS}
-           FROM submissions s
-           INNER JOIN beacons b ON b.round = s.round
-           WHERE s.curve_id = ? AND s.round = ?
-           ORDER BY s.solve_ms ASC, s.verified_at_ms ASC, s.id ASC
-           LIMIT 250`
-        )
-        .bind(curve, anchorRound)
-        .all<PublicSubmissionRow>();
-      rows = res.results;
-    } else {
-      const res = await db
-        .prepare(
-          `SELECT ${PUBLIC_SUBMISSION_JOIN_COLS}
+          `SELECT ${cols}
            FROM submissions s
            INNER JOIN beacons b ON b.round = s.round
            WHERE s.curve_id = ?
@@ -863,47 +897,47 @@ export async function getLeaderboardEntries(
         )
         .bind(curve)
         .all<PublicSubmissionRow>();
-      rows = res.results;
+      return res.results;
     }
-  } else if (scope === "daily") {
-    const batchRes = await db.batch([
-      db
-        .prepare(
-          `SELECT ${PUBLIC_SUBMISSION_JOIN_COLS}
-           FROM daily_winners dw
-           INNER JOIN submissions s ON s.id = dw.winner_submission_id
-           INNER JOIN beacons b ON b.round = s.round
-           WHERE dw.round = ? AND dw.curve_id IN (${FASTEST_ONLY_IN_LIST})`
-        )
-        .bind(anchorRound),
-      ...ISOLATED_STEPPING_CURVE_IDS.map((cid) =>
+    if (scope === "daily") {
+      const batchRes = await db.batch([
         db
           .prepare(
-            `SELECT ${PUBLIC_SUBMISSION_JOIN_COLS}
+            `SELECT ${cols}
+             FROM daily_winners dw
+             INNER JOIN submissions s ON s.id = dw.winner_submission_id
+             INNER JOIN beacons b ON b.round = s.round
+             WHERE dw.round = ? AND dw.curve_id IN (${FASTEST_ONLY_IN_LIST})`
+          )
+          .bind(anchorRound),
+        ...ISOLATED_STEPPING_CURVE_IDS.map((cid) =>
+          db
+            .prepare(
+              `SELECT ${cols}
+               FROM submissions s
+               INNER JOIN beacons b ON b.round = s.round
+               WHERE s.curve_id = ? AND s.round = ?
+               ORDER BY s.solve_ms ASC, s.verified_at_ms ASC, s.id ASC
+               LIMIT 100`
+            )
+            .bind(cid, anchorRound)
+        ),
+        db
+          .prepare(
+            `SELECT ${cols}
              FROM submissions s
              INNER JOIN beacons b ON b.round = s.round
-             WHERE s.curve_id = ? AND s.round = ?
-             ORDER BY s.solve_ms ASC, s.verified_at_ms ASC, s.id ASC
-             LIMIT 100`
+             WHERE s.curve_id IN (${HIGH_DIFFICULTY_BEYOND_112_IN_LIST}) AND s.round = ?
+             ORDER BY s.curve_id ASC, s.solve_ms ASC, s.verified_at_ms ASC
+             LIMIT 250`
           )
-          .bind(cid, anchorRound)
-      ),
-      db
-        .prepare(
-          `SELECT ${PUBLIC_SUBMISSION_JOIN_COLS}
-           FROM submissions s
-           INNER JOIN beacons b ON b.round = s.round
-           WHERE s.curve_id IN (${HIGH_DIFFICULTY_BEYOND_112_IN_LIST}) AND s.round = ?
-           ORDER BY s.curve_id ASC, s.solve_ms ASC, s.verified_at_ms ASC
-           LIMIT 250`
-        )
-        .bind(anchorRound),
-    ]);
-    rows = batchRes.flatMap((r) => (r?.results ?? []) as PublicSubmissionRow[]);
-  } else {
+          .bind(anchorRound),
+      ]);
+      return batchRes.flatMap((r) => (r?.results ?? []) as PublicSubmissionRow[]);
+    }
     const batchRes = await db.batch([
       db.prepare(
-        `SELECT ${PUBLIC_SUBMISSION_JOIN_COLS}
+        `SELECT ${cols}
          FROM curve_records cr
          INNER JOIN submissions s ON s.id = cr.fastest_submission_id
          INNER JOIN beacons b ON b.round = s.round
@@ -913,7 +947,7 @@ export async function getLeaderboardEntries(
       ...ISOLATED_STEPPING_CURVE_IDS.map((cid) =>
         db
           .prepare(
-            `SELECT ${PUBLIC_SUBMISSION_JOIN_COLS}
+            `SELECT ${cols}
              FROM submissions s
              INNER JOIN beacons b ON b.round = s.round
              WHERE s.curve_id = ?
@@ -923,7 +957,7 @@ export async function getLeaderboardEntries(
           .bind(cid)
       ),
       db.prepare(
-        `SELECT ${PUBLIC_SUBMISSION_JOIN_COLS}
+        `SELECT ${cols}
          FROM submissions s
          INNER JOIN beacons b ON b.round = s.round
          WHERE s.curve_id IN (${HIGH_DIFFICULTY_BEYOND_112_IN_LIST})
@@ -931,8 +965,8 @@ export async function getLeaderboardEntries(
          LIMIT 250`
       ),
     ]);
-    rows = batchRes.flatMap((r) => (r?.results ?? []) as PublicSubmissionRow[]);
-  }
+    return batchRes.flatMap((r) => (r?.results ?? []) as PublicSubmissionRow[]);
+  });
 
   const filteredRows = ignoreStartDate
     ? rows
@@ -969,50 +1003,80 @@ export async function getProofBundleRecord(
   id: number,
   usePersistedChallenge = true
 ): Promise<ProofBundleRecord | null> {
-  const row = await db
-    .prepare(
-      `SELECT
-         s.id, s.curve_id, s.round, s.utc_date, s.handle,
-         s.signature_hex, s.public_key_hex, s.verified_at_ms,
-         s.solve_ms, s.compute_ms, s.client_meta,
-         b.utc_date AS b_utc_date, b.beacon_time_sec AS b_beacon_time_sec,
-         b.randomness_hex AS b_randomness_hex, b.signature_hex AS b_signature_hex,
-         b.verified_at_ms AS b_verified_at_ms,
-         dc.derivation_version AS dc_derivation_version,
-         dc.counter AS dc_counter, dc.compressed_hex AS dc_compressed_hex,
-         dc.uncompressed_hex AS dc_uncompressed_hex, dc.x_hex AS dc_x_hex,
-         dc.y_hex AS dc_y_hex, dc.x25519_u_hex AS dc_x25519_u_hex
-       FROM submissions s
-       INNER JOIN beacons b ON b.round = s.round
-       LEFT JOIN daily_challenges dc ON dc.round = s.round AND dc.curve_id = s.curve_id
-       WHERE s.id = ?`
-    )
-    .bind(id)
-    .first<{
-      id: number;
-      curve_id: string;
-      round: number;
-      utc_date: string;
-      handle: string;
-      signature_hex: string;
-      public_key_hex: string;
-      verified_at_ms: number;
-      solve_ms: number;
-      compute_ms: number | null;
-      client_meta: string | null;
-      b_utc_date: string;
-      b_beacon_time_sec: number;
-      b_randomness_hex: string;
-      b_signature_hex: string;
-      b_verified_at_ms: number;
-      dc_derivation_version?: string | null;
-      dc_counter: number | null;
-      dc_compressed_hex: string | null;
-      dc_uncompressed_hex: string | null;
-      dc_x_hex: string | null;
-      dc_y_hex: string | null;
-      dc_x25519_u_hex: string | null;
-    }>();
+  type RawBundleRow = {
+    id: number;
+    curve_id: string;
+    round: number;
+    utc_date: string;
+    handle: string;
+    binding?: string | null;
+    signature_hex: string;
+    public_key_hex: string;
+    verified_at_ms: number;
+    solve_ms: number;
+    compute_ms: number | null;
+    client_meta: string | null;
+    b_utc_date: string;
+    b_beacon_time_sec: number;
+    b_randomness_hex: string;
+    b_signature_hex: string;
+    b_verified_at_ms: number;
+    dc_derivation_version?: string | null;
+    dc_counter: number | null;
+    dc_compressed_hex: string | null;
+    dc_uncompressed_hex: string | null;
+    dc_x_hex: string | null;
+    dc_y_hex: string | null;
+    dc_x25519_u_hex: string | null;
+  };
+  let row: RawBundleRow | null;
+  try {
+    row = await db
+      .prepare(
+        `SELECT
+           s.id, s.curve_id, s.round, s.utc_date, s.handle, s.binding,
+           s.signature_hex, s.public_key_hex, s.verified_at_ms,
+           s.solve_ms, s.compute_ms, s.client_meta,
+           b.utc_date AS b_utc_date, b.beacon_time_sec AS b_beacon_time_sec,
+           b.randomness_hex AS b_randomness_hex, b.signature_hex AS b_signature_hex,
+           b.verified_at_ms AS b_verified_at_ms,
+           dc.derivation_version AS dc_derivation_version,
+           dc.counter AS dc_counter, dc.compressed_hex AS dc_compressed_hex,
+           dc.uncompressed_hex AS dc_uncompressed_hex, dc.x_hex AS dc_x_hex,
+           dc.y_hex AS dc_y_hex, dc.x25519_u_hex AS dc_x25519_u_hex
+         FROM submissions s
+         INNER JOIN beacons b ON b.round = s.round
+         LEFT JOIN daily_challenges dc ON dc.round = s.round AND dc.curve_id = s.curve_id
+         WHERE s.id = ?`
+      )
+      .bind(id)
+      .first<RawBundleRow>();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!msg.includes("no such column") || !msg.includes("binding")) {
+      throw err;
+    }
+    row = await db
+      .prepare(
+        `SELECT
+           s.id, s.curve_id, s.round, s.utc_date, s.handle,
+           s.signature_hex, s.public_key_hex, s.verified_at_ms,
+           s.solve_ms, s.compute_ms, s.client_meta,
+           b.utc_date AS b_utc_date, b.beacon_time_sec AS b_beacon_time_sec,
+           b.randomness_hex AS b_randomness_hex, b.signature_hex AS b_signature_hex,
+           b.verified_at_ms AS b_verified_at_ms,
+           dc.derivation_version AS dc_derivation_version,
+           dc.counter AS dc_counter, dc.compressed_hex AS dc_compressed_hex,
+           dc.uncompressed_hex AS dc_uncompressed_hex, dc.x_hex AS dc_x_hex,
+           dc.y_hex AS dc_y_hex, dc.x25519_u_hex AS dc_x25519_u_hex
+         FROM submissions s
+         INNER JOIN beacons b ON b.round = s.round
+         LEFT JOIN daily_challenges dc ON dc.round = s.round AND dc.curve_id = s.curve_id
+         WHERE s.id = ?`
+      )
+      .bind(id)
+      .first<RawBundleRow>();
+  }
 
   if (!row || !isCurveId(row.curve_id)) return null;
 
@@ -1043,6 +1107,7 @@ export async function getProofBundleRecord(
       round: row.round,
       utc_date: row.utc_date,
       handle: row.handle,
+      binding: row.binding ?? null,
       signature_hex: row.signature_hex,
       public_key_hex: row.public_key_hex,
       verified_at_ms: row.verified_at_ms,
@@ -1277,56 +1342,59 @@ export async function getSolverHistoryData(
   const safeOffset = Math.min(10_000, Math.max(0, Math.floor(opts?.offset ?? 0)));
   const curveFilter = opts?.curveId;
 
-  const historyStmt = curveFilter
-    ? db
-        .prepare(
-          `SELECT ${PUBLIC_SUBMISSION_JOIN_COLS}
-           FROM submissions s
-           INNER JOIN beacons b ON b.round = s.round
-           WHERE s.handle = ? AND s.curve_id = ?
-           ORDER BY s.verified_at_ms DESC, s.id DESC
-           LIMIT ? OFFSET ?`
-        )
-        .bind(handle, curveFilter, safeLimit + 1, safeOffset)
-    : db
-        .prepare(
-          `SELECT ${PUBLIC_SUBMISSION_JOIN_COLS}
-           FROM submissions s
-           INNER JOIN beacons b ON b.round = s.round
-           WHERE s.handle = ?
-           ORDER BY s.verified_at_ms DESC, s.id DESC
-           LIMIT ? OFFSET ?`
-        )
-        .bind(handle, safeLimit + 1, safeOffset);
+  const buildHistoryStmt = (cols: string) =>
+    curveFilter
+      ? db
+          .prepare(
+            `SELECT ${cols}
+             FROM submissions s
+             INNER JOIN beacons b ON b.round = s.round
+             WHERE s.handle = ? AND s.curve_id = ?
+             ORDER BY s.verified_at_ms DESC, s.id DESC
+             LIMIT ? OFFSET ?`
+          )
+          .bind(handle, curveFilter, safeLimit + 1, safeOffset)
+      : db
+          .prepare(
+            `SELECT ${cols}
+             FROM submissions s
+             INNER JOIN beacons b ON b.round = s.round
+             WHERE s.handle = ?
+             ORDER BY s.verified_at_ms DESC, s.id DESC
+             LIMIT ? OFFSET ?`
+          )
+          .bind(handle, safeLimit + 1, safeOffset);
 
   const [batchRes, breachedSpecialKeys] = await Promise.all([
-    db.batch([
-      db
-        .prepare(
-          `SELECT curve_id, id AS fastest_proof_id, solve_ms AS fastest_solve_ms,
-                  compute_ms AS fastest_compute_ms, utc_date AS fastest_utc_date,
-                  solve_count, last_utc_date
-           FROM (
-             SELECT
-               curve_id, id, solve_ms, compute_ms, utc_date,
-               COUNT(*) OVER (PARTITION BY curve_id) AS solve_count,
-               MAX(utc_date) OVER (PARTITION BY curve_id) AS last_utc_date,
-               ROW_NUMBER() OVER (PARTITION BY curve_id ORDER BY solve_ms ASC, verified_at_ms ASC, id ASC) AS rn
-             FROM submissions
-             WHERE handle = ?
-           )
-           WHERE rn = 1`
-        )
-        .bind(handle),
-      db.prepare(
-        `SELECT cr.curve_id, fs.handle AS fastest_handle, fe.handle AS first_ever_handle
-         FROM curve_records cr
-         LEFT JOIN submissions fs ON fs.id = cr.fastest_submission_id
-         LEFT JOIN submissions fe ON fe.id = cr.first_ever_submission_id`
-      ),
-      historyStmt,
-      db.prepare(CANARY_BREACHES_SQL),
-    ]),
+    withSubmissionColsFallback((cols) =>
+      db.batch([
+        db
+          .prepare(
+            `SELECT curve_id, id AS fastest_proof_id, solve_ms AS fastest_solve_ms,
+                    compute_ms AS fastest_compute_ms, utc_date AS fastest_utc_date,
+                    solve_count, last_utc_date
+             FROM (
+               SELECT
+                 curve_id, id, solve_ms, compute_ms, utc_date,
+                 COUNT(*) OVER (PARTITION BY curve_id) AS solve_count,
+                 MAX(utc_date) OVER (PARTITION BY curve_id) AS last_utc_date,
+                 ROW_NUMBER() OVER (PARTITION BY curve_id ORDER BY solve_ms ASC, verified_at_ms ASC, id ASC) AS rn
+               FROM submissions
+               WHERE handle = ?
+             )
+             WHERE rn = 1`
+          )
+          .bind(handle),
+        db.prepare(
+          `SELECT cr.curve_id, fs.handle AS fastest_handle, fe.handle AS first_ever_handle
+           FROM curve_records cr
+           LEFT JOIN submissions fs ON fs.id = cr.fastest_submission_id
+           LEFT JOIN submissions fe ON fe.id = cr.first_ever_submission_id`
+        ),
+        buildHistoryStmt(cols),
+        db.prepare(CANARY_BREACHES_SQL),
+      ])
+    ),
     queryBreachedSpecialKeys(db),
   ]);
 

@@ -45,12 +45,14 @@ import {
 } from "@/lib/api";
 import { yearsToCrackBitcoinExp } from "@/lib/humanCopy";
 import {
+  BINDING_MAX_LEN,
   canonicalMessage,
   getActivePairingLadderCurves,
   getActivePrimeLadderCurves,
   getCurveMeta,
   HEX_INPUT_REGEX,
   isCurveActiveOnDate,
+  validateBinding,
   validateHandle,
   type CurveId,
 } from "@worker/curves";
@@ -153,6 +155,8 @@ export function ChallengeBench({
   const isFiftyTwoBrowserCurve = curve.id === "ecdlp-52" || curve.id === "ss-52";
   const isBrowserSolvableCurve = isInstantBrowserCurve || isFiftyTwoBrowserCurve;
 
+  const [binding, setBinding] = useState("");
+  const [bindingOpen, setBindingOpen] = useState(false);
   const [signatureHex, setSignatureHex] = useState("");
   const [useCustomTestKey, setUseCustomTestKey] = useState(false);
   const [customPubKeyHex, setCustomPubKeyHex] = useState("");
@@ -218,6 +222,8 @@ export function ChallengeBench({
 
   const safeHandle = handle.trim();
   const handleValid = validateHandle(safeHandle);
+  const safeBinding = binding.trim();
+  const bindingValid = safeBinding.length === 0 || validateBinding(safeBinding);
   const existingTodayEntry = safeHandle
     ? dailyEntries.find((e) => e.handle.toLowerCase() === safeHandle.toLowerCase()) ?? null
     : null;
@@ -234,7 +240,8 @@ export function ChallengeBench({
   const messagePreview = canonicalMessage(
     curve.id,
     round,
-    handleValid ? safeHandle : "<handle>"
+    handleValid ? safeHandle : "<handle>",
+    bindingValid && safeBinding.length > 0 ? safeBinding : null
   );
 
   useEffect(() => {
@@ -256,6 +263,8 @@ export function ChallengeBench({
   }, [curve.id, curve.publicKey.compressedHex, round, randomnessHex]);
 
   useEffect(() => {
+    setBinding("");
+    setBindingOpen(false);
     setSignatureHex("");
     setUseCustomTestKey(false);
     setCustomPubKeyHex("");
@@ -271,14 +280,15 @@ export function ChallengeBench({
   }, [curve.id, round]);
 
   useEffect(() => {
-    if (!rhoSolved || !handleValid) return;
+    if (!rhoSolved || !handleValid || !bindingValid) return;
     let active = true;
+    const activeBinding = safeBinding.length > 0 ? safeBinding : null;
     const timer = window.setTimeout(() => {
-      signWithScalarInBrowser(curve.id, round, safeHandle, rhoSolved.scalarHex)
+      signWithScalarInBrowser(curve.id, round, safeHandle, rhoSolved.scalarHex, activeBinding)
         .then((sig) => {
           if (!active) return;
           setSignatureHex(sig);
-          void handleCheck(sig, safeHandle);
+          void handleCheck(sig, safeHandle, activeBinding);
         })
         .catch(() => {});
     }, 250);
@@ -287,10 +297,10 @@ export function ChallengeBench({
       window.clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [safeHandle, handleValid, rhoSolved?.scalarHex]);
+  }, [safeHandle, handleValid, safeBinding, bindingValid, rhoSolved?.scalarHex]);
 
   const activeCustomPk = useCustomTestKey ? customPubKeyHex.trim() : "";
-  const currentFingerprint = `${curve.id}|${round}|${safeHandle}|${signatureHex.trim().toLowerCase()}|${activeCustomPk.toLowerCase()}`;
+  const currentFingerprint = `${curve.id}|${round}|${safeHandle}|${safeBinding}|${signatureHex.trim().toLowerCase()}|${activeCustomPk.toLowerCase()}`;
   const isCheckFreshAndValid =
     checkResult?.valid === true && checkedFingerprint === currentFingerprint;
   const matchesDailyChallengeKey =
@@ -326,13 +336,25 @@ export function ChallengeBench({
     return clean.length % 2 === 0 ? clean.length / 2 : -1;
   })();
 
-  async function handleCheck(sigOverride?: string, handleOverride?: string) {
+  async function handleCheck(
+    sigOverride?: string,
+    handleOverride?: string,
+    bindingOverride?: string | null
+  ) {
     const h = (handleOverride ?? safeHandle).trim();
+    const b = (bindingOverride !== undefined ? (bindingOverride ?? "") : safeBinding).trim();
     const s = (sigOverride ?? signatureHex).trim();
     if (!validateHandle(h)) {
       setCheckResult(null);
       setSubmitError(
         "Handle must be 1 to 15 ASCII letters, digits, or underscores ([A-Za-z0-9_])."
+      );
+      return;
+    }
+    if (b.length > 0 && !validateBinding(b)) {
+      setCheckResult(null);
+      setSubmitError(
+        `Identity binding must be 1 to ${BINDING_MAX_LEN} URL-safe ASCII characters ([A-Za-z0-9_-]).`
       );
       return;
     }
@@ -357,11 +379,12 @@ export function ChallengeBench({
         randomnessHex,
         h,
         s,
-        pkOverride
+        pkOverride,
+        b || null
       );
       setCheckResult(res);
       setCheckedFingerprint(
-        `${curve.id}|${round}|${h}|${s.toLowerCase()}|${(pkOverride ?? "").toLowerCase()}`
+        `${curve.id}|${round}|${h}|${b}|${s.toLowerCase()}|${(pkOverride ?? "").toLowerCase()}`
       );
     } catch (err) {
       setCheckResult(null);
@@ -381,6 +404,7 @@ export function ChallengeBench({
         curveId: curve.id,
         round,
         handle: safeHandle,
+        binding: safeBinding || null,
         signatureHex: checkResult.normalizedSignatureHex,
         publicKeyHex: pk.compressedHex,
         clientMeta: solveMeta ?? `browser (${checkResult.engineLabel})`,
@@ -757,6 +781,68 @@ export function ChallengeBench({
                   )}
                 </div>
 
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    aria-expanded={bindingOpen}
+                    data-testid="toggle-binding-input"
+                    onClick={() => setBindingOpen((v) => !v)}
+                    className="inline-flex items-center gap-1.5 px-2.5 text-xs text-ink-muted hover:text-oxblood transition-colors cursor-pointer"
+                  >
+                    <span className="editorial-link">
+                      {bindingOpen
+                        ? "Hide identity binding"
+                        : safeBinding.length > 0
+                          ? `Identity binding (${safeBinding.length} chars)`
+                          : "Add identity binding (optional)"}
+                    </span>
+                    {bindingOpen ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+
+                  {bindingOpen && (
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between px-2.5 text-xs">
+                        <label htmlFor="ecdlp-binding" className="text-ink-muted">
+                          Identity binding (optional commitment, &gt;512b)
+                        </label>
+                        <span className="text-xs text-ink-muted tabular">
+                          {safeBinding.length}/{BINDING_MAX_LEN}
+                        </span>
+                      </div>
+                      <input
+                        id="ecdlp-binding"
+                        data-testid="ecdlp-binding-input"
+                        type="text"
+                        maxLength={BINDING_MAX_LEN}
+                        pattern="[A-Za-z0-9_-]{1,256}"
+                        value={binding}
+                        onChange={(e) => {
+                          setBinding(e.target.value.slice(0, BINDING_MAX_LEN));
+                          setSubmitError(null);
+                        }}
+                        placeholder="SHA-512 hex or base64url commitment (1 to 256 chars)"
+                        autoComplete="off"
+                        spellCheck={false}
+                        className="ledger-input w-full border-0 border-b border-ink/24 bg-paper-lift/55 px-2.5 py-2 font-mono text-xs text-ink placeholder:text-ink-muted/75 focus:border-oxblood focus:bg-paper-lift/95 focus:outline-none transition-colors"
+                      />
+                      {!bindingValid ? (
+                        <p className="px-2.5 text-xs text-crimson">
+                          1 to {BINDING_MAX_LEN} URL-safe ASCII characters only ([A-Za-z0-9_-], no spaces or |).
+                        </p>
+                      ) : (
+                        <p className="px-2.5 text-[11px] text-ink-muted leading-relaxed">
+                          Case-preserving. Appends <code className="font-mono text-ink">|&lt;binding&gt;</code> to
+                          the signed payload so anonymous solvers can bind high-entropy commitments.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
                 <div className="ledger-status flex flex-wrap items-center justify-between gap-2 border-l-2 border-oxblood/45 bg-paper-lift/55 px-3.5 py-2 text-xs">
                   <div className="min-w-0 flex-1">
                     <span className="text-ink-muted mr-2">Sign UTF-8 message</span>
@@ -902,6 +988,7 @@ export function ChallengeBench({
                     disabled={
                       checking ||
                       !handleValid ||
+                      !bindingValid ||
                       cleanedSigLenBytes <= 0 ||
                       !sigHexCharsValid ||
                       (useCustomTestKey &&
@@ -985,6 +1072,9 @@ export function ChallengeBench({
                                 `ecdlp.live Pending Validation Receipt #${pendingSubmit.receipt.id}`,
                                 `Curve: ${curve.displayName} (${curve.id}), round #${pendingSubmit.receipt.round} (${pendingSubmit.receipt.utcDate} UTC)`,
                                 `Handle: ${pendingSubmit.receipt.handle}`,
+                                ...(pendingSubmit.receipt.binding
+                                  ? [`Binding: ${pendingSubmit.receipt.binding}`]
+                                  : []),
                                 `Locked elapsed: ${formatDurationMs(pendingSubmit.receipt.solveMs)} (${pendingSubmit.receipt.solveMs}ms)`,
                                 `Locked UTC: ${new Date(pendingSubmit.receipt.verifiedAtMs).toISOString()}`,
                                 `Signature SHA-256: ${pendingSubmit.receipt.signatureSha256}`,

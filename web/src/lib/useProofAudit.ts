@@ -11,6 +11,7 @@ export interface VerifiableProofLike {
   curveId: CurveId;
   round: number;
   handle: string;
+  binding?: string | null;
   signatureHex: string;
   beaconRandomnessHex: string | null;
 }
@@ -36,7 +37,9 @@ export function useProofAudit() {
         entry.round,
         entry.beaconRandomnessHex,
         entry.handle,
-        entry.signatureHex
+        entry.signatureHex,
+        undefined,
+        entry.binding ?? null
       );
       if (!mountedRef.current) return;
       setAuditState((prev) => ({

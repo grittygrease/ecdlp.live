@@ -1521,6 +1521,65 @@ describe("FourQ (GF((2^127-1)^2)) hardened SchnorrQ proof security", () => {
   });
 });
 
+import {
+  BINDING_MAX_LEN,
+  canonicalMessage,
+  parseOptionalBinding,
+  validateBinding,
+} from "./curves";
+import { specialCanonicalMessage } from "./specialKeys";
+
+describe("Optional high-entropy identity binding (>512-bit commitment)", () => {
+  it("validates URL-safe case-preserving bindings up to 256 chars and rejects delimiters/oversize", () => {
+    const sha512Hex = "9f86d081884c7d65".repeat(8); // 128 chars = 512 bits hex
+    const b64url1032b =
+      "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-".repeat(4) + "AbCdEfGhIjKlMnOpQrSt"; // 172 chars > 1024 bits
+    const max256 = "A".repeat(BINDING_MAX_LEN);
+    const over257 = "A".repeat(BINDING_MAX_LEN + 1);
+
+    expect(validateBinding("a")).toBe(true);
+    expect(validateBinding(sha512Hex)).toBe(true);
+    expect(validateBinding(b64url1032b)).toBe(true);
+    expect(validateBinding(max256)).toBe(true);
+
+    expect(validateBinding("")).toBe(false);
+    expect(validateBinding(over257)).toBe(false);
+    expect(validateBinding("has|pipe")).toBe(false);
+    expect(validateBinding("has space")).toBe(false);
+    expect(validateBinding("std+base64/with=")).toBe(false);
+    expect(validateBinding("dot.separated")).toBe(false);
+
+    expect(parseOptionalBinding(undefined)).toEqual({ ok: true, value: null });
+    expect(parseOptionalBinding(null)).toEqual({ ok: true, value: null });
+    expect(parseOptionalBinding("")).toEqual({ ok: true, value: null });
+    expect(parseOptionalBinding("   ")).toEqual({ ok: true, value: null });
+    expect(parseOptionalBinding(`  ${b64url1032b}  `)).toEqual({
+      ok: true,
+      value: b64url1032b,
+    });
+    expect(parseOptionalBinding(12345).ok).toBe(false);
+    expect(parseOptionalBinding("bad|pipe").ok).toBe(false);
+    expect(parseOptionalBinding(over257).ok).toBe(false);
+
+    // Canonical messages remain 100% backwards compatible when binding is omitted/empty
+    expect(canonicalMessage("secp256k1", 34541812, "alice")).toBe(
+      "ecdlp.live|v1|secp256k1|34541812|alice"
+    );
+    expect(canonicalMessage("secp256k1", 34541812, "alice", null)).toBe(
+      "ecdlp.live|v1|secp256k1|34541812|alice"
+    );
+    expect(canonicalMessage("secp256k1", 34541812, "alice", b64url1032b)).toBe(
+      `ecdlp.live|v1|secp256k1|34541812|alice|${b64url1032b}`
+    );
+    expect(specialCanonicalMessage("satoshi-genesis", "anon_1")).toBe(
+      "ecdlp.live|v1|special|satoshi-genesis|anon_1"
+    );
+    expect(specialCanonicalMessage("satoshi-genesis", "anon_1", sha512Hex)).toBe(
+      `ecdlp.live|v1|special|satoshi-genesis|anon_1|${sha512Hex}`
+    );
+  });
+});
+
 describe("Interactive supersingular Tate pairing & MOV transfer demo (toyPairing.ts)", () => {
   it("verifies bilinearity and exact MOV discrete-log transfer across all 3 supersingular toy curves", () => {
     expect(TOY_PAIRING_CURVES.length).toBe(3);

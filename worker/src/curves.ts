@@ -1895,6 +1895,52 @@ export function validateHandle(handle: string): boolean {
 }
 
 /**
+ * Optional cryptographic identity binding / commitment string (case-preserving).
+ * Allows 1..256 URL-safe base64url/hex characters ([A-Za-z0-9_-]):
+ *   - Up to 1,024 bits of entropy in hex (256 hex chars; fits SHA-512 / SHA3-512 / BLAKE2b-512 & 1024-bit hex)
+ *   - Up to 1,536 bits of entropy in base64url (strictly > 512 bits for post-quantum commit-and-reveal)
+ *   - Never contains the '|' delimiter so canonical messages stay strictly injective.
+ */
+export const BINDING_MAX_LEN = 256;
+export const BINDING_REGEX = /^[A-Za-z0-9_-]{1,256}$/;
+
+export function validateBinding(binding: string): boolean {
+  return BINDING_REGEX.test(binding);
+}
+
+/**
+ * Parses an optional API `binding` field:
+ * - `undefined`, `null`, or `""` -> `{ ok: true, value: null }` (backwards-compatible omitted binding)
+ * - Valid `[A-Za-z0-9_-]{1,256}` string -> `{ ok: true, value: trimmed }` (case-preserved)
+ * - Any other type or invalid characters/length -> `{ ok: false, error }`
+ */
+export function parseOptionalBinding(
+  raw: unknown
+): { ok: true; value: string | null } | { ok: false; error: string } {
+  if (raw === undefined || raw === null) {
+    return { ok: true, value: null };
+  }
+  if (typeof raw !== "string") {
+    return {
+      ok: false,
+      error: "binding must be a string of 1–256 ASCII URL-safe characters ([A-Za-z0-9_-])",
+    };
+  }
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return { ok: true, value: null };
+  }
+  if (!validateBinding(trimmed)) {
+    return {
+      ok: false,
+      error:
+        "binding must be 1–256 ASCII URL-safe characters ([A-Za-z0-9_-]; hex or base64url, no spaces or '|')",
+    };
+  }
+  return { ok: true, value: trimmed };
+}
+
+/**
  * Strictly validates hex-encoded signature or public-key input strings.
  * Allows optional `0x` prefix plus ASCII hex digits and whitespace/colons (for pasted byte strings).
  */
@@ -1929,8 +1975,16 @@ export function sanitizeClientMeta(raw: unknown, maxLen = CLIENT_META_MAX_LEN): 
   return cleaned.length > 0 ? cleaned : null;
 }
 
-export function canonicalMessage(curveId: CurveId, round: number, handle: string): string {
-  return `ecdlp.live|v1|${curveId}|${round}|${handle}`;
+export function canonicalMessage(
+  curveId: CurveId,
+  round: number,
+  handle: string,
+  binding?: string | null
+): string {
+  const b = typeof binding === "string" ? binding.trim() : "";
+  return b.length > 0
+    ? `ecdlp.live|v1|${curveId}|${round}|${handle}|${b}`
+    : `ecdlp.live|v1|${curveId}|${round}|${handle}`;
 }
 
 export const DRAND_QUICKNET = {

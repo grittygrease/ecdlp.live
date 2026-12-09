@@ -298,6 +298,16 @@ export function OfflineBundleVerifier({ defaultOpen = false }: OfflineBundleVeri
                       {report.isMinimalBilateral ? "Minimal bilateral" : "Full export"}
                     </dd>
                   </div>
+                  {report.binding && (
+                    <div className="col-span-2 sm:col-span-4 pt-1.5 border-t border-ink/8 min-w-0">
+                      <dt className="text-[11px] text-ink-muted">
+                        Identity binding ({report.binding.length} chars)
+                      </dt>
+                      <dd className="font-mono text-[11px] text-ink [overflow-wrap:anywhere] select-all mt-0.5">
+                        {report.binding}
+                      </dd>
+                    </div>
+                  )}
                 </dl>
               )}
 

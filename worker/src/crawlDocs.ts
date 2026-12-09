@@ -284,8 +284,9 @@ export function buildLlmsFullTxt(
   ];
 
   const verifierLines: string[] = [
-    "- **Canonical message:** `ecdlp.live|v1|<curve_id>|<round>|<handle>`",
+    "- **Canonical message:** `ecdlp.live|v1|<curve_id>|<round>|<handle>` (or `ecdlp.live|v1|<curve_id>|<round>|<handle>|<binding>` when the optional `binding` field is supplied).",
     "- **Handle format:** `^[A-Za-z0-9_]{1,15}$`",
+    "- **Optional identity binding (`binding`):** `^[A-Za-z0-9_-]{1,256}$` (case-preserving; up to 1,024 bits in hex or 1,536 bits in base64url). Lets anonymous solvers bind a proof to a >512-bit commitment (e.g., SHA-512 hash of identity + salt, or a post-quantum public key hash) without revealing their identity upfront.",
     `- **ECDSA verifier rules:** Fixed-width IEEE P1363 \`r||s\` encoding (ASN.1 DER rejected; SHA-256 on most curves, SHA-384 on \`P-384\`${hasP521 && hasBls24509 ? ", SHA-512 on `P-521` and `BLS24-509`" : hasP521 ? ", SHA-512 on `P-521`" : hasBls24509 ? ", SHA-512 on `BLS24-509`" : ""}) and low-\`s\` canonicalization (\`1 <= s <= floor(n/2)\`). Any valid nonce (random or RFC 6979) verifies; reference solvers sign per RFC 6979 as a signer safety practice.`,
     hasEd448
       ? "- **EdDSA verifier rules:** Strict RFC 8032 (`§5.1.7` Ed25519 and `§5.2.7` PureEd448 with empty context `\"\"`: `S < L`, canonical prime-order `R`, cofactorless verification)."
@@ -358,7 +359,7 @@ export function buildLlmsFullTxt(
       return `- \`${spec.slug}\` (${spec.name}, ${m?.displayName ?? spec.curveId})`;
     }),
     "",
-    "- **Canonical Vault message:** `ecdlp.live|v1|special|<slug>|<handle>` (domain-separated; cannot be replayed on Bitcoin, TLS, DNSSEC, SSH, or drand).",
+    "- **Canonical Vault message:** `ecdlp.live|v1|special|<slug>|<handle>` (or `ecdlp.live|v1|special|<slug>|<handle>|<binding>` when optional `binding` is supplied; domain-separated so it cannot be replayed on Bitcoin, TLS, DNSSEC, SSH, or drand).",
     "- **Offline validation gate:** Every Vault submission returns `202 Accepted` (`status: \"pending_validation\"`) with a locked receipt timestamp and private `receiptToken`. Public state shows only an anonymous `Pending validation` indicator (canary upright, banner off, signature private) until confirmed offline via `scripts/independent-verify-bundle.py`.",
     "",
     "## Private Bilateral Proofs & Zero-Network Verification (`ecdlp.live-v1` Clause 9)",
@@ -375,8 +376,8 @@ export function buildLlmsFullTxt(
     "- `GET /api/history?end=YYYY-MM-DD&days=N`: Verifiable drand quicknet beacon + derived key archive.",
     "- `GET /api/hall-of-fame`: Fastest verified breaks per curve and top solvers.",
     "- `GET /api/proof/:id/bundle`: Self-contained offline verification bundle JSON (drand BLS12-381 beacon, RFC 9380 metadata, public key `Q`, canonical proof).",
-    `- \`POST /api/verify\`: Stateless ${activeCurves.length}-curve signature verifier (\`{ curve_id, round, handle, signature_hex, public_key_hex? }\`).`,
-    "- `POST /api/submissions`: Submit a verified break (`{ curve_id, round, handle, signature_hex, public_key_hex?, compute_ms? }`). Returns `201` for `<2^60` curves or `202 pending_validation` with locked timestamp + private `receiptToken` for `>=2^60` / production canaries.",
+    `- \`POST /api/verify\`: Stateless ${activeCurves.length}-curve signature verifier (\`{ curve_id, round, handle, signature_hex, binding?, public_key_hex? }\`).`,
+    "- `POST /api/submissions`: Submit a verified break (`{ curve_id, round, handle, signature_hex, binding?, public_key_hex?, compute_ms? }`). Returns `201` for `<2^60` curves or `202 pending_validation` with locked timestamp + private `receiptToken` for `>=2^60` / production canaries.",
     "- `GET /api/special`, `GET /api/special/:slug`, `POST /api/special/:slug/verify`, `POST /api/special/:slug/submissions`, `GET /api/special/proof/:id/bundle`: The Vault (Famous Public Keys) API.",
     "- `GET /api/pending-status/:token`: Private submitter status lookup for a quarantined submission receipt (`Cache-Control: no-store`).",
     "",

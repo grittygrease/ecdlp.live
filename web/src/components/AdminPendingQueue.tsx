@@ -298,6 +298,21 @@ export function AdminPendingQueue({
                         <dt className="text-ink-muted">Handle</dt>
                         <dd className="font-mono font-medium text-ink">{item.handle}</dd>
                       </div>
+                      {item.binding && (
+                        <div className="flex items-baseline justify-between gap-2">
+                          <dt className="text-ink-muted shrink-0">Binding</dt>
+                          <dd className="inline-flex items-center gap-1.5 font-mono text-[11px] text-ink min-w-0">
+                            <span className="truncate">{middleTruncate(item.binding, 12, 10)}</span>
+                            <button
+                              type="button"
+                              onClick={() => copy(`bind:${key}`, item.binding!)}
+                              className="editorial-link text-ink-secondary cursor-pointer shrink-0"
+                            >
+                              {copiedKey === `bind:${key}` ? "Copied" : "Copy"}
+                            </button>
+                          </dd>
+                        </div>
+                      )}
                       <div className="flex items-baseline justify-between gap-2">
                         <dt className="text-ink-muted">Locked UTC</dt>
                         <dd className="font-mono text-ink tabular">

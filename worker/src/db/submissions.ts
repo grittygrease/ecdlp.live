@@ -6,6 +6,7 @@ export interface RecordSubmissionInput {
   round: number;
   utcDate: string;
   handle: string;
+  binding?: string | null;
   signatureHex: string;
   publicKeyHex: string;
   verifiedAtMs: number;
@@ -80,6 +81,7 @@ export async function recordVerifiedSubmission(
     round,
     utcDate,
     handle,
+    binding = null,
     signatureHex,
     publicKeyHex,
     verifiedAtMs,
@@ -89,10 +91,58 @@ export async function recordVerifiedSubmission(
     verifiedBy,
     telemetry,
   } = input;
+  const normalizedBinding = binding && binding.trim().length > 0 ? binding.trim() : null;
 
   const bit = curveBit(curveId);
   const isProd = isBelowProductionLine(curveId);
   const nonceRHex = extractNonceCommitmentHex(signatureHex);
+
+  const insertSubmissionStmt = normalizedBinding
+    ? db
+        .prepare(
+          `INSERT INTO submissions (
+            curve_id, round, utc_date, handle, binding, signature_hex, nonce_r_hex, public_key_hex,
+            verified_at_ms, solve_ms, compute_ms, verified_by, client_meta
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           RETURNING id`
+        )
+        .bind(
+          curveId,
+          round,
+          utcDate,
+          handle,
+          normalizedBinding,
+          signatureHex,
+          nonceRHex,
+          publicKeyHex,
+          verifiedAtMs,
+          solveMs,
+          computeMs,
+          verifiedBy,
+          clientMeta
+        )
+    : db
+        .prepare(
+          `INSERT INTO submissions (
+            curve_id, round, utc_date, handle, signature_hex, nonce_r_hex, public_key_hex,
+            verified_at_ms, solve_ms, compute_ms, verified_by, client_meta
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           RETURNING id`
+        )
+        .bind(
+          curveId,
+          round,
+          utcDate,
+          handle,
+          signatureHex,
+          nonceRHex,
+          publicKeyHex,
+          verifiedAtMs,
+          solveMs,
+          computeMs,
+          verifiedBy,
+          clientMeta
+        );
 
   const stmts: D1PreparedStatement[] = [
     // [0] Pre-write check: is this the first break for (curve_id, round)?
@@ -109,28 +159,7 @@ export async function recordVerifiedSubmission(
 
     // [2] Authoritative lean public submission insert with RETURNING id
     // (enforces UNIQUE handle, UNIQUE signature, and UNIQUE r/R nonce commitment per curve+round)
-    db
-      .prepare(
-        `INSERT INTO submissions (
-          curve_id, round, utc_date, handle, signature_hex, nonce_r_hex, public_key_hex,
-          verified_at_ms, solve_ms, compute_ms, verified_by, client_meta
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         RETURNING id`
-      )
-      .bind(
-        curveId,
-        round,
-        utcDate,
-        handle,
-        signatureHex,
-        nonceRHex,
-        publicKeyHex,
-        verifiedAtMs,
-        solveMs,
-        computeMs,
-        verifiedBy,
-        clientMeta
-      ),
+    insertSubmissionStmt,
 
     // [3] Isolated PII / network forensics insert (ON DELETE CASCADE from submissions)
     db

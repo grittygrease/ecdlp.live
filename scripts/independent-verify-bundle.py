@@ -20,6 +20,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import sys
 import urllib.parse
 import urllib.request
@@ -28,6 +29,18 @@ from typing import Any, Optional, Tuple
 DRAND_GENESIS_SEC = 1692803367
 DRAND_PERIOD_SEC = 3
 DRAND_CHAIN_HASH = "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971"
+BINDING_RE = re.compile(r"^[A-Za-z0-9_-]{1,256}$")
+
+
+def extract_optional_binding(proof: dict[str, Any]) -> Optional[str]:
+    raw = proof.get("binding")
+    if raw is None or raw == "":
+        return None
+    if not isinstance(raw, str) or not BINDING_RE.match(raw):
+        raise AssertionError(
+            f"Invalid proof.binding (must match ^[A-Za-z0-9_-]{{1,256}}$): {raw!r}"
+        )
+    return raw
 
 # Standard curve domain parameters for native curves not always embedded as hex in older bundles
 STANDARD_CURVES: dict[str, dict[str, Any]] = {
@@ -777,18 +790,29 @@ def verify_special_bundle(bundle: dict[str, Any]) -> int:
     slug = special["slug"]
     cid = curve["id"]
     handle = proof["handle"]
+    binding = extract_optional_binding(proof)
     sig_hex = proof["signatureHex"]
-    expected_msg = f"ecdlp.live|v1|special|{slug}|{handle}"
+    expected_msg = (
+        f"ecdlp.live|v1|special|{slug}|{handle}|{binding}"
+        if binding
+        else f"ecdlp.live|v1|special|{slug}|{handle}"
+    )
 
     print_pending_banner(bundle)
     print(f"=== Independent Vault Audit: {special['name']} ({curve['displayName']} / {handle}) ===")
     print(f"  Vault slug       : {slug} ({special.get('keyNature')})")
+    if binding:
+        print(f"  Identity binding : {binding}")
     print(f"  Interpretation   : {special.get('breachInterpretation')}")
     if special.get("verifyCommand"):
         print(f"  Upstream check   : {special['verifyCommand']}")
 
     assert proof["canonicalMessage"] == expected_msg, "Canonical Vault message mismatch!"
-    print("  [PASS] Canonical Vault message matches slug + handle")
+    print(
+        "  [PASS] Canonical Vault message matches slug + handle + binding"
+        if binding
+        else "  [PASS] Canonical Vault message matches slug + handle"
+    )
 
     pk_obj = curve["publicKey"]
     comp_hex = pk_obj["compressedHex"].lower()
@@ -859,16 +883,27 @@ def main() -> int:
     rnd = int(drand["round"])
     utc_date = drand["utcDate"]
     handle = proof["handle"]
+    binding = extract_optional_binding(proof)
     sig_hex = proof["signatureHex"]
-    expected_msg = f"ecdlp.live|v1|{cid}|{rnd}|{handle}"
+    expected_msg = (
+        f"ecdlp.live|v1|{cid}|{rnd}|{handle}|{binding}"
+        if binding
+        else f"ecdlp.live|v1|{cid}|{rnd}|{handle}"
+    )
 
     print_pending_banner(bundle)
     print(f"=== Independent Audit: Proof #{proof['id']} ({curve['displayName']} / {handle}) ===")
     print(f"  UTC Date / Round : {utc_date} / drand #{rnd}")
     print(f"  Elapsed / Compute: {proof['solveMs']} ms / {proof.get('computeMsSelfReported')} ms")
+    if binding:
+        print(f"  Identity binding : {binding}")
 
     assert proof["canonicalMessage"] == expected_msg, "Canonical message mismatch!"
-    print("  [PASS] Canonical message format matches handle + round + curve")
+    print(
+        "  [PASS] Canonical message format matches handle + round + curve + binding"
+        if binding
+        else "  [PASS] Canonical message format matches handle + round + curve"
+    )
 
     # 1. Cross-check drand anchor math and optionally live drand.sh endpoint
     y, m, d_day = map(int, utc_date.split("-"))

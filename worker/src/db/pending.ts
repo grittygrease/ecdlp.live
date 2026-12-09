@@ -15,6 +15,7 @@ export interface PendingValidationRow {
   round: number | null;
   utc_date: string | null;
   handle: string;
+  binding?: string | null;
   signature_hex: string;
   nonce_r_hex: string;
   public_key_hex: string;
@@ -69,12 +70,13 @@ export async function computePendingSignatureFingerprint(params: {
   curveId: string;
   target: string | number;
   handle: string;
+  binding?: string | null;
   publicKeyHex: string;
   signatureHex: string;
 }): Promise<string> {
-  return sha256HexUtf8(
-    `${params.kind}|${params.curveId}|${params.target}|${params.handle}|${params.publicKeyHex.toLowerCase()}|${params.signatureHex.toLowerCase()}`
-  );
+  const b = params.binding && params.binding.trim().length > 0 ? params.binding.trim() : null;
+  const base = `${params.kind}|${params.curveId}|${params.target}|${params.handle}|${params.publicKeyHex.toLowerCase()}|${params.signatureHex.toLowerCase()}`;
+  return sha256HexUtf8(b ? `${base}|${b}` : base);
 }
 
 function isMissingPendingTableError(err: unknown): boolean {
@@ -96,6 +98,7 @@ export interface RecordPendingCurveInput {
   round: number;
   utcDate: string;
   handle: string;
+  binding?: string | null;
   signatureHex: string;
   publicKeyHex: string;
   submittedAtMs: number;
@@ -149,6 +152,8 @@ export async function recordPendingCurveSubmission(
   db: DbClient,
   input: RecordPendingCurveInput
 ): Promise<RecordPendingCurveResult> {
+  const normalizedBinding =
+    input.binding && input.binding.trim().length > 0 ? input.binding.trim() : null;
   const nonceRHex = extractNonceCommitmentHex(input.signatureHex);
   const receiptToken = generateReceiptToken();
   const receiptTokenHash = await hashReceiptTokenHex(receiptToken);
@@ -157,36 +162,69 @@ export async function recordPendingCurveSubmission(
     curveId: input.curveId,
     target: input.round,
     handle: input.handle,
+    binding: normalizedBinding,
     publicKeyHex: input.publicKeyHex,
     signatureHex: input.signatureHex,
   });
 
-  try {
-    const results = await db.batch([
-      db
+  const insertPendingCurveStmt = normalizedBinding
+    ? db
         .prepare(
-          `SELECT id, handle, solve_ms, signature_hex, nonce_r_hex
-           FROM submissions
-           WHERE curve_id = ? AND round = ?
-             AND (handle = ? OR signature_hex = ? OR nonce_r_hex = ?)
-           ORDER BY
-             CASE
-               WHEN handle = ? THEN 0
-               WHEN signature_hex = ? THEN 1
-               ELSE 2
-             END
-           LIMIT 1`
+          `INSERT INTO pending_validations (
+             kind, status, curve_id, special_slug, round, utc_date, handle, binding,
+             signature_hex, nonce_r_hex, public_key_hex,
+             submitted_at_ms, solve_ms, compute_ms, client_meta, verified_by, receipt_token_hash,
+             submitter_ip, submitter_country, submitter_region, submitter_city,
+             submitter_asn, submitter_as_org, submitter_colo, submitter_tls,
+             submitter_user_agent, submitter_origin, submitter_ray_id
+           )
+           SELECT
+             'curve', 'pending_validation', ?, NULL, ?, ?, ?, ?,
+             ?, ?, ?,
+             ?, ?, ?, ?, ?, ?,
+             ?, ?, ?, ?,
+             ?, ?, ?, ?,
+             ?, ?, ?
+           WHERE NOT EXISTS (
+             SELECT 1 FROM submissions
+             WHERE curve_id = ? AND round = ?
+               AND (handle = ? OR signature_hex = ? OR nonce_r_hex = ?)
+           )
+           RETURNING id`
         )
         .bind(
           input.curveId,
           input.round,
+          input.utcDate,
           input.handle,
+          normalizedBinding,
           input.signatureHex,
           nonceRHex,
+          input.publicKeyHex,
+          input.submittedAtMs,
+          input.solveMs,
+          input.computeMs,
+          input.clientMeta,
+          input.verifiedBy,
+          receiptTokenHash,
+          input.telemetry.ip,
+          input.telemetry.country,
+          input.telemetry.region,
+          input.telemetry.city,
+          input.telemetry.asn,
+          input.telemetry.asOrg,
+          input.telemetry.colo,
+          input.telemetry.tls,
+          input.telemetry.userAgent,
+          input.telemetry.origin,
+          input.telemetry.rayId,
+          input.curveId,
+          input.round,
           input.handle,
-          input.signatureHex
-        ),
-      db
+          input.signatureHex,
+          nonceRHex
+        )
+    : db
         .prepare(
           `INSERT INTO pending_validations (
              kind, status, curve_id, special_slug, round, utc_date, handle,
@@ -240,7 +278,34 @@ export async function recordPendingCurveSubmission(
           input.handle,
           input.signatureHex,
           nonceRHex
+        );
+
+  try {
+    const results = await db.batch([
+      db
+        .prepare(
+          `SELECT id, handle, solve_ms, signature_hex, nonce_r_hex
+           FROM submissions
+           WHERE curve_id = ? AND round = ?
+             AND (handle = ? OR signature_hex = ? OR nonce_r_hex = ?)
+           ORDER BY
+             CASE
+               WHEN handle = ? THEN 0
+               WHEN signature_hex = ? THEN 1
+               ELSE 2
+             END
+           LIMIT 1`
+        )
+        .bind(
+          input.curveId,
+          input.round,
+          input.handle,
+          input.signatureHex,
+          nonceRHex,
+          input.handle,
+          input.signatureHex
         ),
+      insertPendingCurveStmt,
     ]);
 
     const acceptedConflict =
@@ -352,6 +417,7 @@ export interface RecordPendingSpecialInput {
   slug: SpecialKeySlug;
   curveId: CurveId;
   handle: string;
+  binding?: string | null;
   signatureHex: string;
   publicKeyHex: string;
   submittedAtMs: number;
@@ -400,6 +466,8 @@ export async function recordPendingSpecialSubmission(
   db: DbClient,
   input: RecordPendingSpecialInput
 ): Promise<RecordPendingSpecialResult> {
+  const normalizedBinding =
+    input.binding && input.binding.trim().length > 0 ? input.binding.trim() : null;
   const nonceRHex = extractNonceCommitmentHex(input.signatureHex);
   const receiptToken = generateReceiptToken();
   const receiptTokenHash = await hashReceiptTokenHex(receiptToken);
@@ -408,35 +476,65 @@ export async function recordPendingSpecialSubmission(
     curveId: input.curveId,
     target: input.slug,
     handle: input.handle,
+    binding: normalizedBinding,
     publicKeyHex: input.publicKeyHex,
     signatureHex: input.signatureHex,
   });
 
-  try {
-    const results = await db.batch([
-      db
+  const insertPendingSpecialStmt = normalizedBinding
+    ? db
         .prepare(
-          `SELECT id, handle, signature_hex, nonce_r_hex
-           FROM special_submissions
-           WHERE slug = ?
-             AND (handle = ? OR signature_hex = ? OR nonce_r_hex = ?)
-           ORDER BY
-             CASE
-               WHEN handle = ? THEN 0
-               WHEN signature_hex = ? THEN 1
-               ELSE 2
-             END
-           LIMIT 1`
+          `INSERT INTO pending_validations (
+             kind, status, curve_id, special_slug, round, utc_date, handle, binding,
+             signature_hex, nonce_r_hex, public_key_hex,
+             submitted_at_ms, solve_ms, compute_ms, client_meta, verified_by, receipt_token_hash,
+             submitter_ip, submitter_country, submitter_region, submitter_city,
+             submitter_asn, submitter_as_org, submitter_colo, submitter_tls,
+             submitter_user_agent, submitter_origin, submitter_ray_id
+           )
+           SELECT
+             'special', 'pending_validation', ?, ?, NULL, NULL, ?, ?,
+             ?, ?, ?,
+             ?, NULL, NULL, ?, ?, ?,
+             ?, ?, ?, ?,
+             ?, ?, ?, ?,
+             ?, ?, ?
+           WHERE NOT EXISTS (
+             SELECT 1 FROM special_submissions
+             WHERE slug = ?
+               AND (handle = ? OR signature_hex = ? OR nonce_r_hex = ?)
+           )
+           RETURNING id`
         )
         .bind(
+          input.curveId,
+          input.slug,
+          input.handle,
+          normalizedBinding,
+          input.signatureHex,
+          nonceRHex,
+          input.publicKeyHex,
+          input.submittedAtMs,
+          input.clientMeta,
+          input.verifiedBy,
+          receiptTokenHash,
+          input.telemetry.ip,
+          input.telemetry.country,
+          input.telemetry.region,
+          input.telemetry.city,
+          input.telemetry.asn,
+          input.telemetry.asOrg,
+          input.telemetry.colo,
+          input.telemetry.tls,
+          input.telemetry.userAgent,
+          input.telemetry.origin,
+          input.telemetry.rayId,
           input.slug,
           input.handle,
           input.signatureHex,
-          nonceRHex,
-          input.handle,
-          input.signatureHex
-        ),
-      db
+          nonceRHex
+        )
+    : db
         .prepare(
           `INSERT INTO pending_validations (
              kind, status, curve_id, special_slug, round, utc_date, handle,
@@ -486,7 +584,33 @@ export async function recordPendingSpecialSubmission(
           input.handle,
           input.signatureHex,
           nonceRHex
+        );
+
+  try {
+    const results = await db.batch([
+      db
+        .prepare(
+          `SELECT id, handle, signature_hex, nonce_r_hex
+           FROM special_submissions
+           WHERE slug = ?
+             AND (handle = ? OR signature_hex = ? OR nonce_r_hex = ?)
+           ORDER BY
+             CASE
+               WHEN handle = ? THEN 0
+               WHEN signature_hex = ? THEN 1
+               ELSE 2
+             END
+           LIMIT 1`
+        )
+        .bind(
+          input.slug,
+          input.handle,
+          input.signatureHex,
+          nonceRHex,
+          input.handle,
+          input.signatureHex
         ),
+      insertPendingSpecialStmt,
     ]);
 
     const acceptedConflict =
@@ -792,6 +916,7 @@ export interface AdminPendingItem {
   round: number | null;
   utcDate: string | null;
   handle: string;
+  binding: string | null;
   signatureHex: string;
   publicKeyHex: string;
   submittedAtMs: number;
@@ -870,6 +995,7 @@ export async function listAdminPendingValidations(
         curveId: row.curve_id,
         target: row.kind === "special" ? (row.special_slug ?? "") : (row.round ?? 0),
         handle: row.handle,
+        binding: row.binding ?? null,
         publicKeyHex: row.public_key_hex,
         signatureHex: row.signature_hex,
       });
@@ -889,6 +1015,7 @@ export async function listAdminPendingValidations(
         round: row.round,
         utcDate: row.utc_date,
         handle: row.handle,
+        binding: row.binding ?? null,
         signatureHex: row.signature_hex,
         publicKeyHex: row.public_key_hex,
         submittedAtMs: row.submitted_at_ms,
@@ -983,20 +1110,35 @@ export async function approvePendingCurveAtomically(
       )
       .bind(curveId),
     // [2] Promote into submissions ONLY IF still pending_validation (atomic double-click guard)
-    db
-      .prepare(
-        `INSERT INTO submissions (
-           curve_id, round, utc_date, handle, signature_hex, nonce_r_hex, public_key_hex,
-           verified_at_ms, solve_ms, compute_ms, verified_by, client_meta
-         )
-         SELECT
-           curve_id, round, utc_date, handle, signature_hex, nonce_r_hex, public_key_hex,
-           submitted_at_ms, solve_ms, compute_ms, verified_by, client_meta
-         FROM pending_validations
-         WHERE id = ? AND kind = 'curve' AND status = 'pending_validation'
-         RETURNING id`
-      )
-      .bind(row.id),
+    (row.binding && row.binding.trim().length > 0
+      ? db
+          .prepare(
+            `INSERT INTO submissions (
+               curve_id, round, utc_date, handle, binding, signature_hex, nonce_r_hex, public_key_hex,
+               verified_at_ms, solve_ms, compute_ms, verified_by, client_meta
+             )
+             SELECT
+               curve_id, round, utc_date, handle, binding, signature_hex, nonce_r_hex, public_key_hex,
+               submitted_at_ms, solve_ms, compute_ms, verified_by, client_meta
+             FROM pending_validations
+             WHERE id = ? AND kind = 'curve' AND status = 'pending_validation'
+             RETURNING id`
+          )
+          .bind(row.id)
+      : db
+          .prepare(
+            `INSERT INTO submissions (
+               curve_id, round, utc_date, handle, signature_hex, nonce_r_hex, public_key_hex,
+               verified_at_ms, solve_ms, compute_ms, verified_by, client_meta
+             )
+             SELECT
+               curve_id, round, utc_date, handle, signature_hex, nonce_r_hex, public_key_hex,
+               submitted_at_ms, solve_ms, compute_ms, verified_by, client_meta
+             FROM pending_validations
+             WHERE id = ? AND kind = 'curve' AND status = 'pending_validation'
+             RETURNING id`
+          )
+          .bind(row.id)),
     // [3] Transfer forensics to submission_forensics guarded on status = 'pending_validation'
     db
       .prepare(
@@ -1317,20 +1459,35 @@ export async function approvePendingSpecialAtomically(
       db
         .prepare("SELECT COUNT(*) AS cnt FROM special_submissions WHERE slug = ?")
         .bind(slug),
-      db
-        .prepare(
-          `INSERT INTO special_submissions (
-             slug, curve_id, handle, signature_hex, nonce_r_hex, public_key_hex,
-             verified_at_ms, client_meta, verified_by
-           )
-           SELECT
-             special_slug, curve_id, handle, signature_hex, nonce_r_hex, public_key_hex,
-             submitted_at_ms, client_meta, verified_by
-           FROM pending_validations
-           WHERE id = ? AND kind = 'special' AND status = 'pending_validation'
-           RETURNING id`
-        )
-        .bind(row.id),
+      (row.binding && row.binding.trim().length > 0
+        ? db
+            .prepare(
+              `INSERT INTO special_submissions (
+                 slug, curve_id, handle, binding, signature_hex, nonce_r_hex, public_key_hex,
+                 verified_at_ms, client_meta, verified_by
+               )
+               SELECT
+                 special_slug, curve_id, handle, binding, signature_hex, nonce_r_hex, public_key_hex,
+                 submitted_at_ms, client_meta, verified_by
+               FROM pending_validations
+               WHERE id = ? AND kind = 'special' AND status = 'pending_validation'
+               RETURNING id`
+            )
+            .bind(row.id)
+        : db
+            .prepare(
+              `INSERT INTO special_submissions (
+                 slug, curve_id, handle, signature_hex, nonce_r_hex, public_key_hex,
+                 verified_at_ms, client_meta, verified_by
+               )
+               SELECT
+                 special_slug, curve_id, handle, signature_hex, nonce_r_hex, public_key_hex,
+                 submitted_at_ms, client_meta, verified_by
+               FROM pending_validations
+               WHERE id = ? AND kind = 'special' AND status = 'pending_validation'
+               RETURNING id`
+            )
+            .bind(row.id)),
       db
         .prepare(
           `UPDATE pending_validations

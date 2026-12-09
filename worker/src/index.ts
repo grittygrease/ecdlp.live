@@ -17,6 +17,7 @@ import {
   isCurveActiveOnDate,
   isCurveId,
   isValidHexInput,
+  parseOptionalBinding,
   requiresOfflineValidation,
   RFC9380_SPECS,
   roundToUtcDateAnchor,
@@ -1187,6 +1188,7 @@ export function createApp(options: AppOptions = {}) {
     curveId: CurveId;
     round: number;
     handle: string;
+    binding?: string | null;
     signatureHex: string;
     verifiedAtMs: number;
     solveMs: number;
@@ -1209,7 +1211,8 @@ export function createApp(options: AppOptions = {}) {
     };
   }) {
     const curveMeta = getCurveMeta(params.curveId);
-    const message = canonicalMessage(params.curveId, params.round, params.handle);
+    const normalizedBinding = params.binding?.trim() ? params.binding.trim() : null;
+    const message = canonicalMessage(params.curveId, params.round, params.handle, normalizedBinding);
     const customParams = getWeierstrassBigIntParams(params.curveId);
     const verifiedIso = new Date(params.verifiedAtMs).toISOString();
     const h2cSpec = RFC9380_SPECS[params.curveId];
@@ -1285,6 +1288,7 @@ export function createApp(options: AppOptions = {}) {
         id: params.id,
         curveId: params.curveId,
         handle: params.handle,
+        ...(normalizedBinding ? { binding: normalizedBinding } : {}),
         canonicalMessage: message,
         signatureHex: params.signatureHex,
         verifiedAtMs: params.verifiedAtMs,
@@ -1299,7 +1303,7 @@ export function createApp(options: AppOptions = {}) {
         installRustCli:
           "cargo install --git https://github.com/grittygrease/ecdlp.live.git --locked ecdlp-solver",
         verifyBundleWithRustCli: `ecdlp-solver verify --bundle ${bundleFile}`,
-        verifyWithRustCli: `ecdlp-solver verify --curve ${params.curveId} --round ${params.round} --randomness ${params.beacon.randomnessHex} --beacon-signature ${params.beacon.signatureHex} --handle ${params.handle} --signature ${params.signatureHex}`,
+        verifyWithRustCli: `ecdlp-solver verify --curve ${params.curveId} --round ${params.round} --randomness ${params.beacon.randomnessHex} --beacon-signature ${params.beacon.signatureHex} --handle ${params.handle}${normalizedBinding ? ` --binding ${normalizedBinding}` : ""} --signature ${params.signatureHex}`,
       },
     };
   }
@@ -1308,6 +1312,7 @@ export function createApp(options: AppOptions = {}) {
     id: number;
     slug: SpecialKeySlug;
     handle: string;
+    binding?: string | null;
     signatureHex: string;
     publicKeyHex: string;
     verifiedAtMs: number;
@@ -1324,7 +1329,8 @@ export function createApp(options: AppOptions = {}) {
     const spec = getSpecialKeySpec(params.slug);
     const curveMeta = getCurveMeta(spec.curveId);
     const publicKey = resolveSpecialPkFn(spec.slug);
-    const message = specialCanonicalMessage(spec.slug, params.handle);
+    const normalizedBinding = params.binding?.trim() ? params.binding.trim() : null;
+    const message = specialCanonicalMessage(spec.slug, params.handle, normalizedBinding);
     const customParams = getWeierstrassBigIntParams(spec.curveId);
     const pubkeyEncoding = getPublicKeyEncodingSpec(spec.curveId);
     const verifiedIso = new Date(params.verifiedAtMs).toISOString();
@@ -1375,6 +1381,7 @@ export function createApp(options: AppOptions = {}) {
         slug: spec.slug,
         curveId: spec.curveId,
         handle: params.handle,
+        ...(normalizedBinding ? { binding: normalizedBinding } : {}),
         canonicalMessage: message,
         signatureHex: params.signatureHex,
         publicKeyHex: params.publicKeyHex,
@@ -1418,6 +1425,7 @@ export function createApp(options: AppOptions = {}) {
       curveId,
       round: row.round,
       handle: row.handle,
+      binding: row.binding ?? null,
       signatureHex: row.signature_hex,
       verifiedAtMs: row.verified_at_ms,
       solveMs: row.solve_ms,
@@ -1568,6 +1576,11 @@ export function createApp(options: AppOptions = {}) {
           400
         );
       }
+      const parsedBinding = parseOptionalBinding(body.binding);
+      if (!parsedBinding.ok) {
+        return c.json({ error: parsedBinding.error }, 400);
+      }
+      const binding = parsedBinding.value;
       if (!Number.isInteger(round) || round <= 0) {
         return c.json({ error: "round must be a positive integer" }, 400);
       }
@@ -1643,12 +1656,16 @@ export function createApp(options: AppOptions = {}) {
         targetPublicKey = dailyPublicKey;
       }
 
+      const verifyMessageOverride = binding
+        ? canonicalMessage(curveRaw, round, handle, binding)
+        : undefined;
       const verified = await verifySignatureWithPublicKey(
         curveRaw,
         round,
         targetPublicKey,
         handle,
-        sigRaw
+        sigRaw,
+        verifyMessageOverride
       );
 
       return c.json({
@@ -1656,6 +1673,7 @@ export function createApp(options: AppOptions = {}) {
         curveId: verified.curveId,
         round: verified.round,
         handle: verified.handle,
+        ...(binding ? { binding } : {}),
         message: verified.message,
         publicKeyHex: verified.publicKey.compressedHex,
         matchesDailyChallengeKey:
@@ -1752,6 +1770,12 @@ export function createApp(options: AppOptions = {}) {
           400
         );
       }
+      const parsedBinding = parseOptionalBinding(body.binding);
+      if (!parsedBinding.ok) {
+        safeWaitUntil(c, recordFailedAttempt(c.env.DB, curveRaw, "invalid_binding"));
+        return c.json({ error: parsedBinding.error }, 400);
+      }
+      const binding = parsedBinding.value;
       if (!isValidHexInput(sigRaw, 512)) {
         safeWaitUntil(c, recordFailedAttempt(c.env.DB, curveRaw, "invalid_signature_format"));
         return c.json({ error: "signature_hex must contain valid even-length hex bytes" }, 400);
@@ -1835,12 +1859,16 @@ export function createApp(options: AppOptions = {}) {
         }
       }
 
+      const submitMessageOverride = binding
+        ? canonicalMessage(curveRaw, round, handle, binding)
+        : undefined;
       const verified = await verifySignatureWithPublicKey(
         curveRaw,
         round,
         publicKey,
         handle,
-        sigRaw
+        sigRaw,
+        submitMessageOverride
       );
 
       if (!verified.valid) {
@@ -1866,6 +1894,7 @@ export function createApp(options: AppOptions = {}) {
           round,
           utcDate: anchor.utcDate,
           handle,
+          binding,
           signatureHex: verified.normalizedSignatureHex,
           publicKeyHex: verified.publicKey.compressedHex,
           submittedAtMs: verifiedAtMs,
@@ -2007,6 +2036,7 @@ export function createApp(options: AppOptions = {}) {
               round,
               utcDate: anchor.utcDate,
               handle,
+              ...(binding ? { binding } : {}),
               verifiedAtMs,
               solveMs,
               computeMs,
@@ -2027,6 +2057,7 @@ export function createApp(options: AppOptions = {}) {
         round,
         utcDate: anchor.utcDate,
         handle,
+        binding,
         signatureHex: verified.normalizedSignatureHex,
         publicKeyHex: verified.publicKey.compressedHex,
         verifiedAtMs,
@@ -2177,6 +2208,7 @@ export function createApp(options: AppOptions = {}) {
             round,
             utcDate: anchor.utcDate,
             handle,
+            ...(binding ? { binding } : {}),
             signatureHex: verified.normalizedSignatureHex,
             publicKeyHex: verified.publicKey.compressedHex,
             verifiedAtMs,
@@ -2244,6 +2276,7 @@ export function createApp(options: AppOptions = {}) {
       id: row.id,
       slug: row.slug,
       handle: row.handle,
+      binding: row.binding ?? null,
       signatureHex: row.signatureHex,
       publicKeyHex: row.publicKeyHex,
       verifiedAtMs: row.verifiedAtMs,
@@ -2341,6 +2374,11 @@ export function createApp(options: AppOptions = {}) {
           400
         );
       }
+      const parsedBinding = parseOptionalBinding(body.binding);
+      if (!parsedBinding.ok) {
+        return c.json({ error: parsedBinding.error }, 400);
+      }
+      const binding = parsedBinding.value;
       if (sigRaw.length > 512 || pubKeyRaw.length > 512) {
         return c.json({ error: "Hex input exceeds maximum length" }, 400);
       }
@@ -2371,7 +2409,7 @@ export function createApp(options: AppOptions = {}) {
         }
       }
 
-      const msg = specialCanonicalMessage(slugRaw, handle);
+      const msg = specialCanonicalMessage(slugRaw, handle, binding);
       const verified = await verifySignatureWithPublicKey(
         spec.curveId,
         0,
@@ -2386,6 +2424,7 @@ export function createApp(options: AppOptions = {}) {
         slug: slugRaw,
         curveId: verified.curveId,
         handle: verified.handle,
+        ...(binding ? { binding } : {}),
         message: verified.message,
         publicKeyHex: verified.publicKey.compressedHex,
         matchesFamousKey: verified.publicKey.compressedHex === canonicalPk.compressedHex,
@@ -2456,6 +2495,12 @@ export function createApp(options: AppOptions = {}) {
           400
         );
       }
+      const parsedBinding = parseOptionalBinding(body.binding);
+      if (!parsedBinding.ok) {
+        safeWaitUntil(c, recordFailedAttempt(c.env.DB, spec.curveId, "special_invalid_binding"));
+        return c.json({ error: parsedBinding.error }, 400);
+      }
+      const binding = parsedBinding.value;
       if (sigRaw.length > 512 || pubKeyRaw.length > 512) {
         safeWaitUntil(c, recordFailedAttempt(c.env.DB, spec.curveId, "special_bad_payload"));
         return c.json({ error: "Hex input exceeds maximum length" }, 400);
@@ -2497,7 +2542,7 @@ export function createApp(options: AppOptions = {}) {
         }
       }
 
-      const msg = specialCanonicalMessage(slugRaw, handle);
+      const msg = specialCanonicalMessage(slugRaw, handle, binding);
       const verified = await verifySignatureWithPublicKey(
         spec.curveId,
         0,
@@ -2526,6 +2571,7 @@ export function createApp(options: AppOptions = {}) {
           slug: slugRaw,
           curveId: spec.curveId,
           handle,
+          binding,
           signatureHex: verified.normalizedSignatureHex,
           publicKeyHex: verified.publicKey.compressedHex,
           submittedAtMs: verifiedAtMs,
@@ -2656,6 +2702,7 @@ export function createApp(options: AppOptions = {}) {
               slug: slugRaw,
               curveId: spec.curveId,
               handle,
+              ...(binding ? { binding } : {}),
               verifiedAtMs,
               verifiedBy: verified.verifiedBy,
               signatureSha256: pendingResult.signatureFingerprintSha256,
@@ -2672,6 +2719,7 @@ export function createApp(options: AppOptions = {}) {
         slug: slugRaw,
         curveId: spec.curveId,
         handle,
+        binding,
         signatureHex: verified.normalizedSignatureHex,
         publicKeyHex: verified.publicKey.compressedHex,
         verifiedAtMs,
@@ -2775,6 +2823,7 @@ export function createApp(options: AppOptions = {}) {
             slug: slugRaw,
             curveId: spec.curveId,
             handle,
+            ...(binding ? { binding } : {}),
             signatureHex: verified.normalizedSignatureHex,
             publicKeyHex: verified.publicKey.compressedHex,
             verifiedAtMs,
@@ -2861,6 +2910,7 @@ export function createApp(options: AppOptions = {}) {
       curveId: row.curve_id,
       target: row.kind === "special" ? (row.special_slug ?? "") : (row.round ?? 0),
       handle: row.handle,
+      binding: row.binding ?? null,
       publicKeyHex: row.public_key_hex,
       signatureHex: row.signature_hex,
     });
@@ -2893,6 +2943,7 @@ export function createApp(options: AppOptions = {}) {
         curveId: row.curve_id,
         round: row.round,
         handle: row.handle,
+        binding: row.binding ?? null,
         signatureHex: row.signature_hex,
         verifiedAtMs: row.submitted_at_ms,
         solveMs: row.solve_ms,
@@ -2925,6 +2976,7 @@ export function createApp(options: AppOptions = {}) {
       id: row.id,
       slug: row.special_slug,
       handle: row.handle,
+      binding: row.binding ?? null,
       signatureHex: row.signature_hex,
       publicKeyHex: row.public_key_hex,
       verifiedAtMs: row.submitted_at_ms,
@@ -2993,6 +3045,7 @@ export function createApp(options: AppOptions = {}) {
       curveId: row.curve_id,
       target: row.kind === "special" ? (row.special_slug ?? "") : (row.round ?? 0),
       handle: row.handle,
+      binding: row.binding ?? null,
       publicKeyHex: row.public_key_hex,
       signatureHex: row.signature_hex,
     });
@@ -3032,12 +3085,16 @@ export function createApp(options: AppOptions = {}) {
         derivePkFn,
         usePersistedChallenges
       );
+      const recheckMessageOverride = row.binding
+        ? canonicalMessage(row.curve_id, row.round, row.handle, row.binding)
+        : undefined;
       const recheck = await verifySignatureWithPublicKey(
         row.curve_id,
         row.round,
         fetched.publicKey,
         row.handle,
-        row.signature_hex
+        row.signature_hex,
+        recheckMessageOverride
       );
       if (!recheck.valid) {
         return c.json(
@@ -3135,7 +3192,7 @@ export function createApp(options: AppOptions = {}) {
     }
     const spec = getSpecialKeySpec(row.special_slug);
     const publicKey = resolveSpecialPkFn(spec.slug);
-    const msg = specialCanonicalMessage(spec.slug, row.handle);
+    const msg = specialCanonicalMessage(spec.slug, row.handle, row.binding ?? null);
     const recheck = await verifySignatureWithPublicKey(
       spec.curveId,
       0,

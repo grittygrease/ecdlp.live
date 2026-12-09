@@ -37,47 +37,56 @@ export async function listAdminSubmissions(db: DbClient, opts: AdminListOptions)
 
   const whereClause = whereParts.length > 0 ? `WHERE ${whereParts.join(" AND ")}` : "";
 
-  const [batchRes, pendingSummary] = await Promise.all([
+  const runAdminBatch = (includeBinding: boolean) =>
     db.batch([
-    db
-      .prepare(
-        `SELECT
-           s.id, s.curve_id, s.round, s.utc_date, s.handle,
-           s.signature_hex, s.public_key_hex, s.verified_at_ms,
-           s.solve_ms, s.compute_ms, s.client_meta, s.verified_by,
-           b.randomness_hex AS beacon_randomness_hex,
-           f.submitter_ip, f.submitter_country, f.submitter_region, f.submitter_city,
-           f.submitter_asn, f.submitter_as_org, f.submitter_colo, f.submitter_tls,
-           f.submitter_user_agent, f.submitter_origin, f.submitter_ray_id
-         FROM submissions s
-         INNER JOIN beacons b ON b.round = s.round
-         LEFT JOIN submission_forensics f ON f.submission_id = s.id
-         ${whereClause}
-         ORDER BY s.verified_at_ms DESC, s.id DESC
-         LIMIT ? OFFSET ?`
-      )
-      .bind(...binds, opts.limit, opts.offset),
-    db.prepare(
-      `SELECT
-         COALESCE(SUM(total_solves), 0) AS total_submissions,
-         COUNT(*) AS curves_broken
-       FROM curve_records
-       WHERE total_solves > 0`
-    ),
-    db.prepare("SELECT COUNT(*) AS unique_handles FROM solver_stats"),
-    db.prepare(
-      `SELECT
-         COUNT(DISTINCT submitter_ip) AS unique_ips,
-         COUNT(DISTINCT submitter_country) AS distinct_countries
-       FROM submission_forensics`
-    ),
+      db
+        .prepare(
+          `SELECT
+             s.id, s.curve_id, s.round, s.utc_date, s.handle${includeBinding ? ", s.binding" : ""},
+             s.signature_hex, s.public_key_hex, s.verified_at_ms,
+             s.solve_ms, s.compute_ms, s.client_meta, s.verified_by,
+             b.randomness_hex AS beacon_randomness_hex,
+             f.submitter_ip, f.submitter_country, f.submitter_region, f.submitter_city,
+             f.submitter_asn, f.submitter_as_org, f.submitter_colo, f.submitter_tls,
+             f.submitter_user_agent, f.submitter_origin, f.submitter_ray_id
+           FROM submissions s
+           INNER JOIN beacons b ON b.round = s.round
+           LEFT JOIN submission_forensics f ON f.submission_id = s.id
+           ${whereClause}
+           ORDER BY s.verified_at_ms DESC, s.id DESC
+           LIMIT ? OFFSET ?`
+        )
+        .bind(...binds, opts.limit, opts.offset),
       db.prepare(
-      `SELECT reason, SUM(attempt_count) AS total
-       FROM failed_attempt_stats
-       GROUP BY reason
-       ORDER BY total DESC`
-    ),
-  ]),
+        `SELECT
+           COALESCE(SUM(total_solves), 0) AS total_submissions,
+           COUNT(*) AS curves_broken
+         FROM curve_records
+         WHERE total_solves > 0`
+      ),
+      db.prepare("SELECT COUNT(*) AS unique_handles FROM solver_stats"),
+      db.prepare(
+        `SELECT
+           COUNT(DISTINCT submitter_ip) AS unique_ips,
+           COUNT(DISTINCT submitter_country) AS distinct_countries
+         FROM submission_forensics`
+      ),
+      db.prepare(
+        `SELECT reason, SUM(attempt_count) AS total
+         FROM failed_attempt_stats
+         GROUP BY reason
+         ORDER BY total DESC`
+      ),
+    ]);
+
+  const [batchRes, pendingSummary] = await Promise.all([
+    runAdminBatch(true).catch((err) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (/no such column/i.test(msg) && /binding/i.test(msg)) {
+        return runAdminBatch(false);
+      }
+      throw err;
+    }),
     queryPendingValidationSummaryCounts(db),
   ]);
 
@@ -107,6 +116,7 @@ export async function listAdminSubmissions(db: DbClient, opts: AdminListOptions)
     round: r.round,
     utcDate: r.utc_date,
     handle: r.handle,
+    ...(r.binding ? { binding: r.binding } : {}),
     signatureHex: r.signature_hex,
     publicKeyHex: r.public_key_hex,
     verifiedAtMs: r.verified_at_ms,

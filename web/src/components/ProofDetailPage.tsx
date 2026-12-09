@@ -90,7 +90,9 @@ export function ProofDetailPage() {
           data.drand.round,
           data.drand.randomnessHex,
           data.proof.handle,
-          data.proof.signatureHex
+          data.proof.signatureHex,
+          undefined,
+          data.proof.binding ?? null
         );
         if (!signal?.aborted) setSigAudit(sigRes);
       } catch {
@@ -510,6 +512,41 @@ export function ProofDetailPage() {
                   </button>
                 </dd>
               </div>
+
+              {/* Optional identity binding */}
+              {bundle.proof.binding && (
+                <div className="py-3 grid grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)] gap-x-6 gap-y-1">
+                  <dt className="space-y-0.5 font-sans">
+                    <div className="flex items-center justify-between md:block text-ink-muted">
+                      <span>Identity binding</span>
+                      <button
+                        type="button"
+                        onClick={() => copy("binding", bundle.proof.binding!)}
+                        className="md:hidden inline-flex items-center gap-1 py-1 px-1 -my-1 text-ink-secondary hover:text-oxblood cursor-pointer"
+                      >
+                        {copiedKey === "binding" ? <Check className="h-3 w-3 text-moss" /> : <Copy className="h-3 w-3" />}
+                        <span>{copiedKey === "binding" ? "Copied" : "Copy"}</span>
+                      </button>
+                    </div>
+                    <div className="font-mono text-[11px] text-ink-faint tabular">
+                      {bundle.proof.binding.length} chars · case-preserving
+                    </div>
+                  </dt>
+                  <dd className="flex items-start justify-between gap-3 min-w-0">
+                    <span className="font-mono text-xs text-ink [overflow-wrap:anywhere] select-all">
+                      {bundle.proof.binding}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => copy("binding", bundle.proof.binding!)}
+                      className="hidden md:inline-flex items-center gap-1 text-ink-secondary hover:text-oxblood shrink-0 cursor-pointer"
+                    >
+                      {copiedKey === "binding" ? <Check className="h-3 w-3 text-moss" /> : <Copy className="h-3 w-3" />}
+                      <span>{copiedKey === "binding" ? "Copied" : "Copy"}</span>
+                    </button>
+                  </dd>
+                </div>
+              )}
 
               {/* Public key Q */}
               <div className="py-3 grid grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)] gap-x-6 gap-y-1">

@@ -38,7 +38,12 @@ import { checkSpecialSignatureInBrowser, type BrowserCheckResult } from "@/lib/c
 import { cn, formatReadableUtcDate, middleTruncate } from "@/lib/format";
 import { CURVE_PRESENTATION } from "@/lib/humanCopy";
 import { useCopyFeedback } from "@/lib/useCopyFeedback";
-import { getPublicKeyEncodingSpec, validateHandle } from "@worker/curves";
+import {
+  BINDING_MAX_LEN,
+  getPublicKeyEncodingSpec,
+  validateBinding,
+  validateHandle,
+} from "@worker/curves";
 import { parsePublicKeyHex } from "@worker/crypto";
 import {
   isSpecialKeySlug,
@@ -85,6 +90,8 @@ export function FamousKeyDetailPage({
     () => getSavedCustomHandle() ?? getCachedAnonHandle() ?? ""
   );
   const userEditedHandleRef = useRef<boolean>(Boolean(getSavedCustomHandle()));
+  const [binding, setBinding] = useState<string>("");
+  const [bindingOpen, setBindingOpen] = useState<boolean>(false);
   const [signatureHex, setSignatureHex] = useState<string>("");
   const [useCustomTestKey, setUseCustomTestKey] = useState<boolean>(false);
   const [customPubKeyHex, setCustomPubKeyHex] = useState<string>("");
@@ -138,6 +145,8 @@ export function FamousKeyDetailPage({
   useEffect(() => {
     setProvenanceOpen(false);
     setSubmitDrawerOpen(false);
+    setBinding("");
+    setBindingOpen(false);
     setSignatureHex("");
     setUseCustomTestKey(false);
     setCustomPubKeyHex("");
@@ -175,6 +184,8 @@ export function FamousKeyDetailPage({
 
   const safeHandle = handle.trim();
   const handleValid = validateHandle(safeHandle);
+  const safeBinding = binding.trim();
+  const bindingValid = safeBinding.length === 0 || validateBinding(safeBinding);
   const cleanedSig = signatureHex
     .trim()
     .replace(/^0x/i, "")
@@ -202,7 +213,8 @@ export function FamousKeyDetailPage({
 
   const messagePreview = specialCanonicalMessage(
     validSlug,
-    handleValid ? safeHandle : "<handle>"
+    handleValid ? safeHandle : "<handle>",
+    bindingValid && safeBinding.length > 0 ? safeBinding : null
   );
 
   function updateUserHandle(next: string) {
@@ -217,7 +229,7 @@ export function FamousKeyDetailPage({
   }
 
   async function handleLocalCheck() {
-    if (!detail || !handleValid || cleanedSigLenBytes <= 0) return;
+    if (!detail || !handleValid || !bindingValid || cleanedSigLenBytes <= 0) return;
     setChecking(true);
     setCheckResult(null);
     setSubmitError(null);
@@ -231,7 +243,8 @@ export function FamousKeyDetailPage({
         detail.specialKey.curveId,
         pkHex,
         safeHandle,
-        signatureHex
+        signatureHex,
+        safeBinding || null
       );
       setCheckResult(res);
     } catch (err) {
@@ -242,7 +255,7 @@ export function FamousKeyDetailPage({
   }
 
   async function handleSubmit() {
-    if (!detail || !handleValid || cleanedSigLenBytes <= 0 || useCustomTestKey) return;
+    if (!detail || !handleValid || !bindingValid || cleanedSigLenBytes <= 0 || useCustomTestKey) return;
     setSubmitting(true);
     setSubmitError(null);
     setSubmitSuccess(null);
@@ -251,6 +264,7 @@ export function FamousKeyDetailPage({
       const res = await submitSpecialProof({
         slug: detail.specialKey.slug,
         handle: safeHandle,
+        binding: safeBinding || null,
         signatureHex,
         publicKeyHex: detail.specialKey.publicKey.compressedHex,
         clientMeta: "web-manual-special",
@@ -283,7 +297,12 @@ export function FamousKeyDetailPage({
     }
   }
 
-  async function auditProofEntry(entryId: number, entryHandle: string, entrySig: string) {
+  async function auditProofEntry(
+    entryId: number,
+    entryHandle: string,
+    entrySig: string,
+    entryBinding?: string | null
+  ) {
     if (!detail) return;
     setProofChecks((prev) => ({ ...prev, [entryId]: { status: "checking" } }));
     try {
@@ -292,7 +311,8 @@ export function FamousKeyDetailPage({
         detail.specialKey.curveId,
         detail.specialKey.publicKey.compressedHex,
         entryHandle,
-        entrySig
+        entrySig,
+        entryBinding ?? null
       );
       setProofChecks((prev) => ({
         ...prev,
@@ -648,6 +668,11 @@ export function FamousKeyDetailPage({
                           <div className="font-mono text-xs text-ink-secondary">
                             {middleTruncate(entry.signatureHex, 18, 14)}
                           </div>
+                          {entry.binding && (
+                            <div className="font-mono text-[11px] text-ink-muted [overflow-wrap:anywhere]">
+                              Binding: {middleTruncate(entry.binding, 20, 12)}
+                            </div>
+                          )}
                           {check?.label && (
                             <div
                               className={cn(
@@ -666,7 +691,12 @@ export function FamousKeyDetailPage({
                             size="sm"
                             disabled={check?.status === "checking"}
                             onClick={() =>
-                              void auditProofEntry(entry.id, entry.handle, entry.signatureHex)
+                              void auditProofEntry(
+                                entry.id,
+                                entry.handle,
+                                entry.signatureHex,
+                                entry.binding ?? null
+                              )
                             }
                           >
                             <ShieldCheck className="h-3.5 w-3.5" />
@@ -747,6 +777,69 @@ export function FamousKeyDetailPage({
                       <p className="px-2.5 text-xs text-crimson">
                         1 to 15 ASCII letters, digits, or underscores only.
                       </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      aria-expanded={bindingOpen}
+                      data-testid="toggle-special-binding-input"
+                      onClick={() => setBindingOpen((v) => !v)}
+                      className="inline-flex items-center gap-1.5 px-2.5 text-xs text-ink-muted hover:text-oxblood transition-colors cursor-pointer"
+                    >
+                      <span className="editorial-link">
+                        {bindingOpen
+                          ? "Hide identity binding"
+                          : safeBinding.length > 0
+                            ? `Identity binding (${safeBinding.length} chars)`
+                            : "Add identity binding (optional)"}
+                      </span>
+                      {bindingOpen ? (
+                        <ChevronUp className="h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+
+                    {bindingOpen && (
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between px-2.5 text-xs">
+                          <label htmlFor="special-binding" className="text-ink-muted">
+                            Identity binding (optional commitment, &gt;512b)
+                          </label>
+                          <span className="text-xs text-ink-muted tabular">
+                            {safeBinding.length}/{BINDING_MAX_LEN}
+                          </span>
+                        </div>
+                        <input
+                          id="special-binding"
+                          data-testid="special-binding-input"
+                          type="text"
+                          maxLength={BINDING_MAX_LEN}
+                          pattern="[A-Za-z0-9_-]{1,256}"
+                          value={binding}
+                          onChange={(e) => {
+                            setBinding(e.target.value.slice(0, BINDING_MAX_LEN));
+                            setCheckResult(null);
+                            setSubmitError(null);
+                          }}
+                          placeholder="SHA-512 hex or base64url commitment (1 to 256 chars)"
+                          autoComplete="off"
+                          spellCheck={false}
+                          className="ledger-input w-full border-0 border-b border-ink/24 bg-paper-lift/55 px-2.5 py-2 font-mono text-xs text-ink placeholder:text-ink-muted/75 focus:border-oxblood focus:bg-paper-lift/95 focus:outline-none transition-colors"
+                        />
+                        {!bindingValid ? (
+                          <p className="px-2.5 text-xs text-crimson">
+                            1 to {BINDING_MAX_LEN} URL-safe ASCII characters only ([A-Za-z0-9_-], no spaces or |).
+                          </p>
+                        ) : (
+                          <p className="px-2.5 text-[11px] text-ink-muted leading-relaxed">
+                            Case-preserving. Appends <code className="font-mono text-ink">|&lt;binding&gt;</code> to
+                            the signed Vault payload for anonymous identity commitments.
+                          </p>
+                        )}
+                      </div>
                     )}
                   </div>
 
@@ -859,6 +952,7 @@ export function FamousKeyDetailPage({
                       disabled={
                         checking ||
                         !handleValid ||
+                        !bindingValid ||
                         cleanedSigLenBytes <= 0 ||
                         (useCustomTestKey && (cleanedCustomPk.length === 0 || customPkInvalid))
                       }
@@ -873,7 +967,7 @@ export function FamousKeyDetailPage({
                         type="button"
                         variant="primary"
                         size="sm"
-                        disabled={submitting || !handleValid || cleanedSigLenBytes <= 0}
+                        disabled={submitting || !handleValid || !bindingValid || cleanedSigLenBytes <= 0}
                         onClick={() => void handleSubmit()}
                       >
                         <Send className="h-3.5 w-3.5" />
@@ -929,6 +1023,9 @@ export function FamousKeyDetailPage({
                                   `ecdlp.live Vault Receipt #${submitSuccess.receipt.id}`,
                                   `Target: ${special.name} (${special.slug})`,
                                   `Handle: ${submitSuccess.receipt.handle}`,
+                                  ...(submitSuccess.receipt.binding
+                                    ? [`Binding: ${submitSuccess.receipt.binding}`]
+                                    : []),
                                   `Locked UTC: ${new Date(submitSuccess.receipt.verifiedAtMs).toISOString()}`,
                                   `Signature SHA-256: ${submitSuccess.receipt.signatureSha256}`,
                                   `Status token: ${submitSuccess.receipt.receiptToken}`,

@@ -3,7 +3,7 @@ use ecdlp_core::keygen::derive_public_key;
 use ecdlp_core::mov::SteppedMovSession;
 use ecdlp_core::rho::SteppedRhoSession;
 use ecdlp_core::small_curve::get_small_curve;
-use ecdlp_core::verify::{sign_with_scalar, verify_signature};
+use ecdlp_core::verify::{sign_with_scalar_and_binding, verify_signature_with_binding};
 use wasm_bindgen::prelude::*;
 
 fn parse_randomness(randomness_hex: &str) -> Result<[u8; 32], JsValue> {
@@ -38,11 +38,19 @@ pub fn verify_signature_json(
     randomness_hex: &str,
     handle: &str,
     signature_hex: &str,
+    binding: Option<String>,
 ) -> Result<String, JsValue> {
     let cid = parse_curve(curve_id)?;
     let rand = parse_randomness(randomness_hex)?;
-    let res = verify_signature(cid, round, &rand, handle, signature_hex)
-        .map_err(|e| JsValue::from_str(&e))?;
+    let res = verify_signature_with_binding(
+        cid,
+        round,
+        &rand,
+        handle,
+        signature_hex,
+        binding.as_deref(),
+    )
+    .map_err(|e| JsValue::from_str(&e))?;
     serde_json::to_string(&res).map_err(|e| JsValue::from_str(&e.to_string()))
 }
 
@@ -52,9 +60,11 @@ pub fn sign_with_scalar_hex(
     round: u64,
     handle: &str,
     scalar_hex: &str,
+    binding: Option<String>,
 ) -> Result<String, JsValue> {
     let cid = parse_curve(curve_id)?;
-    sign_with_scalar(cid, round, handle, scalar_hex).map_err(|e| JsValue::from_str(&e))
+    sign_with_scalar_and_binding(cid, round, handle, scalar_hex, binding.as_deref())
+        .map_err(|e| JsValue::from_str(&e))
 }
 
 #[wasm_bindgen]
@@ -100,9 +110,20 @@ impl WasmRhoSession {
         serde_json::to_string(&tick).unwrap_or_else(|_| "{}".to_string())
     }
 
-    pub fn sign_solution(&self, handle: &str, scalar_hex: &str) -> Result<String, JsValue> {
-        sign_with_scalar(self.curve_id, self.round, handle, scalar_hex)
-            .map_err(|e| JsValue::from_str(&e))
+    pub fn sign_solution(
+        &self,
+        handle: &str,
+        scalar_hex: &str,
+        binding: Option<String>,
+    ) -> Result<String, JsValue> {
+        sign_with_scalar_and_binding(
+            self.curve_id,
+            self.round,
+            handle,
+            scalar_hex,
+            binding.as_deref(),
+        )
+        .map_err(|e| JsValue::from_str(&e))
     }
 }
 
@@ -157,8 +178,19 @@ impl WasmMovSession {
         serde_json::to_string(&tick).unwrap_or_else(|_| "{}".to_string())
     }
 
-    pub fn sign_solution(&self, handle: &str, scalar_hex: &str) -> Result<String, JsValue> {
-        sign_with_scalar(self.curve_id, self.round, handle, scalar_hex)
-            .map_err(|e| JsValue::from_str(&e))
+    pub fn sign_solution(
+        &self,
+        handle: &str,
+        scalar_hex: &str,
+        binding: Option<String>,
+    ) -> Result<String, JsValue> {
+        sign_with_scalar_and_binding(
+            self.curve_id,
+            self.round,
+            handle,
+            scalar_hex,
+            binding.as_deref(),
+        )
+        .map_err(|e| JsValue::from_str(&e))
     }
 }

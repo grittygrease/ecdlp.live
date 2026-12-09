@@ -308,8 +308,15 @@ export function getSpecialKeySpec(slug: SpecialKeySlug): SpecialKeySpec {
  * Canonical domain-separated message signed for Famous Public Key challenges.
  * Cannot be replayed on Bitcoin, TLS, DNSSEC, SSH, or drand.
  */
-export function specialCanonicalMessage(slug: SpecialKeySlug, handle: string): string {
-  return `ecdlp.live|v1|special|${slug}|${handle}`;
+export function specialCanonicalMessage(
+  slug: SpecialKeySlug,
+  handle: string,
+  binding?: string | null
+): string {
+  const b = typeof binding === "string" ? binding.trim() : "";
+  return b.length > 0
+    ? `ecdlp.live|v1|special|${slug}|${handle}|${b}`
+    : `ecdlp.live|v1|special|${slug}|${handle}`;
 }
 
 /**

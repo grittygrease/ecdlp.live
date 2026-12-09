@@ -74,6 +74,7 @@ export interface LeaderboardEntry {
   round: number;
   utcDate: string;
   handle: string;
+  binding?: string | null;
   signatureHex: string;
   publicKeyHex: string;
   verifiedAtMs: number;
@@ -219,6 +220,7 @@ export interface PendingCurveReceipt {
   round: number;
   utcDate: string;
   handle: string;
+  binding?: string | null;
   verifiedAtMs: number;
   solveMs: number;
   computeMs: number | null;
@@ -233,6 +235,7 @@ export interface PendingSpecialReceipt {
   slug: SpecialKeySlug;
   curveId: CurveId;
   handle: string;
+  binding?: string | null;
   verifiedAtMs: number;
   verifiedBy: string;
   signatureSha256: string;
@@ -249,6 +252,7 @@ export type SubmitResponse =
         round: number;
         utcDate: string;
         handle: string;
+        binding?: string | null;
         signatureHex: string;
         publicKeyHex: string;
         verifiedAtMs: number;
@@ -299,6 +303,7 @@ export interface AdminPendingItem {
   round: number | null;
   utcDate: string | null;
   handle: string;
+  binding?: string | null;
   signatureHex: string;
   publicKeyHex: string;
   submittedAtMs: number;
@@ -343,6 +348,7 @@ export interface AdminSubmissionRecord {
   round: number;
   utcDate: string;
   handle: string;
+  binding?: string | null;
   signatureHex: string;
   publicKeyHex: string;
   verifiedAtMs: number;
@@ -848,11 +854,13 @@ export async function submitProof(payload: {
   curveId: CurveId;
   round: number;
   handle: string;
+  binding?: string | null;
   signatureHex: string;
   publicKeyHex?: string;
   clientMeta?: string;
   computeMs?: number | null;
 }): Promise<SubmitResponse> {
+  const normalizedBinding = payload.binding?.trim() ? payload.binding.trim() : undefined;
   const resp = await fetch("/api/submissions", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -860,6 +868,7 @@ export async function submitProof(payload: {
       curve_id: payload.curveId,
       round: payload.round,
       handle: payload.handle,
+      ...(normalizedBinding ? { binding: normalizedBinding } : {}),
       signature_hex: payload.signatureHex,
       public_key_hex: payload.publicKeyHex,
       client_meta: payload.clientMeta,
@@ -912,6 +921,7 @@ export interface ProofBundleResponse {
   proof: {
     id: number;
     handle: string;
+    binding?: string | null;
     canonicalMessage: string;
     signatureHex: string;
     verifiedAtMs: number;
@@ -973,6 +983,7 @@ export interface SpecialProofEntry {
   slug: SpecialKeySlug;
   curveId: CurveId;
   handle: string;
+  binding?: string | null;
   signatureHex: string;
   publicKeyHex: string;
   verifiedAtMs: number;
@@ -1030,6 +1041,7 @@ export type SpecialSubmitResponse =
         slug: SpecialKeySlug;
         curveId: CurveId;
         handle: string;
+        binding?: string | null;
         signatureHex: string;
         publicKeyHex: string;
         verifiedAtMs: number;
@@ -1070,15 +1082,18 @@ export async function fetchSpecialKeyDetail(
 export async function submitSpecialProof(payload: {
   slug: SpecialKeySlug;
   handle: string;
+  binding?: string | null;
   signatureHex: string;
   publicKeyHex?: string;
   clientMeta?: string;
 }): Promise<SpecialSubmitResponse> {
+  const normalizedBinding = payload.binding?.trim() ? payload.binding.trim() : undefined;
   const resp = await fetch(`/api/special/${encodeURIComponent(payload.slug)}/submissions`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       handle: payload.handle,
+      ...(normalizedBinding ? { binding: normalizedBinding } : {}),
       signature_hex: payload.signatureHex,
       public_key_hex: payload.publicKeyHex,
       client_meta: payload.clientMeta,

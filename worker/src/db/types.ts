@@ -35,6 +35,7 @@ export interface PublicSubmissionRow {
   round: number;
   utc_date: string;
   handle: string;
+  binding?: string | null;
   signature_hex: string;
   public_key_hex: string;
   verified_at_ms: number;
@@ -100,6 +101,7 @@ export interface SpecialSubmissionRow {
   slug: string;
   curve_id: string;
   handle: string;
+  binding?: string | null;
   signature_hex: string;
   nonce_r_hex: string;
   public_key_hex: string;
@@ -113,6 +115,7 @@ export interface PublicSpecialSubmissionEntry {
   slug: SpecialKeySlug;
   curveId: CurveId;
   handle: string;
+  binding?: string | null;
   signatureHex: string;
   publicKeyHex: string;
   verifiedAtMs: number;
@@ -127,6 +130,7 @@ export interface PublicLeaderboardEntry {
   round: number;
   utcDate: string;
   handle: string;
+  binding?: string | null;
   signatureHex: string;
   publicKeyHex: string;
   verifiedAtMs: number;
@@ -206,6 +210,7 @@ export function mapPublicSubmissionRow(
     round: row.round,
     utcDate: row.utc_date,
     handle: row.handle,
+    ...(row.binding ? { binding: row.binding } : {}),
     signatureHex: row.signature_hex,
     publicKeyHex: row.public_key_hex,
     verifiedAtMs: row.verified_at_ms,

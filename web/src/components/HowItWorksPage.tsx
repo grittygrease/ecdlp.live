@@ -11,6 +11,7 @@ import { CURVE_PRESENTATION } from "@/lib/humanCopy";
 import { buildPlainTextProtocolSpec } from "@/lib/protocolSpec";
 import { useCopyFeedback } from "@/lib/useCopyFeedback";
 import {
+  BINDING_MAX_LEN,
   CLIENT_META_MAX_LEN,
   DRAND_QUICKNET,
   getActiveAuxiliaryCurves,
@@ -269,11 +270,13 @@ pubkey   = SEC1_v2_compressed(Q) | RFC8032_compressed(Q)${hasFourQ ? " | FourQ_3
   const digestRows: ReadonlyArray<{ scope: string; digest: string }> = [
     {
       scope: "Daily challenge message",
-      digest: "ecdlp.live|v1|<curve_id>|<round>|<handle> (UTF-8)",
+      digest:
+        "ecdlp.live|v1|<curve_id>|<round>|<handle> (or ecdlp.live|v1|<curve_id>|<round>|<handle>|<binding> when optional binding is supplied; UTF-8)",
     },
     {
       scope: "The Vault message",
-      digest: "ecdlp.live|v1|special|<slug>|<handle> (UTF-8)",
+      digest:
+        "ecdlp.live|v1|special|<slug>|<handle> (or ecdlp.live|v1|special|<slug>|<handle>|<binding> when optional binding is supplied; UTF-8)",
     },
     {
       scope: "ECDSA hash",
@@ -365,13 +368,13 @@ python3 scripts/independent-verify-bundle.py https://ecdlp.live/api/proof/2407/b
     {
       method: "POST",
       path: "/api/verify",
-      body: "{ curve_id, round, handle, signature_hex, public_key_hex? }",
+      body: "{ curve_id, round, handle, signature_hex, binding?, public_key_hex? }",
       summary: `Stateless ${activeCurves.length}-curve dry-run verifier against daily or custom public keys.`,
     },
     {
       method: "POST",
       path: "/api/submissions",
-      body: "{ curve_id, round, handle, signature_hex, public_key_hex?, compute_ms?, client_meta? }",
+      body: "{ curve_id, round, handle, signature_hex, binding?, public_key_hex?, compute_ms?, client_meta? }",
       summary: `Submit a break: publishes immediately (201) below 2^${OFFLINE_VALIDATION_MIN_SECURITY_BITS}; server-timestamps and quarantines (202) at or above 2^${OFFLINE_VALIDATION_MIN_SECURITY_BITS} or below Production Use Line.`,
     },
     {
@@ -395,13 +398,13 @@ python3 scripts/independent-verify-bundle.py https://ecdlp.live/api/proof/2407/b
     {
       method: "POST",
       path: "/api/special/<slug>/verify",
-      body: "{ handle, signature_hex, public_key_hex? }",
+      body: "{ handle, signature_hex, binding?, public_key_hex? }",
       summary: "Stateless dry-run verifier for any Vault key or custom test key.",
     },
     {
       method: "POST",
       path: "/api/special/<slug>/submissions",
-      body: "{ handle, signature_hex, public_key_hex?, client_meta? }",
+      body: "{ handle, signature_hex, binding?, public_key_hex?, client_meta? }",
       summary: "Submit a Vault break. Always server-timestamps and quarantines (202) pending offline audit.",
     },
     {
@@ -433,7 +436,7 @@ python3 scripts/independent-verify-bundle.py https://ecdlp.live/api/proof/2407/b
     { code: "200 OK", meaning: "Read or stateless /api/verify completed (inspect valid: true|false)." },
     { code: "201 Created", meaning: "Verified and published immediately (<2^60 above Production Use Line)." },
     { code: "202 Accepted", meaning: "Verified and server-timestamped in private quarantine (>=2^60, Production, or Vault). Save receipt.receiptToken." },
-    { code: "400 Bad Request", meaning: "Malformed JSON, invalid handle/hex/curve_id, non-anchor/future round, or pre-startDate round." },
+    { code: "400 Bad Request", meaning: "Malformed JSON, invalid handle/binding/hex/curve_id, non-anchor/future round, or pre-startDate round." },
     { code: "409 Conflict", meaning: "Duplicate handle, duplicate signature, or reused r/R nonce (code: reused_nonce)." },
     { code: "413 Too Large", meaning: "POST body exceeds 4,096 bytes." },
     { code: "422 Unprocessable", meaning: "Invalid public_key_hex, key mismatch against Q, or failed cryptographic/low-s/canonical check." },
@@ -860,6 +863,16 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                   after ASCII trim; case-preserving with exact-match deduplication.
                 </li>
                 <li>
+                  <span className="font-medium text-ink">Optional identity binding:</span>{" "}
+                  <code className="font-mono text-xs text-ink">binding</code> MAY carry a
+                  case-preserving commitment matching{" "}
+                  <code className="font-mono text-xs text-ink">
+                    ^[A-Za-z0-9_-]{"{"}1,{BINDING_MAX_LEN}{"}"}$
+                  </code>{" "}
+                  (up to 1,024 bits in hex or 1,536 bits in base64url). When omitted or empty,
+                  canonical messages stay 5-field and 100% backwards-compatible.
+                </li>
+                <li>
                   <span className="font-medium text-ink">Client metadata:</span>{" "}
                   <code className="font-mono text-xs text-ink">client_meta</code> MAY carry up to{" "}
                   {CLIENT_META_MAX_LEN} printable ASCII chars; control, BiDi, and HTML/shell
@@ -1280,7 +1293,13 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
               Solvers prove knowledge of <code className="font-mono text-xs text-ink">d</code> by
               signing a handle-bound ASCII string with{" "}
               <code className="font-mono text-xs text-ink">|</code> delimiters and decimal round,
-              preventing front-running.
+              preventing front-running. Because neither{" "}
+              <code className="font-mono text-xs text-ink">handle</code> nor{" "}
+              <code className="font-mono text-xs text-ink">binding</code> may contain{" "}
+              <code className="font-mono text-xs text-ink">|</code>, the optional trailing{" "}
+              <code className="font-mono text-xs text-ink">|&lt;binding&gt;</code> field is strictly
+              injective and lets anonymous solvers commit &gt;512 bits of entropy (such as a SHA-512
+              hash of identity plus salt) for later reveal.
             </p>
             <div className="sm:overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs border-t border-ink/24 border-b border-ink/12">
@@ -1520,10 +1539,12 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                   <code className="font-mono text-xs text-ink">
                     ecdlp.live|v1|&lt;curve_id&gt;|&lt;round&gt;|&lt;handle&gt;
                   </code>{" "}
-                  offline against a fresh <code className="font-mono text-xs text-ink">drand</code>{" "}
-                  round yields a minimal JSON bundle deliverable under NDA to a standards body
-                  (NIST, IETF CFRG, Ethereum Foundation) or journal referee for air-gapped audit via
-                  the{" "}
+                  (with optional{" "}
+                  <code className="font-mono text-xs text-ink">|&lt;binding&gt;</code> to hide and
+                  commit identity with &gt;512 bits of entropy) offline against a fresh{" "}
+                  <code className="font-mono text-xs text-ink">drand</code> round yields a minimal
+                  JSON bundle deliverable under NDA to a standards body (NIST, IETF CFRG, Ethereum
+                  Foundation) or journal referee for air-gapped audit via the{" "}
                   <a href="#verify-bundle" className="editorial-link text-oxblood">
                     in-browser offline verifier
                   </a>

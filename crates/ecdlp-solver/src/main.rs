@@ -2,11 +2,13 @@ use bls12_381::hash_to_curve::{ExpandMsgXmd, HashToCurve};
 use bls12_381::{G1Affine, G1Projective, G2Affine};
 use chrono::{NaiveDate, Utc};
 use clap::{Parser, Subcommand};
-use ecdlp_core::curves::{canonical_message, validate_handle, CurveId};
+use ecdlp_core::curves::{
+    canonical_message_with_binding, validate_binding, validate_handle, CurveId,
+};
 use ecdlp_core::keygen::derive_public_key;
 use ecdlp_core::rho::solve_parallel;
 use ecdlp_core::small_curve::get_small_curve;
-use ecdlp_core::verify::{sign_with_scalar, verify_signature};
+use ecdlp_core::verify::{sign_with_scalar_and_binding, verify_signature_with_binding};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -41,6 +43,10 @@ enum Commands {
         /// Competitor handle (^[A-Za-z0-9_]{1,15}$; leading @ is stripped)
         #[arg(long)]
         handle: String,
+
+        /// Optional case-preserving identity commitment (^[A-Za-z0-9_-]{1,256}$; >512b entropy)
+        #[arg(long)]
+        binding: Option<String>,
 
         /// UTC date (YYYY-MM-DD) for daily anchor round (defaults to today UTC)
         #[arg(long)]
@@ -89,6 +95,10 @@ enum Commands {
         #[arg(long)]
         handle: Option<String>,
 
+        /// Optional identity commitment (^[A-Za-z0-9_-]{1,256}$; read automatically from --bundle when present)
+        #[arg(long)]
+        binding: Option<String>,
+
         #[arg(long)]
         signature: Option<String>,
     },
@@ -106,6 +116,8 @@ struct SubmitPayload {
     curve_id: String,
     round: u64,
     handle: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    binding: Option<String>,
     signature_hex: String,
     client_meta: String,
     compute_ms: u64,
@@ -138,6 +150,8 @@ struct ProofBundleProof {
     #[serde(default, rename = "curveId")]
     curve_id: Option<String>,
     handle: String,
+    #[serde(default)]
+    binding: Option<String>,
     #[serde(rename = "signatureHex")]
     signature_hex: String,
 }
@@ -331,6 +345,7 @@ fn main() {
         Commands::Solve {
             curve,
             handle,
+            binding,
             date,
             round,
             randomness,
@@ -353,6 +368,19 @@ fn main() {
                     clean_handle
                 ));
             }
+            let clean_binding: Option<String> = binding
+                .as_deref()
+                .map(str::trim)
+                .filter(|b| !b.is_empty())
+                .map(|b| {
+                    if !validate_binding(b) {
+                        die(&format!(
+                            "Invalid --binding '{}': must match ^[A-Za-z0-9_-]{{1,256}}$",
+                            b
+                        ));
+                    }
+                    b.to_string()
+                });
             if let Some(bits) = dp_bits {
                 if !(1..=30).contains(&bits) {
                     die(&format!(
@@ -455,16 +483,34 @@ fn main() {
                 stats.total_dps
             );
 
-            let sig_hex = sign_with_scalar(cid, target_round, &clean_handle, &scalar_hex)
-                .unwrap_or_else(|e| die(&e));
-            let check = verify_signature(cid, target_round, &rand_bytes, &clean_handle, &sig_hex)
-                .unwrap_or_else(|e| die(&e));
+            let sig_hex = sign_with_scalar_and_binding(
+                cid,
+                target_round,
+                &clean_handle,
+                &scalar_hex,
+                clean_binding.as_deref(),
+            )
+            .unwrap_or_else(|e| die(&e));
+            let check = verify_signature_with_binding(
+                cid,
+                target_round,
+                &rand_bytes,
+                &clean_handle,
+                &sig_hex,
+                clean_binding.as_deref(),
+            )
+            .unwrap_or_else(|e| die(&e));
             if !check.valid {
                 die("self-verification of signature failed!");
             }
 
-            let payload_msg = canonical_message(cid, target_round, &clean_handle);
-            let out = serde_json::json!({
+            let payload_msg = canonical_message_with_binding(
+                cid,
+                target_round,
+                &clean_handle,
+                clean_binding.as_deref(),
+            );
+            let mut out = serde_json::json!({
                 "curve_id": cid.as_str(),
                 "round": target_round,
                 "randomness_hex": rand_hex,
@@ -479,6 +525,9 @@ fn main() {
                 "threads": nthreads,
                 "self_verified": check.valid
             });
+            if let Some(ref b) = clean_binding {
+                out["binding"] = serde_json::json!(b);
+            }
             println!("{}", serde_json::to_string_pretty(&out).unwrap_or_default());
 
             if let Some(base_url) = submit {
@@ -488,6 +537,7 @@ fn main() {
                     curve_id: cid.as_str().to_string(),
                     round: target_round,
                     handle: clean_handle,
+                    binding: clean_binding,
                     signature_hex: sig_hex,
                     client_meta: format!(
                         "ecdlp-solver-rust/{} ({} threads, {:.2}s compute, {:.1}M ops/s)",
@@ -518,9 +568,10 @@ fn main() {
             randomness,
             beacon_signature,
             handle,
+            binding,
             signature,
         } => {
-            let (curve_s, target_round, rand_s, bsig_opt, handle_s, sig_s) =
+            let (curve_s, target_round, rand_s, bsig_opt, handle_s, binding_opt, sig_s) =
                 if let Some(bundle_path) = bundle {
                     let text = std::fs::read_to_string(&bundle_path)
                         .unwrap_or_else(|e| die(&format!("failed to read {}: {}", bundle_path, e)));
@@ -533,12 +584,30 @@ fn main() {
                         .unwrap_or_else(|| {
                             die("invalid proof bundle JSON: missing `curve.id` or `proof.curveId`")
                         });
+                    let bundle_binding = parsed
+                        .proof
+                        .binding
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|b| !b.is_empty())
+                        .map(str::to_string);
+                    let cli_binding = binding
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|b| !b.is_empty())
+                        .map(str::to_string);
+                    if let (Some(ref cli_b), Some(ref bun_b)) = (&cli_binding, &bundle_binding) {
+                        if cli_b != bun_b {
+                            die("--binding flag does not match proof.binding inside --bundle");
+                        }
+                    }
                     (
                         bundle_curve_id,
                         parsed.drand.round,
                         parsed.drand.randomness_hex,
                         Some(parsed.drand.signature_hex),
                         parsed.proof.handle,
+                        bundle_binding.or(cli_binding),
                         parsed.proof.signature_hex,
                     )
                 } else {
@@ -549,6 +618,11 @@ fn main() {
                             .unwrap_or_else(|| die("--randomness is required unless --bundle is given")),
                         beacon_signature,
                         handle.unwrap_or_else(|| die("--handle is required unless --bundle is given")),
+                        binding
+                            .as_deref()
+                            .map(str::trim)
+                            .filter(|b| !b.is_empty())
+                            .map(str::to_string),
                         signature
                             .unwrap_or_else(|| die("--signature is required unless --bundle is given")),
                     )
@@ -557,6 +631,14 @@ fn main() {
             let cid = CurveId::from_str(curve_s.trim())
                 .unwrap_or_else(|| die(&format!("Unknown curve: {}", curve_s)));
             let clean_handle = handle_s.trim().trim_start_matches('@');
+            if let Some(ref b) = binding_opt {
+                if !validate_binding(b) {
+                    die(&format!(
+                        "Invalid binding '{}': must match ^[A-Za-z0-9_-]{{1,256}}$",
+                        b
+                    ));
+                }
+            }
             let rand_bytes = parse_32_bytes("randomness", &rand_s).unwrap_or_else(|e| die(&e));
 
             let bls_verified = if let Some(ref bsig) = bsig_opt {
@@ -568,9 +650,16 @@ fn main() {
                 false
             };
 
-            let res = verify_signature(cid, target_round, &rand_bytes, clean_handle, &sig_s)
-                .unwrap_or_else(|e| die(&e));
-            let report = serde_json::json!({
+            let res = verify_signature_with_binding(
+                cid,
+                target_round,
+                &rand_bytes,
+                clean_handle,
+                &sig_s,
+                binding_opt.as_deref(),
+            )
+            .unwrap_or_else(|e| die(&e));
+            let mut report = serde_json::json!({
                 "valid": res.valid,
                 "bls12_381_beacon_verified": bls_verified,
                 "curve_id": res.curve_id,
@@ -581,6 +670,9 @@ fn main() {
                 "public_key": res.public_key,
                 "error": res.error,
             });
+            if let Some(ref b) = res.binding {
+                report["binding"] = serde_json::json!(b);
+            }
             println!("{}", serde_json::to_string_pretty(&report).unwrap_or_default());
             if !res.valid {
                 std::process::exit(1);
@@ -651,14 +743,82 @@ mod tests {
             &parsed.drand.signature_hex,
         )
         .expect("live drand beacon verifies");
-        let res = verify_signature(
+        let res = verify_signature_with_binding(
             cid,
             parsed.drand.round,
             &rand,
             &parsed.proof.handle,
             &parsed.proof.signature_hex,
+            parsed.proof.binding.as_deref(),
         )
         .expect("sig verifies");
         assert!(res.valid);
+        assert!(res.binding.is_none());
+    }
+
+    #[test]
+    fn test_parses_bound_proof_bundle_and_verifies_ecdlp36() {
+        let rand = parse_32_bytes("randomness", LIVE_RANDOMNESS).unwrap();
+        let sc = get_small_curve(CurveId::Ecdlp36).unwrap();
+        let pk = derive_public_key(CurveId::Ecdlp36, LIVE_ROUND, &rand).unwrap();
+        let qx = sc.decode_coord(&hex::decode(&pk.x_hex).unwrap()).unwrap();
+        let qy = sc.decode_coord(&hex::decode(pk.y_hex.as_ref().unwrap()).unwrap()).unwrap();
+        let stats = solve_parallel(sc, qx, qy, 2, None, 42, None);
+        let scalar_hex = hex::encode(sc.encode_coord(stats.scalar));
+
+        let binding = "Commit_512b_AbCdEf0123456789_-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123";
+        let sig_hex = sign_with_scalar_and_binding(
+            CurveId::Ecdlp36,
+            LIVE_ROUND,
+            "anon_1",
+            &scalar_hex,
+            Some(binding),
+        )
+        .unwrap();
+
+        let json = serde_json::json!({
+            "schema": "ecdlp.live/offline-verification-bundle/v1",
+            "drand": {
+                "round": LIVE_ROUND,
+                "randomnessHex": LIVE_RANDOMNESS,
+                "signatureHex": LIVE_SIGNATURE,
+            },
+            "curve": { "id": "ecdlp-36" },
+            "proof": {
+                "id": 999,
+                "handle": "anon_1",
+                "binding": binding,
+                "signatureHex": sig_hex,
+            }
+        })
+        .to_string();
+
+        let parsed: ProofBundleFile = serde_json::from_str(&json).expect("bound bundle parses");
+        assert_eq!(parsed.proof.binding.as_deref(), Some(binding));
+
+        let res = verify_signature_with_binding(
+            CurveId::Ecdlp36,
+            parsed.drand.round,
+            &rand,
+            &parsed.proof.handle,
+            &parsed.proof.signature_hex,
+            parsed.proof.binding.as_deref(),
+        )
+        .unwrap();
+        assert!(res.valid);
+        assert_eq!(res.binding.as_deref(), Some(binding));
+        assert!(res.message.ends_with(&format!("|{}", binding)));
+
+        // Stripping binding must fail verification
+        let unbound = verify_signature_with_binding(
+            CurveId::Ecdlp36,
+            parsed.drand.round,
+            &rand,
+            &parsed.proof.handle,
+            &parsed.proof.signature_hex,
+            None,
+        )
+        .unwrap();
+        assert!(!unbound.valid);
     }
 }

@@ -156,4 +156,61 @@ describe("Zero-network offline proof bundle verifier", () => {
     expect(badSchema.valid).toBe(false);
     expect(badSchema.checks[0]?.id).toBe("schema");
   });
+
+  it("verifies a >512-bit case-preserving bound daily proof bundle (full & minimal bilateral) and rejects tampering", async () => {
+    const full = JSON.parse(SAMPLE_OFFLINE_BUNDLE_JSON);
+    const binding =
+      "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdEfGhIjKlMnOpQrSt";
+    const boundSigHex = "0350884ac000de39f89d";
+    const expectedCanonical = `ecdlp.live|v1|ecdlp-36|34628212|anon_7f3a|${binding}`;
+
+    // 1. Minimal bilateral NDA bundle with 172-char (>1,000-bit) binding
+    const minimalBound = {
+      schema: DAILY_BUNDLE_SCHEMA,
+      drand: {
+        round: full.drand.round,
+        randomnessHex: full.drand.randomnessHex,
+        signatureHex: full.drand.signatureHex,
+      },
+      curve: { id: "ecdlp-36" },
+      proof: {
+        handle: "anon_7f3a",
+        binding,
+        signatureHex: boundSigHex,
+      },
+    };
+    const okRes = await verifyOfflineBundleJson(JSON.stringify(minimalBound));
+    expect(okRes.valid).toBe(true);
+    expect(okRes.handle).toBe("anon_7f3a");
+    expect(okRes.binding).toBe(binding);
+    expect(okRes.canonicalMessage).toBe(expectedCanonical);
+    expect(okRes.checks.every((c) => c.ok)).toBe(true);
+
+    // 2. Stripping binding MUST fail signature verification
+    const stripped = {
+      ...minimalBound,
+      proof: { handle: "anon_7f3a", signatureHex: boundSigHex },
+    };
+    const strippedRes = await verifyOfflineBundleJson(JSON.stringify(stripped));
+    expect(strippedRes.valid).toBe(false);
+    expect(strippedRes.checks.find((c) => c.id === "signature")?.ok).toBe(false);
+
+    // 3. Case-folding binding MUST fail signature verification (case-preserving base64url)
+    const lowercased = {
+      ...minimalBound,
+      proof: { handle: "anon_7f3a", binding: binding.toLowerCase(), signatureHex: boundSigHex },
+    };
+    const lowerRes = await verifyOfflineBundleJson(JSON.stringify(lowercased));
+    expect(lowerRes.valid).toBe(false);
+    expect(lowerRes.checks.find((c) => c.id === "signature")?.ok).toBe(false);
+
+    // 4. Delimiter or oversized binding MUST fail schema validation immediately
+    const badDelim = {
+      ...minimalBound,
+      proof: { handle: "anon_7f3a", binding: "bad|pipe", signatureHex: boundSigHex },
+    };
+    const delimRes = await verifyOfflineBundleJson(JSON.stringify(badDelim));
+    expect(delimRes.valid).toBe(false);
+    expect(delimRes.checks.find((c) => c.id === "schema")?.ok).toBe(false);
+  });
 });

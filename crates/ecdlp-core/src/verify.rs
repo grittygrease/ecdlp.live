@@ -1,6 +1,8 @@
 #[cfg(feature = "full-curves")]
 use crate::big_weierstrass::BigWeierstrassCurve;
-use crate::curves::{canonical_message, validate_handle, CurveId};
+use crate::curves::{
+    canonical_message_with_binding, validate_binding, validate_handle, CurveId,
+};
 use crate::keygen::{derive_public_key, DerivedPublicKey};
 use crate::small_curve::get_small_curve;
 #[cfg(feature = "full-curves")]
@@ -19,6 +21,8 @@ pub struct VerifyResult {
     pub curve_id: CurveId,
     pub round: u64,
     pub handle: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub binding: Option<String>,
     pub message: String,
     pub normalized_signature_hex: String,
     pub public_key: DerivedPublicKey,
@@ -46,70 +50,93 @@ pub fn verify_signature(
     handle: &str,
     signature_hex: &str,
 ) -> Result<VerifyResult, String> {
+    verify_signature_with_binding(curve_id, round, randomness, handle, signature_hex, None)
+}
+
+pub fn verify_signature_with_binding(
+    curve_id: CurveId,
+    round: u64,
+    randomness: &[u8; 32],
+    handle: &str,
+    signature_hex: &str,
+    binding: Option<&str>,
+) -> Result<VerifyResult, String> {
     if !validate_handle(handle) {
         return Err("handle must match ^[A-Za-z0-9_]{1,15}$".to_string());
     }
+    let norm_binding: Option<String> = match binding.map(str::trim).filter(|b| !b.is_empty()) {
+        Some(b) => {
+            if !validate_binding(b) {
+                return Err("binding must match ^[A-Za-z0-9_-]{1,256}$".to_string());
+            }
+            Some(b.to_string())
+        }
+        None => None,
+    };
     let pk = derive_public_key(curve_id, round, randomness)?;
-    let msg = canonical_message(curve_id, round, handle);
+    let msg = canonical_message_with_binding(curve_id, round, handle, norm_binding.as_deref());
     let sig_bytes = clean_hex(signature_hex)?;
+    let make_res = |valid: bool,
+                    normalized_signature_hex: String,
+                    public_key: DerivedPublicKey,
+                    error: Option<String>| VerifyResult {
+        valid,
+        curve_id,
+        round,
+        handle: handle.to_string(),
+        binding: norm_binding.clone(),
+        message: msg.clone(),
+        normalized_signature_hex,
+        public_key,
+        error,
+    };
 
     if let Some(sc) = get_small_curve(curve_id) {
         let expected_len = sc.coord_bytes * 2;
         if sig_bytes.len() != expected_len {
-            return Ok(VerifyResult {
-                valid: false,
-                curve_id,
-                round,
-                handle: handle.to_string(),
-                message: msg,
-                normalized_signature_hex: hex::encode(&sig_bytes),
-                public_key: pk,
-                error: Some(format!(
+            return Ok(make_res(
+                false,
+                hex::encode(&sig_bytes),
+                pk,
+                Some(format!(
                     "expected {} bytes ({} hex chars) for r||s, got {} bytes",
                     expected_len,
                     expected_len * 2,
                     sig_bytes.len()
                 )),
-            });
+            ));
         }
         let r = sc.decode_coord(&sig_bytes[..sc.coord_bytes])?;
         let s = sc.decode_coord(&sig_bytes[sc.coord_bytes..])?;
         if s > sc.n / 2 {
-            return Ok(VerifyResult {
-                valid: false,
-                curve_id,
-                round,
-                handle: handle.to_string(),
-                message: msg,
-                normalized_signature_hex: hex::encode(&sig_bytes),
-                public_key: pk,
-                error: Some(
+            return Ok(make_res(
+                false,
+                hex::encode(&sig_bytes),
+                pk,
+                Some(
                     "Non-canonical high-s signature rejected (malleability protection requires low-s: s <= floor(n/2))"
                         .to_string(),
                 ),
-            });
+            ));
         }
         let qx = sc.decode_coord(&hex::decode(&pk.x_hex).unwrap())?;
         let qy = sc.decode_coord(&hex::decode(pk.y_hex.as_ref().unwrap()).unwrap())?;
         let valid = sc.verify(qx, qy, msg.as_bytes(), r, s);
-        return Ok(VerifyResult {
+        return Ok(make_res(
             valid,
-            curve_id,
-            round,
-            handle: handle.to_string(),
-            message: msg,
-            normalized_signature_hex: hex::encode(&sig_bytes),
-            public_key: pk,
-            error: if valid {
+            hex::encode(&sig_bytes),
+            pk,
+            if valid {
                 None
             } else {
                 Some("ECDSA-SHA256 verification failed".to_string())
             },
-        });
+        ));
     }
 
     #[cfg(not(feature = "full-curves"))]
     {
+        let _ = make_res;
         let _ = (pk, msg, sig_bytes);
         Err(format!("curve {} not enabled in slim WASM build", curve_id.as_str()))
     }
@@ -131,53 +158,36 @@ pub fn verify_signature(
                     sig_bytes.len()
                 )
             };
-            return Ok(VerifyResult {
-                valid: false,
-                curve_id,
-                round,
-                handle: handle.to_string(),
-                message: msg,
-                normalized_signature_hex: hex::encode(&sig_bytes),
-                public_key: pk,
-                error: Some(err_msg),
-            });
+            return Ok(make_res(false, hex::encode(&sig_bytes), pk, Some(err_msg)));
         }
         let r = BigUint::from_bytes_be(&sig_bytes[..c.scalar_bytes]);
         let s = BigUint::from_bytes_be(&sig_bytes[c.scalar_bytes..]);
         if s > (&c.n >> 1) {
-            return Ok(VerifyResult {
-                valid: false,
-                curve_id,
-                round,
-                handle: handle.to_string(),
-                message: msg,
-                normalized_signature_hex: hex::encode(&sig_bytes),
-                public_key: pk,
-                error: Some(
+            return Ok(make_res(
+                false,
+                hex::encode(&sig_bytes),
+                pk,
+                Some(
                     "Non-canonical high-s signature rejected (malleability protection requires low-s: s <= floor(n/2))"
                         .to_string(),
                 ),
-            });
+            ));
         }
         let qx = BigUint::from_bytes_be(&hex::decode(&pk.x_hex).unwrap());
         let qy = BigUint::from_bytes_be(&hex::decode(pk.y_hex.as_ref().unwrap()).unwrap());
         let valid = c.verify(&qx, &qy, msg.as_bytes(), &r, &s);
-        return Ok(VerifyResult {
+        return Ok(make_res(
             valid,
-            curve_id,
-            round,
-            handle: handle.to_string(),
-            message: msg,
-            normalized_signature_hex: hex::encode(&sig_bytes),
-            public_key: pk,
-            error: if valid {
+            hex::encode(&sig_bytes),
+            pk,
+            if valid {
                 None
             } else if curve_id == CurveId::P521 {
                 Some("P-521 ECDSA-SHA512 verification failed".to_string())
             } else {
                 Some(format!("{} ECDSA-SHA256 verification failed", curve_id.as_str()))
             },
-        });
+        ));
     }
 
     #[cfg(feature = "full-curves")]
@@ -186,207 +196,155 @@ pub fn verify_signature(
             use k256::ecdsa::signature::Verifier;
             use k256::ecdsa::{Signature, VerifyingKey};
             if sig_bytes.len() != 64 {
-                return Ok(VerifyResult {
-                    valid: false,
-                    curve_id,
-                    round,
-                    handle: handle.to_string(),
-                    message: msg,
-                    normalized_signature_hex: hex::encode(&sig_bytes),
-                    public_key: pk,
-                    error: Some(format!(
+                return Ok(make_res(
+                    false,
+                    hex::encode(&sig_bytes),
+                    pk,
+                    Some(format!(
                         "expected canonical 64-byte P1363 r||s signature (DER disallowed for malleability resistance), got {} bytes",
                         sig_bytes.len()
                     )),
-                });
+                ));
             }
             let pk_bytes = hex::decode(&pk.compressed_hex).unwrap();
             let vk = VerifyingKey::from_sec1_bytes(&pk_bytes)
                 .map_err(|e| format!("secp256k1 vk error: {}", e))?;
             let Ok(sig) = Signature::from_slice(&sig_bytes) else {
-                return Ok(VerifyResult {
-                    valid: false,
-                    curve_id,
-                    round,
-                    handle: handle.to_string(),
-                    message: msg,
-                    normalized_signature_hex: hex::encode(&sig_bytes),
-                    public_key: pk,
-                    error: Some("invalid 64-byte secp256k1 r||s signature".to_string()),
-                });
+                return Ok(make_res(
+                    false,
+                    hex::encode(&sig_bytes),
+                    pk,
+                    Some("invalid 64-byte secp256k1 r||s signature".to_string()),
+                ));
             };
             if sig.normalize_s().is_some() {
-                return Ok(VerifyResult {
-                    valid: false,
-                    curve_id,
-                    round,
-                    handle: handle.to_string(),
-                    message: msg,
-                    normalized_signature_hex: hex::encode(&sig_bytes),
-                    public_key: pk,
-                    error: Some(
+                return Ok(make_res(
+                    false,
+                    hex::encode(&sig_bytes),
+                    pk,
+                    Some(
                         "Non-canonical high-s signature rejected (malleability protection requires low-s: s <= floor(n/2))"
                             .to_string(),
                     ),
-                });
+                ));
             }
             let valid = vk.verify(msg.as_bytes(), &sig).is_ok();
-            Ok(VerifyResult {
+            Ok(make_res(
                 valid,
-                curve_id,
-                round,
-                handle: handle.to_string(),
-                message: msg,
-                normalized_signature_hex: hex::encode(sig.to_bytes()),
-                public_key: pk,
-                error: if valid {
+                hex::encode(sig.to_bytes()),
+                pk,
+                if valid {
                     None
                 } else {
                     Some("secp256k1 ECDSA verification failed".to_string())
                 },
-            })
+            ))
         }
         CurveId::P256 => {
             use p256::ecdsa::signature::Verifier;
             use p256::ecdsa::{Signature, VerifyingKey};
             if sig_bytes.len() != 64 {
-                return Ok(VerifyResult {
-                    valid: false,
-                    curve_id,
-                    round,
-                    handle: handle.to_string(),
-                    message: msg,
-                    normalized_signature_hex: hex::encode(&sig_bytes),
-                    public_key: pk,
-                    error: Some(format!(
+                return Ok(make_res(
+                    false,
+                    hex::encode(&sig_bytes),
+                    pk,
+                    Some(format!(
                         "expected canonical 64-byte P1363 r||s signature (DER disallowed for malleability resistance), got {} bytes",
                         sig_bytes.len()
                     )),
-                });
+                ));
             }
             let pk_bytes = hex::decode(&pk.compressed_hex).unwrap();
             let vk = VerifyingKey::from_sec1_bytes(&pk_bytes)
                 .map_err(|e| format!("p256 vk error: {}", e))?;
             let Ok(sig) = Signature::from_slice(&sig_bytes) else {
-                return Ok(VerifyResult {
-                    valid: false,
-                    curve_id,
-                    round,
-                    handle: handle.to_string(),
-                    message: msg,
-                    normalized_signature_hex: hex::encode(&sig_bytes),
-                    public_key: pk,
-                    error: Some("invalid 64-byte P-256 r||s signature".to_string()),
-                });
+                return Ok(make_res(
+                    false,
+                    hex::encode(&sig_bytes),
+                    pk,
+                    Some("invalid 64-byte P-256 r||s signature".to_string()),
+                ));
             };
             if sig.normalize_s().is_some() {
-                return Ok(VerifyResult {
-                    valid: false,
-                    curve_id,
-                    round,
-                    handle: handle.to_string(),
-                    message: msg,
-                    normalized_signature_hex: hex::encode(&sig_bytes),
-                    public_key: pk,
-                    error: Some(
+                return Ok(make_res(
+                    false,
+                    hex::encode(&sig_bytes),
+                    pk,
+                    Some(
                         "Non-canonical high-s signature rejected (malleability protection requires low-s: s <= floor(n/2))"
                             .to_string(),
                     ),
-                });
+                ));
             }
             let valid = vk.verify(msg.as_bytes(), &sig).is_ok();
-            Ok(VerifyResult {
+            Ok(make_res(
                 valid,
-                curve_id,
-                round,
-                handle: handle.to_string(),
-                message: msg,
-                normalized_signature_hex: hex::encode(sig.to_bytes()),
-                public_key: pk,
-                error: if valid {
+                hex::encode(sig.to_bytes()),
+                pk,
+                if valid {
                     None
                 } else {
                     Some("P-256 ECDSA-SHA256 verification failed".to_string())
                 },
-            })
+            ))
         }
         CurveId::P384 => {
             use p384::ecdsa::signature::Verifier;
             use p384::ecdsa::{Signature, VerifyingKey};
             if sig_bytes.len() != 96 {
-                return Ok(VerifyResult {
-                    valid: false,
-                    curve_id,
-                    round,
-                    handle: handle.to_string(),
-                    message: msg,
-                    normalized_signature_hex: hex::encode(&sig_bytes),
-                    public_key: pk,
-                    error: Some(format!(
+                return Ok(make_res(
+                    false,
+                    hex::encode(&sig_bytes),
+                    pk,
+                    Some(format!(
                         "expected canonical 96-byte P1363 r||s signature (DER disallowed for malleability resistance), got {} bytes",
                         sig_bytes.len()
                     )),
-                });
+                ));
             }
             let pk_bytes = hex::decode(&pk.compressed_hex).unwrap();
             let vk = VerifyingKey::from_sec1_bytes(&pk_bytes)
                 .map_err(|e| format!("p384 vk error: {}", e))?;
             let Ok(sig) = Signature::from_slice(&sig_bytes) else {
-                return Ok(VerifyResult {
-                    valid: false,
-                    curve_id,
-                    round,
-                    handle: handle.to_string(),
-                    message: msg,
-                    normalized_signature_hex: hex::encode(&sig_bytes),
-                    public_key: pk,
-                    error: Some("invalid 96-byte P-384 r||s signature".to_string()),
-                });
+                return Ok(make_res(
+                    false,
+                    hex::encode(&sig_bytes),
+                    pk,
+                    Some("invalid 96-byte P-384 r||s signature".to_string()),
+                ));
             };
             if sig.normalize_s().is_some() {
-                return Ok(VerifyResult {
-                    valid: false,
-                    curve_id,
-                    round,
-                    handle: handle.to_string(),
-                    message: msg,
-                    normalized_signature_hex: hex::encode(&sig_bytes),
-                    public_key: pk,
-                    error: Some(
+                return Ok(make_res(
+                    false,
+                    hex::encode(&sig_bytes),
+                    pk,
+                    Some(
                         "Non-canonical high-s signature rejected (malleability protection requires low-s: s <= floor(n/2))"
                             .to_string(),
                     ),
-                });
+                ));
             }
             let valid = vk.verify(msg.as_bytes(), &sig).is_ok();
-            Ok(VerifyResult {
+            Ok(make_res(
                 valid,
-                curve_id,
-                round,
-                handle: handle.to_string(),
-                message: msg,
-                normalized_signature_hex: hex::encode(sig.to_bytes()),
-                public_key: pk,
-                error: if valid {
+                hex::encode(sig.to_bytes()),
+                pk,
+                if valid {
                     None
                 } else {
                     Some("P-384 ECDSA-SHA384 verification failed".to_string())
                 },
-            })
+            ))
         }
         CurveId::Ed25519 => {
             use ed25519_dalek::{Signature, VerifyingKey};
             if sig_bytes.len() != 64 {
-                return Ok(VerifyResult {
-                    valid: false,
-                    curve_id,
-                    round,
-                    handle: handle.to_string(),
-                    message: msg,
-                    normalized_signature_hex: hex::encode(&sig_bytes),
-                    public_key: pk,
-                    error: Some(format!("expected 64-byte Ed25519 signature, got {}", sig_bytes.len())),
-                });
+                return Ok(make_res(
+                    false,
+                    hex::encode(&sig_bytes),
+                    pk,
+                    Some(format!("expected 64-byte Ed25519 signature, got {}", sig_bytes.len())),
+                ));
             }
             let pk_arr: [u8; 32] = hex::decode(&pk.compressed_hex)
                 .unwrap()
@@ -397,77 +355,47 @@ pub fn verify_signature(
             let sig_arr: [u8; 64] = sig_bytes.clone().try_into().unwrap();
             let sig = Signature::from_bytes(&sig_arr);
             let valid = vk.verify_strict(msg.as_bytes(), &sig).is_ok();
-            Ok(VerifyResult {
+            Ok(make_res(
                 valid,
-                curve_id,
-                round,
-                handle: handle.to_string(),
-                message: msg,
-                normalized_signature_hex: hex::encode(&sig_bytes),
-                public_key: pk,
-                error: if valid {
+                hex::encode(&sig_bytes),
+                pk,
+                if valid {
                     None
                 } else {
                     Some("Ed25519 signature verification failed".to_string())
                 },
-            })
+            ))
         }
         CurveId::FourQ => {
             let pk_bytes = hex::decode(&pk.compressed_hex).unwrap();
             match crate::fourq::verify_strict_schnorrq(&pk_bytes, msg.as_bytes(), &sig_bytes) {
-                Ok(valid) => Ok(VerifyResult {
+                Ok(valid) => Ok(make_res(
                     valid,
-                    curve_id,
-                    round,
-                    handle: handle.to_string(),
-                    message: msg,
-                    normalized_signature_hex: hex::encode(&sig_bytes),
-                    public_key: pk,
-                    error: if valid {
+                    hex::encode(&sig_bytes),
+                    pk,
+                    if valid {
                         None
                     } else {
                         Some("Strict cofactorless SchnorrQ verification failed".to_string())
                     },
-                }),
-                Err(err) => Ok(VerifyResult {
-                    valid: false,
-                    curve_id,
-                    round,
-                    handle: handle.to_string(),
-                    message: msg,
-                    normalized_signature_hex: hex::encode(&sig_bytes),
-                    public_key: pk,
-                    error: Some(err),
-                }),
+                )),
+                Err(err) => Ok(make_res(false, hex::encode(&sig_bytes), pk, Some(err))),
             }
         }
         CurveId::Ed448 => {
             let pk_bytes = hex::decode(&pk.compressed_hex).unwrap();
             match crate::ed448::verify_strict_ed448(&pk_bytes, msg.as_bytes(), &sig_bytes) {
-                Ok(valid) => Ok(VerifyResult {
+                Ok(valid) => Ok(make_res(
                     valid,
-                    curve_id,
-                    round,
-                    handle: handle.to_string(),
-                    message: msg,
-                    normalized_signature_hex: hex::encode(&sig_bytes),
-                    public_key: pk,
-                    error: if valid {
+                    hex::encode(&sig_bytes),
+                    pk,
+                    if valid {
                         None
                     } else {
                         Some("Ed448 signature verification failed".to_string())
                     },
-                }),
-                Err(err) => Ok(VerifyResult {
-                    valid: false,
-                    curve_id,
-                    round,
-                    handle: handle.to_string(),
-                    message: msg,
-                    normalized_signature_hex: hex::encode(&sig_bytes),
-                    public_key: pk,
-                    error: Some(err),
-                }),
+                )),
+                Err(err) => Ok(make_res(false, hex::encode(&sig_bytes), pk, Some(err))),
             }
         }
         _ => unreachable!(),
@@ -481,10 +409,30 @@ pub fn sign_with_scalar(
     handle: &str,
     scalar_hex: &str,
 ) -> Result<String, String> {
+    sign_with_scalar_and_binding(curve_id, round, handle, scalar_hex, None)
+}
+
+/// Sign the canonical ecdlp.live payload (with optional identity binding) using a recovered private scalar (hex).
+pub fn sign_with_scalar_and_binding(
+    curve_id: CurveId,
+    round: u64,
+    handle: &str,
+    scalar_hex: &str,
+    binding: Option<&str>,
+) -> Result<String, String> {
     if !validate_handle(handle) {
         return Err("invalid handle".to_string());
     }
-    let msg = canonical_message(curve_id, round, handle);
+    let norm_binding: Option<&str> = match binding.map(str::trim).filter(|b| !b.is_empty()) {
+        Some(b) => {
+            if !validate_binding(b) {
+                return Err("binding must match ^[A-Za-z0-9_-]{1,256}$".to_string());
+            }
+            Some(b)
+        }
+        None => None,
+    };
+    let msg = canonical_message_with_binding(curve_id, round, handle, norm_binding);
     let raw = clean_hex(scalar_hex)?;
 
     if let Some(sc) = get_small_curve(curve_id) {
@@ -604,6 +552,7 @@ pub fn sign_with_scalar(
 #[cfg(all(test, feature = "full-curves"))]
 mod tests {
     use super::*;
+    use crate::curves::canonical_message;
 
     #[test]
     fn test_production_curves_rfc6979_and_rfc8032_roundtrip() {
@@ -666,8 +615,49 @@ mod tests {
             let a = EdScalar::from_bytes_mod_order(be);
             let pk_bytes = (a * ED25519_BASEPOINT_POINT).compress().to_bytes();
             let vk = VerifyingKey::from_bytes(&pk_bytes).unwrap();
-            let msg = canonical_message(CurveId::Ed25519, round, handle);
+            let msg = canonical_message_with_binding(CurveId::Ed25519, round, handle, None);
             assert!(vk.verify_strict(msg.as_bytes(), &Signature::from_bytes(&sig_bytes)).is_ok());
         }
+    }
+
+    #[test]
+    fn test_optional_identity_binding_roundtrip_and_case_sensitivity() {
+        let round = 34541812u64;
+        let handle = "anon_deadbeef";
+        // 172-char case-sensitive base64url (~1,032 bits of entropy)
+        let binding = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdEfGhIjKlMnOpQrSt";
+        assert_eq!(binding.len(), 172);
+
+        use k256::ecdsa::signature::Verifier;
+        use k256::ecdsa::{Signature, SigningKey};
+        let sk_hex = "11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff";
+        let sig_hex =
+            sign_with_scalar_and_binding(CurveId::Secp256k1, round, handle, sk_hex, Some(binding))
+                .unwrap();
+        let sig = Signature::from_slice(&hex::decode(&sig_hex).unwrap()).unwrap();
+        let sk = SigningKey::from_slice(&hex::decode(sk_hex).unwrap()).unwrap();
+
+        let bound_msg =
+            canonical_message_with_binding(CurveId::Secp256k1, round, handle, Some(binding));
+        assert!(sk.verifying_key().verify(bound_msg.as_bytes(), &sig).is_ok());
+
+        // Stripping binding or lowercasing it MUST fail verification
+        let unbound_msg = canonical_message_with_binding(CurveId::Secp256k1, round, handle, None);
+        assert!(sk.verifying_key().verify(unbound_msg.as_bytes(), &sig).is_err());
+
+        let lowered = binding.to_lowercase();
+        let lowered_msg =
+            canonical_message_with_binding(CurveId::Secp256k1, round, handle, Some(&lowered));
+        assert!(sk.verifying_key().verify(lowered_msg.as_bytes(), &sig).is_err());
+
+        // Pipe delimiter or oversized binding rejected before signing
+        assert!(sign_with_scalar_and_binding(
+            CurveId::Secp256k1,
+            round,
+            handle,
+            sk_hex,
+            Some("bad|pipe")
+        )
+        .is_err());
     }
 }

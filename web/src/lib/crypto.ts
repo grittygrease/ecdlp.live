@@ -1,4 +1,4 @@
-import type { CurveId } from "@worker/curves";
+import { canonicalMessage, type CurveId } from "@worker/curves";
 import { specialCanonicalMessage, type SpecialKeySlug } from "@worker/specialKeys";
 import {
   derivePublicKey as derivePublicKeyTs,
@@ -78,13 +78,15 @@ export async function signWithScalarInBrowser(
   curveId: CurveId,
   round: number,
   handle: string,
-  scalarHex: string
+  scalarHex: string,
+  binding?: string | null
 ): Promise<string> {
   const wasm = await loadWasmModule();
   if (!wasm) {
     throw new Error("Rust/WASM signer is unavailable in this browser");
   }
-  return wasm.sign_with_scalar_hex(curveId, BigInt(round), handle, scalarHex);
+  const normalizedBinding = binding?.trim() ? binding.trim() : undefined;
+  return wasm.sign_with_scalar_hex(curveId, BigInt(round), handle, scalarHex, normalizedBinding);
 }
 
 export interface BrowserCheckResult extends VerificationResult {
@@ -104,17 +106,26 @@ export async function checkSignatureInBrowser(
   randomnessHex: string,
   handle: string,
   signatureHex: string,
-  customPublicKeyHex?: string
+  customPublicKeyHex?: string,
+  binding?: string | null
 ): Promise<BrowserCheckResult> {
   const t0 = performance.now();
   const trimmedCustomPk = customPublicKeyHex?.trim() ?? "";
+  const normalizedBinding = binding?.trim() ? binding.trim() : undefined;
 
   if (!trimmedCustomPk && isSmallCurve(curveId)) {
     const wasm = await loadWasmModule();
     if (wasm) {
       try {
         const raw = JSON.parse(
-          wasm.verify_signature_json(curveId, BigInt(round), randomnessHex, handle, signatureHex)
+          wasm.verify_signature_json(
+            curveId,
+            BigInt(round),
+            randomnessHex,
+            handle,
+            signatureHex,
+            normalizedBinding
+          )
         );
         return {
           valid: Boolean(raw.valid),
@@ -144,20 +155,26 @@ export async function checkSignatureInBrowser(
     }
   }
 
+  const msgOverride = normalizedBinding
+    ? canonicalMessage(curveId, round, handle, normalizedBinding)
+    : undefined;
   const res = trimmedCustomPk
     ? await verifySignatureWithPublicKeyTs(
         curveId,
         round,
         parsePublicKeyHex(curveId, trimmedCustomPk, round),
         handle,
-        signatureHex
+        signatureHex,
+        msgOverride
       )
     : await verifyChallengeSignatureTs(
         curveId,
         round,
         randomnessHex,
         handle,
-        signatureHex
+        signatureHex,
+        undefined,
+        normalizedBinding ?? null
       );
   const engineLabel =
     res.verifiedBy === "webcrypto"
@@ -189,11 +206,13 @@ export async function checkSpecialSignatureInBrowser(
   curveId: CurveId,
   publicKeyHex: string,
   handle: string,
-  signatureHex: string
+  signatureHex: string,
+  binding?: string | null
 ): Promise<BrowserCheckResult> {
   const t0 = performance.now();
   const pk = parsePublicKeyHex(curveId, publicKeyHex, 0);
-  const msg = specialCanonicalMessage(slug, handle);
+  const normalizedBinding = binding?.trim() ? binding.trim() : null;
+  const msg = specialCanonicalMessage(slug, handle, normalizedBinding);
   const res = await verifySignatureWithPublicKeyTs(
     curveId,
     0,

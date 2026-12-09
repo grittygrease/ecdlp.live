@@ -59,6 +59,11 @@ function isMissingSpecialTableError(err: unknown): boolean {
   return msg.includes("no such table: special_submissions");
 }
 
+function isMissingBindingColumnError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return msg.includes("no such column") && msg.includes("binding");
+}
+
 function isUniqueConstraintError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
   return (
@@ -99,6 +104,7 @@ function mapSpecialSubmissionRow(
     slug: spec.slug,
     curveId: spec.curveId,
     handle: row.handle,
+    ...(row.binding ? { binding: row.binding } : {}),
     signatureHex: row.signature_hex,
     publicKeyHex: row.public_key_hex,
     verifiedAtMs: row.verified_at_ms,
@@ -293,19 +299,38 @@ export async function getSpecialKeyDetail(
   let breachedSpecialKeys: BreachedSpecialKeyAlert[] = [];
   const pendingValidationCount = await queryPendingCountForSpecialKey(db, slug);
   try {
-    const [entriesRes, breachesRes] = await db.batch([
-      db
-        .prepare(
-          `SELECT id, slug, curve_id, handle, signature_hex, nonce_r_hex, public_key_hex,
-                  verified_at_ms, client_meta, verified_by
-           FROM special_submissions
-           WHERE slug = ?
-           ORDER BY verified_at_ms ASC, id ASC
-           LIMIT 50`
-        )
-        .bind(slug),
-      db.prepare(BREACHED_SPECIAL_KEYS_SQL),
-    ]);
+    let entriesRes;
+    let breachesRes;
+    try {
+      [entriesRes, breachesRes] = await db.batch([
+        db
+          .prepare(
+            `SELECT id, slug, curve_id, handle, binding, signature_hex, nonce_r_hex, public_key_hex,
+                    verified_at_ms, client_meta, verified_by
+             FROM special_submissions
+             WHERE slug = ?
+             ORDER BY verified_at_ms ASC, id ASC
+             LIMIT 50`
+          )
+          .bind(slug),
+        db.prepare(BREACHED_SPECIAL_KEYS_SQL),
+      ]);
+    } catch (innerErr) {
+      if (!isMissingBindingColumnError(innerErr)) throw innerErr;
+      [entriesRes, breachesRes] = await db.batch([
+        db
+          .prepare(
+            `SELECT id, slug, curve_id, handle, signature_hex, nonce_r_hex, public_key_hex,
+                    verified_at_ms, client_meta, verified_by
+             FROM special_submissions
+             WHERE slug = ?
+             ORDER BY verified_at_ms ASC, id ASC
+             LIMIT 50`
+          )
+          .bind(slug),
+        db.prepare(BREACHED_SPECIAL_KEYS_SQL),
+      ]);
+    }
     entryRows = (entriesRes?.results ?? []) as SpecialSubmissionRow[];
     breachedSpecialKeys = mapSpecialBreachRows(
       (breachesRes?.results ?? []) as RawSpecialBreachRow[]
@@ -369,15 +394,29 @@ export async function getSpecialProofById(
   id: number
 ): Promise<PublicSpecialSubmissionEntry | null> {
   try {
-    const row = await db
-      .prepare(
-        `SELECT id, slug, curve_id, handle, signature_hex, nonce_r_hex, public_key_hex,
-                verified_at_ms, client_meta, verified_by
-         FROM special_submissions
-         WHERE id = ?`
-      )
-      .bind(id)
-      .first<SpecialSubmissionRow>();
+    let row: SpecialSubmissionRow | null;
+    try {
+      row = await db
+        .prepare(
+          `SELECT id, slug, curve_id, handle, binding, signature_hex, nonce_r_hex, public_key_hex,
+                  verified_at_ms, client_meta, verified_by
+           FROM special_submissions
+           WHERE id = ?`
+        )
+        .bind(id)
+        .first<SpecialSubmissionRow>();
+    } catch (innerErr) {
+      if (!isMissingBindingColumnError(innerErr)) throw innerErr;
+      row = await db
+        .prepare(
+          `SELECT id, slug, curve_id, handle, signature_hex, nonce_r_hex, public_key_hex,
+                  verified_at_ms, client_meta, verified_by
+           FROM special_submissions
+           WHERE id = ?`
+        )
+        .bind(id)
+        .first<SpecialSubmissionRow>();
+    }
     if (!row) return null;
     return mapSpecialSubmissionRow(row);
   } catch (err) {
@@ -392,6 +431,7 @@ export interface RecordSpecialSubmissionInput {
   slug: SpecialKeySlug;
   curveId: CurveId;
   handle: string;
+  binding?: string | null;
   signatureHex: string;
   publicKeyHex: string;
   verifiedAtMs: number;
@@ -425,13 +465,31 @@ export async function recordSpecialSubmission(
   db: DbClient,
   input: RecordSpecialSubmissionInput
 ): Promise<RecordSpecialSubmissionResult> {
+  const normalizedBinding =
+    input.binding && input.binding.trim().length > 0 ? input.binding.trim() : null;
   const nonceRHex = extractNonceCommitmentHex(input.signatureHex);
-  try {
-    const results = await db.batch([
-      db
-        .prepare("SELECT COUNT(*) AS cnt FROM special_submissions WHERE slug = ?")
-        .bind(input.slug),
-      db
+  const insertSpecialStmt = normalizedBinding
+    ? db
+        .prepare(
+          `INSERT INTO special_submissions (
+            slug, curve_id, handle, binding, signature_hex, nonce_r_hex, public_key_hex,
+            verified_at_ms, client_meta, verified_by
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           RETURNING id`
+        )
+        .bind(
+          input.slug,
+          input.curveId,
+          input.handle,
+          normalizedBinding,
+          input.signatureHex,
+          nonceRHex,
+          input.publicKeyHex,
+          input.verifiedAtMs,
+          input.clientMeta,
+          input.verifiedBy
+        )
+    : db
         .prepare(
           `INSERT INTO special_submissions (
             slug, curve_id, handle, signature_hex, nonce_r_hex, public_key_hex,
@@ -449,7 +507,13 @@ export async function recordSpecialSubmission(
           input.verifiedAtMs,
           input.clientMeta,
           input.verifiedBy
-        ),
+        );
+  try {
+    const results = await db.batch([
+      db
+        .prepare("SELECT COUNT(*) AS cnt FROM special_submissions WHERE slug = ?")
+        .bind(input.slug),
+      insertSpecialStmt,
     ]);
 
     const prevCount =

@@ -3263,4 +3263,91 @@ describe("Database preservation & non-destructive migration invariants", () => {
     expect(CURVE_BITMASK["bn-96"]).toBe(8589934592);
     expect(decodeCurveBitmask(stats.curves_broken_mask)).toEqual(["ecdlp-36", "bn-96"]);
   });
+
+  it("upgrades a seeded 0027 database cleanly through 0028 and preserves legacy NULL bindings alongside case-sensitive >512-bit bindings", async () => {
+    const { d1, rawDb, applyMigrations } = createSqliteTestD1({ applyAllMigrations: false });
+    const pre = applyMigrations("0027");
+    expect(pre).toHaveLength(27);
+
+    const anchor = seedBeacon(rawDb, "2026-12-06");
+    const legacy = await recordVerifiedSubmission(d1, {
+      curveId: "ecdlp-36",
+      round: anchor.round,
+      utcDate: "2026-12-06",
+      handle: "legacy_unbound",
+      signatureHex: "0102030405060708090a",
+      publicKeyHex: "020000000001",
+      verifiedAtMs: anchor.beaconTimeSec * 1000 + 1500,
+      solveMs: 1500,
+      computeMs: 25,
+      clientMeta: "rust-cli",
+      verifiedBy: "ts-ecdsa",
+      telemetry: {
+        ip: null, country: null, region: null, city: null, asn: null,
+        asOrg: null, colo: null, tls: null, userAgent: null, origin: null, rayId: null,
+      },
+    });
+    expect(legacy.status).toBe("created");
+
+    const applied0028 = applyMigrations("0028");
+    expect(applied0028).toEqual(["0028_add_proof_binding.sql"]);
+    expect(rawDb.prepare("PRAGMA foreign_key_check;").all()).toEqual([]);
+    expect(rawDb.prepare("PRAGMA integrity_check;").get()?.integrity_check).toBe("ok");
+
+    // Pre-0028 row stays intact with binding = NULL
+    const legacyRow = rawDb
+      .prepare("SELECT handle, binding FROM submissions WHERE handle = 'legacy_unbound'")
+      .get() as { handle: string; binding: string | null };
+    expect(legacyRow).toEqual({ handle: "legacy_unbound", binding: null });
+
+    // Post-0028 row persists exact case-sensitive >512-bit binding
+    const commit = "Sha512Hex_" + "AbCdEf0123456789".repeat(8);
+    const bound = await recordVerifiedSubmission(d1, {
+      curveId: "ecdlp-36",
+      round: anchor.round,
+      utcDate: "2026-12-06",
+      handle: "anon_commit",
+      binding: commit,
+      signatureHex: "0a090807060504030201",
+      publicKeyHex: "020000000001",
+      verifiedAtMs: anchor.beaconTimeSec * 1000 + 2500,
+      solveMs: 2500,
+      computeMs: 30,
+      clientMeta: "rust-cli",
+      verifiedBy: "ts-ecdsa",
+      telemetry: {
+        ip: null, country: null, region: null, city: null, asn: null,
+        asOrg: null, colo: null, tls: null, userAgent: null, origin: null, rayId: null,
+      },
+    });
+    expect(bound.status).toBe("created");
+    const boundRow = rawDb
+      .prepare("SELECT handle, binding FROM submissions WHERE handle = 'anon_commit'")
+      .get() as { handle: string; binding: string | null };
+    expect(boundRow).toEqual({ handle: "anon_commit", binding: commit });
+
+    // Bundle endpoint omits proof.binding for legacy row and includes exact binding for bound row
+    const app = createApp();
+    const legacyBundle = (await (
+      await app.fetch(
+        new Request(`https://ecdlp.live/api/proof/${legacy.status === "created" ? legacy.id : 0}/bundle`),
+        { DB: d1 }
+      )
+    ).json()) as { proof: { binding?: string; canonicalMessage: string } };
+    expect("binding" in legacyBundle.proof).toBe(false);
+    expect(legacyBundle.proof.canonicalMessage).toBe(
+      `ecdlp.live|v1|ecdlp-36|${anchor.round}|legacy_unbound`
+    );
+
+    const boundBundle = (await (
+      await app.fetch(
+        new Request(`https://ecdlp.live/api/proof/${bound.status === "created" ? bound.id : 0}/bundle`),
+        { DB: d1 }
+      )
+    ).json()) as { proof: { binding?: string; canonicalMessage: string } };
+    expect(boundBundle.proof.binding).toBe(commit);
+    expect(boundBundle.proof.canonicalMessage).toBe(
+      `ecdlp.live|v1|ecdlp-36|${anchor.round}|anon_commit|${commit}`
+    );
+  });
 });

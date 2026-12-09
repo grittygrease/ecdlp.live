@@ -8,6 +8,7 @@ import {
   isCurveId,
   RFC9380_SPECS,
   roundToUtcDateAnchor,
+  validateBinding,
   validateHandle,
   type CurveId,
 } from "@worker/curves";
@@ -46,6 +47,7 @@ export interface OfflineBundleVerificationReport {
   round: number | null;
   utcDate: string | null;
   handle: string | null;
+  binding: string | null;
   canonicalMessage: string | null;
   publicKeyCompressedHex: string | null;
   normalizedSignatureHex: string | null;
@@ -171,6 +173,7 @@ function failReport(
     round: partial.round ?? null,
     utcDate: partial.utcDate ?? null,
     handle: partial.handle ?? null,
+    binding: partial.binding ?? null,
     canonicalMessage: partial.canonicalMessage ?? null,
     publicKeyCompressedHex: partial.publicKeyCompressedHex ?? null,
     normalizedSignatureHex: partial.normalizedSignatureHex ?? null,
@@ -258,6 +261,7 @@ async function verifyDailyCurveBundle(
 
   const curveIdRaw = asString(curveObj?.id) ?? asString(proofObj?.curveId);
   const handleRaw = asString(proofObj?.handle);
+  const rawBindingField = proofObj?.binding;
   const sigHexRaw = asString(proofObj?.signatureHex);
   const roundRaw = drandObj?.round;
   const round =
@@ -332,6 +336,34 @@ async function verifyDailyCurveBundle(
       checks,
       "Missing or invalid solver handle."
     );
+  }
+
+  let binding: string | null = null;
+  if (rawBindingField !== undefined && rawBindingField !== null && rawBindingField !== "") {
+    if (typeof rawBindingField !== "string" || !validateBinding(rawBindingField.trim())) {
+      checks.push({
+        id: "schema",
+        label: "Bundle fields & curve ID",
+        ok: false,
+        detail:
+          'Invalid "proof.binding" (must match ^[A-Za-z0-9_-]{1,256}$).',
+      });
+      return failReport(
+        t0,
+        {
+          kind: "daily_curve",
+          schema: DAILY_BUNDLE_SCHEMA,
+          curveId,
+          curveName: meta.displayName,
+          handle: handleRaw,
+          isProductionCanary: prod,
+          isMinimalBilateral,
+        },
+        checks,
+        "Invalid optional identity binding field."
+      );
+    }
+    binding = rawBindingField.trim();
   }
 
   if (!sigHexRaw || round === null || !randomnessHexRaw || !beaconSigHexRaw) {
@@ -707,13 +739,13 @@ async function verifyDailyCurveBundle(
     detail: `${expectedSpec.suiteId} (${expectedSpec.map}, Z=${expectedSpec.zSigned}) -> Q = ${derivedPk.compressedHex}`,
   });
 
-  // 5. Canonical handle-bound message
-  const expectedMsg = canonicalMessage(curveId, round, handleRaw);
+  // 5. Canonical handle-bound message (with optional identity binding)
+  const expectedMsg = canonicalMessage(curveId, round, handleRaw, binding);
   const claimedMsg = asString(proofObj?.canonicalMessage);
   if (claimedMsg && claimedMsg !== expectedMsg) {
     checks.push({
       id: "canonical-msg",
-      label: "Canonical handle-bound message",
+      label: binding ? "Canonical message (with identity binding)" : "Canonical handle-bound message",
       ok: false,
       detail: `proof.canonicalMessage ("${claimedMsg}") does not match expected "${expectedMsg}".`,
     });
@@ -727,6 +759,7 @@ async function verifyDailyCurveBundle(
         round,
         utcDate: anchor.utcDate,
         handle: handleRaw,
+        binding,
         canonicalMessage: expectedMsg,
         publicKeyCompressedHex: derivedPk.compressedHex,
         isProductionCanary: prod,
@@ -739,7 +772,7 @@ async function verifyDailyCurveBundle(
 
   checks.push({
     id: "canonical-msg",
-    label: "Canonical handle-bound message",
+    label: binding ? "Canonical message (with identity binding)" : "Canonical handle-bound message",
     ok: true,
     detail: expectedMsg,
   });
@@ -772,6 +805,7 @@ async function verifyDailyCurveBundle(
         round,
         utcDate: anchor.utcDate,
         handle: handleRaw,
+        binding,
         canonicalMessage: expectedMsg,
         publicKeyCompressedHex: derivedPk.compressedHex,
         normalizedSignatureHex: verRes.normalizedSignatureHex || null,
@@ -802,6 +836,7 @@ async function verifyDailyCurveBundle(
     round,
     utcDate: anchor.utcDate,
     handle: handleRaw,
+    binding,
     canonicalMessage: expectedMsg,
     publicKeyCompressedHex: derivedPk.compressedHex,
     normalizedSignatureHex: verRes.normalizedSignatureHex,
@@ -810,7 +845,7 @@ async function verifyDailyCurveBundle(
     engineLabel: engine,
     elapsedMs: Math.max(1, Math.round(performance.now() - t0)),
     checks,
-    summary: `Verified ${meta.displayName} proof for ${handleRaw} (${anchor.utcDate} UTC, round #${round}).`,
+    summary: `Verified ${meta.displayName} proof for ${handleRaw}${binding ? " (with identity binding)" : ""} (${anchor.utcDate} UTC, round #${round}).`,
   };
 }
 
@@ -825,6 +860,7 @@ async function verifySpecialBundle(
 
   const slugRaw = asString(specialObj?.slug) ?? asString(proofObj?.slug);
   const handleRaw = asString(proofObj?.handle);
+  const rawBindingField = proofObj?.binding;
   const sigHexRaw = asString(proofObj?.signatureHex);
   const isMinimalBilateral = proofObj?.id === undefined && bundle.canonicalUrl === undefined;
 
@@ -897,6 +933,35 @@ async function verifySpecialBundle(
       checks,
       "Missing or invalid Vault proof fields."
     );
+  }
+
+  let binding: string | null = null;
+  if (rawBindingField !== undefined && rawBindingField !== null && rawBindingField !== "") {
+    if (typeof rawBindingField !== "string" || !validateBinding(rawBindingField.trim())) {
+      checks.push({
+        id: "schema",
+        label: "Vault key identifier",
+        ok: false,
+        detail: 'Invalid "proof.binding" (must match ^[A-Za-z0-9_-]{1,256}$).',
+      });
+      return failReport(
+        t0,
+        {
+          kind: "vault_special",
+          schema: SPECIAL_BUNDLE_SCHEMA,
+          curveId: spec.curveId,
+          curveName: meta.displayName,
+          slug,
+          vaultName: spec.name,
+          handle: handleRaw,
+          isProductionCanary: true,
+          isMinimalBilateral,
+        },
+        checks,
+        "Invalid optional identity binding field."
+      );
+    }
+    binding = rawBindingField.trim();
   }
 
   checks.push({
@@ -1001,13 +1066,13 @@ async function verifySpecialBundle(
     detail: `Matches pinned canonical target ${pinnedPk.compressedHex.slice(0, 22)}…`,
   });
 
-  // 3. Canonical Vault signing message
-  const expectedMsg = specialCanonicalMessage(slug, handleRaw);
+  // 3. Canonical Vault signing message (with optional identity binding)
+  const expectedMsg = specialCanonicalMessage(slug, handleRaw, binding);
   const claimedMsg = asString(proofObj?.canonicalMessage);
   if (claimedMsg && claimedMsg !== expectedMsg) {
     checks.push({
       id: "canonical-msg",
-      label: "Canonical Vault message",
+      label: binding ? "Canonical Vault message (with identity binding)" : "Canonical Vault message",
       ok: false,
       detail: `proof.canonicalMessage ("${claimedMsg}") does not match expected "${expectedMsg}".`,
     });
@@ -1021,6 +1086,7 @@ async function verifySpecialBundle(
         slug,
         vaultName: spec.name,
         handle: handleRaw,
+        binding,
         canonicalMessage: expectedMsg,
         publicKeyCompressedHex: pinnedPk.compressedHex,
         isProductionCanary: true,
@@ -1033,7 +1099,7 @@ async function verifySpecialBundle(
 
   checks.push({
     id: "canonical-msg",
-    label: "Canonical Vault message",
+    label: binding ? "Canonical Vault message (with identity binding)" : "Canonical Vault message",
     ok: true,
     detail: expectedMsg,
   });
@@ -1066,6 +1132,7 @@ async function verifySpecialBundle(
         slug,
         vaultName: spec.name,
         handle: handleRaw,
+        binding,
         canonicalMessage: expectedMsg,
         publicKeyCompressedHex: pinnedPk.compressedHex,
         normalizedSignatureHex: verRes.normalizedSignatureHex || null,
@@ -1096,6 +1163,7 @@ async function verifySpecialBundle(
     round: null,
     utcDate: null,
     handle: handleRaw,
+    binding,
     canonicalMessage: expectedMsg,
     publicKeyCompressedHex: pinnedPk.compressedHex,
     normalizedSignatureHex: verRes.normalizedSignatureHex,
@@ -1104,6 +1172,6 @@ async function verifySpecialBundle(
     engineLabel: engine,
     elapsedMs: Math.max(1, Math.round(performance.now() - t0)),
     checks,
-    summary: `Verified Vault signature for ${spec.name} (${meta.displayName}) by ${handleRaw}.`,
+    summary: `Verified Vault signature for ${spec.name} (${meta.displayName}) by ${handleRaw}${binding ? " (with identity binding)" : ""}.`,
   };
 }

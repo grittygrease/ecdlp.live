@@ -1512,8 +1512,13 @@ export async function verifyChallengeSignature(
   randomnessHex: string,
   handle: string,
   signatureHex: string,
-  derivePubKeyFn: typeof derivePublicKey = derivePublicKey
+  derivePubKeyFn: typeof derivePublicKey = derivePublicKey,
+  binding?: string | null
 ): Promise<VerificationResult> {
   const pk = derivePubKeyFn(curveId, round, randomnessHex);
-  return verifySignatureWithPublicKey(curveId, round, pk, handle, signatureHex);
+  const messageOverride =
+    binding && binding.trim().length > 0
+      ? canonicalMessage(curveId, round, handle, binding.trim())
+      : undefined;
+  return verifySignatureWithPublicKey(curveId, round, pk, handle, signatureHex, messageOverride);
 }
