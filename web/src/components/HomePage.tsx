@@ -337,7 +337,7 @@ export function HomePage({
               />
             ))}
           </div>
-          <div className="py-5">
+          <div className="py-6 sm:py-7">
             <div className="h-[2px] border-b-2 border-dashed border-prod-line/30" />
           </div>
           <div className="space-y-[2px]">
@@ -367,7 +367,7 @@ export function HomePage({
                 to="/vault"
                 data-testid="famous-keys-bar"
                 className={cn(
-                  "group mt-3 flex items-center justify-between gap-4 border-y px-3 sm:px-3.5 py-2.5 transition-colors",
+                  "group mt-5 sm:mt-6 flex items-center justify-between gap-4 border-y px-3 sm:px-3.5 py-2.5 transition-colors",
                   breachedCount > 0
                     ? "border-crimson/35 bg-crimson/[0.06] hover:bg-crimson/[0.1]"
                     : pendingCount > 0

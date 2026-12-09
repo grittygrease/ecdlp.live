@@ -60,9 +60,10 @@
   --selection-bg: #6d2222;
   --selection-text: #f5f0e7;
 
-  /* LIVE incandescent sign housing */
-  --live-sign-bg: #171412;
-  --live-sign-stroke: transparent;
+  /* LIVE incandescent sign housing: warm roasted-umber in Daylight, whisper-thin antique edge */
+  --live-sign-bg: #2e2520;
+  --live-sign-stroke: rgba(122, 92, 62, 0.24);
+  --live-bulb-shadow-opacity: 0.56;
 
   /* Five stepped archival pigment bands (Daylight watercolor washes on cotton rag, WCAG AA >= 5.7:1 on paper, >= 4.75:1 on wash) */
   /* Band 1 Warm-up: muted botanical sage / verdigris (3 progressive steps) */
@@ -269,6 +270,7 @@
   /* LIVE sign deepens to matte soot obsidian */
   --live-sign-bg: #0c0908;
   --live-sign-stroke: rgba(245, 158, 50, 0.16);
+  --live-bulb-shadow-opacity: 0.82;
 
   /* Five stepped archival gouache bands (Nocturnal smoked charcoal, WCAG AA >= 5.85:1 on paper, >= 4.64:1 on wash) */
   /* Band 1 Warm-up: muted botanical sage / verdigris (3 progressive steps) */

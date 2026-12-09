@@ -18,16 +18,16 @@ interface IncandescentBulb {
   cls?: string;
 }
 
-// Treatment 01: Archivo (SemiBold 600) "ECDLP" + clean, flat matte dark sign face
-// (#171412, no decimal point, no visible frame or brass) with "LIVE" constructed exclusively
+// Treatment 01: Archivo (SemiBold 600) "ECDLP" + clean, flat matte roasted-umber sign face
+// (#2E2520 Day / #0C0908 Night, no decimal point) with "LIVE" constructed exclusively
 // from 36 individual incandescent glass bulbs with visible glowing tungsten filaments,
 // asymmetric reflections, warm amber spill, and subtle natural variation.
 // prefers-reduced-motion holds the static fully lit frame.
-const SIGN_X = 668;
-const SIGN_Y = 26;
-const SIGN_W = 460;
-const SIGN_H = 176;
-const BULB_ORIGIN_X = SIGN_X + 36;
+const SIGN_X = 676;
+const SIGN_Y = 33;
+const SIGN_W = 444;
+const SIGN_H = 162;
+const BULB_ORIGIN_X = 704;
 const BULB_R = 11.3;
 
 const LIVE_BULBS: readonly IncandescentBulb[] = [
@@ -143,7 +143,7 @@ export function TelemetryHeader(_props: TelemetryHeaderProps) {
               <radialGradient id="ecdlp-spill" cx="50%" cy="50%" r="50%">
                 <stop offset="0%" stopColor="#F59E32" stopOpacity="0.86" />
                 <stop offset="44%" stopColor="#C86618" stopOpacity="0.34" />
-                <stop offset="100%" stopColor="#171412" stopOpacity="0" />
+                <stop offset="100%" stopColor="#241C18" stopOpacity="0" />
               </radialGradient>
               {/* Translucent amber glass bulb envelope */}
               <radialGradient id="ecdlp-glass" cx="46%" cy="38%" r="58%">
@@ -185,16 +185,16 @@ export function TelemetryHeader(_props: TelemetryHeaderProps) {
               <tspan dx="-3">P</tspan>
             </text>
 
-            {/* Clean, flat matte dark sign face — deepens cleanly at night with whisper-thin warm edge */}
+            {/* Matte roasted-umber sign face in Daylight; deepens to soot obsidian at night */}
             <rect
               x={SIGN_X}
               y={SIGN_Y}
               width={SIGN_W}
               height={SIGN_H}
-              rx="4"
+              rx="5"
               fill="var(--live-sign-bg)"
               stroke="var(--live-sign-stroke)"
-              strokeWidth="2.5"
+              strokeWidth="2"
             />
 
             {/* LIVE constructed exclusively from individual incandescent glass bulbs */}
@@ -219,7 +219,13 @@ export function TelemetryHeader(_props: TelemetryHeaderProps) {
                 return (
                   <g key={i} opacity={bulb.b}>
                     {/* Unlit glass base stays grounded during subtle filament dips */}
-                    <circle cx={cx} cy={cy + 0.8} r={r + 0.85} fill="#080605" opacity={0.82} />
+                    <circle
+                      cx={cx}
+                      cy={cy + 0.8}
+                      r={r + 0.85}
+                      fill="#080605"
+                      style={{ opacity: "var(--live-bulb-shadow-opacity, 0.72)" }}
+                    />
                     <circle cx={cx} cy={cy} r={r} fill="#451C06" />
 
                     {/* Animated tungsten illumination layer */}
