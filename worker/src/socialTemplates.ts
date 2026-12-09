@@ -392,8 +392,8 @@ export const DAILY_DROP_MILESTONE_TEMPLATES: readonly TweetCandidateBuilder<Dail
  */
 export const FIRST_EVER_BENCHMARK_TEMPLATES: readonly TweetCandidateBuilder<SubmissionTemplateVars>[] = [
   (v) => [
-    `Historic break: ${v.handle} just cracked ${v.curveName} (${v.work}) for the first time${v.prevPhrase} in ${v.solveStr}${v.computeNote}. ${v.benchmark!.benchmarkNote}\n\nProof: ${v.proofUrl}`,
-    `Historic break: ${v.handle} cracked ${v.curveName} (${v.work})${v.prevPhrase} in ${v.solveStr}${v.computeNote} (${v.benchmark!.shortBenchmark}).\n\nProof: ${v.proofUrl}`,
+    `First verified break: ${v.handle} cracked ${v.curveName} (${v.work})${v.prevPhrase} in ${v.solveStr}${v.computeNote}. ${v.benchmark!.benchmarkNote}\n\nProof: ${v.proofUrl}`,
+    `First break: ${v.handle} cracked ${v.curveName} (${v.work})${v.prevPhrase} in ${v.solveStr}${v.computeNote} (${v.benchmark!.shortBenchmark}).\n\nProof: ${v.proofUrl}`,
     `First verified break on ${v.curveName} (${v.work})${v.prevPhrase}: ${v.handle} in ${v.solveStr}.\n\nProof: ${v.proofUrl}`,
   ],
   (v) => [
