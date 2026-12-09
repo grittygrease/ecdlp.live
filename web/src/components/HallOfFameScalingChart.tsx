@@ -604,6 +604,37 @@ export function HallOfFameScalingChart({
     };
   }, [trackCurves, recordsById, effectiveBasis, isPairing]);
 
+  // Live sub-generic pairing shortcut callout on Prime track: MNT4-126 (126-bit subgroup = 63-bit rho, solved via k=4 GF(p^4) NFS)
+  const mnt4Shortcut = useMemo(() => {
+    if (isPairing) return null;
+    const rec = recordsById.get("mnt4-126");
+    if (!rec || rec.totalSolves === 0) return null;
+    const entries: LeaderboardEntry[] =
+      rec.topRecords && rec.topRecords.length > 0
+        ? rec.topRecords
+        : rec.fastestRecord
+          ? [rec.fastestRecord]
+          : [];
+    const timed: Array<{ sec: number; entry: LeaderboardEntry }> = [];
+    for (const e of entries) {
+      const rawMs = effectiveBasis === "compute" ? e.computeMs : e.solveMs;
+      if (rawMs === null || rawMs <= 0) continue;
+      timed.push({ sec: rawMs / 1000, entry: e });
+    }
+    if (timed.length === 0) return null;
+    timed.sort((a, b) => a.sec - b.sec);
+    const best = timed[0];
+    return {
+      id: "mnt4-126-shortcut",
+      curveId: "mnt4-126" as CurveId,
+      bits: 63,
+      bestSec: best.sec,
+      bestEntry: best.entry,
+      durationLabel: formatCompactDurationMs(Math.round(best.sec * 1000)),
+      accent: "var(--accent-crimson)",
+    };
+  }, [isPairing, recordsById, effectiveBasis]);
+
   if (plotted.length === 0) return null;
 
   // Desktop SVG collinear geometry (one unbroken straight diagonal + smooth narrowing cone)
@@ -715,20 +746,23 @@ export function HallOfFameScalingChart({
         plotted.map((p) => `${xOf(p.bits).toFixed(1)},${yOfSec(p.bestSec).toFixed(1)}`).join(" L ")
       : null;
 
-  // Hover / active readout state (supports both solved curves and projected unbroken clusters)
+  // Hover / active readout state (supports solved curves, projected unbroken clusters, and MNT4-126 shortcut)
+  const activeShortcut =
+    mnt4Shortcut && hoveredId === mnt4Shortcut.id ? mnt4Shortcut : null;
   const activeSolved =
-    (hoveredId ? plotted.find((p) => p.curveId === hoveredId) : null) ?? null;
+    !activeShortcut && hoveredId ? plotted.find((p) => p.curveId === hoveredId) ?? null : null;
   const activeUnbroken =
-    !activeSolved && hoveredId
+    !activeShortcut && !activeSolved && hoveredId
       ? unbrokenClusters.find((u) => u.id === hoveredId) ?? null
       : null;
-  const defaultSolved = !activeSolved && !activeUnbroken ? plotted[plotted.length - 1] : null;
+  const defaultSolved = !activeShortcut && !activeSolved && !activeUnbroken ? plotted[plotted.length - 1] : null;
   const shownSolved = activeSolved ?? defaultSolved;
-  const activeId: string | null = activeUnbroken?.id ?? shownSolved?.curveId ?? null;
+  const activeId: string | null = activeShortcut?.id ?? activeUnbroken?.id ?? shownSolved?.curveId ?? null;
 
   const accentById = new Map<string, string>([
     ...plotted.map((p) => [p.curveId, p.accent] as const),
     ...unbrokenClusters.map((u) => [u.id, u.accent] as const),
+    ...(mnt4Shortcut ? [[mnt4Shortcut.id, mnt4Shortcut.accent] as const] : []),
   ]);
 
   // Corridor annotation placed cleanly in open space above the narrowing cone
@@ -806,6 +840,21 @@ export function HallOfFameScalingChart({
         ...(cx > dProdLineX ? { minLeft: dProdLineX + 5 } : { maxRight: dProdLineX - 5 }),
       };
     }),
+    ...(mnt4Shortcut
+      ? [
+          {
+            id: mnt4Shortcut.id,
+            text: `MNT4-126 (k=4 NFS · ${mnt4Shortcut.durationLabel})`,
+            cx: xOf(mnt4Shortcut.bits),
+            cy: yOfSec(mnt4Shortcut.bestSec),
+            dotRadius: 6.2,
+            fontSize: 9.5,
+            priority: 3,
+            preferSide: "below" as const,
+            maxRight: dProdLineX - 5,
+          },
+        ]
+      : []),
   ];
 
   const desktopPlacedList = placeChartLabels(desktopLabelInputs, {
@@ -961,6 +1010,21 @@ export function HallOfFameScalingChart({
         ...(cx > mProdLineX ? { minLeft: mProdLineX + 3.5 } : { maxRight: mProdLineX - 3.5 }),
       };
     }),
+    ...(mnt4Shortcut
+      ? [
+          {
+            id: mnt4Shortcut.id,
+            text: "MNT4-126 (k=4)",
+            cx: mxOf(mnt4Shortcut.bits),
+            cy: myOfSec(mnt4Shortcut.bestSec),
+            dotRadius: 5.0,
+            fontSize: 8,
+            priority: 3,
+            preferSide: "below" as const,
+            maxRight: mProdLineX - 3.5,
+          },
+        ]
+      : []),
   ];
 
   const mobilePlacedList = placeChartLabels(mobileLabelInputs, {
@@ -1063,10 +1127,33 @@ export function HallOfFameScalingChart({
       )}
 
       {/* Quiet single-line readout + whisper key for filled vs hollow bubbles */}
-      {(shownSolved || activeUnbroken) && (
+      {(activeShortcut || shownSolved || activeUnbroken) && (
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs text-ink-secondary border-t border-ink/12 pt-2 tabular">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            {activeUnbroken ? (
+            {activeShortcut ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onOpenCurve?.(activeShortcut.curveId)}
+                  className="font-semibold text-crimson hover:underline underline-offset-2 cursor-pointer"
+                >
+                  MNT4-126
+                </button>
+                <span className="text-ink-faint">·</span>
+                <span className="text-ink-secondary">
+                  63b rho vs.{" "}
+                  <span
+                    className="font-semibold text-crimson"
+                    title={`Exact ${effectiveBasis}: ${formatDurationMs(Math.round(activeShortcut.bestSec * 1000))}`}
+                  >
+                    {activeShortcut.durationLabel}
+                  </span>{" "}
+                  via k=4 GF(p⁴) NFS
+                </span>
+                <span className="text-ink-faint">·</span>
+                <span className="text-ink">{activeShortcut.bestEntry.handle}</span>
+              </>
+            ) : activeUnbroken ? (
               <>
                 <button
                   type="button"
@@ -1124,6 +1211,12 @@ export function HallOfFameScalingChart({
               <span className="inline-block h-2 w-2 rounded-full border-[1.5px] border-oxblood bg-paper" />
               <span>Projected</span>
             </span>
+            {mnt4Shortcut && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-2 w-2 rotate-45 bg-crimson" />
+                <span>Pairing shortcut (MNT4-126)</span>
+              </span>
+            )}
           </div>
         </div>
       )}
@@ -1461,6 +1554,63 @@ export function HallOfFameScalingChart({
                 </text>
               );
             })}
+
+          {/* MNT4-126 sub-generic pairing shortcut drop stem + filled crimson diamond (mobile) */}
+          {mnt4Shortcut && (() => {
+            const cx = mxOf(mnt4Shortcut.bits);
+            const cy = myOfSec(mnt4Shortcut.bestSec);
+            const refY = mGeo.yRef(cx);
+            const isSelected = activeId === mnt4Shortcut.id;
+            const dr = isSelected ? 5.0 : 4.2;
+            const placed = mobilePlacedById.get(mnt4Shortcut.id);
+            return (
+              <g
+                className="cursor-pointer"
+                onClick={() => setHoveredId(mnt4Shortcut.id)}
+              >
+                <line
+                  x1={cx}
+                  y1={refY}
+                  x2={cx}
+                  y2={cy}
+                  stroke="var(--accent-crimson)"
+                  strokeOpacity={0.65}
+                  strokeDasharray="2.5 2.5"
+                  strokeWidth={1.05}
+                />
+                <circle
+                  cx={cx}
+                  cy={refY}
+                  r={2.2}
+                  fill="var(--bg-paper)"
+                  stroke="var(--accent-crimson)"
+                  strokeWidth={1.1}
+                />
+                <circle cx={cx} cy={cy} r={12} fill="transparent" />
+                <polygon
+                  points={`${cx},${cy - dr} ${cx + dr},${cy} ${cx},${cy + dr} ${cx - dr},${cy}`}
+                  fill="var(--accent-crimson)"
+                  stroke="var(--bg-paper)"
+                  strokeWidth={1.4}
+                />
+                <text
+                  x={placed?.x ?? cx}
+                  y={placed?.y ?? cy + 12}
+                  textAnchor={placed?.textAnchor ?? "middle"}
+                  fill="var(--accent-crimson)"
+                  stroke="var(--bg-paper)"
+                  strokeWidth={2.6}
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
+                  fontSize="8"
+                  fontWeight={isSelected ? 700 : 600}
+                  fontFamily="Archivo, sans-serif"
+                >
+                  MNT4-126 (k=4)
+                </text>
+              </g>
+            );
+          })()}
 
           {/* Baseline + squiggle axis breaks */}
           <line
@@ -1831,6 +1981,65 @@ export function HallOfFameScalingChart({
                 </text>
               );
             })}
+
+          {/* MNT4-126 sub-generic pairing shortcut drop stem + filled crimson diamond (desktop) */}
+          {mnt4Shortcut && (() => {
+            const cx = xOf(mnt4Shortcut.bits);
+            const cy = yOfSec(mnt4Shortcut.bestSec);
+            const refY = dGeo.yRef(cx);
+            const isHovered = activeId === mnt4Shortcut.id;
+            const dr = isHovered ? 6.2 : 5.2;
+            const placed = desktopPlacedById.get(mnt4Shortcut.id);
+            return (
+              <g
+                className="cursor-pointer"
+                onMouseEnter={() => setHoveredId(mnt4Shortcut.id)}
+                onMouseLeave={() => setHoveredId(null)}
+                onClick={() => onOpenCurve?.(mnt4Shortcut.curveId)}
+              >
+                <line
+                  x1={cx}
+                  y1={refY}
+                  x2={cx}
+                  y2={cy}
+                  stroke="var(--accent-crimson)"
+                  strokeOpacity={0.65}
+                  strokeDasharray="2.5 2.5"
+                  strokeWidth={1.15}
+                />
+                <circle
+                  cx={cx}
+                  cy={refY}
+                  r={2.5}
+                  fill="var(--bg-paper)"
+                  stroke="var(--accent-crimson)"
+                  strokeWidth={1.2}
+                />
+                <circle cx={cx} cy={cy} r={14} fill="transparent" />
+                <polygon
+                  points={`${cx},${cy - dr} ${cx + dr},${cy} ${cx},${cy + dr} ${cx - dr},${cy}`}
+                  fill="var(--accent-crimson)"
+                  stroke="var(--bg-paper)"
+                  strokeWidth={1.6}
+                />
+                <text
+                  x={placed?.x ?? cx}
+                  y={placed?.y ?? cy + 14}
+                  textAnchor={placed?.textAnchor ?? "middle"}
+                  fill="var(--accent-crimson)"
+                  stroke="var(--bg-paper)"
+                  strokeWidth={3.2}
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
+                  fontSize="9.5"
+                  fontWeight={isHovered ? 700 : 600}
+                  fontFamily="Archivo, sans-serif"
+                >
+                  {`MNT4-126 (k=4 NFS · ${mnt4Shortcut.durationLabel})`}
+                </text>
+              </g>
+            );
+          })()}
 
           {/* Crisp baseline axis rule + squiggle breaks */}
           <line

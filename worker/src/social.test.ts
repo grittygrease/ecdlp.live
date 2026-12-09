@@ -1448,4 +1448,37 @@ describe("X (Twitter) OAuth 1.0a signing, composition & posting pipeline", () =>
     ).rejects.toThrow("Invalid query parameter");
     expect(logicAttempts).toBe(1);
   });
+
+  it("avoids exaggerated 'Historic break' phrasing and rotates openers against recentTexts", () => {
+    const baseInput = {
+      submissionId: 2787,
+      curveId: "mnt4-126" as const,
+      round: 34657012,
+      utcDate: "2026-12-09",
+      handle: "Raullen",
+      solveMs: 6_176_126,
+      computeMs: null,
+      dailyRank: 1,
+      isFirstBlood: true,
+      isFirstEver: true,
+      isAllTimeRecord: true,
+      previousRecordSolveMs: null,
+      isProductionBreach: false,
+    };
+    const first = composeSubmissionTweet("first_ever", baseInput, "https://ecdlp.live", {
+      currentUtcDate: "2026-12-09",
+    });
+    expect(first).not.toMatch(/historic break/i);
+
+    // Even with the exact same hash seed (guaranteed pool collision), passing `first`
+    // in `recentTexts` must rotate to a template with a distinct opening phrase.
+    const second = composeSubmissionTweet("first_ever", baseInput, "https://ecdlp.live", {
+      currentUtcDate: "2026-12-09",
+      recentTexts: [first],
+    });
+    expect(second).not.toMatch(/historic break/i);
+    const opener = (s: string) =>
+      s.trim().toLowerCase().replace(/[^a-z0-9\s]+/g, " ").split(/\s+/).slice(0, 2).join(" ");
+    expect(opener(second)).not.toBe(opener(first));
+  });
 });

@@ -144,19 +144,46 @@ const SEC_PER_YEAR = 31_557_600;
 const LOG10_2 = Math.LOG10E * Math.LN2;
 const RATE_REF = 1e12;
 
+function formatCompactDurationSec(sec: number): string {
+  const ms = Math.round(sec * 1000);
+  if (ms < 1000) return `${ms}ms`;
+  const tenths = Math.round(ms / 100);
+  if (tenths < 100) return `${(tenths / 10).toFixed(1)}s`;
+  const roundedSec = Math.round(sec);
+  if (roundedSec < 60) return `${roundedSec}s`;
+  const pad2 = (n: number) => String(n).padStart(2, "0");
+  if (roundedSec < 3600) {
+    const mins = Math.floor(roundedSec / 60);
+    const rem = roundedSec % 60;
+    return rem === 0 ? `${mins}m` : `${mins}m ${pad2(rem)}s`;
+  }
+  const roundedMin = Math.round(sec / 60);
+  if (roundedMin < 1440) {
+    const hrs = Math.floor(roundedMin / 60);
+    const mins = roundedMin % 60;
+    return mins === 0 ? `${hrs}h` : `${hrs}h ${pad2(mins)}m`;
+  }
+  const roundedHr = Math.round(sec / 3600);
+  const days = Math.floor(roundedHr / 24);
+  const hrs = roundedHr % 24;
+  return hrs === 0 ? `${days}d` : `${days}d ${hrs}h`;
+}
+
 export const FALLBACK_LIVE_RECORDS: Record<string, number[]> = {
-  "ecdlp-36": [0.854, 0.91, 1.04, 1.18, 1.29],
-  "ecdlp-52": [0.755, 0.89, 1.12, 1.38, 1.62],
-  "ecdlp-64": [1.074, 1.42, 1.98, 2.55, 3.12],
-  "ecdlp-80": [1.46, 3.18, 5.4, 8.9, 14.2],
-  "ecdlp-96": [32.084, 98.4, 240.0, 512.0, 1180.0],
+  "ecdlp-36": [0.848, 0.854, 0.861, 0.918, 0.928],
+  "ecdlp-52": [0.748, 0.755, 0.797, 0.849, 0.937],
+  "ecdlp-64": [0.655, 0.704, 0.716, 0.775, 0.931],
+  "ecdlp-80": [0.609, 1.46, 1.718, 2.593, 4.318],
+  "ecdlp-96": [32.084, 33.112, 104.995, 1668.469, 8622.571],
   "eccp-109": [44012.637],
   secp112r1: [104581.055],
-  "ss-36": [0.636, 0.78, 0.92, 1.05, 1.19],
-  "ss-52": [0.895, 1.12, 1.38, 1.72, 2.1],
-  "ss-128": [2.13, 3.4, 5.2, 7.8, 11.4],
-  "ss-192": [15.144, 28.4, 54.0, 92.0, 148.0],
-  "ss-256": [428.872, 1180.0, 2940.0],
+  "ss-36": [0.636, 0.816, 0.845, 1.126, 1.15],
+  "ss-52": [0.757, 0.895, 0.917, 0.98, 1.045],
+  "ss-128": [0.815, 1.055, 1.738, 2.13, 2.948],
+  "ss-192": [1.327, 2.838, 6.74, 15.144, 24.244],
+  "bn-96": [8141.717, 12516.214],
+  "ss-256": [4.368, 17.218, 428.872, 19610.324, 57602.755],
+  "mnt4-126": [6176.126],
 };
 
 export const DANGER_ZONE_THEMES: Record<DangerZoneThemeId, ThemePalette> = {
@@ -197,8 +224,8 @@ export const DANGER_ZONE_THEMES: Record<DangerZoneThemeId, ThemePalette> = {
     spineOp: 0.14,
     baselineOp: 0.24,
     observedPathOp: 0.32,
-    liveSignBg: "#171412",
-    liveSignStroke: "rgba(23, 20, 18, 0.35)",
+    liveSignBg: "#2e2520",
+    liveSignStroke: "rgba(122, 92, 62, 0.24)",
     tones: {
       teal: "#34645c",
       forest: "#345b4b",
@@ -456,12 +483,12 @@ const PAIRING_CURVES: readonly CurveCatalogItem[] = [
   { id: "bls12-381", label: "BLS12-381", compact: "BLS12-381", bits: 124, tone: "plum", seg: "B" },
 ];
 
-// Authentic 36-bulb incandescent LIVE sign coordinates (from TelemetryHeader.tsx)
-const SIGN_X = 668;
-const SIGN_Y = 26;
-const SIGN_W = 460;
-const SIGN_H = 176;
-const BULB_ORIGIN_X = SIGN_X + 36;
+// Authentic 36-bulb incandescent LIVE sign coordinates (synced with TelemetryHeader.tsx)
+const SIGN_X = 676;
+const SIGN_Y = 33;
+const SIGN_W = 444;
+const SIGN_H = 162;
+const BULB_ORIGIN_X = 704;
 const BULB_R = 11.3;
 const LIVE_BULBS = [
   { x: 0, y: 58, b: 0.99, w: 0 },
@@ -939,7 +966,7 @@ function renderWordmarkSvg(x: number, y: number, height: number, theme: ThemePal
     width,
     svg: `<g transform="translate(${x.toFixed(1)}, ${y.toFixed(1)}) scale(${scale.toFixed(5)}) translate(0, -16)">
       <text x="6" y="179" font-family="Archivo, Helvetica Neue, sans-serif" font-size="184" font-weight="600" letter-spacing="1" fill="${theme.ink}">E<tspan dx="1">C</tspan><tspan dx="2">D</tspan><tspan dx="1">L</tspan><tspan dx="-3">P</tspan></text>
-      <rect x="${SIGN_X}" y="${SIGN_Y}" width="${SIGN_W}" height="${SIGN_H}" rx="4" fill="${theme.liveSignBg}" stroke="${theme.liveSignStroke}" stroke-width="2.5" />
+      <rect x="${SIGN_X}" y="${SIGN_Y}" width="${SIGN_W}" height="${SIGN_H}" rx="5" fill="${theme.liveSignBg}" stroke="${theme.liveSignStroke}" stroke-width="2" />
       ${bulbsSvg}
     </g>`,
   };
@@ -1505,6 +1532,11 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
     ),
   ];
 
+  // Live MNT4-126 sub-generic pairing shortcut on Prime track (126-bit subgroup = 63-bit rho)
+  const mnt4Raw = !isPairing ? solvedMap.get("mnt4-126") : undefined;
+  const mnt4BestSec = mnt4Raw && mnt4Raw.length > 0 && mnt4Raw[0] > 0 ? mnt4Raw[0] : null;
+  const mnt4Label = "MNT4-126 (k=4)";
+
   // Place ONLY the 5-6 curated landmark labels (zero overlapping dust on small screens!)
   const landmarkInputs: LabelInput[] = [
     ...solvedItems
@@ -1544,6 +1576,20 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
             ? ("above" as const)
             : ("below" as const),
       })),
+    ...(mnt4BestSec !== null
+      ? [
+          {
+            id: "mnt4-126-shortcut",
+            text: mnt4Label,
+            cx: xOf(63),
+            cy: yOfSec(mnt4BestSec),
+            dotRadius: dotR * 1.25,
+            fontSize: labelFont,
+            priority: 5,
+            preferSide: "below" as const,
+          },
+        ]
+      : []),
   ];
 
   const placedLabels = placeChartLabels(landmarkInputs, {
@@ -1743,7 +1789,7 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
     <radialGradient id="${idPrefix}ecdlp-spill" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="#F59E32" stop-opacity="0.86" />
       <stop offset="44%" stop-color="#C86618" stop-opacity="0.34" />
-      <stop offset="100%" stop-color="#171412" stop-opacity="0" />
+      <stop offset="100%" stop-color="#241C18" stop-opacity="0" />
     </radialGradient>
     <radialGradient id="${idPrefix}ecdlp-glass" cx="46%" cy="38%" r="58%">
       <stop offset="0%" stop-color="#FFFDF4" />
@@ -1881,6 +1927,24 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
       return `<text x="${pl.x.toFixed(1)}" y="${pl.y.toFixed(1)}" text-anchor="${pl.textAnchor}" fill="${isFrontier ? p.accent : theme.ink}" stroke="${theme.paper}" stroke-width="3.8" stroke-linejoin="round" paint-order="stroke" font-size="${labelFont}" font-weight="${isFrontier ? 700 : 600}" font-family="Archivo, sans-serif">${escapeXml(p.displayLabel)}</text>`;
     })
     .join("")}
+
+  ${
+    mnt4BestSec !== null
+      ? (() => {
+          const mx = xOf(63);
+          const my = yOfSec(mnt4BestSec);
+          const mRefY = yRef(mx);
+          const dr = dotR * 1.15;
+          const pl = placedById.get("mnt4-126-shortcut");
+          return `<g>
+    <line x1="${mx.toFixed(1)}" y1="${mRefY.toFixed(1)}" x2="${mx.toFixed(1)}" y2="${my.toFixed(1)}" stroke="${theme.danger}" stroke-opacity="0.65" stroke-dasharray="2.5 2.5" stroke-width="1.1" />
+    <circle cx="${mx.toFixed(1)}" cy="${mRefY.toFixed(1)}" r="2.3" fill="${theme.paper}" stroke="${theme.danger}" stroke-width="1.15" />
+    <polygon points="${mx.toFixed(1)},${(my - dr).toFixed(1)} ${(mx + dr).toFixed(1)},${my.toFixed(1)} ${mx.toFixed(1)},${(my + dr).toFixed(1)} ${(mx - dr).toFixed(1)},${my.toFixed(1)}" fill="${theme.danger}" stroke="${theme.paper}" stroke-width="1.5" />
+    ${pl ? `<text x="${pl.x.toFixed(1)}" y="${pl.y.toFixed(1)}" text-anchor="${pl.textAnchor}" fill="${theme.dangerText}" stroke="${theme.paper}" stroke-width="3.6" stroke-linejoin="round" paint-order="stroke" font-size="${labelFont}" font-weight="600" font-family="Archivo, sans-serif">${escapeXml(mnt4Label)}</text>` : ""}
+  </g>`;
+        })()
+      : ""
+  }
 
   <line x1="${padL}" y1="${baseY}" x2="${xEnd}" y2="${baseY}" stroke="${theme.rule}" stroke-opacity="${theme.baselineOp}" stroke-width="1" />
   ${smallAxisSquiggleX(break1X, baseY, theme, sqScale)}
@@ -2961,6 +3025,16 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
       : []),
   ];
 
+  // Live MNT4-126 sub-generic pairing shortcut on Prime track (126-bit subgroup = 63-bit rho)
+  const mnt4Raw = !isPairing ? solvedMap.get("mnt4-126") : undefined;
+  const mnt4BestSec = mnt4Raw && mnt4Raw.length > 0 && mnt4Raw[0] > 0 ? mnt4Raw[0] : null;
+  const mnt4Label =
+    mnt4BestSec !== null
+      ? isCompactPlot || isNarrow
+        ? "MNT4-126 (k=4 NFS)"
+        : `MNT4-126 (k=4 NFS · ${formatCompactDurationSec(mnt4BestSec)})`
+      : "";
+
   const frontierId = lastSolved?.id ?? (isPairing ? "ss-256" : "secp112r1");
   const labelInputs: LabelInput[] = [
     ...solvedItems.map((p) => ({
@@ -3022,6 +3096,20 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
               : ("above" as const),
       };
     }),
+    ...(mnt4BestSec !== null
+      ? [
+          {
+            id: "mnt4-126-shortcut",
+            text: mnt4Label,
+            cx: xOf(63),
+            cy: yOfSec(mnt4BestSec),
+            dotRadius: cfg.dotR * 1.25,
+            fontSize: cfg.unbrokenFontSize,
+            priority: 5,
+            preferSide: "below" as const,
+          },
+        ]
+      : []),
   ];
 
   const placedLabels = placeChartLabels(labelInputs, {
@@ -3124,6 +3212,9 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
     { kind: "hollow", label: "Projected" },
     { kind: "cone", label: isPairing ? "Two-front scaling cone" : "Pollard's rho cone" },
     { kind: "danger", label: "Asymptotic danger zone" },
+    ...(mnt4BestSec !== null
+      ? [{ kind: "filled-diamond", label: "MNT4-126 (k=4 pairing)" }]
+      : []),
     { kind: "diamond", label: isPairing ? "Illustrative exTNFS break" : "Illustrative sub-generic break" },
   ];
 
@@ -3162,6 +3253,14 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
         svg: `<rect x="${gx.toFixed(1)}" y="${(cy - sh / 2).toFixed(1)}" width="${sw.toFixed(1)}" height="${sh.toFixed(1)}" fill="url(#${idPrefix}danger-hatch)" /><rect x="${gx.toFixed(1)}" y="${(cy - sh / 2).toFixed(1)}" width="${sw.toFixed(1)}" height="${sh.toFixed(1)}" fill="${theme.danger}" fill-opacity="0.12" /><line x1="${gx.toFixed(1)}" y1="${(cy - sh / 2).toFixed(1)}" x2="${(gx + sw).toFixed(1)}" y2="${(cy - sh / 2).toFixed(1)}" stroke="${theme.danger}" stroke-opacity="0.65" stroke-dasharray="3 2" stroke-width="1.3" />`,
       };
     }
+    if (kind === "filled-diamond") {
+      const dr = r * 1.05;
+      const cx = gx + dr + 1;
+      return {
+        w: dr * 2 + 8,
+        svg: `<polygon points="${cx.toFixed(1)},${(cy - dr).toFixed(1)} ${(cx + dr).toFixed(1)},${cy.toFixed(1)} ${cx.toFixed(1)},${(cy + dr).toFixed(1)} ${(cx - dr).toFixed(1)},${cy.toFixed(1)}" fill="${theme.danger}" stroke="${theme.paper}" stroke-width="1.2" />`,
+      };
+    }
     const dr = r * 1.05;
     const cx = gx + dr + 1;
     return {
@@ -3176,7 +3275,7 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
   if (cfg.legendRows === 1) {
     const legY = footerRuleY + Math.round(footerHeight * 0.64);
     let lx = cfg.padX;
-    const itemGap = Math.max(12, Math.round(cfg.legendSize * 1.45));
+    const itemGap = Math.max(9, Math.round(cfg.legendSize * (legendItems.length > 6 ? 0.95 : 1.45)));
     for (const item of legendItems) {
       const g = renderLegendGlyph(item.kind, lx, legY, cfg.legendSize);
       footerSvg += g.svg;
@@ -3267,7 +3366,7 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
     <radialGradient id="${idPrefix}ecdlp-spill" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="#F59E32" stop-opacity="0.86" />
       <stop offset="44%" stop-color="#C86618" stop-opacity="0.34" />
-      <stop offset="100%" stop-color="#171412" stop-opacity="0" />
+      <stop offset="100%" stop-color="#241C18" stop-opacity="0" />
     </radialGradient>
     <radialGradient id="${idPrefix}ecdlp-glass" cx="46%" cy="38%" r="58%">
       <stop offset="0%" stop-color="#FFFDF4" />
@@ -3441,6 +3540,24 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
       return `<text x="${pl.x.toFixed(1)}" y="${pl.y.toFixed(1)}" text-anchor="${pl.textAnchor}" fill="${isFrontier ? p.accent : theme.ink}" stroke="${theme.paper}" stroke-width="${(3.8 * s).toFixed(1)}" stroke-linejoin="round" paint-order="stroke" font-size="${cfg.labelFontSize}" font-weight="${isFrontier ? 700 : 600}" font-family="Archivo, sans-serif">${escapeXml(p.displayLabel)}</text>`;
     })
     .join("")}
+
+  ${
+    mnt4BestSec !== null
+      ? (() => {
+          const mx = xOf(63);
+          const my = yOfSec(mnt4BestSec);
+          const mRefY = yRef(mx);
+          const dr = cfg.dotR * 1.2;
+          const pl = placedById.get("mnt4-126-shortcut");
+          return `<g>
+    <line x1="${mx.toFixed(1)}" y1="${mRefY.toFixed(1)}" x2="${mx.toFixed(1)}" y2="${my.toFixed(1)}" stroke="${theme.danger}" stroke-opacity="0.65" stroke-dasharray="${(2.5 * s).toFixed(1)} ${(2.5 * s).toFixed(1)}" stroke-width="${(1.25 * s).toFixed(2)}" />
+    <circle cx="${mx.toFixed(1)}" cy="${mRefY.toFixed(1)}" r="${(2.5 * s).toFixed(1)}" fill="${theme.paper}" stroke="${theme.danger}" stroke-width="${(1.25 * s).toFixed(2)}" />
+    <polygon points="${mx.toFixed(1)},${(my - dr).toFixed(1)} ${(mx + dr).toFixed(1)},${my.toFixed(1)} ${mx.toFixed(1)},${(my + dr).toFixed(1)} ${(mx - dr).toFixed(1)},${my.toFixed(1)}" fill="${theme.danger}" stroke="${theme.paper}" stroke-width="${(1.75 * s).toFixed(2)}" />
+    ${pl ? `<text x="${pl.x.toFixed(1)}" y="${pl.y.toFixed(1)}" text-anchor="${pl.textAnchor}" fill="${theme.dangerText}" stroke="${theme.paper}" stroke-width="${(3.8 * s).toFixed(1)}" stroke-linejoin="round" paint-order="stroke" font-size="${cfg.unbrokenFontSize}" font-weight="600" font-family="Archivo, sans-serif">${escapeXml(mnt4Label)}</text>` : ""}
+  </g>`;
+        })()
+      : ""
+  }
 
   <line x1="${padL}" y1="${baseY}" x2="${xEnd}" y2="${baseY}" stroke="${theme.rule}" stroke-opacity="${theme.baselineOp}" stroke-width="1" />
   ${smallAxisSquiggleX(break1X, baseY, theme, s)}

@@ -161,17 +161,21 @@ export function HomePage({
   const skeletonAboveCount = trackMetaList.filter((c) => !c.belowProductionLine).length;
   const skeletonBelowCount = trackMetaList.filter((c) => c.belowProductionLine).length;
 
-  // Select the single biggest verified achievement across all 34 curves:
-  // production breaches take top priority; otherwise highest effective security work
-  // (shared /264 log2 scale), breaking ties by most recent verification timestamp, then bit width.
+  // Select the single biggest verified achievement:
+  // production canary breaches always take global priority on either tab;
+  // otherwise scope to the active track (Prime or Pairing, including auxiliary curves on that track)
+  // and pick highest effective security work, breaking ties by most recent verification, then bit width.
   const latestBiggestAchievement = useMemo(() => {
     if (!overview) return null;
-    const solved = overview.curves.filter(
+    const allSolved = overview.curves.filter(
       (c): c is CurveOverviewItem & { allTimeRecord: NonNullable<CurveOverviewItem["allTimeRecord"]> } =>
         c.allTimeRecord !== null
     );
-    if (solved.length === 0) return null;
-    solved.sort((a, b) => {
+    if (allSolved.length === 0) return null;
+    const prodBreaches = allSolved.filter((c) => c.belowProductionLine);
+    const trackSolved = allSolved.filter((c) => c.track === activeTrack);
+    const pool = prodBreaches.length > 0 ? prodBreaches : trackSolved.length > 0 ? trackSolved : allSolved;
+    const sorted = [...pool].sort((a, b) => {
       if (a.belowProductionLine !== b.belowProductionLine) {
         return a.belowProductionLine ? -1 : 1;
       }
@@ -183,7 +187,7 @@ export function HomePage({
       if (aTime !== bTime) return bTime - aTime;
       return b.bits - a.bits;
     });
-    const top = solved[0];
+    const top = sorted[0];
     const pres = CURVE_PRESENTATION[top.id];
     const workSuffix = top.expectedRhoOps.split(" ").slice(1).join(" ") || "ops";
     return {
@@ -193,7 +197,7 @@ export function HomePage({
       workSuffix,
       isFirstOnly: (top.totalCurveSolves ?? 0) === 1,
     };
-  }, [overview]);
+  }, [overview, activeTrack]);
 
   // Quietly highlight the hardest broken main-ladder pairing curve when viewing the Prime track so visitors discover /pairings
   const hardestBrokenPairing = overview?.curves
@@ -240,8 +244,8 @@ export function HomePage({
             <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-ink-muted">
               <span>
                 {upcomingChallengeNum !== null
-                  ? `Challenge #${upcomingChallengeNum} (${formatReadableUtcDate(requestedDate)}) drops at 00:00 UTC`
-                  : `${formatReadableUtcDate(requestedDate)} drops at 00:00 UTC`}
+                  ? `Challenge #${upcomingChallengeNum} (${formatReadableUtcDate(requestedDate)})`
+                  : formatReadableUtcDate(requestedDate)}
               </span>
               {overview && (
                 <>
@@ -662,43 +666,41 @@ export function HomePage({
         </>
       ) : null}
 
-      {/* Latest frontier achievement: borderless open-paper hairline ledger row aligned with Vault and Auxiliary */}
+      {/* Latest frontier achievement: full-row clickable open-paper hairline ledger row aligned with Vault and Auxiliary */}
       {latestBiggestAchievement && (
-        <aside
-          aria-label="Latest biggest verified achievement"
+        <Link
+          to={`/proof/${latestBiggestAchievement.record.id}`}
+          aria-label={`View proof #${latestBiggestAchievement.record.id} for ${latestBiggestAchievement.pres.curveName}`}
           data-testid="latest-achievement-banner"
-          className="border-b border-ink/10 px-3 sm:px-3.5 py-3 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-x-4 gap-y-1.5"
+          className={cn(
+            "group block border-b px-3 sm:px-3.5 py-2.5 sm:py-3 transition-colors cursor-pointer",
+            latestBiggestAchievement.curve.belowProductionLine
+              ? "border-crimson/35 bg-crimson/[0.05] hover:bg-crimson/[0.09]"
+              : "border-ink/10 hover:bg-linen/45"
+          )}
         >
-          <div className="min-w-0 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 leading-snug">
-            <span
-              className={cn(
-                "font-editorial italic text-sm shrink-0",
-                latestBiggestAchievement.curve.belowProductionLine
-                  ? "text-crimson font-medium"
-                  : "text-ink"
-              )}
-            >
-              {latestBiggestAchievement.curve.belowProductionLine
-                ? "Canary breach"
-                : latestBiggestAchievement.isFirstOnly
-                  ? "Latest frontier break"
-                  : "Hardest verified break"}
-            </span>
-            <span aria-hidden="true" className="text-xs text-ink-muted">
-              ·
-            </span>
-            <span className="text-xs text-ink-secondary">
-              <Link
-                to={`/solver/${encodeURIComponent(latestBiggestAchievement.record.handle)}`}
-                className="font-semibold text-ink hover:text-oxblood hover:underline underline-offset-4 decoration-ink/30 transition-colors"
+          <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-x-4 gap-y-1">
+            <div className="min-w-0 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 leading-snug">
+              <span
+                className={cn(
+                  "font-editorial italic text-sm transition-colors shrink-0",
+                  latestBiggestAchievement.curve.belowProductionLine
+                    ? "text-crimson font-medium"
+                    : "text-ink group-hover:text-oxblood"
+                )}
               >
-                {latestBiggestAchievement.record.handle}
-              </Link>{" "}
-              broke{" "}
-              <Link
-                to={`/curve/${latestBiggestAchievement.curve.id}`}
+                {latestBiggestAchievement.curve.belowProductionLine
+                  ? "Canary breach"
+                  : activeTrack === "pairing"
+                    ? "Best pairing break"
+                    : "Latest frontier break"}
+              </span>
+              <span aria-hidden="true" className="text-xs text-ink-muted">
+                ·
+              </span>
+              <span
                 style={{ color: latestBiggestAchievement.pres.accent }}
-                className="inline-flex items-center gap-1 font-semibold hover:underline underline-offset-4"
+                className="inline-flex items-center gap-1 text-xs font-semibold shrink-0"
               >
                 <CurveGlyph
                   curveId={latestBiggestAchievement.curve.id}
@@ -706,38 +708,33 @@ export function HomePage({
                   size={12}
                 />
                 <span>{latestBiggestAchievement.pres.curveName}</span>
-              </Link>{" "}
-              in{" "}
+              </span>
               <span
                 title={`Exact elapsed: ${formatDurationMs(latestBiggestAchievement.record.solveMs)}`}
-                className="font-semibold text-ink tabular"
+                className="text-xs font-semibold text-ink tabular shrink-0"
               >
                 {formatCompactDurationMs(latestBiggestAchievement.record.solveMs)}
               </span>
-              <span className="text-ink-muted">
-                {" "}
-                (
+              <span className="text-xs text-ink-secondary shrink-0">
+                by {latestBiggestAchievement.record.handle}
+              </span>
+              <span className="text-xs text-ink-muted tabular">
+                ·{" "}
                 <Pow2
                   exp={latestBiggestAchievement.pres.log2Work}
                   approx={latestBiggestAchievement.pres.rhoApprox}
                   suffix={latestBiggestAchievement.workSuffix}
-                />
-                {latestBiggestAchievement.curve.track !== activeTrack
-                  ? `, ${latestBiggestAchievement.curve.track === "pairing" ? "Pairing" : "Prime"}`
-                  : ""}
-                , {formatReadableUtcDate(latestBiggestAchievement.record.utcDate)})
+                />{" "}
+                · {formatReadableUtcDate(latestBiggestAchievement.record.utcDate).replace(/,\s*\d{4}$/, "")}
               </span>
+            </div>
+
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-oxblood group-hover:underline underline-offset-4 whitespace-nowrap shrink-0 tabular">
+              <span>View proof #{latestBiggestAchievement.record.id}</span>
+              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
             </span>
           </div>
-
-          <Link
-            to={`/proof/${latestBiggestAchievement.record.id}`}
-            className="group inline-flex items-center gap-1.5 text-xs font-medium text-oxblood hover:underline underline-offset-4 whitespace-nowrap shrink-0 tabular"
-          >
-            <span>Proof #{latestBiggestAchievement.record.id}</span>
-            <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
-          </Link>
-        </aside>
+        </Link>
       )}
 
       <section className="mt-6">

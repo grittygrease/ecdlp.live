@@ -399,17 +399,29 @@ function fitTweetCandidates(candidates: string[]): string {
   return candidates[candidates.length - 1].slice(0, 260);
 }
 
+function tweetOpenerKey(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]+/g, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .join(" ");
+}
+
 /**
  * Composes a concise, <=280 weighted-char X post for a verified submission.
  * Selects from 120+ situation-aware templates with zero em-dashes, comparing big
  * breaks against real historical records & prior expectations, preferring Challenge #N,
  * and showing full YYYY-MM-DD dates only for previous/archive challenges.
+ * When `recentTexts` is provided, skips templates whose opening words repeat a recent post.
  */
 export function composeSubmissionTweet(
   kind: Exclude<XPostKind, "daily_drop" | "upcoming">,
   input: XSubmissionNotificationInput,
   publicOrigin: string,
-  opts?: { currentUtcDate?: string }
+  opts?: { currentUtcDate?: string; recentTexts?: string[] }
 ): string {
   const origin = publicOrigin.replace(/\/+$/, "");
   const proofUrl = `${origin}/proof/${input.submissionId}`;
@@ -431,8 +443,17 @@ export function composeSubmissionTweet(
 
   const pool = selectSubmissionTemplatePool(kind, vars);
   const seed = `${kind}:${input.curveId}:${input.round}:${input.submissionId}:${input.handle}`;
-  const builder = pool[stableVariantIndex(seed, pool.length)];
-  return fitTweetCandidates(builder(vars));
+  const baseIdx = stableVariantIndex(seed, pool.length);
+  const recentOpeners = new Set((opts?.recentTexts ?? []).map(tweetOpenerKey).filter(Boolean));
+  if (recentOpeners.size > 0 && pool.length > 1) {
+    for (let offset = 0; offset < pool.length; offset++) {
+      const candidate = fitTweetCandidates(pool[(baseIdx + offset) % pool.length](vars));
+      if (!recentOpeners.has(tweetOpenerKey(candidate))) {
+        return candidate;
+      }
+    }
+  }
+  return fitTweetCandidates(pool[baseIdx](vars));
 }
 
 function formatUnsolvedLine(
@@ -1118,10 +1139,20 @@ export async function maybePostSubmissionToX(
 ): Promise<XDispatchResult | null> {
   const classified = classifySubmissionForX(input);
   if (!classified) return null;
+  let recentTexts: string[] = [];
+  try {
+    const recent = await db
+      .prepare("SELECT text FROM x_posts WHERE status = 'posted' ORDER BY id DESC LIMIT 10")
+      .all<{ text: string }>();
+    recentTexts = (recent.results ?? []).map((r) => r.text).filter(Boolean);
+  } catch {
+    // Non-fatal: fall back to deterministic base variant
+  }
   const text = composeSubmissionTweet(
     classified.kind as Exclude<XPostKind, "daily_drop" | "upcoming">,
     input,
-    cfg.publicOrigin
+    cfg.publicOrigin,
+    { recentTexts }
   );
   const holdReason = requiresManualXReview(input.curveId)
     ? `Held for independent offline verification (${input.curveId}, >=${X_MANUAL_REVIEW_MIN_SECURITY_BITS}b effective security). Audit /api/proof/${input.submissionId}/bundle with scripts/independent-verify-bundle.py before clicking Post now.`
