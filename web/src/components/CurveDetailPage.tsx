@@ -431,6 +431,8 @@ export function CurveDetailPage({
               </button>
               <input
                 ref={dateInputRef}
+                id="ecdlp-challenge-date"
+                name="date"
                 type="date"
                 aria-label="Challenge UTC date"
                 value={utcDate}

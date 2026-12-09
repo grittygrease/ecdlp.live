@@ -496,7 +496,7 @@ export async function resolveRouteMetaTags(
   if (opts?.isStaging) {
     return applyEnvironmentMeta(
       {
-        title: "ecdlp.live: Can you break elliptic-curve cryptography today?",
+        title: "ecdlp.live | Daily Elliptic-Curve Key Recovery Challenges",
         description:
           "Staging environment for ecdlp.live (separate D1 database, not indexed for search).",
         canonicalUrl: `${origin}${pathname === "/" ? "/" : pathname}`,
@@ -521,7 +521,7 @@ export async function resolveRouteMetaTags(
       {
         title: "ecdlp.live | Daily Elliptic-Curve Key Recovery Challenges",
         description:
-          "A daily speedrun and live canary tracking how fast prime and pairing-friendly elliptic curves can actually be broken, from 36-bit browser solvers to TLS, Bitcoin, Ethereum, and BLS12-381.",
+          "Empirical wall-clock upper bounds on daily elliptic-curve key recovery challenges across prime-field and pairing-friendly curves, derived at 00:00 UTC from drand quicknet via RFC 9380.",
         canonicalUrl: `${origin}/`,
         imageUrl: `${origin}${OG_PRIME_IMAGE_PATH}`,
         imageAlt: `ecdlp.live daily elliptic-curve challenge ladder across ${primeLadder.length} main prime curves (ECDLP-36 through ${hardestPrime}), ${pairingLadder.length} main pairing-friendly curves (SS-36 through BLS12-381)${auxPart}.`,

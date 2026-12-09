@@ -541,6 +541,8 @@ export function ChallengeBench({
               <span>Handle</span>
               <input
                 ref={browserHandleInputRef}
+                id="ecdlp-browser-handle"
+                name="handle"
                 type="text"
                 maxLength={15}
                 pattern="[A-Za-z0-9_]{1,15}"
@@ -788,9 +790,9 @@ export function ChallengeBench({
                 {!isScheduledPreview && isQuarantinedCurve && (
                   <div className="ledger-status border-l-2 border-ochre/65 bg-ochre/[0.05] px-3.5 py-2 text-xs text-ink-body leading-relaxed">
                     <span className="font-medium text-ink">Offline audit applies:</span> submissions
-                    at <Pow2 exp={OFFLINE_VALIDATION_MIN_SECURITY_BITS} /> or below the Production
-                    Use Line lock your elapsed time on receipt (HTTP 202) and stay private until
-                    offline verification completes.
+                    at or above <Pow2 exp={OFFLINE_VALIDATION_MIN_SECURITY_BITS} /> or below the
+                    Production Use Line lock your elapsed time on receipt (HTTP 202) and stay
+                    private until offline verification completes.
                   </div>
                 )}
 
