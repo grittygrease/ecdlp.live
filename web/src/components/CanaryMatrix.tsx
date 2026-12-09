@@ -298,7 +298,7 @@ export function CanaryMatrix({
             : "Production use line: curves below protect live internet infrastructure; first verified signature triggers a global breach alert"
         }
         data-testid="production-use-line"
-        className="relative z-10 pointer-events-none"
+        className="relative z-10 pointer-events-none pt-4 pb-3.5 sm:pt-5 sm:pb-4"
       >
         <div data-testid="production-line-canary" className="w-full">
           <WatchfulCanary
