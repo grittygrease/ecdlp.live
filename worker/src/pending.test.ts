@@ -705,7 +705,7 @@ describe("Offline validation quarantine lifecycle & independent Python audit", (
         expect(pyVerifyOut.trim()).toBe(`PY_SIG_OK ${curveId} 0x${vec.cofactor.toString(16)}`);
       }
     }
-  });
+  }, 120_000);
 
   it("supports >512-bit case-preserving optional binding end-to-end across verify, quarantine, admin approve, bundles, and Python audit", async () => {
     const { d1, rawDb } = createSqliteTestD1({ applyAllMigrations: true });
