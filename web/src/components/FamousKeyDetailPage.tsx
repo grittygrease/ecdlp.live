@@ -752,6 +752,12 @@ export function FamousKeyDetailPage({
             {submitDrawerOpen && (
               <div className="animate-reveal pb-5 pt-1">
                 <div className="border-l-2 border-ink/18 pl-4 space-y-4">
+                  <div className="ledger-status border-l-2 border-ochre/65 bg-ochre/[0.05] px-3.5 py-2 text-xs text-ink-body leading-relaxed">
+                    <span className="font-medium text-ink">Offline audit applies:</span> every Vault
+                    submission locks your receipt timestamp (HTTP 202) and stays private until
+                    independent offline verification completes.
+                  </div>
+
                   <div className="space-y-1">
                     <div className="flex items-center justify-between px-2.5 text-xs">
                       <label htmlFor="special-handle" className="text-ink-muted">
@@ -768,7 +774,7 @@ export function FamousKeyDetailPage({
                       pattern="[A-Za-z0-9_]{1,15}"
                       value={handle}
                       onChange={(e) => updateUserHandle(e.target.value)}
-                      placeholder="satoshi"
+                      placeholder="example_solver"
                       autoComplete="off"
                       spellCheck={false}
                       className="ledger-input w-full border-0 border-b border-ink/24 bg-paper-lift/55 px-2.5 py-2 text-sm text-ink placeholder:text-ink-muted/75 focus:border-oxblood focus:bg-paper-lift/95 focus:outline-none transition-colors"
@@ -806,7 +812,7 @@ export function FamousKeyDetailPage({
                       <div className="space-y-1">
                         <div className="flex items-center justify-between px-2.5 text-xs">
                           <label htmlFor="special-binding" className="text-ink-muted">
-                            Identity binding (optional commitment, &gt;512b)
+                            Identity binding (optional commitment)
                           </label>
                           <span className="text-xs text-ink-muted tabular">
                             {safeBinding.length}/{BINDING_MAX_LEN}

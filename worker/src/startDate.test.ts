@@ -257,24 +257,16 @@ describe("Curve startDate scheduling & automatic midnight UTC rollover", () => {
     expect(pairMeta?.description).not.toContain("MNT6-159");
     expect(pairMeta?.imageAlt).toContain("8 main curves");
 
-    // 10. Static web/index.html has data-curve-start="2026-12-09" on all 11 scheduled <tr> rows
-    // and zero scheduled curve names outside those gated rows
+    // 10. Static web/index.html no-JS shell does not hardcode a stale curve table or leak scheduled curves
     const indexHtml = fs.readFileSync(
       path.resolve(__dirname, "../../web/index.html"),
       "utf8"
     );
-    for (const id of SCHEDULED_2026_12_09_IDS) {
-      expect(
-        indexHtml,
-        `web/index.html must tag /curve/${id} row with data-curve-start="2026-12-09"`
-      ).toContain(`<tr data-curve-start="2026-12-09"><td style="padding:6px 8px 6px 0"><a href="/curve/${id}"`);
-    }
-    const strippedHtml = indexHtml.replace(
-      /<tr data-curve-start="2026-12-09">[\s\S]*?<\/tr>/g,
-      ""
-    );
+    expect(indexHtml).toContain("data-seo-prime-count");
+    expect(indexHtml).toContain("data-seo-pairing-count");
+    expect(indexHtml).toContain("elliptic-curve key recovery challenges");
     for (const tok of forbiddenTokens) {
-      expect(strippedHtml, `web/index.html leaked '${tok}' outside gated <tr>`).not.toContain(tok);
+      expect(indexHtml, `web/index.html leaked '${tok}'`).not.toContain(tok);
     }
   });
 
@@ -484,10 +476,34 @@ describe("Curve startDate scheduling & automatic midnight UTC rollover", () => {
       const res = await app.fetch(new Request(`https://staging.ecdlp.live/api/curve/${id}`), stagingEnv);
       expect(res.status, `staging /api/curve/${id}`).toBe(200);
       const body = (await res.json()) as {
-        curve: { id: string; publicKey: { compressedHex: string } };
+        curve: {
+          id: string;
+          publicKey: { compressedHex: string };
+          rfc9380?: { suiteId: string; dst: string };
+          parametersHex?: Record<string, string> | "standard-named-curve";
+        };
       };
       expect(body.curve.id).toBe(id);
       expect(body.curve.publicKey.compressedHex.length).toBeGreaterThanOrEqual(24);
+      expect(body.curve.rfc9380?.dst).toContain("ECDLP.LIVE-V1-with-");
+      expect(body.curve.parametersHex).toBeTruthy();
+      if (id === "mnt6-124" && typeof body.curve.parametersHex === "object") {
+        expect(body.curve.parametersHex.p).toMatch(/^0x[0-9a-f]+$/);
+        expect(body.curve.parametersHex.n).toMatch(/^0x[0-9a-f]+$/);
+        expect(body.curve.parametersHex.gx).toMatch(/^0x[0-9a-f]+$/);
+      }
+    }
+
+    // 3b. Staging serves /llms-full.txt with 200, noindex header, and all 38 curves
+    const stagingLlmsFull = await app.fetch(
+      new Request("https://staging.ecdlp.live/llms-full.txt"),
+      stagingEnv
+    );
+    expect(stagingLlmsFull.status).toBe(200);
+    expect(stagingLlmsFull.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    const stagingLlmsText = await stagingLlmsFull.text();
+    for (const id of SCHEDULED_2026_12_10_IDS) {
+      expect(stagingLlmsText, `staging /llms-full.txt must include ${id}`).toContain(id);
     }
 
     // 4. Hall of Fame & History include all 38 curves on staging

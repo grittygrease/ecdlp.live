@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { Fragment, type CSSProperties } from "react";
 import { ArrowRight } from "lucide-react";
 import { CurveGlyph } from "@/components/CurveGlyph";
 import { Pow2, Sup } from "@/components/MathText";
@@ -12,8 +12,10 @@ import {
 import { CURVE_PRESENTATION, SHARED_LOG2_SCALE_MAX } from "@/lib/humanCopy";
 import type { CurveOverviewItem } from "@/lib/api";
 import {
+  OFFLINE_VALIDATION_MIN_SECURITY_BITS,
   PAIRING_LADDER_CURVES,
   PRIME_LADDER_CURVES,
+  todayUtcDate,
   type CurveId,
   type CurveTrack,
 } from "@worker/curves";
@@ -21,6 +23,7 @@ import {
 interface CanaryMatrixProps {
   curves: CurveOverviewItem[];
   track?: CurveTrack;
+  effectiveDate?: string;
   anySpecialBreached?: boolean;
   onOpenCurve: (curveId: CurveId) => void;
 }
@@ -28,9 +31,11 @@ interface CanaryMatrixProps {
 export function CanaryMatrix({
   curves,
   track = "prime",
+  effectiveDate,
   anySpecialBreached = false,
   onOpenCurve,
 }: CanaryMatrixProps) {
+  const refDate = effectiveDate ?? todayUtcDate();
   const isPairingTrack = track === "pairing";
   const trackOrder: readonly CurveId[] = (
     isPairingTrack ? PAIRING_LADDER_CURVES : PRIME_LADDER_CURVES
@@ -49,10 +54,11 @@ export function CanaryMatrix({
   );
   const anyCanaryBreached = anyProductionBreached || anySpecialBreached;
 
-  const renderRow = (curve: CurveOverviewItem, idx: number, isPreProductionRow = false) => {
+  const renderRow = (curve: CurveOverviewItem, idx: number) => {
     const p = CURVE_PRESENTATION[curve.id];
     const best = curve.allTimeRecord;
     const isBreachedProduction = curve.belowProductionLine && best !== null;
+    const isScheduledPreview = Boolean(curve.startDate && curve.startDate > refDate);
     const logWidthPct = Math.min(100, Math.max(7, Math.round((p.log2Work / SHARED_LOG2_SCALE_MAX) * 100)));
     const workUnit = curve.expectedRhoOps.split(" ").slice(1).join(" ") || "ops";
     // Open-paper tier breath between Sprint -> Marathon and Marathon -> Legacy
@@ -63,6 +69,10 @@ export function CanaryMatrix({
     const meterTooltip = p.secondaryFrontLabel
       ? `Effective classical security: ${p.log2Work}-bit on shared /${SHARED_LOG2_SCALE_MAX} log2 scale (${p.secondaryFrontLabel}).`
       : `Estimated Pollard's rho work: ${p.log2Work}-bit on shared /${SHARED_LOG2_SCALE_MAX} log2 scale.`;
+
+    const bestTooltip = best
+      ? `Wall-clock since 00:00 UTC: ${formatDurationMs(best.solveMs)}${best.computeMs !== null ? ` · self-reported compute: ${formatDurationMs(best.computeMs)}` : ""}`
+      : undefined;
 
     const washStyle = {
       "--row-wash": p.rowWash,
@@ -87,12 +97,7 @@ export function CanaryMatrix({
           className="ledger-specimen-row group block sm:grid sm:grid-cols-[minmax(0,1fr)_144px_148px] lg:grid-cols-[minmax(0,1fr)_176px_200px] sm:items-center gap-x-4 py-2.5 sm:py-[9px] px-3 sm:px-3.5"
         >
           {/* Mobile + Desktop Col 1: Real E(R) curve glyph, curve identity & context */}
-          <div
-            className={cn(
-              "min-w-0",
-              isPreProductionRow && "sm:pr-[74px] lg:pr-[92px]"
-            )}
-          >
+          <div className="min-w-0">
             <div className="flex items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
                 <CurveGlyph curveId={curve.id} color={p.accent} size={14} />
@@ -125,12 +130,7 @@ export function CanaryMatrix({
             <p className="hidden sm:block mt-0.5 pl-[22px] text-xs leading-[1.25] text-ink-body truncate">
               {p.useCase}
             </p>
-            <p
-              className={cn(
-                "sm:hidden mt-0.5 pl-[22px] text-xs text-ink-body leading-snug",
-                isPreProductionRow && "pr-[68px]"
-              )}
-            >
+            <p className="sm:hidden mt-0.5 pl-[22px] text-xs text-ink-body leading-snug">
               {p.mobileSummary}
             </p>
           </div>
@@ -191,11 +191,11 @@ export function CanaryMatrix({
 
           {/* Mobile + Desktop Col 3: All-time fastest verified proof */}
           <div className="mt-1.5 pt-0.5 pl-[22px] sm:mt-0 sm:pt-0 sm:pl-0 flex items-center justify-between sm:justify-end gap-2.5 shrink-0 sm:text-right">
-            <div className={cn("min-w-0", isPreProductionRow && "pr-[74px] sm:pr-0 overflow-hidden")}>
+            <div className="min-w-0">
               {isBreachedProduction && best ? (
                 <>
                   <div
-                    title={`Exact elapsed: ${formatDurationMs(best.solveMs)}`}
+                    title={bestTooltip}
                     className="text-xs font-semibold text-crimson tabular whitespace-nowrap"
                   >
                     Breached · {formatCompactDurationMs(best.solveMs)}
@@ -207,7 +207,7 @@ export function CanaryMatrix({
               ) : best ? (
                 <>
                   <div
-                    title={`Exact elapsed: ${formatDurationMs(best.solveMs)}`}
+                    title={bestTooltip}
                     className="text-sm leading-[1.25] font-semibold text-ink tabular whitespace-nowrap"
                   >
                     {formatCompactDurationMs(best.solveMs)}
@@ -218,6 +218,10 @@ export function CanaryMatrix({
                     <span className="text-ink-muted">{formatReadableUtcDate(best.utcDate)}</span>
                   </div>
                 </>
+              ) : isScheduledPreview && curve.startDate ? (
+                <div className="text-xs text-ochre italic font-editorial tracking-[0.005em] whitespace-nowrap">
+                  Starts {formatReadableUtcDate(curve.startDate).replace(/,\s*\d{4}$/, "")}
+                </div>
               ) : (curve.pendingValidationCount ?? 0) > 0 ? (
                 <div className="text-xs text-ochre italic font-editorial tracking-[0.005em] whitespace-nowrap">
                   Pending validation
@@ -272,9 +276,9 @@ export function CanaryMatrix({
         </span>
         <span
           className="metric-dotted text-right justify-self-end pr-6"
-          title="Fastest verified break of all time for each curve (elapsed time since challenge published)."
+          title="Fastest verified wall-clock break since 00:00 UTC (online phase; reusable per-curve precomputation permitted)."
         >
-          All-time best
+          Fastest online
         </span>
       </div>
       <div className="sm:hidden flex items-baseline justify-between px-3 pb-1 text-xs font-medium text-ink-muted">
@@ -286,10 +290,32 @@ export function CanaryMatrix({
 
       {/* Above Production Use Line: open-paper mineral washes separated by crisp 2px cotton-rag seams */}
       <ul className="space-y-[2px]">
-        {aboveLine.map((curve, idx) => renderRow(curve, idx, idx === aboveLine.length - 1))}
+        {aboveLine.map((curve, idx) => {
+          const isFirstAuditRow =
+            curve.effectiveSecurityBits >= OFFLINE_VALIDATION_MIN_SECURITY_BITS &&
+            (idx === 0 ||
+              aboveLine[idx - 1].effectiveSecurityBits < OFFLINE_VALIDATION_MIN_SECURITY_BITS);
+          return (
+            <Fragment key={curve.id}>
+              {isFirstAuditRow && (
+                <li
+                  role="separator"
+                  aria-label="Offline audit threshold: submissions at or above 2^60 effective work lock timestamp (HTTP 202) and undergo offline verification before publishing"
+                  className="py-2 px-3 sm:px-3.5 flex items-center gap-2.5 select-none"
+                >
+                  <span className="text-[11px] font-editorial italic text-ink-muted shrink-0">
+                    Offline audit threshold (<Pow2 exp={OFFLINE_VALIDATION_MIN_SECURITY_BITS} />+)
+                  </span>
+                  <span aria-hidden="true" className="flex-1 h-px bg-ink/14" />
+                </li>
+              )}
+              {renderRow(curve, idx)}
+            </Fragment>
+          );
+        })}
       </ul>
 
-      {/* Production Use Line: Concept 5 Tapered Gallery Wire with grid-anchored perched finch */}
+      {/* Production Use Line: Concept 5 Tapered Gallery Wire with clear rag-paper perch for the finch */}
       <div
         role="separator"
         aria-label={
@@ -298,7 +324,7 @@ export function CanaryMatrix({
             : "Production use line: curves below protect live internet infrastructure; first verified signature triggers a global breach alert"
         }
         data-testid="production-use-line"
-        className="relative z-10 pointer-events-none pt-4 pb-3.5 sm:pt-5 sm:pb-4"
+        className="relative z-10 pointer-events-none pt-[54px] pb-3 sm:pt-[58px] sm:pb-3.5"
       >
         <div data-testid="production-line-canary" className="w-full">
           <WatchfulCanary
@@ -307,7 +333,7 @@ export function CanaryMatrix({
           />
         </div>
         {anyCanaryBreached && (
-          <p className="pt-1 text-center text-xs font-medium text-crimson leading-snug">
+          <p className="pt-1.5 text-center text-xs font-medium text-crimson leading-snug">
             {anyProductionBreached && anySpecialBreached
               ? "A production curve and a famous public key have verified breaks."
               : anySpecialBreached
@@ -322,9 +348,10 @@ export function CanaryMatrix({
 
       {isPairingTrack && (
         <p className="pt-2.5 px-3 sm:px-3.5 text-xs leading-relaxed text-ink-muted">
-          Target-field NFS estimates (<span className="font-mono text-[11px]">~2<Sup>k</Sup></span>)
-          reflect one-time precomputation for a fixed prime <span className="font-mono text-[11px]">p</span>{" "}
-          on a curve-op-equivalent scale; daily keys then require only the shorter online descent.
+          Target-field NFS / exTNFS estimates (<span className="font-mono text-[11px]">~2<Sup>k</Sup></span>,
+          following Kim-Barbulescu / Barbulescu-Duquesne / Guillevic models) reflect one-time
+          precomputation for a fixed prime <span className="font-mono text-[11px]">p</span> on a
+          curve-op-equivalent scale; daily keys then require only the shorter online descent.
         </p>
       )}
     </section>

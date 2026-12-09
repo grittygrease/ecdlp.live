@@ -63,8 +63,8 @@ Competitors prove they solved `Q = [d]G` by signing a handle-bound message witho
 | `mnt6-159` | Ordinary MNT6 legacy (k=6) | 158 | `~2^58` exTNFS | `MNT6159G1_XMD:SHA-256_SSWU_RO_` | RFC 9380 §6.6.2 | SSWU + `[3]P` | 36B | 5 |
 | `ss-384` | Auxiliary · 384-bit MOV legacy (k=2) | 382 | `~2^60` NFS | `SS384_XMD:SHA-256_SVDW_RO_` | RFC 9380 §6.6.1 | SVDW + `[4]P` | 64B | 1 |
 | `bn-128` | Pairing stepping (k=12) | 128 | `2^64` ops | `BN128G1_XMD:SHA-256_SVDW_RO_` | RFC 9380 §6.6.1 | SVDW | 32B | 1 |
-| `mnt4-298` | Retired libsnark legacy (k=4) | 298 | `~2^75` NFS | `MNT4298G1_XMD:SHA-256_SSWU_RO_` | RFC 9380 §6.6.2 | SSWU | 54B | -7 |
-| `bls12-256` | Pairing stepping (k=12) | 172 | `~2^85` ops | `BLS12256G1_XMD:SHA-256_SVDW_RO_` | RFC 9380 §6.6.1 | SVDW + `[h]P` | 48B | 1 |
+| `mnt4-298` | Retired libsnark legacy (k=4) | 298 | `~2^75` NFS | `MNT4298G1_XMD:SHA-256_SSWU_RO_` | RFC 9380 §6.6.2 | SSWU | 54B | 31 |
+| `bls12-256` | Pairing stepping (k=12) | 172 | `~2^85` ops | `BLS12256G1_XMD:SHA-256_SVDW_RO_` | RFC 9380 §6.6.1 | SVDW + `[h]P` | 48B | -3 |
 | `bn254` | Production pairing canary | 254 | `~2^100` NFS | `BN254G1_XMD:SHA-256_SVDW_RO_` | RFC 9380 §6.6.1 | SVDW | 48B | 1 |
 | `bls12-381` | Production pairing canary | 255 | `~2^124` NFS | `BLS12381G1_XMD:SHA-256_SSWU_RO_` | RFC 9380 §8.8.1 | SSWU + 11-iso + `[h]P` | 64B | 11 |
 | `bls24-509` | Production pairing canary (k=24) | 409 | `~2^185` NFS | `BLS24509G1_XMD:SHA-512_SVDW_RO_` | RFC 9380 §6.6.1 | SVDW + `[h]P` | 96B | 1 |
@@ -79,8 +79,8 @@ Competitors prove they solved `Q = [d]G` by signing a handle-bound message witho
 
 - **Canonical message:** `ecdlp.live|v1|<curve_id>|<round>|<handle>` (or `ecdlp.live|v1|<curve_id>|<round>|<handle>|<binding>` when the optional `binding` field is supplied).
 - **Handle format:** `^[A-Za-z0-9_]{1,15}$`
-- **Optional identity binding (`binding`):** `^[A-Za-z0-9_-]{1,256}$` (case-preserving; up to 1,024 bits in hex or 1,536 bits in base64url). Lets anonymous solvers commit >512 bits of entropy at submission time: either `SHA-512(pq_pk || salt)` to prove authorship later by signing a claim or referee challenge with a post-quantum key (`ML-DSA` / `SLH-DSA`) elsewhere, or plain `SHA-512(identity || salt)` for one-time commit-and-reveal.
-- **ECDSA verifier rules:** Fixed-width IEEE P1363 `r||s` encoding (ASN.1 DER rejected; SHA-256 on most curves, SHA-384 on `P-384`, SHA-512 on `P-521` and `BLS24-509`) and low-`s` canonicalization (`1 <= s <= floor(n/2)`). Any valid nonce (random or RFC 6979) verifies; reference solvers sign per RFC 6979 as a signer safety practice.
+- **Optional identity binding (`binding`):** `^[A-Za-z0-9_-]{1,256}$` (case-preserving; up to 1,024 bits in hex or 1,536 bits in base64url). Lets anonymous solvers bind a 512-bit digest or wider commitment at submission time using a domain-separated, length-prefixed hash `SHA-512("ecdlp.live:binding:v1:" || u32_be(len(x)) || x || salt)` (with `x = pq_pk` for later post-quantum signing under `ML-DSA` / `SLH-DSA`, or `x = identity` with a 512-bit random salt for 256-bit quantum preimage security on one-time reveal).
+- **ECDSA verifier rules:** Fixed-width IEEE P1363 `r||s` encoding (ASN.1 DER rejected; SHA-256 on most curves, SHA-384 on `P-384`, SHA-512 on `P-521` and `BLS24-509`; per FIPS 186-4, truncate leftmost `bitlen(n)` bits when `digest_bits > bitlen(n)` and use the full digest integer without truncation when `digest_bits <= bitlen(n)`) and low-`s` canonicalization (`1 <= s <= floor(n/2)`). Any valid nonce (random or RFC 6979) verifies; reference solvers sign per RFC 6979 as a signer safety practice.
 - **EdDSA verifier rules:** Strict RFC 8032 (`§5.1.7` Ed25519 and `§5.2.7` PureEd448 with empty context `""`: `S < L`, canonical prime-order `R`, cofactorless verification).
 - **SchnorrQ verifier rules (`fourq`):** 64-byte `R || S` (`R` 32B canonical FourQlib compressed, `S` 32B little-endian). Hardened against FourQlib malleability and torsion attacks: enforces `0 <= S < N` (rejecting FourQlib's `N <= S < 2^246` window), canonical `R` and `A` with prime-order subgroup checks (`[N]A = [N]R = O`, `[392]A != O`, `[392]R != O`), exact low-32B little-endian challenge `h = LE(SHA-512(R || A || M)[0..32]) mod N`, and cofactorless `[S]G + [h]A == R` (plus canonical re-encoding byte equality).
 - **Re-randomization & nonce-reuse protection:**
@@ -117,7 +117,7 @@ Competitors prove they solved `Q = [d]G` by signing a handle-bound message witho
 - `GET /api/health`: Service version, current UTC date, and daily drand round.
 - `GET /api/overview?date=YYYY-MM-DD`: Daily overview of all 38 curves (including `auxiliary: true` flag on the 5 auxiliary curves), verified drand beacon, and canary breach status.
 - `GET /api/leaderboard?scope=daily|alltime&curve=all|<curveId>&track=prime|pairing&date=YYYY-MM-DD`: Tiered verified proof ledger.
-- `GET /api/curve/:curveId?date=YYYY-MM-DD`: Detailed curve challenge, derived public key, daily and all-time proofs, and 30-day history.
+- `GET /api/curve/:curveId?date=YYYY-MM-DD`: Detailed curve challenge, domain parameters (`parametersHex`), `rfc9380` suite parameters, derived public key, daily and all-time proofs, and 30-day history.
 - `GET /api/history?end=YYYY-MM-DD&days=N`: Verifiable drand quicknet beacon + derived key archive.
 - `GET /api/hall-of-fame`: Fastest verified breaks per curve and top solvers.
 - `GET /api/proof/:id/bundle`: Self-contained offline verification bundle JSON (drand BLS12-381 beacon, RFC 9380 metadata, public key `Q`, canonical proof).
@@ -133,8 +133,8 @@ Competitors prove they solved `Q = [d]G` by signing a handle-bound message witho
 ```bash
 # Download prebuilt binary (example: macOS Apple Silicon)
 curl -fsSL https://github.com/grittygrease/ecdlp.live/releases/latest/download/ecdlp-solver-darwin-arm64.tar.gz | tar -xz
-./ecdlp-solver solve --curve ecdlp-52 --handle your_handle --submit https://ecdlp.live
-./ecdlp-solver verify --bundle ecdlp-proof-1-ecdlp-36-your_handle.json
+./ecdlp-solver solve --curve ecdlp-52 --handle example_solver --submit https://ecdlp.live
+./ecdlp-solver verify --bundle ecdlp-proof-1-ecdlp-36-example_solver.json
 
 # Or compile from source via Cargo
 cargo install --git https://github.com/grittygrease/ecdlp.live.git --locked ecdlp-solver

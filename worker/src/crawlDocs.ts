@@ -131,24 +131,25 @@ function formatCurveSummaryLine(origin: string, meta: CurveMetadata): string {
  */
 export function buildLlmsTxt(
   publicOrigin: string,
-  utcDate: string = todayUtcDate()
+  utcDate: string = todayUtcDate(),
+  ignoreStartDate = false
 ): string {
   const origin = publicOrigin.replace(/\/+$/, "");
-  const activeCurves = getActiveCurves(utcDate);
-  const primeCurves = getActivePrimeCurves(utcDate);
-  const pairingCurves = getActivePairingCurves(utcDate);
-  const primeLadder = getActivePrimeLadderCurves(utcDate);
-  const pairingLadder = getActivePairingLadderCurves(utcDate);
-  const auxCurves = getActiveAuxiliaryCurves(utcDate);
+  const activeCurves = getActiveCurves(utcDate, ignoreStartDate);
+  const primeCurves = getActivePrimeCurves(utcDate, ignoreStartDate);
+  const pairingCurves = getActivePairingCurves(utcDate, ignoreStartDate);
+  const primeLadder = getActivePrimeLadderCurves(utcDate, ignoreStartDate);
+  const pairingLadder = getActivePairingLadderCurves(utcDate, ignoreStartDate);
+  const auxCurves = getActiveAuxiliaryCurves(utcDate, ignoreStartDate);
 
   const primeLadderAbove = primeLadder.filter((c) => !c.belowProductionLine);
   const primeLadderProd = primeLadder.filter((c) => c.belowProductionLine);
   const primeAuxCount = primeCurves.length - primeLadder.length;
   const pairingAuxCount = pairingCurves.length - pairingLadder.length;
 
-  const hasFourQ = isCurveActiveOnDate("fourq", utcDate);
-  const hasEd448 = isCurveActiveOnDate("ed448", utcDate);
-  const hasGlv = isCurveActiveOnDate("secp144k1", utcDate) || hasFourQ;
+  const hasFourQ = isCurveActiveOnDate("fourq", utcDate, ignoreStartDate);
+  const hasEd448 = isCurveActiveOnDate("ed448", utcDate, ignoreStartDate);
+  const hasGlv = isCurveActiveOnDate("secp144k1", utcDate, ignoreStartDate) || hasFourQ;
 
   const auxIntro =
     auxCurves.length > 0
@@ -242,20 +243,21 @@ function tierDisplayLabel(meta: CurveMetadata): string {
  */
 export function buildLlmsFullTxt(
   publicOrigin: string,
-  utcDate: string = todayUtcDate()
+  utcDate: string = todayUtcDate(),
+  ignoreStartDate = false
 ): string {
   const origin = publicOrigin.replace(/\/+$/, "");
-  const activeCurves = getActiveCurves(utcDate);
-  const primeLadder = getActivePrimeLadderCurves(utcDate);
-  const pairingLadder = getActivePairingLadderCurves(utcDate);
-  const auxCurves = getActiveAuxiliaryCurves(utcDate);
+  const activeCurves = getActiveCurves(utcDate, ignoreStartDate);
+  const primeLadder = getActivePrimeLadderCurves(utcDate, ignoreStartDate);
+  const pairingLadder = getActivePairingLadderCurves(utcDate, ignoreStartDate);
+  const auxCurves = getActiveAuxiliaryCurves(utcDate, ignoreStartDate);
   const prodCurves = activeCurves.filter((c) => c.belowProductionLine);
 
-  const hasFourQ = isCurveActiveOnDate("fourq", utcDate);
-  const hasEd448 = isCurveActiveOnDate("ed448", utcDate);
-  const hasP521 = isCurveActiveOnDate("p521", utcDate);
-  const hasBls24509 = isCurveActiveOnDate("bls24-509", utcDate);
-  const hasCurve125 = isCurveActiveOnDate("curve125", utcDate);
+  const hasFourQ = isCurveActiveOnDate("fourq", utcDate, ignoreStartDate);
+  const hasEd448 = isCurveActiveOnDate("ed448", utcDate, ignoreStartDate);
+  const hasP521 = isCurveActiveOnDate("p521", utcDate, ignoreStartDate);
+  const hasBls24509 = isCurveActiveOnDate("bls24-509", utcDate, ignoreStartDate);
+  const hasCurve125 = isCurveActiveOnDate("curve125", utcDate, ignoreStartDate);
   const swCount = activeCurves.filter(
     (c) => c.id !== "ed25519" && c.id !== "ed448" && c.id !== "fourq"
   ).length;
@@ -286,8 +288,8 @@ export function buildLlmsFullTxt(
   const verifierLines: string[] = [
     "- **Canonical message:** `ecdlp.live|v1|<curve_id>|<round>|<handle>` (or `ecdlp.live|v1|<curve_id>|<round>|<handle>|<binding>` when the optional `binding` field is supplied).",
     "- **Handle format:** `^[A-Za-z0-9_]{1,15}$`",
-    "- **Optional identity binding (`binding`):** `^[A-Za-z0-9_-]{1,256}$` (case-preserving; up to 1,024 bits in hex or 1,536 bits in base64url). Lets anonymous solvers commit >512 bits of entropy at submission time: either `SHA-512(pq_pk || salt)` to prove authorship later by signing a claim or referee challenge with a post-quantum key (`ML-DSA` / `SLH-DSA`) elsewhere, or plain `SHA-512(identity || salt)` for one-time commit-and-reveal.",
-    `- **ECDSA verifier rules:** Fixed-width IEEE P1363 \`r||s\` encoding (ASN.1 DER rejected; SHA-256 on most curves, SHA-384 on \`P-384\`${hasP521 && hasBls24509 ? ", SHA-512 on `P-521` and `BLS24-509`" : hasP521 ? ", SHA-512 on `P-521`" : hasBls24509 ? ", SHA-512 on `BLS24-509`" : ""}) and low-\`s\` canonicalization (\`1 <= s <= floor(n/2)\`). Any valid nonce (random or RFC 6979) verifies; reference solvers sign per RFC 6979 as a signer safety practice.`,
+    "- **Optional identity binding (`binding`):** `^[A-Za-z0-9_-]{1,256}$` (case-preserving; up to 1,024 bits in hex or 1,536 bits in base64url). Lets anonymous solvers bind a 512-bit digest or wider commitment at submission time using a domain-separated, length-prefixed hash `SHA-512(\"ecdlp.live:binding:v1:\" || u32_be(len(x)) || x || salt)` (with `x = pq_pk` for later post-quantum signing under `ML-DSA` / `SLH-DSA`, or `x = identity` with a 512-bit random salt for 256-bit quantum preimage security on one-time reveal).",
+    `- **ECDSA verifier rules:** Fixed-width IEEE P1363 \`r||s\` encoding (ASN.1 DER rejected; SHA-256 on most curves, SHA-384 on \`P-384\`${hasP521 && hasBls24509 ? ", SHA-512 on `P-521` and `BLS24-509`" : hasP521 ? ", SHA-512 on `P-521`" : hasBls24509 ? ", SHA-512 on `BLS24-509`" : ""}; per FIPS 186-4, truncate leftmost \`bitlen(n)\` bits when \`digest_bits > bitlen(n)\` and use the full digest integer without truncation when \`digest_bits <= bitlen(n)\`) and low-\`s\` canonicalization (\`1 <= s <= floor(n/2)\`). Any valid nonce (random or RFC 6979) verifies; reference solvers sign per RFC 6979 as a signer safety practice.`,
     hasEd448
       ? "- **EdDSA verifier rules:** Strict RFC 8032 (`§5.1.7` Ed25519 and `§5.2.7` PureEd448 with empty context `\"\"`: `S < L`, canonical prime-order `R`, cofactorless verification)."
       : "- **EdDSA verifier rules:** Strict RFC 8032 (`§5.1.7` Ed25519: `S < L`, canonical prime-order `R`, cofactorless verification).",
@@ -372,7 +374,7 @@ export function buildLlmsFullTxt(
     "- `GET /api/health`: Service version, current UTC date, and daily drand round.",
     `- \`GET /api/overview?date=YYYY-MM-DD\`: Daily overview of all ${activeCurves.length} active curves${auxCurves.length > 0 ? ` (including \`auxiliary: true\` flag on the ${auxCurves.length} auxiliary ${auxCurves.length === 1 ? "curve" : "curves"})` : ""}, verified drand beacon, and canary breach status.`,
     "- `GET /api/leaderboard?scope=daily|alltime&curve=all|<curveId>&track=prime|pairing&date=YYYY-MM-DD`: Tiered verified proof ledger.",
-    "- `GET /api/curve/:curveId?date=YYYY-MM-DD`: Detailed curve challenge, derived public key, daily and all-time proofs, and 30-day history.",
+    "- `GET /api/curve/:curveId?date=YYYY-MM-DD`: Detailed curve challenge, domain parameters (`parametersHex`), `rfc9380` suite parameters, derived public key, daily and all-time proofs, and 30-day history.",
     "- `GET /api/history?end=YYYY-MM-DD&days=N`: Verifiable drand quicknet beacon + derived key archive.",
     "- `GET /api/hall-of-fame`: Fastest verified breaks per curve and top solvers.",
     "- `GET /api/proof/:id/bundle`: Self-contained offline verification bundle JSON (drand BLS12-381 beacon, RFC 9380 metadata, public key `Q`, canonical proof).",
@@ -388,8 +390,8 @@ export function buildLlmsFullTxt(
     "```bash",
     "# Download prebuilt binary (example: macOS Apple Silicon)",
     "curl -fsSL https://github.com/grittygrease/ecdlp.live/releases/latest/download/ecdlp-solver-darwin-arm64.tar.gz | tar -xz",
-    `./ecdlp-solver solve --curve ecdlp-52 --handle your_handle --submit ${origin}`,
-    "./ecdlp-solver verify --bundle ecdlp-proof-1-ecdlp-36-your_handle.json",
+    `./ecdlp-solver solve --curve ecdlp-52 --handle example_solver --submit ${origin}`,
+    "./ecdlp-solver verify --bundle ecdlp-proof-1-ecdlp-36-example_solver.json",
     "",
     "# Or compile from source via Cargo",
     "cargo install --git https://github.com/grittygrease/ecdlp.live.git --locked ecdlp-solver",

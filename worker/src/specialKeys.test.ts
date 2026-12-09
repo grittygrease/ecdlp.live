@@ -571,7 +571,7 @@ describe("Migration 0016 & Famous Public Keys end-to-end API, canary flip, banne
         slug: SpecialKeySlug;
         name: string;
         curveId: CurveId;
-        keyNature: "operational_key" | "no_private_key";
+        keyNature: "operational_key" | "no_private_key" | "alleged_trapdoor";
         breachInterpretation: string;
         handle: string;
         verifiedAtMs: number;
@@ -759,7 +759,8 @@ describe("Migration 0016 & Famous Public Keys end-to-end API, canary flip, banne
             expect(svg).toContain("Pairing");
             expect(svg).toContain("BN254");
             expect(svg).toContain("BLS12-381");
-            expect(svg).toContain("exTNFS break");
+            expect(svg).toContain("MNT4-126");
+            expect(svg).not.toContain("Illustrative");
           }
         }
       }

@@ -52,6 +52,8 @@ import {
   getCurveMeta,
   HEX_INPUT_REGEX,
   isCurveActiveOnDate,
+  OFFLINE_VALIDATION_MIN_SECURITY_BITS,
+  requiresOfflineValidation,
   validateBinding,
   validateHandle,
   type CurveId,
@@ -157,6 +159,7 @@ export function ChallengeBench({
 
   const [binding, setBinding] = useState("");
   const [bindingOpen, setBindingOpen] = useState(false);
+  const [manualComputeMs, setManualComputeMs] = useState("");
   const [signatureHex, setSignatureHex] = useState("");
   const [useCustomTestKey, setUseCustomTestKey] = useState(false);
   const [customPubKeyHex, setCustomPubKeyHex] = useState("");
@@ -237,6 +240,17 @@ export function ChallengeBench({
     alreadyRecordedHandle && alreadyRecordedHandle.toLowerCase() === safeHandle.toLowerCase()
   );
   const isHistorical = utcDate < todayDate;
+  const isScheduledPreview = Boolean(curve.startDate && curve.startDate > todayDate);
+  const isQuarantinedCurve = requiresOfflineValidation(curve.id);
+  const parsedManualComputeMs = (() => {
+    const t = manualComputeMs.trim();
+    if (!t) return null;
+    if (!/^\d+$/.test(t)) return Number.NaN;
+    const n = Number(t);
+    if (!Number.isSafeInteger(n) || n < 0 || n > 31_536_000_000) return Number.NaN;
+    return n;
+  })();
+  const manualComputeValid = !Number.isNaN(parsedManualComputeMs);
   const messagePreview = canonicalMessage(
     curve.id,
     round,
@@ -265,6 +279,7 @@ export function ChallengeBench({
   useEffect(() => {
     setBinding("");
     setBindingOpen(false);
+    setManualComputeMs("");
     setSignatureHex("");
     setUseCustomTestKey(false);
     setCustomPubKeyHex("");
@@ -309,6 +324,8 @@ export function ChallengeBench({
   const canSubmitProof =
     isCheckFreshAndValid &&
     !useCustomTestKey &&
+    !isScheduledPreview &&
+    manualComputeValid &&
     matchesDailyChallengeKey &&
     !alreadyRecordedForHandle &&
     !existingTodayEntry;
@@ -408,7 +425,11 @@ export function ChallengeBench({
         signatureHex: checkResult.normalizedSignatureHex,
         publicKeyHex: pk.compressedHex,
         clientMeta: solveMeta ?? `browser (${checkResult.engineLabel})`,
-        computeMs: rhoSolved ? Math.max(1, Math.round(rhoSolved.elapsedMs)) : null,
+        computeMs: rhoSolved
+          ? Math.max(1, Math.round(rhoSolved.elapsedMs))
+          : parsedManualComputeMs !== null && !Number.isNaN(parsedManualComputeMs)
+            ? parsedManualComputeMs
+            : null,
       });
       setSubmitSuccess(resp);
       setReceiptPoll(null);
@@ -688,6 +709,8 @@ export function ChallengeBench({
         round={round}
         utcDate={utcDate}
         isHistorical={isHistorical}
+        isScheduledPreview={isScheduledPreview}
+        startDate={curve.startDate}
         beaconTimeSec={beaconTimeSec}
         randomnessHex={randomnessHex}
         keyMatchVerified={keyMatchVerified}
@@ -752,6 +775,25 @@ export function ChallengeBench({
           {submitDrawerOpen && (
             <div className="animate-reveal pb-5 pt-1">
               <div className="border-l-2 border-ink/18 pl-4 space-y-4">
+                {isScheduledPreview && curve.startDate && (
+                  <div className="ledger-status border-l-2 border-ochre/70 bg-ochre/[0.06] px-3.5 py-2 text-xs text-ink-body leading-relaxed">
+                    <span className="font-medium text-ochre">Staging preview only:</span>{" "}
+                    {curve.displayName} activates on{" "}
+                    <span className="font-medium text-ink">{curve.startDate} 00:00 UTC</span>. You
+                    can dry-run local verification below; submissions open once the first live round
+                    publishes.
+                  </div>
+                )}
+
+                {!isScheduledPreview && isQuarantinedCurve && (
+                  <div className="ledger-status border-l-2 border-ochre/65 bg-ochre/[0.05] px-3.5 py-2 text-xs text-ink-body leading-relaxed">
+                    <span className="font-medium text-ink">Offline audit applies:</span> submissions
+                    at <Pow2 exp={OFFLINE_VALIDATION_MIN_SECURITY_BITS} /> or below the Production
+                    Use Line lock your elapsed time on receipt (HTTP 202) and stay private until
+                    offline verification completes.
+                  </div>
+                )}
+
                 <div className="space-y-1">
                   <div className="flex items-center justify-between px-2.5 text-xs">
                     <label htmlFor="ecdlp-handle" className="text-ink-muted">
@@ -769,7 +811,7 @@ export function ChallengeBench({
                     pattern="[A-Za-z0-9_]{1,15}"
                     value={handle}
                     onChange={(e) => updateUserHandle(e.target.value)}
-                    placeholder="satoshi"
+                    placeholder="example_solver"
                     autoComplete="off"
                     spellCheck={false}
                     className="ledger-input w-full border-0 border-b border-ink/24 bg-paper-lift/55 px-2.5 py-2 text-sm text-ink placeholder:text-ink-muted/75 focus:border-oxblood focus:bg-paper-lift/95 focus:outline-none transition-colors"
@@ -807,7 +849,7 @@ export function ChallengeBench({
                     <div className="space-y-1">
                       <div className="flex items-center justify-between px-2.5 text-xs">
                         <label htmlFor="ecdlp-binding" className="text-ink-muted">
-                          Identity binding (optional commitment, &gt;512b)
+                          Identity binding (optional commitment)
                         </label>
                         <span className="text-xs text-ink-muted tabular">
                           {safeBinding.length}/{BINDING_MAX_LEN}
@@ -922,6 +964,33 @@ export function ChallengeBench({
                     </p>
                   )}
                 </div>
+
+                {!isBrowserSolvableCurve && (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between px-2.5 text-xs">
+                      <label htmlFor="ecdlp-compute-ms" className="text-ink-muted">
+                        Compute time in ms (optional, self-reported)
+                      </label>
+                      <span className="text-xs text-ink-muted">does not affect rank</span>
+                    </div>
+                    <input
+                      id="ecdlp-compute-ms"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={11}
+                      value={manualComputeMs}
+                      onChange={(e) => setManualComputeMs(e.target.value.replace(/[^\d]/g, ""))}
+                      placeholder="e.g. 278"
+                      autoComplete="off"
+                      className="ledger-input w-full border-0 border-b border-ink/24 bg-paper-lift/55 px-2.5 py-2 font-mono text-xs text-ink placeholder:text-ink-muted/75 focus:border-oxblood focus:bg-paper-lift/95 focus:outline-none transition-colors"
+                    />
+                    {!manualComputeValid && (
+                      <p className="px-2.5 text-xs text-crimson">
+                        Enter a whole number of milliseconds between 0 and 31,536,000,000.
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 <div className="space-y-2">
                   <label className="inline-flex items-center gap-2 px-2.5 text-xs text-ink-muted cursor-pointer select-none">

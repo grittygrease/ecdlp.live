@@ -14,7 +14,7 @@ export type SpecialKeySlug =
   | "digicert-root-g3"
   | "isrg-root-x2";
 
-export type SpecialKeyNature = "operational_key" | "no_private_key";
+export type SpecialKeyNature = "operational_key" | "no_private_key" | "alleged_trapdoor";
 
 export interface SpecialKeySpec {
   slug: SpecialKeySlug;
@@ -134,7 +134,7 @@ export const SPECIAL_KEYS: readonly SpecialKeySpec[] = [
     keyNature: "operational_key",
     shortContext: "Bitcoin Block #0 coinbase (50 BTC, unspendable)",
     provenanceSummary:
-      "The public key embedded in Bitcoin's January 3, 2009 genesis coinbase output. A valid signature proves either a secp256k1 break or direct possession of Satoshi Nakamoto's original key.",
+      "The public key embedded in Bitcoin's January 3, 2009 genesis coinbase output (whose 50 BTC reward is unspendable by Bitcoin consensus rules). A valid signature over ecdlp.live's domain-separated message is not a Bitcoin transaction, moves zero funds, and proves either a secp256k1 break or direct possession of Satoshi Nakamoto's original key.",
     breachInterpretation:
       "Proves either a secp256k1 discrete-log break or direct possession of Satoshi's Genesis private key.",
     sourceLabel: "Bitcoin Block #0 · tx 4a5e1e4b…deda33b",
@@ -152,7 +152,7 @@ export const SPECIAL_KEYS: readonly SpecialKeySpec[] = [
     keyNature: "operational_key",
     shortContext: "Largest unmoved whale with an exposed pubkey (12ib7…N1dr)",
     provenanceSummary:
-      "Bitcoin address 12ib7dApVFvg82TXKycWBNpN8kFyiAN1dr holds 31,000 BTC untouched since July 24, 2010. Larger dormant wallets (like the 79,957 BTC Mt. Gox 1Feex address or James Howells' 8,000 BTC landfill drive) have never spent an output, so their raw public keys stay hidden behind a hash. Because this 2010 whale spent four times before going silent, its uncompressed secp256k1 key sits permanently exposed on-chain.",
+      "Bitcoin address 12ib7dApVFvg82TXKycWBNpN8kFyiAN1dr holds 31,000 BTC untouched since July 24, 2010. Larger dormant wallets (like the 79,957 BTC Mt. Gox 1Feex address or James Howells' 8,000 BTC landfill drive) have never spent an output, so their raw public keys stay hidden behind a hash. Because this 2010 whale spent four times before going silent, its uncompressed secp256k1 key sits permanently exposed on-chain. Signing ecdlp.live's domain-separated message is not a Bitcoin transaction and moves zero funds.",
     breachInterpretation:
       "Proves either a secp256k1 discrete-log break or possession of a dormant 2010 whale key holding 31,000 BTC.",
     sourceLabel: "Bitcoin 12ib7…N1dr · last spend tx 134f4f74…a4a2b8",
@@ -172,7 +172,7 @@ export const SPECIAL_KEYS: readonly SpecialKeySpec[] = [
     keyNature: "operational_key",
     shortContext: "Single-key ~140,850 BTC wallet with exposed pubkey (bc1ql49…59v2)",
     provenanceSummary:
-      "Bitcoin SegWit address bc1ql49ydapnjafl5t2cp9zqpjwe6pdgmxy98859v2, attributed to Robinhood's cold storage since May 2023, holds roughly 140,850 BTC under a single P2WPKH key rather than an on-chain multisig script. Because the address has reused the same key across hundreds of outbound spends, its 33-byte compressed secp256k1 public key sits permanently exposed on-chain in transaction witnesses.",
+      "Bitcoin SegWit address bc1ql49ydapnjafl5t2cp9zqpjwe6pdgmxy98859v2, attributed to Robinhood's cold storage since May 2023, holds roughly 140,850 BTC under a single P2WPKH key rather than an on-chain multisig script. Because the address has reused the same key across hundreds of outbound spends, its 33-byte compressed secp256k1 public key sits permanently exposed on-chain in transaction witnesses. Signing ecdlp.live's domain-separated message is not a Bitcoin transaction and moves zero funds.",
     breachInterpretation:
       "Proves either a secp256k1 discrete-log break or compromise of Robinhood's ~140,850 BTC cold wallet key.",
     sourceLabel: "Bitcoin bc1ql49…59v2 · witness tx 7ba962a9…4e16fce",
@@ -189,7 +189,7 @@ export const SPECIAL_KEYS: readonly SpecialKeySpec[] = [
     name: "Dual_EC_DRBG point Q",
     curveId: "p256",
     year: "2006",
-    keyNature: "no_private_key",
+    keyNature: "alleged_trapdoor",
     shortContext: "NIST SP 800-90A suspected kleptographic backdoor point",
     provenanceSummary:
       "The unexplained secondary generator Q published in NIST SP 800-90A (withdrawn in 2014). A valid signature exposes the discrete logarithm d where Q = [d]G, proving either a P-256 break or the suspected Dual_EC trapdoor.",

@@ -107,7 +107,12 @@ export interface CurveDetailResponse {
   serverNowMs?: number;
   breachedCanaries: BreachedCanaryAlert[];
   breachedSpecialKeys?: BreachedSpecialKeyAlert[];
-  curve: CurveOverviewItem & { publicKey: DerivedPublicKey; totalCurveSolves: number };
+  curve: CurveOverviewItem & {
+    publicKey: DerivedPublicKey;
+    totalCurveSolves: number;
+    rfc9380?: Rfc9380SuiteSpec;
+    parametersHex?: Record<string, string> | "standard-named-curve";
+  };
   dailyEntries: LeaderboardEntry[];
   allTimeEntries: LeaderboardEntry[];
   history: CurveHistoryPoint[];
@@ -144,7 +149,7 @@ export interface HallOfFameSpecialKeyRecord {
   name: string;
   curveId: CurveId;
   year: string;
-  keyNature: "operational_key" | "no_private_key";
+  keyNature: SpecialKeyNature;
   shortContext: string;
   totalSolves: number;
   pendingValidationCount: number;

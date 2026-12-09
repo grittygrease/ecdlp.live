@@ -230,7 +230,7 @@ h2c_msg  = ASCII("ecdlp.live:v1:round:") || ASCII(decimal(round)) || ASCII(":") 
 DST      = ASCII("ECDLP.LIVE-V1-with-") || SUITE_ID
 u0, u1   = hash_to_field(h2c_msg, DST, count = 2, L = suite.L)
 P        = map_to_curve(u0) + map_to_curve(u1)
-Q        = clear_cofactor(P)            # [h]P where h > 1; identity when h = 1
+Q        = clear_cofactor(P)            # [h]P where h > 1; no-op when h = 1
 assert     Q != O and Q != G            # counter is always 0
 pubkey   = SEC1_v2_compressed(Q) | RFC8032_compressed(Q)${hasFourQ ? " | FourQ_32B_compressed(Q)" : ""}`;
 
@@ -280,7 +280,7 @@ pubkey   = SEC1_v2_compressed(Q) | RFC8032_compressed(Q)${hasFourQ ? " | FourQ_3
     },
     {
       scope: "ECDSA hash",
-      digest: `SHA-256 (P-384: SHA-384${hasP521 && hasBls24509 ? "; P-521 & BLS24-509: SHA-512" : hasP521 ? "; P-521: SHA-512" : hasBls24509 ? "; BLS24-509: SHA-512" : ""}). If digest_bits > bitlen(n), truncate leftmost bitlen(n) bits (FIPS 186-4 bits2int) mod n.`,
+      digest: `SHA-256 (P-384: SHA-384${hasP521 && hasBls24509 ? "; P-521 & BLS24-509: SHA-512" : hasP521 ? "; P-521: SHA-512" : hasBls24509 ? "; BLS24-509: SHA-512" : ""}). Per FIPS 186-4 bits2int, truncate leftmost bitlen(n) bits when digest_bits > bitlen(n); when digest_bits <= bitlen(n) (e.g. SHA-512 on 521-bit P-521), use the full digest integer OS2IP(H(msg)) mod n without truncation.`,
     },
     {
       scope: hasFourQ ? "EdDSA & SchnorrQ hash" : "EdDSA hash",
@@ -305,7 +305,7 @@ python3 scripts/independent-verify-bundle.py https://ecdlp.live/api/proof/2407/b
     "id": "bn254"
   },
   "proof": {
-    "handle": "your_handle",
+    "handle": "example_solver",
     "signatureHex": "<canonical low-s IEEE P1363 / RFC 8032 / SchnorrQ hex>"
   }
 }`;
@@ -325,7 +325,7 @@ python3 scripts/independent-verify-bundle.py https://ecdlp.live/api/proof/2407/b
     {
       method: "GET",
       path: "/api/curve/<curve_id>?date=YYYY-MM-DD",
-      summary: "Daily public key Q, encodings, daily/all-time proofs, and 30-day history.",
+      summary: "Daily public key Q, domain parameters (parametersHex), rfc9380 suite, encodings, proofs, and history.",
     },
     {
       method: "GET",
@@ -443,13 +443,13 @@ python3 scripts/independent-verify-bundle.py https://ecdlp.live/api/proof/2407/b
     { code: "429 Rate Limited", meaning: "Exceeded 20 req / 60s on write/verify endpoints (Retry-After: 60)." },
   ];
 
-  const curlExample = `# 1. Dry-run a signature against today's daily challenge key (zero DB writes)
+  const curlExample = `# 1. Dry-run a signature against a daily challenge key (zero DB writes; replace round with today's anchor from /api/curve/ecdlp-36)
 curl -sS -X POST https://ecdlp.live/api/verify \\
   -H 'content-type: application/json' \\
   -d '{
     "curve_id": "ecdlp-36",
-    "round": 34628212,
-    "handle": "your_handle",
+    "round": 34657012,
+    "handle": "example_solver",
     "signature_hex": "<20-hex-char IEEE P1363 low-s r||s>"
   }'
 
@@ -458,8 +458,8 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
   -H 'content-type: application/json' \\
   -d '{
     "curve_id": "ecdlp-36",
-    "round": 34628212,
-    "handle": "your_handle",
+    "round": 34657012,
+    "handle": "example_solver",
     "signature_hex": "<20-hex-char IEEE P1363 low-s r||s>",
     "compute_ms": 42,
     "client_meta": "my-rho-solver/1.0"
@@ -976,7 +976,16 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
               <code className="font-mono text-xs text-ink">hash_to_curve</code> with{" "}
               <code className="font-mono text-xs text-ink">counter = 0</code> (no
               try-and-increment). Reject if <code className="font-mono text-xs text-ink">Q == O</code>{" "}
-              or <code className="font-mono text-xs text-ink">Q == G</code>.
+              (point at infinity) or <code className="font-mono text-xs text-ink">Q == G</code>.
+              Note that <code className="font-mono text-xs text-ink">DST</code> carries the custom{" "}
+              <code className="font-mono text-xs text-ink">ECDLP.LIVE-V1-with-</code> prefix
+              (library default RFC 9380 DSTs derive a different point), and on cofactor curves (
+              <code className="font-mono text-xs text-ink">h &gt; 1</code>, including BLS12-381) do
+              not multiply by <code className="font-mono text-xs text-ink">[h]</code> a second time
+              if your library routine already clears the cofactor. Every curve&apos;s exact{" "}
+              <code className="font-mono text-xs text-ink">parametersHex</code> and{" "}
+              <code className="font-mono text-xs text-ink">rfc9380</code> suite are also returned by{" "}
+              <code className="font-mono text-xs text-ink">GET /api/curve/&lt;id&gt;</code>.
             </p>
 
             <div className="space-y-2">
@@ -1298,8 +1307,8 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
               <code className="font-mono text-xs text-ink">binding</code> may contain{" "}
               <code className="font-mono text-xs text-ink">|</code>, the optional trailing{" "}
               <code className="font-mono text-xs text-ink">|&lt;binding&gt;</code> field is strictly
-              injective and lets anonymous solvers commit &gt;512 bits of entropy (such as a SHA-512
-              hash of identity plus salt) for later reveal.
+              injective and lets anonymous solvers bind a 512-bit digest (such as SHA-512) or wider
+              commitment (up to 1,024 bits hex / 1,536 bits base64url) for later reveal.
             </p>
             <div className="sm:overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs border-t border-ink/24 border-b border-ink/12">
@@ -1471,7 +1480,10 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
               <code className="font-mono text-xs text-ink">drand</code>,{" "}
               <code className="font-mono text-xs text-ink">curve</code> (including custom hex
               parameters), and <code className="font-mono text-xs text-ink">proof</code> for
-              zero-trust offline audit:
+              offline audit. Zero-network verification pins the drand quicknet G<Sub>2</Sub> group
+              key in verifier code and assumes it has not been compromised; optional live relay
+              cross-checking in the verifier below additionally witnesses the round against drand
+              relays:
             </p>
             <div className="space-y-2">
               <div className="flex items-baseline justify-between gap-3">
@@ -1512,9 +1524,14 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
               <ul className="space-y-2 list-disc pl-5">
                 <li>
                   <span className="font-medium text-ink">Method-private scaling ladders:</span>{" "}
-                  Submitting handle-bound signatures across stepping-stone curves (ECDLP-96 through
-                  P-160; MNT4-126, MNT4-298, BLS12-256, BN254) publicly establishes empirical
-                  wall-clock upper bounds while keeping implementation and technique private.
+                  Submitting handle-bound signatures across stepping-stone curves establishes
+                  empirical wall-clock upper bounds while keeping implementation and technique
+                  private. Curves below <Pow2 exp={OFFLINE_VALIDATION_MIN_SECURITY_BITS} />{" "}
+                  effective work (ECDLP-96, ECCp-109, secp112r1, MNT4-126, MNT6-124, CP3-240,
+                  MNT6-159) publish immediately; curves at or above{" "}
+                  <Pow2 exp={OFFLINE_VALIDATION_MIN_SECURITY_BITS} /> (such as Curve125 through
+                  P-192, MNT4-298, BLS12-256) and production curves enter Clause 7 quarantine before
+                  publication.
                 </li>
                 <li>
                   <span className="font-medium text-ink">
@@ -1540,8 +1557,8 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                     ecdlp.live|v1|&lt;curve_id&gt;|&lt;round&gt;|&lt;handle&gt;
                   </code>{" "}
                   (with optional{" "}
-                  <code className="font-mono text-xs text-ink">|&lt;binding&gt;</code> to hide and
-                  commit identity with &gt;512 bits of entropy) offline against a fresh{" "}
+                  <code className="font-mono text-xs text-ink">|&lt;binding&gt;</code> for an
+                  anonymous identity commitment) offline against a fresh{" "}
                   <code className="font-mono text-xs text-ink">drand</code> round yields a minimal
                   JSON bundle deliverable under NDA to a standards body (NIST, IETF CFRG, Ethereum
                   Foundation) or journal referee for air-gapped audit via the{" "}
@@ -1594,9 +1611,11 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                     </span>{" "}
                     Generate a fresh PQ keypair (e.g. ML-DSA or SLH-DSA) and set{" "}
                     <code className="font-mono text-ink">
-                      binding = SHA-512(pq_pk || salt)
+                      binding = SHA-512(&quot;ecdlp.live:binding:v1:&quot; || u32_be(len(pq_pk)) || pq_pk || salt)
                     </code>{" "}
-                    (512-bit hash gives 256-bit Grover preimage resistance). Later, reveal{" "}
+                    (128 hex chars = 512-bit digest; length-prefixing ensures unique openings, and a
+                    512-bit random salt targets 256-bit quantum preimage resistance under
+                    Grover&apos;s algorithm). Later, reveal{" "}
                     <code className="font-mono text-ink">(pq_pk, salt)</code> and sign a claim
                     statement or a referee&apos;s interactive challenge nonce with{" "}
                     <code className="font-mono text-ink">pq_sk</code> elsewhere. Signing a published
@@ -1611,17 +1630,22 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                     </span>{" "}
                     Set{" "}
                     <code className="font-mono text-ink">
-                      binding = SHA-512(identity || salt)
+                      binding = SHA-512(&quot;ecdlp.live:binding:v1:&quot; || u32_be(len(identity)) || identity || salt)
                     </code>{" "}
-                    with a random salt (at least 256 bits) and publish the preimage when ready to
-                    claim credit. No PQ signature is needed for a single public reveal.
+                    with a high-entropy random salt (512 bits for 256-bit quantum preimage security
+                    when <code className="font-mono text-ink">identity</code> is guessable; 256 bits
+                    gives ~2<sup className="text-[0.72em]">128</sup> quantum Grover queries) and
+                    publish the preimage when ready to claim credit. No PQ signature is needed for a
+                    single public reveal.
                   </li>
                   <li>
                     <span className="font-medium text-ink">Pre-computed PQ signature hash:</span>{" "}
                     Putting{" "}
-                    <code className="font-mono text-ink">SHA-512(pq_sig || salt)</code> over a
-                    pre-fixed claim also works, but locks the claim text before submission and still
-                    requires a random salt for deterministic PQ schemes.
+                    <code className="font-mono text-ink">
+                      SHA-512(&quot;ecdlp.live:binding:v1:&quot; || u32_be(len(pq_sig)) || pq_sig || salt)
+                    </code>{" "}
+                    over a pre-fixed claim also works, but locks the claim text before submission
+                    and still requires a random salt for deterministic PQ schemes.
                   </li>
                 </ul>
               </div>

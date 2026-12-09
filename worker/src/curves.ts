@@ -830,7 +830,7 @@ export const ALL_CURVES: readonly CurveMetadata[] = [
     limitingFront: "GT",
     browserSolvable: false,
     webcryptoNative: false,
-    usageNote: "High-assurance 192-bit k=24 zk-SNARK pairing curve (12,205-bit GF(p²⁴))",
+    usageNote: "High-margin k=24 zk-SNARK pairing curve (~185-bit exTNFS, 12,205-bit GF(p²⁴))",
   },
 ] as const;
 
@@ -1890,6 +1890,37 @@ export function getCurveMeta(id: CurveId): CurveMetadata {
 
 export const HANDLE_REGEX = /^[A-Za-z0-9_]{1,15}$/;
 
+/**
+ * Conservative server-side moderation denylist for unambiguous severe slurs
+ * (normalized lowercase + common digit substitutions, underscores stripped).
+ * Checked on public submission writes so hate speech is rejected before storage.
+ */
+const BLOCKED_HANDLE_SUBSTRINGS: readonly string[] = [
+  "nigg",
+  "faggot",
+  "fagg",
+  "kike",
+  "chink",
+  "wetback",
+  "raghead",
+  "beaner",
+  "tranny",
+  "retard",
+];
+
+export function isBlockedHandle(handle: string): boolean {
+  const folded = handle
+    .toLowerCase()
+    .replace(/_/g, "")
+    .replace(/0/g, "o")
+    .replace(/1/g, "i")
+    .replace(/3/g, "e")
+    .replace(/4/g, "a")
+    .replace(/5/g, "s")
+    .replace(/7/g, "t");
+  return BLOCKED_HANDLE_SUBSTRINGS.some((stem) => folded.includes(stem));
+}
+
 export function validateHandle(handle: string): boolean {
   return HANDLE_REGEX.test(handle);
 }
@@ -1897,8 +1928,8 @@ export function validateHandle(handle: string): boolean {
 /**
  * Optional cryptographic identity binding / commitment string (case-preserving).
  * Allows 1..256 URL-safe base64url/hex characters ([A-Za-z0-9_-]):
- *   - Up to 1,024 bits of entropy in hex (256 hex chars; fits SHA-512 / SHA3-512 / BLAKE2b-512 & 1024-bit hex)
- *   - Up to 1,536 bits of entropy in base64url (strictly > 512 bits for post-quantum commit-and-reveal)
+ *   - Up to 1,024 bits of capacity in hex (256 hex chars) or 1,536 bits in base64url
+ *   - Fits 512-bit digests (e.g. SHA-512 / SHA3-512 / BLAKE2b-512) or wider commitments
  *   - Never contains the '|' delimiter so canonical messages stay strictly injective.
  */
 export const BINDING_MAX_LEN = 256;

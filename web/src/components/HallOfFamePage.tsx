@@ -285,12 +285,12 @@ export function HallOfFamePage({
             </span>
             <span
               className={cn(
-                "text-[11px] leading-none tracking-[-0.02em]",
+                "text-[10.5px] leading-none tracking-[-0.02em] whitespace-nowrap",
                 isSolvedCurve ? "text-ink-secondary" : "text-ink-muted"
               )}
               title={`~10^${decExp} expected operations`}
             >
-              ~10<Sup>{decExp}</Sup>
+              ~10<Sup>{decExp}</Sup> ops
             </span>
           </div>
 
@@ -977,7 +977,7 @@ export function HallOfFamePage({
                               <Pow2 exp={col.pres.log2Work} approx={col.pres.rhoApprox} />
                             </span>
                             <span className="text-[11px] text-ink-muted tabular whitespace-nowrap">
-                              ~10<Sup>{decExp}</Sup>
+                              ~10<Sup>{decExp}</Sup> ops
                             </span>
                             {hasMixedAuxTracks && (
                               <span className="text-[11px] text-ink-muted shrink-0">
@@ -1030,7 +1030,7 @@ export function HallOfFamePage({
                                 <Pow2 exp={col.pres.log2Work} approx={col.pres.rhoApprox} />
                               </span>
                               <span className="text-[11px] text-ink-muted tabular whitespace-nowrap">
-                                ~10<Sup>{decExp}</Sup>
+                                ~10<Sup>{decExp}</Sup> ops
                               </span>
                               {hasMixedAuxTracks && (
                                 <span className="text-[11px] text-ink-muted shrink-0">

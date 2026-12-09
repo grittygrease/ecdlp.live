@@ -12,12 +12,14 @@ import {
   dailyAnchorForDate,
   getActiveCurves,
   H2C_DERIVATION_VERSION,
+  isBlockedHandle,
   isValidHexInput,
   sanitizeClientMeta,
   SMALL_AND_112_PARAMS,
   todayUtcDate,
   type CurveId,
 } from "./curves";
+import { buildPlainTextProtocolSpec } from "../../web/src/lib/protocolSpec";
 import {
   OG_PAIRING_IMAGE_PATH,
   OG_PRIME_IMAGE_PATH,
@@ -3349,5 +3351,45 @@ describe("Database preservation & non-destructive migration invariants", () => {
     expect(boundBundle.proof.canonicalMessage).toBe(
       `ecdlp.live|v1|ecdlp-36|${anchor.round}|anon_commit|${commit}`
     );
+  });
+
+  it("blocks severe slur handles on public submission endpoints while allowing normal handles", async () => {
+    expect(isBlockedHandle("anon_b3b99477")).toBe(false);
+    expect(isBlockedHandle("grittygrease")).toBe(false);
+    expect(isBlockedHandle("example_solver")).toBe(false);
+    expect(isBlockedHandle("MAXSIM")).toBe(false);
+    expect(isBlockedHandle("n1gg3r")).toBe(true);
+    expect(isBlockedHandle("NIGG_1")).toBe(true);
+
+    const { d1 } = createSqliteTestD1({ applyAllMigrations: true });
+    const app = createApp();
+    const res = await app.fetch(
+      new Request("https://ecdlp.live/api/submissions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          curve_id: "ecdlp-36",
+          round: dailyAnchorForDate("2026-12-09").round,
+          handle: "n1gg3r",
+          signature_hex: "00".repeat(10),
+        }),
+      }),
+      { DB: d1 }
+    );
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe("Handle is not permitted");
+  });
+
+  it("keeps formal protocol Markdown spec aligned with BLS24-509 SHA-512, length-prefixed binding, and Dual_EC keyNature", () => {
+    const md = buildPlainTextProtocolSpec("2026-12-10", true);
+    expect(md).toContain("BLS24-509 (SHA-512)");
+    expect(md).toContain('SHA-512("ecdlp.live:binding:v1:" || u32_be(len(x)) || x || salt)');
+    expect(md).toContain("512-bit random salt");
+    expect(md).not.toContain(">512 bits of entropy");
+    expect(md).not.toContain("—");
+
+    const dualEc = SPECIAL_KEYS.find((k) => k.slug === "dual-ec-p256");
+    expect(dualEc?.keyNature).toBe("alleged_trapdoor");
   });
 });

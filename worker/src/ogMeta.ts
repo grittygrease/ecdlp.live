@@ -519,7 +519,7 @@ export async function resolveRouteMetaTags(
         : "";
     return applyEnvironmentMeta(
       {
-        title: "ecdlp.live | Daily Elliptic Curve Speedrun Leaderboard & Canary",
+        title: "ecdlp.live | Daily Elliptic-Curve Key Recovery Challenges",
         description:
           "A daily speedrun and live canary tracking how fast prime and pairing-friendly elliptic curves can actually be broken, from 36-bit browser solvers to TLS, Bitcoin, Ethereum, and BLS12-381.",
         canonicalUrl: `${origin}/`,

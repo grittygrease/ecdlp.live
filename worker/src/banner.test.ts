@@ -817,10 +817,10 @@ describe("Difficulty sorting & Production Use Line invariants", () => {
       })
     );
 
-    expect(html).toContain("All-time best");
+    expect(html).toContain("Fastest online");
     expect(html).toContain("alltime_goat");
     expect(html).toContain("4.2s");
-    expect(html).toContain("Exact elapsed: 4.200s");
+    expect(html).toContain("Wall-clock since 00:00 UTC: 4.200s");
     expect(html).toContain("Dec 5, 2026");
     expect(html).not.toContain("today_slower");
     expect(html).not.toContain("8ms CPU");

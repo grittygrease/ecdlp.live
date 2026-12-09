@@ -14,6 +14,7 @@ import {
   getWeierstrassBigIntParams,
   H2C_DERIVATION_VERSION,
   isBelowProductionLine,
+  isBlockedHandle,
   isCurveActiveOnDate,
   isCurveId,
   isValidHexInput,
@@ -1770,6 +1771,10 @@ export function createApp(options: AppOptions = {}) {
           400
         );
       }
+      if (isBlockedHandle(handle)) {
+        safeWaitUntil(c, recordFailedAttempt(c.env.DB, curveRaw, "blocked_handle"));
+        return c.json({ error: "Handle is not permitted" }, 400);
+      }
       const parsedBinding = parseOptionalBinding(body.binding);
       if (!parsedBinding.ok) {
         safeWaitUntil(c, recordFailedAttempt(c.env.DB, curveRaw, "invalid_binding"));
@@ -2494,6 +2499,10 @@ export function createApp(options: AppOptions = {}) {
           { error: "Handle must be 1–15 ASCII letters, digits, or underscores ([A-Za-z0-9_])" },
           400
         );
+      }
+      if (isBlockedHandle(handle)) {
+        safeWaitUntil(c, recordFailedAttempt(c.env.DB, spec.curveId, "special_blocked_handle"));
+        return c.json({ error: "Handle is not permitted" }, 400);
       }
       const parsedBinding = parseOptionalBinding(body.binding);
       if (!parsedBinding.ok) {
@@ -3594,36 +3603,38 @@ export function createApp(options: AppOptions = {}) {
 
   app.get("/llms.txt", (c) => {
     const reqUrl = new URL(c.req.url);
-    if (isStagingEnv(c.env, reqUrl)) {
-      c.header("Cache-Control", "no-store");
-      c.header("X-Robots-Tag", "noindex, nofollow");
-      return c.text("Not Found", 404);
-    }
+    const staging = isStagingEnv(c.env, reqUrl);
     const nowMs = getNowMs();
     const today = todayUtcDate(nowMs);
     const origin = resolvePublicOrigin(c.env, reqUrl);
-    const sMaxAge = Math.min(3600, secUntilNextUtcMidnight(nowMs));
     c.header("Content-Type", "text/plain; charset=utf-8");
     c.header("X-Content-Type-Options", "nosniff");
-    c.header("Cache-Control", `public, max-age=0, s-maxage=${sMaxAge}, must-revalidate`);
-    return c.body(buildLlmsTxt(origin, today), 200);
+    if (staging) {
+      c.header("Cache-Control", "no-store");
+      c.header("X-Robots-Tag", "noindex, nofollow");
+    } else {
+      const sMaxAge = Math.min(3600, secUntilNextUtcMidnight(nowMs));
+      c.header("Cache-Control", `public, max-age=0, s-maxage=${sMaxAge}, must-revalidate`);
+    }
+    return c.body(buildLlmsTxt(origin, today, ignoreStartDate || staging), 200);
   });
 
   app.get("/llms-full.txt", (c) => {
     const reqUrl = new URL(c.req.url);
-    if (isStagingEnv(c.env, reqUrl)) {
-      c.header("Cache-Control", "no-store");
-      c.header("X-Robots-Tag", "noindex, nofollow");
-      return c.text("Not Found", 404);
-    }
+    const staging = isStagingEnv(c.env, reqUrl);
     const nowMs = getNowMs();
     const today = todayUtcDate(nowMs);
     const origin = resolvePublicOrigin(c.env, reqUrl);
-    const sMaxAge = Math.min(3600, secUntilNextUtcMidnight(nowMs));
     c.header("Content-Type", "text/plain; charset=utf-8");
     c.header("X-Content-Type-Options", "nosniff");
-    c.header("Cache-Control", `public, max-age=0, s-maxage=${sMaxAge}, must-revalidate`);
-    return c.body(buildLlmsFullTxt(origin, today), 200);
+    if (staging) {
+      c.header("Cache-Control", "no-store");
+      c.header("X-Robots-Tag", "noindex, nofollow");
+    } else {
+      const sMaxAge = Math.min(3600, secUntilNextUtcMidnight(nowMs));
+      c.header("Cache-Control", `public, max-age=0, s-maxage=${sMaxAge}, must-revalidate`);
+    }
+    return c.body(buildLlmsFullTxt(origin, today, ignoreStartDate || staging), 200);
   });
 
   // Atom 1.0 feed for verified records, daily first solves, >=64-bit breaks, and canary alerts

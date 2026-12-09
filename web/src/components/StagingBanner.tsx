@@ -20,12 +20,14 @@ export function isStagingEnvironment(): boolean {
  */
 export function StagingBanner() {
   const today = todayUtcDate();
-  const scheduledCount = ALL_CURVES.filter(
+  const scheduledCurves = ALL_CURVES.filter(
     (c) => c.startDate !== undefined && c.startDate > today
-  ).length;
+  );
+  const scheduledCount = scheduledCurves.length;
+  const scheduledNames = scheduledCurves.map((c) => c.displayName).join(", ");
   const previewSuffix =
     scheduledCount > 0
-      ? ` · Previewing ${scheduledCount} scheduled ${scheduledCount === 1 ? "curve" : "curves"}`
+      ? ` · Previewing ${scheduledCount} scheduled (${scheduledNames})`
       : "";
   const previewMobileSuffix =
     scheduledCount > 0 ? ` · +${scheduledCount} scheduled` : "";

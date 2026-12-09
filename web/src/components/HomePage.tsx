@@ -216,6 +216,11 @@ export function HomePage({
           elliptic-curve key recovery challenges
         </h1>
 
+        <p className="text-xs leading-relaxed text-ink-secondary max-w-[74ch]">
+          Empirical wall-clock upper bounds since 00:00 UTC (online phase; reusable per-curve
+          precomputation permitted). Absence of a proof is not a lower bound.
+        </p>
+
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs leading-[1.35] text-ink-muted">
           <span
             className="font-medium text-ink"
@@ -367,6 +372,7 @@ export function HomePage({
           <CanaryMatrix
             curves={overview.curves}
             track={activeTrack}
+            effectiveDate={effectiveDate}
             anySpecialBreached={(overview.breachedSpecialKeys?.length ?? 0) > 0}
             onOpenCurve={openCurve}
           />
@@ -533,7 +539,7 @@ export function HomePage({
                         {isBreachedProd && best ? (
                           <>
                             <div
-                              title={`Exact elapsed: ${formatDurationMs(best.solveMs)}`}
+                              title={`Wall-clock since 00:00 UTC: ${formatDurationMs(best.solveMs)}${best.computeMs !== null ? ` · self-reported compute: ${formatDurationMs(best.computeMs)}` : ""}`}
                               className="text-xs font-semibold text-crimson tabular whitespace-nowrap"
                             >
                               Breached · {formatCompactDurationMs(best.solveMs)}
@@ -545,7 +551,7 @@ export function HomePage({
                         ) : best ? (
                           <>
                             <div
-                              title={`Exact elapsed: ${formatDurationMs(best.solveMs)}`}
+                              title={`Wall-clock since 00:00 UTC: ${formatDurationMs(best.solveMs)}${best.computeMs !== null ? ` · self-reported compute: ${formatDurationMs(best.computeMs)}` : ""}`}
                               className="text-sm leading-[1.25] font-semibold text-ink tabular whitespace-nowrap"
                             >
                               {formatCompactDurationMs(best.solveMs)}

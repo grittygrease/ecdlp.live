@@ -3,15 +3,18 @@ import {
   DIFFICULTY_ORDER,
   getActiveCurves,
   getCurveMeta,
+  getWeierstrassBigIntParams,
   H2C_DERIVATION_VERSION,
   isBelowProductionLine,
   isCurveActiveOnDate,
   isCurveId,
   isLedgerFastestOnlyCurve,
   LEDGER_FASTEST_ONLY_CURVE_IDS,
+  RFC9380_SPECS,
   todayUtcDate,
   type CurveId,
 } from "../curves";
+import { FOURQ_COFACTOR, FOURQ_D, FOURQ_G, FOURQ_N, FOURQ_P } from "../fourq";
 import { derivePublicKey, type DerivedPublicKey, type VerifiedBeacon } from "../crypto";
 import {
   beaconRowToVerified,
@@ -407,6 +410,32 @@ export async function getCurveDetailData(
   }));
 
   const meta = getCurveMeta(curveId);
+  const customParams = getWeierstrassBigIntParams(curveId);
+  const parametersHex =
+    curveId === "fourq"
+      ? {
+          equation: "-x^2 + y^2 = 1 + d*x^2*y^2 over GF(p^2), i^2 = -1",
+          p: "0x" + FOURQ_P.toString(16),
+          d0: "0x" + FOURQ_D[0].toString(16),
+          d1: "0x" + FOURQ_D[1].toString(16),
+          n: "0x" + FOURQ_N.toString(16),
+          h: "0x" + FOURQ_COFACTOR.toString(16),
+          gx0: "0x" + FOURQ_G.x[0].toString(16),
+          gx1: "0x" + FOURQ_G.x[1].toString(16),
+          gy0: "0x" + FOURQ_G.y[0].toString(16),
+          gy1: "0x" + FOURQ_G.y[1].toString(16),
+        }
+      : customParams
+        ? {
+            p: "0x" + customParams.p.toString(16),
+            a: "0x" + customParams.a.toString(16),
+            b: "0x" + customParams.b.toString(16),
+            n: "0x" + customParams.n.toString(16),
+            ...(customParams.h > 1n ? { h: "0x" + customParams.h.toString(16) } : {}),
+            gx: "0x" + customParams.gx.toString(16),
+            gy: "0x" + customParams.gy.toString(16),
+          }
+        : "standard-named-curve";
 
   return {
     beacon,
@@ -414,6 +443,8 @@ export async function getCurveDetailData(
     breachedSpecialKeys,
     curve: {
       ...meta,
+      rfc9380: RFC9380_SPECS[curveId],
+      parametersHex,
       publicKey,
       dailySolveCount: dailyMeta?.solve_count ?? dailyEntries.length,
       dailyFastestMs: firstDaily?.solveMs ?? null,

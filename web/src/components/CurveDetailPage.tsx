@@ -23,6 +23,7 @@ import {
 } from "@/lib/format";
 import { CURVE_PRESENTATION, SHARED_LOG2_SCALE_MAX } from "@/lib/humanCopy";
 import {
+  DRAND_QUICKNET,
   getCurveMeta,
   getCurveMinDate,
   isCurveActiveOnDate,
@@ -46,12 +47,15 @@ function HistoricalTrendChart({
   accent: string;
 }) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  // Exclude pre-launch backfilled November archive days (solved weeks after their 00:00 UTC anchor)
+  // so multi-week backfill timestamps do not crush real post-launch solve times flat on the axis.
+  const chartHistory = history.filter((pt) => pt.utcDate >= DRAND_QUICKNET.announcementDate);
 
-  if (history.length < 2) {
+  if (chartHistory.length < 2) {
     return null;
   }
 
-  const maxSolveMs = Math.max(...history.map((h) => h.fastestSolveMs), 1);
+  const maxSolveMs = Math.max(...chartHistory.map((h) => h.fastestSolveMs), 1);
   const w = 680;
   const h = 156;
   const padL = 82;
@@ -61,24 +65,25 @@ function HistoricalTrendChart({
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
 
-  const barStep = plotW / Math.max(history.length, 1);
+  const barStep = plotW / Math.max(chartHistory.length, 1);
   const barW = Math.min(32, Math.max(8, barStep * 0.5));
-  const activePoint = hoveredIdx !== null ? history[hoveredIdx] : history[history.length - 1];
+  const activePoint =
+    hoveredIdx !== null ? chartHistory[hoveredIdx] : chartHistory[chartHistory.length - 1];
   const maxDateLabels = 6;
   const dateLabelStep =
-    history.length <= maxDateLabels
+    chartHistory.length <= maxDateLabels
       ? 1
-      : Math.ceil((history.length - 1) / (maxDateLabels - 1));
+      : Math.ceil((chartHistory.length - 1) / (maxDateLabels - 1));
   const showDateLabel = (i: number) =>
     i === 0 ||
-    i === history.length - 1 ||
-    (i % dateLabelStep === 0 && history.length - 1 - i >= Math.ceil(dateLabelStep * 0.6));
+    i === chartHistory.length - 1 ||
+    (i % dateLabelStep === 0 && chartHistory.length - 1 - i >= Math.ceil(dateLabelStep * 0.6));
 
   return (
     <div className="space-y-2.5 pt-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-xs font-medium text-ink-subtle">
-          Daily fastest breaks ({history.length} days)
+          Daily fastest breaks since launch ({chartHistory.length} days)
         </h3>
         {activePoint && (
           <div className="text-xs text-ink-subtle tabular">
@@ -126,7 +131,7 @@ function HistoricalTrendChart({
             );
           })}
 
-          {history.map((pt, i) => {
+          {chartHistory.map((pt, i) => {
             const cx = padL + barStep * i + barStep / 2;
             const norm = pt.fastestSolveMs / maxSolveMs;
             const bh = Math.max(4, norm * plotH);
@@ -539,7 +544,7 @@ export function CurveDetailPage({
                 pres.pairingComparison.groupBits,
                 pres.pairingComparison.targetBits
               );
-              const groupText = `${pres.rhoApprox && isG1Limited ? "~" : ""}${pres.pairingComparison.groupBits}-bit curve subgroup`;
+              const groupText = `${pres.rhoApprox && isG1Limited ? "~" : ""}${pres.pairingComparison.groupBits}-bit G₁ rho`;
               const targetText = `~${pres.pairingComparison.targetBits}-bit ${pres.pairingComparison.targetLabel}`;
               return (
                 <div className="pt-1.5 space-y-1">

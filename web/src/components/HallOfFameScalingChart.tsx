@@ -1086,8 +1086,8 @@ export function HallOfFameScalingChart({
           </h2>
           <p className="text-xs text-ink-secondary">
             {isPairing
-              ? "Fastest verified breaks from SS-128 (≥2³⁴ work) upward against target-field NFS and rho scaling."
-              : "Fastest verified breaks from 80-bit (≥2⁴⁰ ops) upward against Pollard's rho scaling."}
+              ? "Fastest verified online breaks from SS-128 (≥2³⁴ work) upward vs. Kim-Barbulescu / Barbulescu-Duquesne / Guillevic exTNFS & rho models (one-time precomputation permitted)."
+              : "Fastest verified online breaks from 80-bit (≥2⁴⁰ ops) upward vs. Pollard's rho scaling (reusable per-curve precomputation permitted)."}
           </p>
         </div>
 

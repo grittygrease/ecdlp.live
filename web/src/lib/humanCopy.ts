@@ -348,7 +348,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     pairingComparison: {
       groupBits: 63,
       targetBits: 34,
-      targetLabel: "target field (256-bit NFS)",
+      targetLabel: "NFS on 256-bit GF(p²)",
     },
   },
   "ss-192": {
@@ -366,7 +366,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     pairingComparison: {
       groupBits: 95,
       targetBits: 42,
-      targetLabel: "target field (384-bit NFS)",
+      targetLabel: "NFS on 384-bit GF(p²)",
     },
   },
   "ss-256": {
@@ -384,7 +384,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     pairingComparison: {
       groupBits: 127,
       targetBits: 49,
-      targetLabel: "target field (512-bit NFS)",
+      targetLabel: "NFS on 512-bit GF(p²)",
     },
   },
   "bn-96": {
@@ -402,7 +402,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     pairingComparison: {
       groupBits: 47,
       targetBits: 62,
-      targetLabel: "target field (1,141-bit NFS)",
+      targetLabel: "NFS on 1,141-bit GF(p¹²)",
     },
   },
   "mnt4-126": {
@@ -420,7 +420,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     pairingComparison: {
       groupBits: 63,
       targetBits: 52,
-      targetLabel: "target field (503-bit NFS)",
+      targetLabel: "NFS on 503-bit GF(p⁴)",
     },
   },
   "mnt6-124": {
@@ -438,7 +438,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     pairingComparison: {
       groupBits: 62,
       targetBits: 54,
-      targetLabel: "target field (744-bit Special exTNFS)",
+      targetLabel: "Special exTNFS on 744-bit GF(p⁶)",
     },
   },
   "ss-320": {
@@ -456,7 +456,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     pairingComparison: {
       groupBits: 159,
       targetBits: 55,
-      targetLabel: "target field (640-bit NFS)",
+      targetLabel: "NFS on 640-bit GF(p²)",
     },
   },
   "cp3-240": {
@@ -474,7 +474,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     pairingComparison: {
       groupBits: 59,
       targetBits: 57,
-      targetLabel: "target field (720-bit NFS)",
+      targetLabel: "NFS on 720-bit GF(p³)",
     },
   },
   "mnt6-159": {
@@ -492,7 +492,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     pairingComparison: {
       groupBits: 79,
       targetBits: 58,
-      targetLabel: "target field (954-bit Special exTNFS)",
+      targetLabel: "Special exTNFS on 954-bit GF(p⁶)",
     },
   },
   "ss-384": {
@@ -510,7 +510,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     pairingComparison: {
       groupBits: 191,
       targetBits: 60,
-      targetLabel: "target field (768-bit NFS)",
+      targetLabel: "NFS on 768-bit GF(p²)",
     },
   },
   "bn-128": {
@@ -539,7 +539,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     pairingComparison: {
       groupBits: 149,
       targetBits: 75,
-      targetLabel: "target field (1,192-bit Tower-NFS)",
+      targetLabel: "Tower-NFS on 1,192-bit GF(p⁴)",
     },
   },
   "bls12-256": {
@@ -557,7 +557,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     pairingComparison: {
       groupBits: 85,
       targetBits: 100,
-      targetLabel: "target field (3,070-bit Special exTNFS)",
+      targetLabel: "Special exTNFS on 3,070-bit GF(p¹²)",
     },
   },
   bn254: {
@@ -575,7 +575,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     pairingComparison: {
       groupBits: 127,
       targetBits: 100,
-      targetLabel: "target field (3,044-bit exTNFS)",
+      targetLabel: "exTNFS on 3,044-bit GF(p¹²)",
     },
   },
   "bls12-381": {
@@ -593,7 +593,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     pairingComparison: {
       groupBits: 127,
       targetBits: 124,
-      targetLabel: "target field (4,569-bit Special exTNFS)",
+      targetLabel: "Special exTNFS on 4,569-bit GF(p¹²)",
     },
   },
   "bls24-509": {
@@ -611,7 +611,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     pairingComparison: {
       groupBits: 204,
       targetBits: 185,
-      targetLabel: "target field (12,205-bit Special exTNFS)",
+      targetLabel: "Special exTNFS on 12,205-bit GF(p²⁴)",
     },
   },
 };

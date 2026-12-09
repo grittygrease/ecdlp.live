@@ -16,6 +16,8 @@ interface DailyPubKeyCardProps {
   round: number;
   utcDate: string;
   isHistorical: boolean;
+  isScheduledPreview?: boolean;
+  startDate?: string;
   beaconTimeSec: number;
   randomnessHex: string;
   keyMatchVerified: boolean | null;
@@ -26,6 +28,8 @@ export function DailyPubKeyCard({
   round,
   utcDate,
   isHistorical,
+  isScheduledPreview = false,
+  startDate,
   beaconTimeSec,
   randomnessHex,
   keyMatchVerified,
@@ -73,9 +77,11 @@ export function DailyPubKeyCard({
           id="daily-pubkey-heading"
           className="text-sm font-semibold text-ink"
         >
-          {isHistorical
-            ? `Public key Q (${formatReadableUtcDate(utcDate)})`
-            : "Today's public key Q"}
+          {isScheduledPreview && startDate
+            ? `Staging preview key Q (launches ${formatReadableUtcDate(startDate)} UTC)`
+            : isHistorical
+              ? `Public key Q (${formatReadableUtcDate(utcDate)})`
+              : "Today's public key Q"}
         </h2>
 
         <button
@@ -105,7 +111,15 @@ export function DailyPubKeyCard({
         {pk.compressedHex}
       </div>
 
-      {isHistorical && (
+      {isScheduledPreview && startDate && (
+        <p className="text-xs text-ochre leading-relaxed">
+          Scheduled curve preview on staging. Production activates on{" "}
+          <span className="font-medium text-ink">{formatReadableUtcDate(startDate)} 00:00 UTC</span>{" "}
+          and rejects earlier rounds with HTTP 400.
+        </p>
+      )}
+
+      {!isScheduledPreview && isHistorical && (
         <p className="text-xs text-oxblood">
           Past challenge ({utcDate} UTC), still open for submissions (elapsed{" "}
           <span className="tabular font-medium">{formatDurationMs(estElapsedMs)}</span>).

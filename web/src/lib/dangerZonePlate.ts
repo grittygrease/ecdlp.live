@@ -1136,7 +1136,6 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
   const hollowR = +((isChat ? 3.7 : 4.1) * k).toFixed(1);
   const bandFont = Math.round((isChat ? 11 : 12) * k);
   const prodFont = Math.round((isChat ? 11 : 12) * k);
-  const hypFont = Math.round((isChat ? 10 : 11) * k);
   const wmFont = Math.round((isChat ? 14 : 15) * k);
   const legendFont = Math.round((isChat ? 10 : 11) * k);
 
@@ -1417,29 +1416,7 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
       ? verticalSquiggleMask(break2X, yOneYear - 3, baseY + 3, 1.8 * k, 2.8, 4.4 * k)
       : null;
 
-  // === 7. ILLUSTRATIVE SUB-GENERIC / exTNFS BREAK ===
-  const pAnchor: [number, number] = lastSolved
-    ? [xOf(lastSolved.bits), yOfSec(lastSolved.sec)]
-    : [xOf(isPairing ? 49 : 56), yOfSec(isPairing ? 429 : 104581)];
-  const hyp1Bits = isPairing ? 100 : 80;
-  const hyp2Bits = isPairing ? 124 : 128;
-  const yHyp1 = Math.max(
-    yOneYear + plotH * 0.095,
-    Math.min(baseY - plotH * 0.14, yOfSec(isPairing ? 345_600 : 259_200))
-  );
-  const pHyp1: [number, number] = [xOf(hyp1Bits), yHyp1];
-  const pHypExitA: [number, number] = [SEG_A.x1, Math.max(yOneYear + plotH * 0.06, yHyp1 - plotH * 0.025)];
-  const pHypEnterB: [number, number] = [SEG_B.x0, Math.max(yOneYear + plotH * 0.052, yHyp1 - plotH * 0.035)];
-  const pHyp2: [number, number] = [xOf(hyp2Bits), Math.max(yOneYear + plotH * 0.045, yHyp1 - plotH * 0.045)];
-  const pHypExitB: [number, number] = [
-    SEG_B.x1,
-    Math.max(yOneYear + plotH * 0.04, yHyp1 - plotH * 0.052),
-  ];
-
-  const hypSegAPath = `M ${pAnchor[0].toFixed(1)},${pAnchor[1].toFixed(1)} C ${(pAnchor[0] + (pHyp1[0] - pAnchor[0]) * 0.36).toFixed(1)},${(pAnchor[1] + 1).toFixed(1)} ${(pHyp1[0] - (pHyp1[0] - pAnchor[0]) * 0.36).toFixed(1)},${(pHyp1[1] + 3).toFixed(1)} ${pHyp1[0].toFixed(1)},${pHyp1[1].toFixed(1)} L ${pHypExitA[0].toFixed(1)},${pHypExitA[1].toFixed(1)}`;
-  const hypSegBPath = `M ${pHypEnterB[0].toFixed(1)},${pHypEnterB[1].toFixed(1)} Q ${pHyp2[0].toFixed(1)},${(pHyp2[1] + 1.5).toFixed(1)} ${pHypExitB[0].toFixed(1)},${pHypExitB[1].toFixed(1)}`;
-
-  // === 8. STREAMLINED ANCHOR TICKS ===
+  // === 7. STREAMLINED ANCHOR TICKS ===
   const yTicks: Array<{ label: string; log: number; seg: "A" | "B" | "C"; strong?: boolean }> = isPairing
     ? [
         { label: "1s", log: 0, seg: "A", strong: true },
@@ -1489,16 +1466,6 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
   const prodLabelX = prodLineX - Math.round(6 * k);
   const prodLabelY = padT + Math.round(10 * k);
 
-  // Illustrative diamond label clamped strictly inside the hatched zone, left of squiggle #1
-  const hypLabel = isPairing ? "exTNFS break" : "Sub-generic break";
-  const hypW = estimateLabelWidth(hypLabel, hypFont, true);
-  let hypLblX = isPairing ? pHyp1[0] - hypW * 0.72 : pHyp1[0] - hypW * 0.3;
-  const hypMaxR = break1X - Math.round(9 * k);
-  const hypMinL = Math.max(padL + Math.round(8 * k), xDangerBase + Math.round(6 * k));
-  if (hypLblX < hypMinL) hypLblX = hypMinL;
-  if (hypLblX + hypW > hypMaxR) hypLblX = hypMaxR - hypW;
-  const hypLblY = Math.min(baseY - Math.round(6 * k), pHyp1[1] + Math.round(18 * k));
-
   // Prominent Danger Zone watermark inside the rightmost hatched segment
   const wmSeg = SEG_C ?? SEG_B;
   const wmSegW = wmSeg.x1 - wmSeg.x0;
@@ -1532,9 +1499,6 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
           },
         ]
       : []),
-    { left: pHyp1[0] - 8, right: pHyp1[0] + 8, top: pHyp1[1] - 8, bottom: pHyp1[1] + 8 },
-    { left: pHyp2[0] - 8, right: pHyp2[0] + 8, top: pHyp2[1] - 8, bottom: pHyp2[1] + 8 },
-    computeTextBox(hypLblX, hypLblY, "start", hypW, hypFont),
     ...wmLines.map((wl, i) =>
       computeTextBox(wmX, wmTopY + i * wmLineH, "middle", estimateLabelWidth(wl, wmFont, true), wmFont)
     ),
@@ -1763,8 +1727,6 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
     footerSvg += `<text x="${(W - padX).toFixed(1)}" y="${row2Y.toFixed(1)}" text-anchor="end" fill="${theme.inkFaint}" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="${(legendFont * 1.04).toFixed(1)}">ecdlp.live · cryptography.consulting</text>`;
   }
 
-  const dR1 = +(5.4 * k).toFixed(1);
-  const dR2 = +(4.8 * k).toFixed(1);
   const axisTitle = isPairing
     ? "Effective security work (log₂ ops)"
     : "Pollard's rho work (log₂ ops)";
@@ -1879,14 +1841,6 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
 
   <line x1="${prodLineX.toFixed(1)}" y1="${(padT - 3).toFixed(1)}" x2="${prodLineX.toFixed(1)}" y2="${baseY.toFixed(1)}" stroke="url(#${idPrefix}prod-wire)" stroke-width="1.5" stroke-dasharray="3.5 2.5" />
   <text x="${prodLabelX.toFixed(1)}" y="${prodLabelY.toFixed(1)}" text-anchor="end" fill="${theme.prodLine}" font-size="${prodFont}" font-style="italic" font-weight="500" font-family="Newsreader, Georgia, serif">${escapeXml(prodLabel)}</text>
-
-  <g clip-path="url(#${idPrefix}clip-plot)">
-    <path d="${hypSegAPath}" fill="none" stroke="${theme.danger}" stroke-opacity="0.7" stroke-dasharray="2.4 3.4" stroke-width="1.5" />
-    <path d="${hypSegBPath}" fill="none" stroke="${theme.danger}" stroke-opacity="0.65" stroke-dasharray="2.4 3.4" stroke-width="1.5" />
-  </g>
-  <polygon points="${pHyp1[0].toFixed(1)},${(pHyp1[1] - dR1).toFixed(1)} ${(pHyp1[0] + dR1).toFixed(1)},${pHyp1[1].toFixed(1)} ${pHyp1[0].toFixed(1)},${(pHyp1[1] + dR1).toFixed(1)} ${(pHyp1[0] - dR1).toFixed(1)},${pHyp1[1].toFixed(1)}" fill="${theme.paper}" stroke="${theme.danger}" stroke-width="1.75" />
-  <polygon points="${pHyp2[0].toFixed(1)},${(pHyp2[1] - dR2).toFixed(1)} ${(pHyp2[0] + dR2).toFixed(1)},${pHyp2[1].toFixed(1)} ${pHyp2[0].toFixed(1)},${(pHyp2[1] + dR2).toFixed(1)} ${(pHyp2[0] - dR2).toFixed(1)},${pHyp2[1].toFixed(1)}" fill="${theme.paper}" stroke="${theme.danger}" stroke-width="1.6" stroke-opacity="0.9" />
-  <text x="${hypLblX.toFixed(1)}" y="${hypLblY.toFixed(1)}" text-anchor="start" fill="${theme.dangerText}" stroke="${theme.paper}" stroke-width="3.6" stroke-linejoin="round" paint-order="stroke" font-size="${hypFont}" font-style="italic" font-weight="500" font-family="Newsreader, Georgia, serif">${escapeXml(hypLabel)}</text>
 
   ${placedLabels
     .filter((pl) => pl.leader)
@@ -2005,43 +1959,43 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
   const subtitleByArch = isPairing
     ? {
         "stage-wide":
-          "Verified pairing-friendly breaks on ecdlp.live compared with two-front target-field NFS and Pollard's rho scaling across the production horizon. Faster hardware shifts vertically along the same slope; a verified break in the danger zone signals an unknown exTNFS or quantum breakthrough.",
+          "Verified online pairing breaks on ecdlp.live vs. Kim-Barbulescu / Barbulescu-Duquesne / Guillevic exTNFS and rho models across the production horizon. Faster hardware or precomputation shifts breaks downward; a verified break inside the hatched zone at ≥ 2⁷⁰ work signals a sharper exTNFS attack, quantum break, or far-beyond-reference scaling.",
         "stage-tall":
-          "Verified pairing-friendly breaks on ecdlp.live vs. two-front target-field NFS and Pollard's rho scaling. Faster hardware shifts vertically along the same slope; a break inside the danger zone signals an unknown exTNFS or quantum breakthrough.",
+          "Verified online pairing breaks on ecdlp.live vs. two-front exTNFS and rho scaling. Faster hardware shifts downward; a break inside the hatched zone at ≥ 2⁷⁰ work signals a sharper exTNFS attack, quantum break, or extreme precomputation.",
         "social-wide":
-          "Verified pairing-curve breaks on ecdlp.live vs. target-field NFS and rho scaling. Hardware speedups shift vertically; a verified break inside the danger zone signals an exTNFS or quantum breakthrough.",
+          "Verified online pairing breaks on ecdlp.live vs. target-field exTNFS and rho scaling. A break inside the hatched zone at ≥ 2⁷⁰ work signals a sharper exTNFS attack, quantum break, or major precomputation.",
         "social-og":
-          "Verified pairing-curve breaks vs. two-front NFS and rho scaling across the production horizon. Hardware shifts vertically; a break in the danger zone signals an exTNFS breakthrough.",
+          "Verified online pairing breaks vs. two-front exTNFS and rho scaling across the production horizon. A break inside the hatched zone at ≥ 2⁷⁰ work falls far below reference scaling.",
         panoramic:
-          "Verified pairing-friendly breaks on ecdlp.live compared with two-front target-field NFS and Pollard's rho scaling across the production horizon. Faster hardware shifts vertically along the same slope; a break inside the danger zone signals an unknown exTNFS or quantum breakthrough.",
+          "Verified online pairing breaks on ecdlp.live vs. two-front exTNFS and rho models across the production horizon. A break inside the hatched zone at ≥ 2⁷⁰ work signals a sharper exTNFS attack, quantum break, or major precomputation.",
         "compact-chat":
-          "Hardware shifts vertically along two-front NFS and rho scaling; a verified break in the hatched danger zone signals an exTNFS or quantum breakthrough.",
+          "Online pairing breaks vs. two-front exTNFS and rho scaling; a break inside the hatched zone at ≥ 2⁷⁰ work falls far below reference scaling.",
         square:
-          "Verified pairing-curve breaks on ecdlp.live vs. target-field NFS and rho scaling across the production horizon. Hardware shifts vertically; a break in the danger zone signals an exTNFS breakthrough.",
+          "Verified online pairing breaks on ecdlp.live vs. target-field exTNFS and rho scaling. A break inside the hatched zone at ≥ 2⁷⁰ work falls far below reference scaling.",
         portrait:
-          "Verified pairing-friendly breaks on ecdlp.live vs. two-front target-field NFS and Pollard's rho scaling. Hardware shifts breaks vertically; a break inside the hatched danger zone signals a sharper exTNFS or quantum breakthrough.",
+          "Verified online pairing breaks on ecdlp.live vs. two-front exTNFS and rho scaling. A break inside the hatched zone at ≥ 2⁷⁰ work signals a sharper exTNFS attack, quantum break, or major precomputation.",
         vertical:
-          "Verified pairing-curve breaks on ecdlp.live vs. target-field NFS and rho scaling across the production horizon. Hardware shifts vertically; a break in the hatched zone signals an exTNFS or quantum breakthrough.",
+          "Verified online pairing breaks on ecdlp.live vs. target-field exTNFS and rho scaling. A break inside the hatched zone at ≥ 2⁷⁰ work falls far below reference scaling.",
       }
     : {
         "stage-wide":
-          "Verified prime-curve breaks on ecdlp.live compared with Pollard's rho scaling across squiggle-compressed production horizons. Faster hardware shifts breaks vertically along the same slope; a verified break in the danger zone signals an unknown asymptotic or quantum breakthrough.",
+          "Verified online prime-curve breaks on ecdlp.live vs. Pollard's rho scaling across squiggle-compressed production horizons. Faster hardware or reusable precomputation shifts breaks downward; a verified break inside the hatched zone at ≥ 2⁷⁰ ops signals a sub-generic algorithm, quantum break, or far-beyond-reference scaling.",
         "stage-tall":
-          "Verified prime-curve breaks on ecdlp.live vs. Pollard's rho scaling across squiggle-compressed production horizons. Faster hardware shifts vertically along the same slope; a break inside the danger zone signals an unknown asymptotic improvement.",
+          "Verified online prime-curve breaks on ecdlp.live vs. Pollard's rho scaling. Faster hardware or precomputation shifts downward; a break inside the hatched zone at ≥ 2⁷⁰ ops signals a sub-generic or quantum break.",
         "social-wide":
-          "Verified prime-curve breaks on ecdlp.live vs. Pollard's rho scaling. Hardware speedups shift vertically along the same slope; a verified break inside the danger zone signals an asymptotic or quantum breakthrough.",
+          "Verified online prime-curve breaks on ecdlp.live vs. Pollard's rho scaling. A break inside the hatched zone at ≥ 2⁷⁰ ops signals a sub-generic algorithm, quantum break, or major precomputation.",
         "social-og":
-          "Verified prime-curve breaks vs. Pollard's rho across squiggle-compressed production horizons. Hardware shifts vertically; a break in the danger zone signals an asymptotic breakthrough.",
+          "Verified online prime-curve breaks vs. Pollard's rho across squiggle-compressed production horizons. A break inside the hatched zone at ≥ 2⁷⁰ ops falls far below reference scaling.",
         panoramic:
-          "Verified prime-curve breaks on ecdlp.live compared with Pollard's rho scaling across squiggle-compressed production horizons. Faster hardware shifts vertically along the same slope; a break inside the danger zone signals an unknown asymptotic or quantum breakthrough.",
+          "Verified online prime-curve breaks on ecdlp.live vs. Pollard's rho scaling across squiggle-compressed production horizons. A break inside the hatched zone at ≥ 2⁷⁰ ops signals a sub-generic algorithm, quantum break, or major precomputation.",
         "compact-chat":
-          "Faster hardware shifts vertically along Pollard's rho; a verified break in the hatched danger zone signals an asymptotic or quantum breakthrough.",
+          "Online prime-curve breaks vs. Pollard's rho; a break inside the hatched zone at ≥ 2⁷⁰ ops falls far below reference scaling.",
         square:
-          "Verified prime-curve breaks on ecdlp.live vs. Pollard's rho across squiggle-compressed production horizons. Hardware shifts vertically; a break in the danger zone signals an asymptotic breakthrough.",
+          "Verified online prime-curve breaks on ecdlp.live vs. Pollard's rho across squiggle-compressed production horizons. A break inside the hatched zone at ≥ 2⁷⁰ ops falls far below reference scaling.",
         portrait:
-          "Verified prime-curve breaks on ecdlp.live vs. Pollard's rho scaling across the full production horizon. Hardware shifts breaks vertically; a break inside the hatched danger zone signals a sub-generic or quantum breakthrough.",
+          "Verified online prime-curve breaks on ecdlp.live vs. Pollard's rho scaling across the full production horizon. A break inside the hatched zone at ≥ 2⁷⁰ ops signals a sub-generic attack, quantum break, or major precomputation.",
         vertical:
-          "Verified prime-curve breaks on ecdlp.live vs. Pollard's rho scaling across the full production horizon. Hardware speedups shift vertically; a break in the hatched zone signals an unknown asymptotic improvement.",
+          "Verified online prime-curve breaks on ecdlp.live vs. Pollard's rho scaling across the full production horizon. A break inside the hatched zone at ≥ 2⁷⁰ ops falls far below reference scaling.",
       };
 
   const cfgByArch = {
@@ -2456,16 +2410,16 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
   let verticalReadingKeyH = 0;
   let verticalReadingKeyY = 0;
 
-  const calloutTitle = "Danger zone: unknown asymptotic improvement";
+  const calloutTitle = "Danger zone: far below generic scaling";
   const calloutBody = isPairing
     ? arch === "compact-chat"
-      ? "A verified break here (≤ 1 yr at ≥ 2⁷⁰ work) cannot come from hardware alone; it signals an exTNFS or quantum break."
+      ? "A verified break here (≤ 1 yr at ≥ 2⁷⁰ work) falls far below the two-front cone; it signals a sharper exTNFS attack, quantum break, or extreme precomputation."
       : arch === "social-og" || arch === "social-wide"
-        ? "A verified break here (seconds to months at ≥ 2⁷⁰ work) cannot come from hardware alone; it indicates a sharper exTNFS or quantum breakthrough."
-        : "A verified solution published in this range (seconds to months at ≥ 2⁷⁰ effective work) cannot be explained by hardware alone; it indicates a sharper target-field NFS / exTNFS attack or quantum breakthrough."
+        ? "A verified break here (seconds to months at ≥ 2⁷⁰ work) falls far below the two-front cone; it signals a sharper exTNFS attack, quantum break, or major curve-wide precomputation."
+        : "A verified break published here (seconds to months at ≥ 2⁷⁰ effective work) falls far below the 10¹² ops/s reference cone; it indicates a sharper target-field exTNFS attack, quantum break, or far-beyond-reference precomputation."
     : arch === "compact-chat"
-      ? "A verified solve here (≤ 1 yr at ≥ 2⁷⁰ work) cannot come from hardware alone; it signals a sub-generic or quantum break."
-      : "A verified solution published in this range (seconds to months at ≥ 2⁷⁰ work) cannot be explained by hardware scale alone; it indicates a sub-generic algorithm or quantum breakthrough.";
+      ? "A verified solve here (≤ 1 yr at ≥ 2⁷⁰ ops) falls far below the rho cone; it signals a sub-generic attack, quantum break, or extreme precomputation."
+      : "A verified solve published here (seconds to months at ≥ 2⁷⁰ ops) falls far below the 10¹² ops/s Pollard's rho cone; it indicates a sub-generic algorithm, quantum break, or far-beyond-reference hardware/precomputation.";
   const calloutNote = isPairing
     ? "Publishing window ≤ 1 yr · far below two-front hardware scaling cone"
     : "Publishing window ≤ 1 yr · far below constant-factor hardware cone";
@@ -2666,44 +2620,7 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
       ? verticalSquiggleMask(break2X, yOneYear - 4, baseY + 4, 2.5 * s, 3.0, 6.2 * s)
       : null;
 
-  // === 7. ILLUSTRATIVE SUB-GENERIC / exTNFS BREAK TRAJECTORY ===
   const lastSolved = solvedItems[solvedItems.length - 1];
-  const pAnchor: [number, number] = lastSolved
-    ? [xOf(lastSolved.bits), yOfSec(lastSolved.sec)]
-    : [xOf(isPairing ? 49 : 56), yOfSec(isPairing ? 429 : 104581)];
-
-  const hyp1Bits = isPairing ? 100 : 80; // BN254 on pairing, P-160 on prime
-  const hyp2Bits = isPairing ? 124 : 128; // BLS12-381 on pairing, P-256 on prime
-  const yHyp1 = Math.max(
-    yOneYear + plotH * 0.09,
-    Math.min(baseY - plotH * 0.12, yOfSec(isPairing ? 345_600 : 259_200))
-  );
-  const pHyp1: [number, number] = [xOf(hyp1Bits), yHyp1];
-  const pHypMid: [number, number] = [
-    xOf(isPairing ? 103 : 96),
-    Math.max(yOneYear + plotH * 0.065, yHyp1 - plotH * 0.02),
-  ];
-  const pHypExitA: [number, number] = [
-    SEG_A.x1,
-    Math.max(yOneYear + plotH * 0.055, yHyp1 - plotH * 0.028),
-  ];
-  const pHypEnterB: [number, number] = [
-    SEG_B.x0,
-    Math.max(yOneYear + plotH * 0.048, yHyp1 - plotH * 0.038),
-  ];
-  const pHyp2: [number, number] = [
-    xOf(hyp2Bits),
-    Math.max(yOneYear + plotH * 0.042, yHyp1 - plotH * 0.048),
-  ];
-  const pHypExitB: [number, number] = [
-    SEG_B.x1,
-    Math.max(yOneYear + plotH * 0.036, yHyp1 - plotH * 0.056),
-  ];
-
-  const hypSegAPath = isPairing
-    ? `M ${pAnchor[0].toFixed(1)},${pAnchor[1].toFixed(1)} C ${(pAnchor[0] + (pHyp1[0] - pAnchor[0]) * 0.35).toFixed(1)},${(pAnchor[1] - 6).toFixed(1)} ${(pHyp1[0] - (pHyp1[0] - pAnchor[0]) * 0.35).toFixed(1)},${(pHyp1[1] + 4).toFixed(1)} ${pHyp1[0].toFixed(1)},${pHyp1[1].toFixed(1)} L ${pHypExitA[0].toFixed(1)},${pHypExitA[1].toFixed(1)}`
-    : `M ${pAnchor[0].toFixed(1)},${pAnchor[1].toFixed(1)} C ${(pAnchor[0] + (pHyp1[0] - pAnchor[0]) * 0.34).toFixed(1)},${(pAnchor[1] + 2).toFixed(1)} ${(pHyp1[0] - (pHyp1[0] - pAnchor[0]) * 0.38).toFixed(1)},${(pHyp1[1] + 4).toFixed(1)} ${pHyp1[0].toFixed(1)},${pHyp1[1].toFixed(1)} S ${(pHypMid[0] - 25).toFixed(1)},${(pHypMid[1] + 2).toFixed(1)} ${pHypExitA[0].toFixed(1)},${pHypExitA[1].toFixed(1)}`;
-  const hypSegBPath = `M ${pHypEnterB[0].toFixed(1)},${pHypEnterB[1].toFixed(1)} Q ${pHyp2[0].toFixed(1)},${(pHyp2[1] + 2).toFixed(1)} ${pHypExitB[0].toFixed(1)},${pHypExitB[1].toFixed(1)}`;
 
   // === 8. TICKS (Y + NON-OVERLAPPING X) ===
   const allYTicks: Array<{
@@ -2835,11 +2752,7 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
         : Math.max(padT + 8, maxTop)
     );
     const lastBreakX = break2X ?? break1X;
-    // On Pairing, keep the crimson pointer cleanly right of squiggle #1 (or left of diamond #2)
-    let pointerX = Math.max(lastBreakX + Math.round(24 * s), calloutX + Math.round(calloutW * 0.48));
-    if (isPairing && Math.abs(pointerX - pHyp2[0]) < 24 * s) {
-      pointerX = Math.max(lastBreakX + Math.round(22 * s), pHyp2[0] - Math.round(28 * s));
-    }
+    const pointerX = Math.max(lastBreakX + Math.round(24 * s), calloutX + Math.round(calloutW * 0.48));
     const pointerTargetY = Math.min(
       baseY - Math.round(18 * s),
       yOneYear + Math.max(18, Math.round((baseY - yOneYear) * 0.28))
@@ -2898,30 +2811,6 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
   const prodSub = isPairing
     ? "Ethereum · drand · Zcash · zk-SNARKs"
     : "TLS · SSH · Bitcoin · Ethereum";
-
-  // Illustrative diamond label clamped strictly left of vertical squiggle break #1 (and right of prodLine on Pairing when possible)
-  const hypLbl1 = isPairing ? "Illustrative exTNFS break" : "Illustrative sub-generic break";
-  const hypLbl2 = isPairing
-    ? arch === "vertical"
-      ? "bends far below two-front work"
-      : "slope bends far below two-front work"
-    : "slope bends far below Pollard's rho";
-  const hypLblFont1 = Math.max(9, Math.round(cfg.labelFontSize * 0.94));
-  const hypLblFont2 = Math.max(8, Math.round(cfg.labelFontSize * 0.84));
-  const hypMaxW = Math.max(
-    estimateLabelWidth(hypLbl1, hypLblFont1, true),
-    estimateLabelWidth(hypLbl2, hypLblFont2, false)
-  );
-  const hypMaxRight = break1X - Math.round(14 * s);
-  const hypMinLeft = isPairing
-    ? Math.max(prodLineX + Math.round(10 * s), xDangerBase + Math.round(14 * s))
-    : Math.max(padL + Math.round(16 * s), xDangerBase + Math.round(14 * s));
-  let hypLblX = isPairing
-    ? Math.min(pHyp1[0] - hypMaxW * 0.55, hypMaxRight - hypMaxW)
-    : pHyp1[0] + Math.round(8 * s);
-  if (hypLblX + hypMaxW > hypMaxRight) hypLblX = hypMaxRight - hypMaxW;
-  if (hypLblX < hypMinLeft) hypLblX = hypMinLeft;
-  const hypLblY = Math.min(baseY - Math.round(20 * s), pHyp1[1] + Math.round(22 * s));
 
   // Watermark inside the rightmost danger zone segment (Seg C on Prime, Seg B on Pairing)
   const wmSeg = SEG_C ?? SEG_B;
@@ -2991,32 +2880,6 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
           },
         ]
       : []),
-    {
-      left: pHyp1[0] - 9 * s,
-      right: pHyp1[0] + 9 * s,
-      top: pHyp1[1] - 9 * s,
-      bottom: pHyp1[1] + 9 * s,
-    },
-    {
-      left: pHyp2[0] - 9 * s,
-      right: pHyp2[0] + 9 * s,
-      top: pHyp2[1] - 9 * s,
-      bottom: pHyp2[1] + 9 * s,
-    },
-    computeTextBox(
-      hypLblX,
-      hypLblY,
-      "start",
-      estimateLabelWidth(hypLbl1, hypLblFont1, true),
-      hypLblFont1
-    ),
-    computeTextBox(
-      hypLblX,
-      hypLblY + Math.round(13 * s),
-      "start",
-      estimateLabelWidth(hypLbl2, hypLblFont2),
-      hypLblFont2
-    ),
     ...watermarkLines.map((wl, i) =>
       computeTextBox(
         watermarkX,
@@ -3229,7 +3092,6 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
     ...(mnt4BestSec !== null
       ? [{ kind: "filled-diamond", label: "MNT4-126 (k=4 pairing)" }]
       : []),
-    { kind: "diamond", label: isPairing ? "Illustrative exTNFS break" : "Illustrative sub-generic break" },
   ];
 
   const renderLegendGlyph = (kind: string, gx: number, gy: number, fs: number) => {
@@ -3307,16 +3169,16 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
       footerSvg += g.svg;
       footerSvg += `<text x="${(cols[idx] + g.w).toFixed(1)}" y="${row1Y.toFixed(1)}" fill="${theme.inkMuted}" font-family="Archivo, sans-serif" font-size="${cfg.legendSize}">${escapeXml(item.label)}</text>`;
     });
-    const cols2 = [cfg.padX, cfg.padX + innerW * 0.33, cfg.padX + innerW * 0.66];
+    const cols2 = [cfg.padX, cfg.padX + innerW * 0.36, cfg.padX + innerW * 0.68];
     const compactLabels2 = [
       isPairing ? "Two-front cone" : "Pollard's rho cone",
       "Danger zone",
-      isPairing ? "exTNFS break" : "Sub-generic break",
+      "MNT4-126 (k=4)",
     ];
     legendItems.slice(3, 6).forEach((item, idx) => {
       const g = renderLegendGlyph(item.kind, cols2[idx], row2Y, cfg.legendSize);
       footerSvg += g.svg;
-      footerSvg += `<text x="${(cols2[idx] + g.w).toFixed(1)}" y="${row2Y.toFixed(1)}" fill="${theme.inkMuted}" font-family="Archivo, sans-serif" font-size="${cfg.legendSize}">${escapeXml(compactLabels2[idx])}</text>`;
+      footerSvg += `<text x="${(cols2[idx] + g.w).toFixed(1)}" y="${row2Y.toFixed(1)}" fill="${theme.inkMuted}" font-family="Archivo, sans-serif" font-size="${cfg.legendSize}">${escapeXml(compactLabels2[idx] ?? item.label)}</text>`;
     });
     footerSvg += `<text x="${(W / 2).toFixed(1)}" y="${colophonY.toFixed(1)}" text-anchor="middle" fill="${theme.inkFaint}" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="${(cfg.legendSize * 1.08).toFixed(1)}">${escapeXml(colophon)}</text>`;
   } else {
@@ -3341,9 +3203,6 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
   }
 
   // === 13. ASSEMBLE FULL SELF-CONTAINED VECTOR SVG ===
-  const diamondR1 = +(6.2 * s).toFixed(1);
-  const diamondR2 = +(5.6 * s).toFixed(1);
-
   const axisTitle = isPairing
     ? arch === "vertical" || arch === "compact-chat"
       ? "Effective two-front security work (log₂ ops · squiggle horizon)"
@@ -3471,15 +3330,6 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
   <line x1="${prodLineX.toFixed(1)}" y1="${(padT - 4).toFixed(1)}" x2="${prodLineX.toFixed(1)}" y2="${baseY.toFixed(1)}" stroke="url(#${idPrefix}prod-wire)" stroke-width="${(1.6 * s).toFixed(2)}" stroke-dasharray="${(4 * s).toFixed(1)} ${(3 * s).toFixed(1)}" />
   <text x="${prodLabelX.toFixed(1)}" y="${prodLabelY.toFixed(1)}" text-anchor="${prodLabelAnchor}" fill="${theme.prodLine}" font-size="${cfg.prodTitleSize}" font-style="italic" font-weight="500" font-family="Newsreader, Georgia, serif">Production use line</text>
   <text x="${prodLabelX.toFixed(1)}" y="${(prodLabelY + Math.round(15 * s)).toFixed(1)}" text-anchor="${prodLabelAnchor}" fill="${theme.prodLine}" fill-opacity="0.78" font-size="${cfg.prodSubSize}" font-family="Archivo, sans-serif">${escapeXml(prodSub)}</text>
-
-  <g clip-path="url(#${idPrefix}clip-plot)">
-    <path d="${hypSegAPath}" fill="none" stroke="${theme.danger}" stroke-opacity="0.62" stroke-dasharray="${(2.6 * s).toFixed(1)} ${(4 * s).toFixed(1)}" stroke-width="${(1.55 * s).toFixed(2)}" />
-    <path d="${hypSegBPath}" fill="none" stroke="${theme.danger}" stroke-opacity="0.58" stroke-dasharray="${(2.6 * s).toFixed(1)} ${(4 * s).toFixed(1)}" stroke-width="${(1.55 * s).toFixed(2)}" />
-  </g>
-  <polygon points="${pHyp1[0].toFixed(1)},${(pHyp1[1] - diamondR1).toFixed(1)} ${(pHyp1[0] + diamondR1).toFixed(1)},${pHyp1[1].toFixed(1)} ${pHyp1[0].toFixed(1)},${(pHyp1[1] + diamondR1).toFixed(1)} ${(pHyp1[0] - diamondR1).toFixed(1)},${pHyp1[1].toFixed(1)}" fill="${theme.paper}" stroke="${theme.danger}" stroke-width="${(1.75 * s).toFixed(2)}" />
-  <polygon points="${pHyp2[0].toFixed(1)},${(pHyp2[1] - diamondR2).toFixed(1)} ${(pHyp2[0] + diamondR2).toFixed(1)},${pHyp2[1].toFixed(1)} ${pHyp2[0].toFixed(1)},${(pHyp2[1] + diamondR2).toFixed(1)} ${(pHyp2[0] - diamondR2).toFixed(1)},${pHyp2[1].toFixed(1)}" fill="${theme.paper}" stroke="${theme.danger}" stroke-width="${(1.6 * s).toFixed(2)}" stroke-opacity="0.88" />
-  <text x="${hypLblX.toFixed(1)}" y="${hypLblY.toFixed(1)}" text-anchor="start" fill="${theme.dangerText}" stroke="${theme.paper}" stroke-width="${(4.2 * s).toFixed(1)}" stroke-linejoin="round" paint-order="stroke" font-size="${hypLblFont1}" font-style="italic" font-family="Newsreader, Georgia, serif">${escapeXml(hypLbl1)}</text>
-  <text x="${hypLblX.toFixed(1)}" y="${(hypLblY + Math.round(13 * s)).toFixed(1)}" text-anchor="start" fill="${theme.dangerText}" fill-opacity="0.84" stroke="${theme.paper}" stroke-width="${(3.8 * s).toFixed(1)}" stroke-linejoin="round" paint-order="stroke" font-size="${hypLblFont2}" font-family="Archivo, sans-serif">${escapeXml(hypLbl2)}</text>
 
   ${
     inPlotCallout

@@ -125,7 +125,7 @@ export function TelemetryHeader(_props: TelemetryHeaderProps) {
         scrolled ? "border-ink/14" : "border-transparent"
       )}
     >
-      <div className="mx-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 md:py-0 md:h-15 px-5 sm:px-8 max-w-[920px]">
+      <div className="mx-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 md:py-0 md:h-15 px-4 sm:px-8 max-w-[920px]">
         <Link
           to="/"
           aria-label="ecdlp.live home"
@@ -293,7 +293,7 @@ export function TelemetryHeader(_props: TelemetryHeaderProps) {
 
         <nav
           aria-label="Primary"
-          className="flex flex-nowrap items-center justify-between w-full sm:w-auto sm:justify-start gap-x-2.5 sm:gap-x-4 md:gap-x-5 text-xs sm:text-sm max-w-full"
+          className="flex flex-nowrap items-center justify-between w-full sm:w-auto sm:justify-start gap-x-2 sm:gap-x-4 md:gap-x-5 text-[11px] sm:text-sm max-w-full"
         >
           <Link
             to="/"
