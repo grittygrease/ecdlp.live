@@ -1721,6 +1721,12 @@ export function createApp(options: AppOptions = {}) {
         return c.json({ error: "Invalid JSON payload" }, 400);
       }
 
+      // Fairness: stamp submission arrival right after the full request body (including
+      // signature_hex) has been read, NOT at handler entry (which would let a client open
+      // a connection before 00:00:00 UTC and stream the body late to backdate its score)
+      // and NOT after D1 reads, upstream drand beacon fetch, or signature verification.
+      const receivedAtMs = getNowMs();
+
       if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
         safeWaitUntil(c, recordFailedAttempt(c.env.DB, "unknown", "bad_payload"));
         return c.json({ error: "Request body must be a JSON object" }, 400);
@@ -1890,7 +1896,20 @@ export function createApp(options: AppOptions = {}) {
 
       // 5. Offline validation quarantine for >=60-bit curves & production canaries
       const verifiedAtMs = getNowMs();
-      const solveMs = Math.max(0, verifiedAtMs - beacon.beaconTimeSec * 1000);
+      const beaconTimeMs = beacon.beaconTimeSec * 1000;
+      // Reject any arrival that predates the beacon round time rather than clamping to 0.
+      // The round-level future-round guard normally catches this earlier; this backstops
+      // clock skew and ensures solveMs is strictly non-negative without silent clamping.
+      if (receivedAtMs < beaconTimeMs) {
+        safeWaitUntil(c, recordFailedAttempt(c.env.DB, curveRaw, "pre_beacon_arrival"));
+        return c.json(
+          { error: "Submission arrived before the beacon round time" },
+          422
+        );
+      }
+      // Score from arrival (receivedAtMs) so server-side D1, beacon-fetch, and verification
+      // latency is never charged to the solver. verifiedAtMs stays truthful (post-verification).
+      const solveMs = receivedAtMs - beaconTimeMs;
       const telemetry = extractSubmitterTelemetry(c.req.raw);
 
       if (requiresOfflineValidation(curveRaw)) {
@@ -2042,6 +2061,7 @@ export function createApp(options: AppOptions = {}) {
               utcDate: anchor.utcDate,
               handle,
               ...(binding ? { binding } : {}),
+              receivedAtMs,
               verifiedAtMs,
               solveMs,
               computeMs,
@@ -2216,6 +2236,7 @@ export function createApp(options: AppOptions = {}) {
             ...(binding ? { binding } : {}),
             signatureHex: verified.normalizedSignatureHex,
             publicKeyHex: verified.publicKey.compressedHex,
+            receivedAtMs,
             verifiedAtMs,
             solveMs,
             computeMs,

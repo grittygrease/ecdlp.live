@@ -1428,10 +1428,19 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                 <li>
                   <span className="font-medium text-ink">Authoritative clock:</span>{" "}
                   <code className="font-mono text-xs text-ink">
-                    solve_ms = max(0, server_received_ms - beacon_time_sec * 1000)
+                    solve_ms = received_at_ms - beacon_time_sec * 1000
                   </code>
-                  , ranked ascending (ties broken by earliest{" "}
-                  <code className="font-mono text-xs text-ink">verified_at_ms</code>). Optional{" "}
+                  , where{" "}
+                  <code className="font-mono text-xs text-ink">received_at_ms</code> is stamped as
+                  soon as the full request body (including{" "}
+                  <code className="font-mono text-xs text-ink">signature_hex</code>) arrives, prior
+                  to D1 lookups, parallel hedged drand beacon fetch, and signature verification.
+                  Stamping at body completion prevents open-early streaming backdating; arrivals
+                  before <code className="font-mono text-xs text-ink">beacon_time_sec * 1000</code>{" "}
+                  are rejected with HTTP 422 (
+                  <code className="font-mono text-xs text-ink">pre_beacon_arrival</code>), never
+                  clamped to 0. Ranked ascending, with ties broken by earliest truthful{" "}
+                  <code className="font-mono text-xs text-ink">verified_at_ms</code>. Optional{" "}
                   <code className="font-mono text-xs text-ink">compute_ms</code> (
                   <code className="font-mono text-xs text-ink">0 &lt;= compute_ms &lt;= 31,536,000,000</code>)
                   is self-reported and never overrides rank.

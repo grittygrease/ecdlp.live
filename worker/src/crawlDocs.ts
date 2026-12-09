@@ -349,7 +349,7 @@ export function buildLlmsFullTxt(
     "",
     "## Ranking & Metrics",
     "",
-    "- **Official ranking metric:** Elapsed wall-clock time since challenge published (`solveMs`).",
+    "- **Official ranking metric:** Elapsed wall-clock time from the `00:00:00 UTC` drand round timestamp to submission arrival (`solveMs = receivedAtMs - beaconTimeSec * 1000`). `receivedAtMs` is stamped once the complete `POST /api/submissions` request body (including `signature_hex`) arrives, before D1 reads, parallel hedged drand beacon fetch, and signature verification; pre-beacon arrivals are rejected with HTTP 422 (`pre_beacon_arrival`) rather than clamped to 0, while `verifiedAtMs` records the post-verification instant.",
     "- **Ledger scaling policy:** The cross-curve Verified Proof Ledger (`/api/leaderboard`) returns only the single fastest verified proof per curve for `<= 32`-bit effective work curves (`ecdlp-36`, `ecdlp-52`, `ecdlp-64`, `ss-36`, `ss-52`) and all verified breaks for `> 32`-bit effective work curves (with isolated `LIMIT 100` buckets per stepping stone and optional `?track=prime|pairing` filtering).",
     "- **Optional client telemetry:** `POST /api/submissions` accepts an optional `compute_ms` field explicitly labeled as self-reported (unverified) in the UI, emails, feed, and offline proof bundles; official ranking always uses verifiable elapsed wall-clock time (`solveMs`) since the `00:00 UTC` drand anchor.",
     "",

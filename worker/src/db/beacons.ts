@@ -37,32 +37,37 @@ export function beaconRowToVerified(row: BeaconRow): VerifiedBeacon {
 }
 
 /**
- * Fetches an uncached drand quicknet beacon from upstream endpoints with bounded timeouts
- * and full BLS12-381 verification INSIDE the failover loop (so bad primary JSON/signatures
- * cleanly fail over to secondary endpoints), then persists to D1.
+ * Fetches an uncached drand quicknet beacon by racing all configured upstream endpoints
+ * in parallel with bounded timeouts and full BLS12-381 verification INSIDE each branch
+ * (so slow or invalid primary responses immediately fail over to the fastest valid mirror),
+ * then aborts slower in-flight requests and persists the verified beacon to D1.
  */
 export async function fetchRemoteAndPersistBeacon(
   db: DbClient,
   round: number,
   utcDate: string,
-  beaconTimeSec: number
+  beaconTimeSec: number,
+  fetchFn: typeof fetch = fetch
 ): Promise<VerifiedBeacon> {
   const nowSec = Math.floor(Date.now() / 1000);
   if (beaconTimeSec > nowSec + 5) {
     throw new Error(`Daily round ${round} (${utcDate}) has not been emitted yet`);
   }
 
-  let verifiedRaw: { randomnessHex: string; signatureHex: string } | null = null;
-  let lastError = "";
-  for (const base of DRAND_QUICKNET.endpoints) {
+  const controllers = DRAND_QUICKNET.endpoints.map(() => new AbortController());
+  const fetchFromEndpoint = async (
+    base: string,
+    idx: number
+  ): Promise<{ idx: number; randomnessHex: string; signatureHex: string }> => {
+    const ctrl = controllers[idx];
+    const timer = setTimeout(() => ctrl.abort(), 5000);
     try {
-      const resp = await fetch(`${base}/public/${round}`, {
+      const resp = await fetchFn(`${base}/public/${round}`, {
         headers: { accept: "application/json" },
-        signal: AbortSignal.timeout(5000),
+        signal: ctrl.signal,
       });
       if (!resp.ok) {
-        lastError = `${base}: HTTP ${resp.status}`;
-        continue;
+        throw new Error(`${base}: HTTP ${resp.status}`);
       }
       const raw = (await resp.json()) as {
         round?: unknown;
@@ -74,25 +79,44 @@ export async function fetchRemoteAndPersistBeacon(
         typeof raw.randomness !== "string" ||
         typeof raw.signature !== "string"
       ) {
-        lastError = `${base}: malformed beacon payload for round ${round}`;
-        continue;
+        throw new Error(`${base}: malformed beacon payload for round ${round}`);
       }
       if (!verifyDrandQuicknetBeacon(round, raw.randomness, raw.signature)) {
-        lastError = `${base}: BLS12-381 verification failed for round ${round}`;
-        continue;
+        throw new Error(`${base}: BLS12-381 verification failed for round ${round}`);
       }
-      verifiedRaw = {
+      return {
+        idx,
         randomnessHex: raw.randomness.toLowerCase(),
         signatureHex: raw.signature.toLowerCase(),
       };
-      break;
     } catch (e) {
-      lastError = `${base}: ${e instanceof Error ? e.message : String(e)}`;
+      const msg = e instanceof Error ? e.message : String(e);
+      throw new Error(msg.startsWith(base) ? msg : `${base}: ${msg}`);
+    } finally {
+      clearTimeout(timer);
     }
-  }
+  };
 
-  if (!verifiedRaw) {
-    throw new Error(`Unable to verify drand quicknet round ${round}: ${lastError}`);
+  let verifiedRaw: { idx: number; randomnessHex: string; signatureHex: string };
+  let winnerIdx = -1;
+  try {
+    verifiedRaw = await Promise.any(
+      DRAND_QUICKNET.endpoints.map((base, idx) => fetchFromEndpoint(base, idx))
+    );
+    winnerIdx = verifiedRaw.idx;
+  } catch (err) {
+    const errors = err instanceof AggregateError ? err.errors : [err];
+    const reasons = errors
+      .map((e) => (e instanceof Error ? e.message : String(e)))
+      .join("; ");
+    throw new Error(`Unable to verify drand quicknet round ${round}: ${reasons}`);
+  } finally {
+    // Cancel slower losing fetches once a verified beacon is in hand
+    for (let i = 0; i < controllers.length; i++) {
+      if (i !== winnerIdx && !controllers[i].signal.aborted) {
+        controllers[i].abort();
+      }
+    }
   }
 
   const verifiedAtMs = Date.now();
