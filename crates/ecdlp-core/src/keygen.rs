@@ -8,7 +8,7 @@ use crate::h2c::{
 #[cfg(feature = "full-curves")]
 use crate::h2c::{
     hash_to_curve_big_sswu_sha512, hash_to_curve_big_sswu_with_cofactor, hash_to_curve_big_svdw,
-    hash_to_curve_bls12381_g1, hash_to_curve_edwards25519,
+    hash_to_curve_big_svdw_with_hash, hash_to_curve_bls12381_g1, hash_to_curve_edwards25519,
 };
 use crate::small_curve::get_small_curve;
 #[cfg(feature = "full-curves")]
@@ -137,6 +137,13 @@ pub fn derive_public_key(
             }
             H2cMapKind::Svdw => {
                 let (x, y) = hash_to_curve_big_svdw(&c, &msg, dst)?;
+                if x == c.gx && y == c.gy {
+                    return Err(format!("derived {} point equals generator", curve_id.as_str()));
+                }
+                (c.encode_coord(&x), c.encode_coord(&y), None)
+            }
+            H2cMapKind::SvdwSha512 => {
+                let (x, y) = hash_to_curve_big_svdw_with_hash(&c, &msg, dst, true)?;
                 if x == c.gx && y == c.gy {
                     return Err(format!("derived {} point equals generator", curve_id.as_str()));
                 }
@@ -312,8 +319,8 @@ mod tests {
     use crate::curves::ALL_CURVES;
 
     #[test]
-    fn test_derive_all_36_curves_rfc9380_for_live_beacon() {
-        assert_eq!(ALL_CURVES.len(), 36);
+    fn test_derive_all_38_curves_rfc9380_for_live_beacon() {
+        assert_eq!(ALL_CURVES.len(), 38);
         let rand: [u8; 32] = hex::decode(
             "d4d4d8ddd26e605073576945d3d7601fe0fd1030a640502b3d7f777345f6bfe1",
         )
@@ -391,6 +398,26 @@ mod tests {
                 assert_eq!(
                     pk.compressed_hex,
                     "0345c8df46a4ab5de0961337e72c0e2b687ef14601ea4cefb558f13226eb0a0b12"
+                );
+            }
+            if spec.id == CurveId::Mnt6124 {
+                assert_eq!(
+                    pk.compressed_hex,
+                    "0204fc2028db8af22ed8515fba6a2a8c14"
+                );
+                assert_eq!(
+                    pk.uncompressed_hex.as_deref(),
+                    Some("0404fc2028db8af22ed8515fba6a2a8c1409f6f747f7caf0703d303b7941bf5f46")
+                );
+            }
+            if spec.id == CurveId::Bls24509 {
+                assert_eq!(
+                    pk.compressed_hex,
+                    "0212f0ae95b5e971b7ecf20419fb03b55eedc3624f885e1c1b727bebd98ab60d516deafb794e7def5e9893601da82724c2016e0333751a2c8394418b4437ca2433"
+                );
+                assert_eq!(
+                    pk.uncompressed_hex.as_deref(),
+                    Some("0412f0ae95b5e971b7ecf20419fb03b55eedc3624f885e1c1b727bebd98ab60d516deafb794e7def5e9893601da82724c2016e0333751a2c8394418b4437ca24331657718aa5549bd9a61d13162aa1077686ea1a2421d07fd151856752e4156d26cf21354630acd8f8c15f3ee318c5a5fc6d0c2ee9a8942cc65d1c369f74138cb4")
                 );
             }
         }

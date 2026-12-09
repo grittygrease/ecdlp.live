@@ -3,16 +3,16 @@
 **URL:** https://ecdlp.live  
 **Built by:** cryptography.consulting (https://cryptography.consulting)  
 **Source code:** https://github.com/grittygrease/ecdlp.live  
-**Social render images:** https://ecdlp.live/og-image.png?v=4.14.4 (Prime curves) · https://ecdlp.live/og-pairings.png?v=4.14.4 (Pairing-friendly curves)
+**Social render images:** https://ecdlp.live/og-image.png?v=4.15.0 (Prime curves) · https://ecdlp.live/og-pairings.png?v=4.15.0 (Pairing-friendly curves)
 **Official X tracker:** https://x.com/ecdlplive
 
 ## Summary
 
 `ecdlp.live` establishes verifiable empirical upper bounds on how long it takes to break elliptic-curve cryptography across security levels. It does not establish lower bounds or asymptotic complexity, and the absence of a submitted solution does not mean no solution exists.
 
-At `00:00:00 UTC` every day, public randomness from the League of Entropy `drand quicknet` beacon deterministically derives thirty-four fresh elliptic-curve public keys `Q` via IETF RFC 9380 `hash_to_curve` (`derivationVersion: "rfc9380-v1"`) across two curated main ladders (18 prime-field curves + 11 pairing-friendly curves) plus 5 auxiliary challenges (`SS-256`, `SS-320`, `SS-384`, `FourQ`, and `BrainpoolP256r1`, expandable below The Vault on the home page). No private key is ever generated, known, or stored by anyone.
+At `00:00:00 UTC` every day, public randomness from the League of Entropy `drand quicknet` beacon deterministically derives thirty-eight fresh elliptic-curve public keys `Q` via IETF RFC 9380 `hash_to_curve` (`derivationVersion: "rfc9380-v1"`) across two curated main ladders (18 prime-field curves + 15 pairing-friendly curves) plus 5 auxiliary challenges (`SS-256`, `SS-320`, `SS-384`, `FourQ`, and `BrainpoolP256r1`, expandable below The Vault on the home page). No private key is ever generated, known, or stored by anyone.
 
-Competitors prove they solved `Q = [d]G` by signing a handle-bound message without revealing `d`. Curves below `2^60` effective work publish immediately (`201 Created`). Any valid signature at or above `2^60` effective work, below the **Production Use Line** (`FourQ`, `Ed25519`, `secp256k1`, `P-256`, `BrainpoolP256r1`, `P-384`, `Ed448`, `P-521`, `BN254`, `BLS12-381`), or targeting **The Vault** (`/vault`) is verified on arrival, timestamp-locked (`202 Accepted`, `status: "pending_validation"`), and held privately for independent offline verification before publishing or triggering the site-wide canary breach banner.
+Competitors prove they solved `Q = [d]G` by signing a handle-bound message without revealing `d`. Curves below `2^60` effective work publish immediately (`201 Created`). Any valid signature at or above `2^60` effective work, below the **Production Use Line** (`FourQ`, `Ed25519`, `secp256k1`, `P-256`, `BrainpoolP256r1`, `P-384`, `Ed448`, `P-521`, `BN254`, `BLS12-381`, `BLS24-509`), or targeting **The Vault** (`/vault`) is verified on arrival, timestamp-locked (`202 Accepted`, `status: "pending_validation"`), and held privately for independent offline verification before publishing or triggering the site-wide canary breach banner.
 
 ## Daily drand Quicknet Anchor
 
@@ -57,17 +57,21 @@ Competitors prove they solved `Q = [d]G` by signing a handle-bound message witho
 | `bn-96` | Pairing stepping (k=12) | 96 | `~2^47` ops | `BN96G1_XMD:SHA-256_SVDW_RO_` | RFC 9380 §6.6.1 | SVDW | 28B | 1 |
 | `ss-256` | Auxiliary · 256-bit MOV legacy (k=2) | 254 | `~2^49` NFS | `SS256_XMD:SHA-256_SVDW_RO_` | RFC 9380 §6.6.1 | SVDW + `[4]P` | 48B | -1 |
 | `mnt4-126` | Ordinary MNT4 legacy (k=4) | 126 | `~2^52` NFS | `MNT4126G1_XMD:SHA-256_SSWU_RO_` | RFC 9380 §6.6.2 | SSWU | 32B | -7 |
+| `mnt6-124` | Ordinary MNT6 legacy (k=6) | 124 | `~2^54` exTNFS | `MNT6124G1_XMD:SHA-256_SSWU_RO_` | RFC 9380 §6.6.2 | SSWU | 32B | 6 |
 | `ss-320` | Auxiliary · 320-bit MOV legacy (k=2) | 318 | `~2^55` NFS | `SS320_XMD:SHA-256_SVDW_RO_` | RFC 9380 §6.6.1 | SVDW + `[4]P` | 56B | -1 |
 | `cp3-240` | Ordinary Cocks-Pinch legacy (k=3) | 118 | `~2^57` NFS | `CP3240G1_XMD:SHA-256_SSWU_RO_` | RFC 9380 §6.6.2 | SSWU + `[h]P` | 48B | -4 |
 | `mnt6-159` | Ordinary MNT6 legacy (k=6) | 158 | `~2^58` exTNFS | `MNT6159G1_XMD:SHA-256_SSWU_RO_` | RFC 9380 §6.6.2 | SSWU + `[3]P` | 36B | 5 |
 | `ss-384` | Auxiliary · 384-bit MOV legacy (k=2) | 382 | `~2^60` NFS | `SS384_XMD:SHA-256_SVDW_RO_` | RFC 9380 §6.6.1 | SVDW + `[4]P` | 64B | 1 |
 | `bn-128` | Pairing stepping (k=12) | 128 | `2^64` ops | `BN128G1_XMD:SHA-256_SVDW_RO_` | RFC 9380 §6.6.1 | SVDW | 32B | 1 |
+| `mnt4-298` | Retired libsnark legacy (k=4) | 298 | `~2^75` NFS | `MNT4298G1_XMD:SHA-256_SSWU_RO_` | RFC 9380 §6.6.2 | SSWU | 54B | -7 |
+| `bls12-256` | Pairing stepping (k=12) | 172 | `~2^85` ops | `BLS12256G1_XMD:SHA-256_SVDW_RO_` | RFC 9380 §6.6.1 | SVDW + `[h]P` | 48B | 1 |
 | `bn254` | Production pairing canary | 254 | `~2^100` NFS | `BN254G1_XMD:SHA-256_SVDW_RO_` | RFC 9380 §6.6.1 | SVDW | 48B | 1 |
 | `bls12-381` | Production pairing canary | 255 | `~2^124` NFS | `BLS12381G1_XMD:SHA-256_SSWU_RO_` | RFC 9380 §8.8.1 | SSWU + 11-iso + `[h]P` | 64B | 11 |
+| `bls24-509` | Production pairing canary (k=24) | 409 | `~2^185` NFS | `BLS24509G1_XMD:SHA-512_SVDW_RO_` | RFC 9380 §6.6.1 | SVDW + `[h]P` | 96B | 1 |
 
 ## Public Key Wire Formats
 
-- **Short-Weierstrass curves (31 curves):** Compressed **SEC 1 v2.0 §2.3.3** (`02 || X` for even `y`, `03 || X` for odd `y`, big-endian; 67 bytes on `P-521`). Uncompressed `04 || X || Y` and separate `(X, Y)` coordinates are also exposed on every curve page and accepted by `/api/verify` and `/api/submissions`. `curve125` also publishes its birational 16-byte big-endian Montgomery `u = X - A/3 mod p` coordinate, and `bls12-381` also accepts 48-byte IETF Zcash/BLS compressed points.
+- **Short-Weierstrass curves (35 curves):** Compressed **SEC 1 v2.0 §2.3.3** (`02 || X` for even `y`, `03 || X` for odd `y`, big-endian; 67 bytes on `P-521`). Uncompressed `04 || X || Y` and separate `(X, Y)` coordinates are also exposed on every curve page and accepted by `/api/verify` and `/api/submissions`. `curve125` also publishes its birational 16-byte big-endian Montgomery `u = X - A/3 mod p` coordinate, and `bls12-381` also accepts 48-byte IETF Zcash/BLS compressed points.
 - **Ed25519 & Ed448:** Compressed **IETF RFC 8032** (`§5.1.2` 32-byte little-endian `y` with `sign(x)` in bit 255 for Ed25519; `§5.2.2` 57-byte little-endian `y` with `sign(x)` in bit 455 for Ed448), plus the birational **IETF RFC 7748** Montgomery `u`-coordinate (32-byte LE X25519 for Ed25519; 56-byte LE 4-isogenous X448 `u = y^2 / x^2 mod p` for Ed448).
 - **FourQ (`GF((2^127 - 1)^2)`):** Canonical 32-byte Microsoft FourQlib point encoding `LE16(y0) || LE16(y1)` with bit 127 (`bytes[15] & 0x80`) strictly `0`, `y0, y1 < 2^127 - 1`, and bit 255 (`bytes[31] >> 7`) equal to bit 126 of `x0` if `x0 != 0` else bit 126 of `x1` (`x == 0 => sign == 0`). Both `Q` and signature nonce `R` must lie in the prime-order subgroup `E(GF(p^2))[N]` (`[N]P == O`, `[392]P != O`).
 
@@ -75,7 +79,7 @@ Competitors prove they solved `Q = [d]G` by signing a handle-bound message witho
 
 - **Canonical message:** `ecdlp.live|v1|<curve_id>|<round>|<handle>`
 - **Handle format:** `^[A-Za-z0-9_]{1,15}$`
-- **ECDSA verifier rules:** Fixed-width IEEE P1363 `r||s` encoding (ASN.1 DER rejected; SHA-256 on most curves, SHA-384 on `P-384`, SHA-512 on `P-521`) and low-`s` canonicalization (`1 <= s <= floor(n/2)`). Any valid nonce (random or RFC 6979) verifies; reference solvers sign per RFC 6979 as a signer safety practice.
+- **ECDSA verifier rules:** Fixed-width IEEE P1363 `r||s` encoding (ASN.1 DER rejected; SHA-256 on most curves, SHA-384 on `P-384`, SHA-512 on `P-521` and `BLS24-509`) and low-`s` canonicalization (`1 <= s <= floor(n/2)`). Any valid nonce (random or RFC 6979) verifies; reference solvers sign per RFC 6979 as a signer safety practice.
 - **EdDSA verifier rules:** Strict RFC 8032 (`§5.1.7` Ed25519 and `§5.2.7` PureEd448 with empty context `""`: `S < L`, canonical prime-order `R`, cofactorless verification).
 - **SchnorrQ verifier rules (`fourq`):** 64-byte `R || S` (`R` 32B canonical FourQlib compressed, `S` 32B little-endian). Hardened against FourQlib malleability and torsion attacks: enforces `0 <= S < N` (rejecting FourQlib's `N <= S < 2^246` window), canonical `R` and `A` with prime-order subgroup checks (`[N]A = [N]R = O`, `[392]A != O`, `[392]R != O`), exact low-32B little-endian challenge `h = LE(SHA-512(R || A || M)[0..32]) mod N`, and cofactorless `[S]G + [h]A == R` (plus canonical re-encoding byte equality).
 - **Re-randomization & nonce-reuse protection:**
@@ -110,13 +114,13 @@ Competitors prove they solved `Q = [d]G` by signing a handle-bound message witho
 ## Public REST API
 
 - `GET /api/health`: Service version, current UTC date, and daily drand round.
-- `GET /api/overview?date=YYYY-MM-DD`: Daily overview of all 34 curves (including `auxiliary: true` flag on the 5 auxiliary curves), verified drand beacon, and canary breach status.
+- `GET /api/overview?date=YYYY-MM-DD`: Daily overview of all 38 curves (including `auxiliary: true` flag on the 5 auxiliary curves), verified drand beacon, and canary breach status.
 - `GET /api/leaderboard?scope=daily|alltime&curve=all|<curveId>&track=prime|pairing&date=YYYY-MM-DD`: Tiered verified proof ledger.
 - `GET /api/curve/:curveId?date=YYYY-MM-DD`: Detailed curve challenge, derived public key, daily and all-time proofs, and 30-day history.
 - `GET /api/history?end=YYYY-MM-DD&days=N`: Verifiable drand quicknet beacon + derived key archive.
 - `GET /api/hall-of-fame`: Fastest verified breaks per curve and top solvers.
 - `GET /api/proof/:id/bundle`: Self-contained offline verification bundle JSON (drand BLS12-381 beacon, RFC 9380 metadata, public key `Q`, canonical proof).
-- `POST /api/verify`: Stateless 34-curve signature verifier (`{ curve_id, round, handle, signature_hex, public_key_hex? }`).
+- `POST /api/verify`: Stateless 38-curve signature verifier (`{ curve_id, round, handle, signature_hex, public_key_hex? }`).
 - `POST /api/submissions`: Submit a verified break (`{ curve_id, round, handle, signature_hex, public_key_hex?, compute_ms? }`). Returns `201` for `<2^60` curves or `202 pending_validation` with locked timestamp + private `receiptToken` for `>=2^60` / production canaries.
 - `GET /api/special`, `GET /api/special/:slug`, `POST /api/special/:slug/verify`, `POST /api/special/:slug/submissions`, `GET /api/special/proof/:id/bundle`: The Vault (Famous Public Keys) API.
 - `GET /api/pending-status/:token`: Private submitter status lookup for a quarantined submission receipt (`Cache-Control: no-store`).

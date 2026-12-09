@@ -254,6 +254,7 @@ export function buildLlmsFullTxt(
   const hasFourQ = isCurveActiveOnDate("fourq", utcDate);
   const hasEd448 = isCurveActiveOnDate("ed448", utcDate);
   const hasP521 = isCurveActiveOnDate("p521", utcDate);
+  const hasBls24509 = isCurveActiveOnDate("bls24-509", utcDate);
   const hasCurve125 = isCurveActiveOnDate("curve125", utcDate);
   const swCount = activeCurves.filter(
     (c) => c.id !== "ed25519" && c.id !== "ed448" && c.id !== "fourq"
@@ -285,7 +286,7 @@ export function buildLlmsFullTxt(
   const verifierLines: string[] = [
     "- **Canonical message:** `ecdlp.live|v1|<curve_id>|<round>|<handle>`",
     "- **Handle format:** `^[A-Za-z0-9_]{1,15}$`",
-    `- **ECDSA verifier rules:** Fixed-width IEEE P1363 \`r||s\` encoding (ASN.1 DER rejected; SHA-256 on most curves, SHA-384 on \`P-384\`${hasP521 ? ", SHA-512 on `P-521`" : ""}) and low-\`s\` canonicalization (\`1 <= s <= floor(n/2)\`). Any valid nonce (random or RFC 6979) verifies; reference solvers sign per RFC 6979 as a signer safety practice.`,
+    `- **ECDSA verifier rules:** Fixed-width IEEE P1363 \`r||s\` encoding (ASN.1 DER rejected; SHA-256 on most curves, SHA-384 on \`P-384\`${hasP521 && hasBls24509 ? ", SHA-512 on `P-521` and `BLS24-509`" : hasP521 ? ", SHA-512 on `P-521`" : hasBls24509 ? ", SHA-512 on `BLS24-509`" : ""}) and low-\`s\` canonicalization (\`1 <= s <= floor(n/2)\`). Any valid nonce (random or RFC 6979) verifies; reference solvers sign per RFC 6979 as a signer safety practice.`,
     hasEd448
       ? "- **EdDSA verifier rules:** Strict RFC 8032 (`§5.1.7` Ed25519 and `§5.2.7` PureEd448 with empty context `\"\"`: `S < L`, canonical prime-order `R`, cofactorless verification)."
       : "- **EdDSA verifier rules:** Strict RFC 8032 (`§5.1.7` Ed25519: `S < L`, canonical prime-order `R`, cofactorless verification).",

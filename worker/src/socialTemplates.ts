@@ -63,6 +63,10 @@ export const CURVE_HISTORICAL_BENCHMARKS: Partial<Record<CurveId, HistoricalBenc
     benchmarkNote: "First ordinary pairing curve on the ladder (MNT4 k=4, recursive SNARK family): 2^63 curve rho vs ~2^52 degree-4 NFS precomp in 503-bit F_{p^4}*.",
     shortBenchmark: "first ordinary k=4 curve, 503-bit F_{p^4}* NFS",
   },
+  "mnt6-124": {
+    benchmarkNote: "Prime-order MNT6 k=6 curve (h=1, CM D=19587, 124-bit p/r, 744-bit F_{p^6}*): 2^62 curve rho collapses to ~2^54 Special exTNFS via K_{3,7} + Phi_8 tower.",
+    shortBenchmark: "prime-order k=6 MNT6, 744-bit F_{p^6}* exTNFS (~2^54)",
+  },
   "ss-320": {
     benchmarkNote: "318-bit subgroup bigger than secp256k1, yet k=2 collapses it into 640-bit F_{p^2}* NFS (~2^55 precomp), past 2015's 595-bit F_{p^2} record.",
     shortBenchmark: "640-bit F_{p^2}* (~2^55 NFS), past 2015's 595-bit record",
@@ -140,6 +144,11 @@ export const CURVE_HISTORICAL_BENCHMARKS: Partial<Record<CurveId, HistoricalBenc
     benchmarkNote: "BLS12-381 (~2^124 Special exTNFS in 4,569-bit F_{p^12}*) secures Ethereum consensus, Zcash, and the very drand beacons powering ecdlp.live.",
     shortBenchmark: "drand quicknet, Ethereum consensus, and Zcash",
     productionScope: "drand quicknet, Ethereum consensus, and Zcash",
+  },
+  "bls24-509": {
+    benchmarkNote: "BLS24-509 (k=24, 509-bit p, 409-bit r, 12,205-bit F_{p^24}*, ~2^185 Special exTNFS) targets the 192-bit high-assurance zk-SNARK security level.",
+    shortBenchmark: "192-bit k=24 zk-SNARK pairing curve (12,205-bit F_{p^24}*)",
+    productionScope: "192-bit k=24 zk-SNARK pairing protocols",
   },
 };
 

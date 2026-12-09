@@ -10,6 +10,7 @@ pub enum H2cMapKind {
     Sswu,
     SswuSha512,
     Svdw,
+    SvdwSha512,
     Bls12381G1,
 }
 
@@ -475,6 +476,40 @@ impl BigWeierstrassCurve {
                 gx: from_hex("17f1d3a73197d7942695638c4fa9ac0fc3688c4f9774b905a14e3a3f171bac586c55e83ff97a1aeffb3af00adb22c6bb"),
                 gy: from_hex("08b3f481e3aaa0f1a09e30ed741d8ae4fcf5e095d5d00af600db18cb2c04b3edd03cc744a2888ae40caa232946c5e7e1"),
             }),
+            // Prime-order MNT6 k=6 (CM D=19587, h=1, x0=0x1e926b8543b71a79, p=4*x0^2+1=5 mod 8,
+            // p=2 mod 7 so K_{3,7} inert, (-2*x0/p)=-1, 744b GF(p^6), SSWU Z=+6, L=32)
+            CurveId::Mnt6124 => Some(Self {
+                id,
+                coord_bytes: 16,
+                scalar_bytes: 16,
+                h2c_map: H2cMapKind::Sswu,
+                z_signed: 6,
+                h2c_l_bytes: 32,
+                p: from_hex("0e9a93c834234c2431400a30c6eb34c5"),
+                a: from_hex("073d4d36b842b49dd347b163ba234c45"),
+                b: from_hex("04d388cf2581cdbe8cda76427c17882e"),
+                n: from_hex("0e9a93c834234c246e64e13b4e5969b7"),
+                h: BigUint::one(),
+                gx: from_hex("05"),
+                gy: from_hex("0648a382f6f3d6663018f19f0a027c24"),
+            }),
+            // Production BLS24-509-SNARK k=24 (El Housni-Guillevic ePrint 2020/1159 / 2022/586,
+            // seed u=0x811e000000001, y^2=x^3+1, 509b p, 409b r, h=(u-1)^2/3, SVDW SHA-512 Z=1, L=96)
+            CurveId::Bls24509 => Some(Self {
+                id,
+                coord_bytes: 64,
+                scalar_bytes: 52,
+                h2c_map: H2cMapKind::SvdwSha512,
+                z_signed: 1,
+                h2c_l_bytes: 96,
+                p: from_hex("17452a017cbdd682a502a1e13a9d671d27958eecd2c33c3a36c2ade221d9b956bea4f49b2b5ee7d7d72ad20065dcb2b8e9ca0015b5152c00000811e000000001"),
+                a: BigUint::zero(),
+                b: BigUint::one(),
+                n: from_hex("1126e414a831633d70af7cd00e285569ef5e4e2c86f03f25ae6c7e77eb5cf329b0f3a2b9dc60598af7558000020478000000001"),
+                h: from_hex("15b5152c000000000000000000"),
+                gx: from_hex("95b9e9feb9f982b4ca0ca585bfa9520f5221bb84b5d8912c723a10ea287128232a41ed47f17bb8c479a7b41cdd082b7b18e522f4c4bb4bbf80ecd0121e42f19"),
+                gy: from_hex("137272dfe54a45bdc9e39fba20a1a786e0b072d7fa05da45cf93d0e03e81043f7cd047ba14871aafdab4b910f33e917f0085f5679d11e2e3b5acfa2e350305db"),
+            }),
             _ => None,
         }
     }
@@ -653,7 +688,7 @@ impl BigWeierstrassCurve {
     }
 
     pub fn hash_to_scalar(&self, msg: &[u8]) -> BigUint {
-        if self.id == CurveId::P521 {
+        if matches!(self.id, CurveId::P521 | CurveId::Bls24509) {
             let digest = Sha512::digest(msg);
             bits2int(&digest, self.n.bits() as usize) % &self.n
         } else {
@@ -744,6 +779,7 @@ mod tests {
             (CurveId::Bn96, 0x2468ace013579bdfu64),
             (CurveId::Ss256, 0x2468ace113579bdfu64),
             (CurveId::Mnt4126, 0x3141592653589793u64),
+            (CurveId::Mnt6124, 0x2718281828459045u64),
             (CurveId::Ss320, 0x3579bdf02468ace1u64),
             (CurveId::Cp3240, 0x415263748596a7b1u64),
             (CurveId::Mnt6159, 0x5162738495a6b7c1u64),
@@ -753,6 +789,7 @@ mod tests {
             (CurveId::Bls12256, 0x8293a4b5c6d7e8f1u64),
             (CurveId::Bn254, 0x0fedcba987654321u64),
             (CurveId::Bls12381, 0x2468ace013579bdfu64),
+            (CurveId::Bls24509, 0x369cf258be147ad0u64),
         ];
         for (cid, d_u64) in cases {
             let c = BigWeierstrassCurve::for_curve(cid).expect("curve params");

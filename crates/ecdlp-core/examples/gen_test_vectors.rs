@@ -110,6 +110,7 @@ fn main() {
         (CurveId::Bn96, "2468ace013579bdf2468ace1"),
         (CurveId::Ss256, "2468ace013579bdf2468ace013579bdf2468ace013579bdf2468ace013579bd1"),
         (CurveId::Mnt4126, "112233445566778899aabbccddeeff01"),
+        (CurveId::Mnt6124, "0123456789abcdef0123456789abcd01"),
         (
             CurveId::Ss320,
             "112233445566778899aabbccddeeff00112233445566778899aabbccddeeff001122334455667781",
@@ -134,6 +135,10 @@ fn main() {
         ),
         (CurveId::Bn254, "102030405060708090a0b0c0d0e0f001102030405060708090a0b0c0d0e0f001"),
         (CurveId::Bls12381, "2030405060708090a0b0c0d0e0f001122030405060708090a0b0c0d0e0f00112"),
+        (
+            CurveId::Bls24509,
+            "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233",
+        ),
     ];
     for &(cid, d_hex) in big_cases {
         let c = BigWeierstrassCurve::for_curve(cid).unwrap();

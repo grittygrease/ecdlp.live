@@ -101,6 +101,7 @@ COFACTORS: dict[str, int] = {
     "ss-384": 4,
     "bls12-256": 0x12A2659915788374EF9A0C,
     "bls12-381": 0x396C8C005555E1568C00AAAB0000AAAB,
+    "bls24-509": 0x15B5152C000000000000000000,
 }
 
 # Independent canonical compressed public keys for all 12 Vault (Famous Public Key) targets

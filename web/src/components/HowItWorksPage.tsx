@@ -178,7 +178,9 @@ export function HowItWorksPage({ initialTab }: HowItWorksPageProps) {
   const hasBp256 = isCurveActiveOnDate("brainpoolp256r1", today, includeScheduled);
   const hasCp3 = isCurveActiveOnDate("cp3-240", today, includeScheduled);
   const hasMnt6 = isCurveActiveOnDate("mnt6-159", today, includeScheduled);
+  const hasMnt6124 = isCurveActiveOnDate("mnt6-124", today, includeScheduled);
   const hasMnt4298 = isCurveActiveOnDate("mnt4-298", today, includeScheduled);
+  const hasBls24509 = isCurveActiveOnDate("bls24-509", today, includeScheduled);
   const hasSecp144k1 = isCurveActiveOnDate("secp144k1", today, includeScheduled);
 
   const hardestPrimeName =
@@ -203,6 +205,7 @@ export function HowItWorksPage({ initialTab }: HowItWorksPageProps) {
   const sswuExtras = [
     hasBp256 ? "BrainpoolP256r1" : null,
     "MNT4-126",
+    hasMnt6124 ? "MNT6-124" : null,
     hasCp3 ? "CP3-240" : null,
     hasMnt6 ? "MNT6-159" : null,
     hasMnt4298 ? "MNT4-298" : null,
@@ -274,7 +277,7 @@ pubkey   = SEC1_v2_compressed(Q) | RFC8032_compressed(Q)${hasFourQ ? " | FourQ_3
     },
     {
       scope: "ECDSA hash",
-      digest: `SHA-256 (P-384: SHA-384${hasP521 ? "; P-521: SHA-512" : ""}). If digest_bits > bitlen(n), truncate leftmost bitlen(n) bits (FIPS 186-4 bits2int) mod n.`,
+      digest: `SHA-256 (P-384: SHA-384${hasP521 && hasBls24509 ? "; P-521 & BLS24-509: SHA-512" : hasP521 ? "; P-521: SHA-512" : hasBls24509 ? "; BLS24-509: SHA-512" : ""}). If digest_bits > bitlen(n), truncate leftmost bitlen(n) bits (FIPS 186-4 bits2int) mod n.`,
     },
     {
       scope: hasFourQ ? "EdDSA & SchnorrQ hash" : "EdDSA hash",
@@ -1129,8 +1132,8 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                       {hasSecp144k1 ? (
                         <>
                           <code className="font-mono">secp144k1</code> (
-                          <code className="font-mono">a = 0, b = 7</code>), supersingular, and BN
-                          curves
+                          <code className="font-mono">a = 0, b = 7</code>), supersingular, BN
+                          {hasBls24509 ? ", and BLS12-256 / BLS24-509" : ""} curves
                         </>
                       ) : (
                         <>supersingular and BN curves</>

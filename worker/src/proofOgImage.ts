@@ -79,6 +79,7 @@ export const CURVE_VISUALS: Record<CurveId, CurveVisualSpec> = {
   "bn-96": { accentHex: "#8D5200", bandLabel: "Marathon", family: "bn_bls12" },
   "ss-256": { accentHex: "#944A00", bandLabel: "Legacy", family: "supersingular_k2" },
   "mnt4-126": { accentHex: "#9B4205", bandLabel: "Legacy", family: "mnt4_k4" },
+  "mnt6-124": { accentHex: "#854024", bandLabel: "Legacy", family: "mnt6_k6" },
   "ss-320": { accentHex: "#A03B0B", bandLabel: "Legacy", family: "supersingular_k2" },
   "cp3-240": { accentHex: "#A2350D", bandLabel: "Legacy", family: "cp3_k3" },
   "mnt6-159": { accentHex: "#A32C12", bandLabel: "Legacy", family: "mnt6_k6" },
@@ -88,6 +89,7 @@ export const CURVE_VISUALS: Record<CurveId, CurveVisualSpec> = {
   "bls12-256": { accentHex: "#8D1525", bandLabel: "Legacy", family: "bn_bls12" },
   bn254: { accentHex: "#961524", bandLabel: "Production", family: "bn_bls12" },
   "bls12-381": { accentHex: "#7F1226", bandLabel: "Production", family: "bn_bls12" },
+  "bls24-509": { accentHex: "#3D2929", bandLabel: "Production", family: "bn_bls12" },
 };
 
 // Exact 36-bulb incandescent LIVE sign coordinates (mirrored from TelemetryHeader.tsx)

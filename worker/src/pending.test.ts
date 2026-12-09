@@ -468,7 +468,7 @@ describe("Offline validation quarantine lifecycle & independent Python audit", (
       );
 
     const rustVecs: Record<
-      "curve125" | "eccp-131" | "secp144k1" | "fourq" | "ed448" | "p521" | "brainpoolp256r1" | "cp3-240" | "mnt6-159" | "mnt4-298" | "bls12-256",
+      "curve125" | "eccp-131" | "secp144k1" | "fourq" | "ed448" | "p521" | "brainpoolp256r1" | "cp3-240" | "mnt6-159" | "mnt4-298" | "bls12-256" | "mnt6-124" | "bls24-509",
       { pubHex: string; sigHex: string; drandDerivedHex: string; expectedStatus: 201 | 202; cofactor: bigint }
     > = {
       curve125: {
@@ -548,6 +548,20 @@ describe("Offline validation quarantine lifecycle & independent Python audit", (
         expectedStatus: 202,
         cofactor: 0x12a2659915788374ef9a0cn,
       },
+      "mnt6-124": {
+        pubHex: "030b6e66bb86ef450acfa18a0a2c71c99d",
+        sigHex: "011e0e0221e14a69b088d3c2c2f4d270042a2cb20ea7a91ead1db43284110060",
+        drandDerivedHex: "0204fc2028db8af22ed8515fba6a2a8c14",
+        expectedStatus: 201,
+        cofactor: 1n,
+      },
+      "bls24-509": {
+        pubHex: "020225e727434dd22492cce1b2359c26644db928dedd8c08fd66101626ae04265c0fe0e730f5f525e6d371dd1517fff25de8c4cf10032623637cada3fc3627f395",
+        sigHex: "00172e7054fed29f9b8eb998d6776032c0cb995d2f028e5d9a8ba7546a8376aa9c6b8a53ba1ebd53783fddfa6495f6aa5134048400274faa7fb1e0de539ff32ff558f6e5329783f34e7417dbf28fc029fe8c4728fc3c02c350d1c826ea56c6da993de44cf88d84f9",
+        drandDerivedHex: "0212f0ae95b5e971b7ecf20419fb03b55eedc3624f885e1c1b727bebd98ab60d516deafb794e7def5e9893601da82724c2016e0333751a2c8394418b4437ca2433",
+        expectedStatus: 202,
+        cofactor: 0x15b5152c000000000000000000n,
+      },
     };
 
     const app = createApp({
@@ -575,6 +589,8 @@ describe("Offline validation quarantine lifecycle & independent Python audit", (
       "mnt6-159",
       "mnt4-298",
       "bls12-256",
+      "mnt6-124",
+      "bls24-509",
     ] as const) {
       const vec = rustVecs[curveId];
       const submitResp = await app.fetch(

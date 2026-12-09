@@ -311,7 +311,7 @@ export function hashToCurveBigSswu(
   return { x: cleared.x, y: cleared.y };
 }
 
-/** RFC 9380 §6.6.1 Shallue-van de Woestijne `map_to_curve_svdw(u)` for p ≡ 3 (mod 4). */
+/** RFC 9380 §6.6.1 Shallue-van de Woestijne `map_to_curve_svdw(u)` for any odd prime p. */
 function mapToCurveSvdwBig(
   p: bigint,
   a: bigint,
@@ -319,7 +319,6 @@ function mapToCurveSvdwBig(
   z: bigint,
   u: bigint
 ): { x: bigint; y: bigint } {
-  const sqrtExp = (p + 1n) >> 2n;
   const legExp = (p - 1n) >> 1n;
   const g = (x: bigint) => mod(mod(x * x, p) * x + a * x + b, p);
   const inv0 = (x: bigint) => {
@@ -330,7 +329,13 @@ function mapToCurveSvdwBig(
     const xm = mod(x, p);
     return xm === 0n || modPow(xm, legExp, p) === 1n;
   };
-  const sqrtFp = (x: bigint) => modPow(mod(x, p), sqrtExp, p);
+  const sqrtFp = (x: bigint) => {
+    const r = sqrtModBig(x, p);
+    if (r === null) {
+      throw new Error("RFC 9380 SVDW encountered non-square where square was guaranteed");
+    }
+    return r;
+  };
 
   const c1 = g(z);
   const inv2 = modInv(2n, p)!;
@@ -364,18 +369,19 @@ function mapToCurveSvdwBig(
 }
 
 /**
- * Full IETF RFC 9380 `hash_to_curve` (expand_message_xmd SHA-256 + SVDW + RO 2-point sum + `[h]P`)
- * for pairing-friendly Weierstrass curves with a = 0 or b = 0 (ss-36, ss-52, ss-128, bn-128, bn254).
+ * Full IETF RFC 9380 `hash_to_curve` (expand_message_xmd SHA-256 or SHA-512 + SVDW + RO 2-point sum + `[h]P`)
+ * for pairing-friendly Weierstrass curves with a = 0 or b = 0 (ss-*, bn-*, bls12-256, bls24-509).
  */
 export function hashToCurveBigSvdw(
   c: WeierstrassBigIntParams,
   zSigned: number,
   lBytes: number,
   msg: Uint8Array,
-  dst: string | Uint8Array
+  dst: string | Uint8Array,
+  hashFn: typeof sha256 | typeof sha512 = sha256
 ): { x: bigint; y: bigint } {
   const z = mod(BigInt(zSigned), c.p);
-  const uniform = expand_message_xmd(msg, dst, 2 * lBytes, sha256);
+  const uniform = expand_message_xmd(msg, dst, 2 * lBytes, hashFn);
   const u0 = bytesToBigInt(uniform.slice(0, lBytes)) % c.p;
   const u1 = bytesToBigInt(uniform.slice(lBytes, 2 * lBytes)) % c.p;
   const q0 = mapToCurveSvdwBig(c.p, c.a, c.b, z, u0);
@@ -422,11 +428,18 @@ export function derivePublicKey(
       const aff = h2cPt.toAffine();
       x = aff.x;
       y = aff.y;
-    } else if (c.h2cMap === "svdw") {
+    } else if (c.h2cMap === "svdw" || c.h2cMap === "svdw-sha512") {
       if (typeof spec.zSigned !== "number") {
         throw new Error(`Expected integer Z parameter for SVDW curve ${curveId}`);
       }
-      ({ x, y } = hashToCurveBigSvdw(c, spec.zSigned, spec.L, msg, spec.dst));
+      ({ x, y } = hashToCurveBigSvdw(
+        c,
+        spec.zSigned,
+        spec.L,
+        msg,
+        spec.dst,
+        c.h2cMap === "svdw-sha512" ? sha512 : sha256
+      ));
     } else {
       if (typeof spec.zSigned !== "number") {
         throw new Error(`Expected integer Z parameter for SSWU curve ${curveId}`);
@@ -983,7 +996,8 @@ function verifySmallOr112(
   if (!isInWeierstrassSubgroup(c, qx, qy)) return false;
   if (r <= 0n || r >= c.n || s <= 0n || s > (c.n >> 1n)) return false;
   const qlen = c.n.toString(2).length;
-  const z = bits2intBigInt(sha256(msgBytes), qlen) % c.n;
+  const digest = c.id === "bls24-509" ? sha512(msgBytes) : sha256(msgBytes);
+  const z = bits2intBigInt(digest, qlen) % c.n;
   const w = modInv(s, c.n);
   if (w === null) return false;
   const u1 = (z * w) % c.n;
@@ -1096,7 +1110,9 @@ export async function verifySignatureWithPublicKey(
       normalizedSignatureHex: bytesToHex(sigBytes),
       publicKey: pk,
       verifiedBy: "bigint-weierstrass",
-      error: valid ? undefined : `${curveId} ECDSA-SHA256 verification failed`,
+      error: valid
+        ? undefined
+        : `${curveId} ${c.id === "bls24-509" ? "ECDSA-SHA512" : "ECDSA-SHA256"} verification failed`,
     };
   }
 

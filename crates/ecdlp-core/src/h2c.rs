@@ -52,6 +52,7 @@ pub fn rfc9380_dst(curve_id: CurveId) -> &'static [u8] {
         CurveId::Bn96 => b"ECDLP.LIVE-V1-with-BN96G1_XMD:SHA-256_SVDW_RO_",
         CurveId::Ss256 => b"ECDLP.LIVE-V1-with-SS256_XMD:SHA-256_SVDW_RO_",
         CurveId::Mnt4126 => b"ECDLP.LIVE-V1-with-MNT4126G1_XMD:SHA-256_SSWU_RO_",
+        CurveId::Mnt6124 => b"ECDLP.LIVE-V1-with-MNT6124G1_XMD:SHA-256_SSWU_RO_",
         CurveId::Ss320 => b"ECDLP.LIVE-V1-with-SS320_XMD:SHA-256_SVDW_RO_",
         CurveId::Cp3240 => b"ECDLP.LIVE-V1-with-CP3240G1_XMD:SHA-256_SSWU_RO_",
         CurveId::Mnt6159 => b"ECDLP.LIVE-V1-with-MNT6159G1_XMD:SHA-256_SSWU_RO_",
@@ -61,6 +62,7 @@ pub fn rfc9380_dst(curve_id: CurveId) -> &'static [u8] {
         CurveId::Bls12256 => b"ECDLP.LIVE-V1-with-BLS12256G1_XMD:SHA-256_SVDW_RO_",
         CurveId::Bn254 => b"ECDLP.LIVE-V1-with-BN254G1_XMD:SHA-256_SVDW_RO_",
         CurveId::Bls12381 => b"ECDLP.LIVE-V1-with-BLS12381G1_XMD:SHA-256_SSWU_RO_",
+        CurveId::Bls24509 => b"ECDLP.LIVE-V1-with-BLS24509G1_XMD:SHA-512_SVDW_RO_",
     }
 }
 
@@ -624,7 +626,7 @@ mod full_curves_h2c {
             .ok_or_else(|| "RFC 9380 SHA-512 SSWU hash_to_curve produced point at infinity".to_string())
     }
 
-    /// RFC 9380 §6.6.1 Shallue-van de Woestijne `map_to_curve_svdw(u)` for arbitrary prime p ≡ 3 (mod 4).
+    /// RFC 9380 §6.6.1 Shallue-van de Woestijne `map_to_curve_svdw(u)` for any odd prime p.
     fn map_to_curve_svdw_big(
         p: &BigUint,
         a: &BigUint,
@@ -636,8 +638,18 @@ mod full_curves_h2c {
         let two = BigUint::from(2u32);
         let three = BigUint::from(3u32);
         let four = BigUint::from(4u32);
-        let sqrt_exp = (p + &one) >> 2;
         let leg_exp = (p - &one) >> 1;
+
+        let non_sq: Option<BigUint> = if (p % &four) == three {
+            None
+        } else {
+            let p_minus_one = p - &one;
+            let mut ns = two.clone();
+            while ns.modpow(&leg_exp, p) != p_minus_one {
+                ns += &one;
+            }
+            Some(ns)
+        };
 
         let g = |x: &BigUint| -> BigUint {
             let x2 = mul_m(x, x, p);
@@ -655,7 +667,14 @@ mod full_curves_h2c {
             let x = x % p;
             x.is_zero() || x.modpow(&leg_exp, p) == one
         };
-        let sqrt_p = |x: &BigUint| -> BigUint { (x % p).modpow(&sqrt_exp, p) };
+        let sqrt_p = |x: &BigUint| -> BigUint {
+            if let Some(ref ns) = non_sq {
+                sqrt_mod_generic(x, p, ns).expect("RFC 9380 SVDW expected quadratic residue")
+            } else {
+                let sqrt_exp = (p + &one) >> 2;
+                (x % p).modpow(&sqrt_exp, p)
+            }
+        };
 
         let c1 = g(z);
         let c2 = mul_m(&neg_m(z, p), &inv_m(&two, p), p);
@@ -695,18 +714,23 @@ mod full_curves_h2c {
         (x, y)
     }
 
-    /// Full RFC 9380 `hash_to_curve` (XMD:SHA-256 + SVDW + RO 2-point sum + `[h]P`) for `ss-128`, `bn-128`, `bn254`.
-    pub fn hash_to_curve_big_svdw(
+    /// Full RFC 9380 `hash_to_curve` (XMD:SHA-256 or SHA-512 + SVDW + RO 2-point sum + `[h]P`).
+    pub fn hash_to_curve_big_svdw_with_hash(
         c: &crate::big_weierstrass::BigWeierstrassCurve,
         msg: &[u8],
         dst: &[u8],
+        use_sha512: bool,
     ) -> Result<(BigUint, BigUint), String> {
         let z = if c.z_signed >= 0 {
             BigUint::from(c.z_signed as u64) % &c.p
         } else {
             sub_m(&BigUint::zero(), &BigUint::from((-c.z_signed) as u64), &c.p)
         };
-        let uniform = expand_message_xmd_sha256(msg, dst, 2 * c.h2c_l_bytes);
+        let uniform = if use_sha512 {
+            expand_message_xmd_sha512(msg, dst, 2 * c.h2c_l_bytes)
+        } else {
+            expand_message_xmd_sha256(msg, dst, 2 * c.h2c_l_bytes)
+        };
         let u0 = BigUint::from_bytes_be(&uniform[..c.h2c_l_bytes]) % &c.p;
         let u1 = BigUint::from_bytes_be(&uniform[c.h2c_l_bytes..2 * c.h2c_l_bytes]) % &c.p;
 
@@ -727,6 +751,15 @@ mod full_curves_h2c {
                 Err("RFC 9380 SVDW hash_to_curve produced point at infinity".to_string())
             }
         }
+    }
+
+    /// Full RFC 9380 `hash_to_curve` (XMD:SHA-256 + SVDW + RO 2-point sum + `[h]P`) for `ss-128`, `bn-128`, `bn254`.
+    pub fn hash_to_curve_big_svdw(
+        c: &crate::big_weierstrass::BigWeierstrassCurve,
+        msg: &[u8],
+        dst: &[u8],
+    ) -> Result<(BigUint, BigUint), String> {
+        hash_to_curve_big_svdw_with_hash(c, msg, dst, false)
     }
 
     /// Official RFC 9380 §8.8.1 `BLS12381G1_XMD:SHA-256_SSWU_RO_` returning affine `(48B X, 48B Y)`.
@@ -854,7 +887,8 @@ mod full_curves_h2c {
 #[cfg(feature = "full-curves")]
 pub use full_curves_h2c::{
     hash_to_curve_big_sswu, hash_to_curve_big_sswu_sha512, hash_to_curve_big_sswu_with_cofactor,
-    hash_to_curve_big_svdw, hash_to_curve_bls12381_g1, hash_to_curve_edwards25519,
+    hash_to_curve_big_svdw, hash_to_curve_big_svdw_with_hash, hash_to_curve_bls12381_g1,
+    hash_to_curve_edwards25519,
 };
 
 #[cfg(all(test, feature = "full-curves"))]

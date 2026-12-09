@@ -48,9 +48,11 @@ function buildAlgorithms(today: string, includeScheduled: boolean): AlgoEntry[] 
   const hasSecp144k1 = isCurveActiveOnDate("secp144k1", today, includeScheduled);
   const hasBn96 = isCurveActiveOnDate("bn-96", today, includeScheduled);
   const hasBls12256 = isCurveActiveOnDate("bls12-256", today, includeScheduled);
+  const hasBls24509 = isCurveActiveOnDate("bls24-509", today, includeScheduled);
   const hasFourQ = isCurveActiveOnDate("fourq", today, includeScheduled);
   const hasSs384 = isCurveActiveOnDate("ss-384", today, includeScheduled);
   const hasMnt6 = isCurveActiveOnDate("mnt6-159", today, includeScheduled);
+  const hasMnt6124 = isCurveActiveOnDate("mnt6-124", today, includeScheduled);
 
   return [
     {
@@ -124,7 +126,7 @@ function buildAlgorithms(today: string, includeScheduled: boolean): AlgoEntry[] 
         <>
           Curves y<Sup>2</Sup> = x<Sup>3</Sup> + b ({hasSecp144k1 ? "secp144k1, " : ""}secp256k1,{" "}
           {hasBn96 ? "BN-96, " : ""}
-          {hasBls12256 ? "BLS12-256, " : ""}BN254, BLS12-381) admit a fast endomorphism collapsing 6
+          {hasBls12256 ? "BLS12-256, " : ""}BN254, BLS12-381{hasBls24509 ? ", BLS24-509" : ""}) admit a fast endomorphism collapsing 6
           symmetry/negation points per state (√6 ≈ 2.45× speedup).
           {hasFourQ && (
             <>
@@ -166,12 +168,18 @@ function buildAlgorithms(today: string, includeScheduled: boolean): AlgoEntry[] 
       name: "exTNFS / Special exTNFS",
       time: "L[1/3, c]",
       memory: "Sub-exponential",
-      model: hasMnt6 ? "Composite k (MNT6, BN, BLS12)" : "Composite k (BN, BLS12)",
+      model: hasBls24509
+        ? "Composite k (MNT6, BN, BLS12, BLS24)"
+        : hasMnt6
+          ? "Composite k (MNT6, BN, BLS12)"
+          : "Composite k (BN, BLS12)",
       notes: (
         <>
           Number Field Sieve variants (Kim &amp; Barbulescu, 2016) exploiting composite k (
-          {hasMnt6 ? "k = 6 or " : ""}k = 12) and polynomial primes. Cut BN254 from ~128 to ~100
-          bits and drove BLS12-381 to a 381-bit base prime.
+          {hasMnt6 || hasMnt6124 ? "k = 6, " : ""}k = 12{hasBls24509 ? ", or k = 24" : ""}) and
+          polynomial primes. Cut BN254 from ~128 to ~100 bits and drove BLS12-381 and{" "}
+          {hasBls24509 ? "BLS24-509 to larger base primes" : "newer SNARK curves to wider base primes"}
+          .
         </>
       ),
     },
@@ -205,8 +213,10 @@ export function AlgorithmsPage() {
   const hasFourQ = isCurveActiveOnDate("fourq", today, includeScheduled);
   const hasCp3 = isCurveActiveOnDate("cp3-240", today, includeScheduled);
   const hasMnt6 = isCurveActiveOnDate("mnt6-159", today, includeScheduled);
+  const hasMnt6124 = isCurveActiveOnDate("mnt6-124", today, includeScheduled);
   const hasMnt4298 = isCurveActiveOnDate("mnt4-298", today, includeScheduled);
   const hasBls12256 = isCurveActiveOnDate("bls12-256", today, includeScheduled);
+  const hasBls24509 = isCurveActiveOnDate("bls24-509", today, includeScheduled);
   const hasSs384 = isCurveActiveOnDate("ss-384", today, includeScheduled);
 
   const renderCurveParamsDetail = (c: CurveMetadata) => {
@@ -724,11 +734,30 @@ export function AlgorithmsPage() {
           </div>
         </div>
 
-        {(hasMnt4298 || hasBls12256) && (
+        {(hasMnt6124 || hasMnt4298 || hasBls12256 || hasBls24509) && (
           <p className="max-w-[66ch] text-xs leading-relaxed text-ink-body border-t border-ink/12 pt-3.5">
             <span className="font-editorial italic text-xs text-ink">
-              Upper pairing stepping stones:
+              Extended pairing stepping stones &amp; high-margin canaries:
             </span>{" "}
+            {hasMnt6124 && (
+              <>
+                <Link to="/curve/mnt6-124" className="editorial-link text-ink">
+                  MNT6-124
+                </Link>{" "}
+                (prime-order <code className="font-mono text-[11px]">h = 1</code>,{" "}
+                <code className="font-mono text-[11px]">k = 6</code>, 744-bit{" "}
+                <code className="font-mono text-[11px]">
+                  <FieldStar exp="6" />
+                </code>
+                ) satisfies the <code className="font-mono text-[11px]">K₃,₇ + Φ₈</code> Special
+                exTNFS tower conditions (~54-bit target field vs. 62-bit{" "}
+                <code className="font-mono text-[11px]">
+                  G<Sub>1</Sub>
+                </code>{" "}
+                rho).
+              </>
+            )}
+            {hasMnt6124 && (hasMnt4298 || hasBls12256 || hasBls24509) ? " " : ""}
             {hasMnt4298 && (
               <>
                 <Link to="/curve/mnt4-298" className="editorial-link text-ink">
@@ -755,7 +784,7 @@ export function AlgorithmsPage() {
                 ).
               </>
             )}
-            {hasMnt4298 && hasBls12256 ? " " : ""}
+            {hasMnt4298 && (hasBls12256 || hasBls24509) ? " " : ""}
             {hasBls12256 && (
               <>
                 <Link to="/curve/bls12-256" className="editorial-link text-ink">
@@ -779,6 +808,33 @@ export function AlgorithmsPage() {
                   ePrint 2019/1371
                 </a>
                 ).
+              </>
+            )}
+            {hasBls12256 && hasBls24509 ? " " : ""}
+            {hasBls24509 && (
+              <>
+                <Link to="/curve/bls24-509" className="editorial-link text-ink">
+                  BLS24-509
+                </Link>{" "}
+                (El Housni–Guillevic{" "}
+                <code className="font-mono text-[11px]">k = 24</code>, 12,205-bit{" "}
+                <code className="font-mono text-[11px]">
+                  <FieldStar exp="24" />
+                </code>
+                ,{" "}
+                <a
+                  href="https://eprint.iacr.org/2022/586"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-ink-secondary hover:text-oxblood hover:underline"
+                >
+                  ePrint 2022/586
+                </a>
+                ) pushes the pairing production canary to ~185-bit Special exTNFS (204-bit{" "}
+                <code className="font-mono text-[11px]">
+                  G<Sub>1</Sub>
+                </code>{" "}
+                subgroup).
               </>
             )}
           </p>

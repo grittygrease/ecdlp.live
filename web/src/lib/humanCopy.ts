@@ -310,7 +310,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     rhoShort: "2²⁶¹",
     log2Work: 261,
   },
-  // Pairing-friendly parallel track (13 curves: 11 above Production Use Line + 2 canaries)
+  // Pairing-friendly parallel track (18 curves: 15 above Production Use Line + 3 canaries)
   "ss-36": {
     curveName: "SS-36",
     specAlias: null,
@@ -421,6 +421,24 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
       groupBits: 63,
       targetBits: 52,
       targetLabel: "target field (503-bit NFS)",
+    },
+  },
+  "mnt6-124": {
+    curveName: "MNT6-124",
+    specAlias: null,
+    useCase: "Ordinary k=6 · 744-bit target field (h = 1, K₃,₇ + Φ₈ tower)",
+    mobileSummary: "Ordinary k=6 · 744-bit field",
+    bandLabel: "Legacy",
+    ...toneTokens("terracotta"),
+    rhoShort: "~2⁵⁴",
+    rhoApprox: true,
+    log2Work: 54,
+    embeddingDegree: 6,
+    secondaryFrontLabel: "62-bit curve subgroup vs. ~54-bit Special exTNFS (744-bit target field)",
+    pairingComparison: {
+      groupBits: 62,
+      targetBits: 54,
+      targetLabel: "target field (744-bit Special exTNFS)",
     },
   },
   "ss-320": {
@@ -576,6 +594,24 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
       groupBits: 127,
       targetBits: 124,
       targetLabel: "target field (4,569-bit Special exTNFS)",
+    },
+  },
+  "bls24-509": {
+    curveName: "BLS24-509",
+    specAlias: null,
+    useCase: "High-margin k=24 recursive zk-SNARKs · 12,205-bit GF(p²⁴)",
+    mobileSummary: "High-margin k=24 zk-SNARKs",
+    bandLabel: "Production",
+    ...toneTokens("indigo"),
+    rhoShort: "~2¹⁸⁵",
+    rhoApprox: true,
+    log2Work: 185,
+    embeddingDegree: 24,
+    secondaryFrontLabel: "204-bit curve subgroup vs. ~185-bit Special exTNFS (12,205-bit target field)",
+    pairingComparison: {
+      groupBits: 204,
+      targetBits: 185,
+      targetLabel: "target field (12,205-bit Special exTNFS)",
     },
   },
 };

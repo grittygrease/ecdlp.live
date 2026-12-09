@@ -508,7 +508,7 @@ export function HallOfFameScalingChart({
   const effectiveBasis: TimeBasis = basis === "compute" && hasComputeData ? "compute" : "elapsed";
 
   // Build solved curve records (filled bubbles) + grouped unbroken projections (hollow rings across all segments)
-  const { plotted, unbrokenClusters, hasFourQ, hasHighMarginPrime, hasHighSteppingPairing } = useMemo(() => {
+  const { plotted, unbrokenClusters, hasFourQ, hasHighMarginPrime, hasHighSteppingPairing, hasHighMarginPairing } = useMemo(() => {
     const solvedItems: PlottedCurve[] = [];
 
     for (const meta of trackCurves) {
@@ -566,7 +566,9 @@ export function HallOfFameScalingChart({
       const seg: "A" | "B" | "C" = isPairing
         ? bits <= 104
           ? "A"
-          : "B"
+          : bits <= 150
+            ? "B"
+            : "C"
         : bits <= 101
           ? "A"
           : bits <= 140
@@ -601,6 +603,7 @@ export function HallOfFameScalingChart({
       hasFourQ: trackCurves.some((c) => c.id === "fourq"),
       hasHighMarginPrime: trackCurves.some((c) => c.effectiveSecurityBits >= 220),
       hasHighSteppingPairing: trackCurves.some((c) => c.id === "bls12-256"),
+      hasHighMarginPairing: trackCurves.some((c) => c.effectiveSecurityBits >= 160),
     };
   }, [trackCurves, recordsById, effectiveBasis, isPairing]);
 
@@ -654,17 +657,23 @@ export function HallOfFameScalingChart({
     padT,
     padB,
     segA: isPairing
-      ? { b0: 30, b1: 106, x0: padL, x1: 734 }
+      ? hasHighMarginPairing
+        ? { b0: 30, b1: 106, x0: padL, x1: 636 }
+        : { b0: 30, b1: 106, x0: padL, x1: 734 }
       : hasHighMarginPrime
         ? { b0: 36, b1: 103, x0: padL, x1: 560 }
         : { b0: 36, b1: 103, x0: padL, x1: 604 },
     segB: isPairing
-      ? { b0: 112, b1: 142, x0: 760, x1: w - padR }
+      ? hasHighMarginPairing
+        ? { b0: 112, b1: 136, x0: 662, x1: 774 }
+        : { b0: 112, b1: 142, x0: 760, x1: w - padR }
       : hasHighMarginPrime
         ? { b0: hasFourQ ? 117 : 120, b1: 137, x0: 586, x1: 696 }
         : { b0: hasFourQ ? 117 : 120, b1: 140, x0: 630, x1: 746 },
     segC: isPairing
-      ? null
+      ? hasHighMarginPairing
+        ? { b0: 168, b1: 204, x0: 800, x1: w - padR }
+        : null
       : hasHighMarginPrime
         ? { b0: 178, b1: 274, x0: 722, x1: w - padR }
         : { b0: 174, b1: 214, x0: 772, x1: w - padR },
@@ -689,7 +698,12 @@ export function HallOfFameScalingChart({
     { label: "10⁴ yr", log: Math.log10(SEC_PER_YEAR) + 4, seg: "A" },
     { label: "10¹⁰ yr", log: Math.log10(SEC_PER_YEAR) + 10, seg: "A" },
     ...(isPairing
-      ? [{ label: "10¹⁸ yr", log: Math.log10(SEC_PER_YEAR) + 18, seg: "B" as const }]
+      ? [
+          { label: "10¹⁸ yr", log: Math.log10(SEC_PER_YEAR) + 18, seg: "B" as const },
+          ...(hasHighMarginPairing
+            ? [{ label: "10³⁶ yr", log: Math.log10(SEC_PER_YEAR) + 36, seg: "C" as const }]
+            : []),
+        ]
       : [
           { label: "10¹⁹ yr", log: Math.log10(SEC_PER_YEAR) + 19, seg: "B" as const },
           { label: "10³⁸ yr", log: Math.log10(SEC_PER_YEAR) + 38, seg: "C" as const },
@@ -717,7 +731,8 @@ export function HallOfFameScalingChart({
         c.id === "mnt4-298" ||
         c.id === "bls12-256" ||
         c.id === "bn254" ||
-        c.id === "bls12-381";
+        c.id === "bls12-381" ||
+        c.id === "bls24-509";
       const prev = map.get(c.effectiveSecurityBits);
       if (!prev) {
         map.set(c.effectiveSecurityBits, { bits: c.effectiveSecurityBits, isSolved, isAnchor });
@@ -827,7 +842,7 @@ export function HallOfFameScalingChart({
       const cx = xOf(u.bits);
       const cy = yOfLog(u.logSec, u.seg);
       const preferBelow =
-        cy < padT + 22 || u.bits === 126 || u.bits === 192 || u.bits === 261 || (u.seg === "A" && idx % 2 === 0);
+        cy < padT + 22 || u.bits === 126 || u.bits === 185 || u.bits === 192 || u.bits === 261 || (u.seg === "A" && idx % 2 === 0);
       return {
         id: u.id,
         text: u.plotLabel,
@@ -894,17 +909,23 @@ export function HallOfFameScalingChart({
     padT: mPadT,
     padB: mPadB,
     segA: isPairing
-      ? { b0: 30, b1: 106, x0: mPadL, x1: 264 }
+      ? hasHighMarginPairing
+        ? { b0: 30, b1: 106, x0: mPadL, x1: 224 }
+        : { b0: 30, b1: 106, x0: mPadL, x1: 264 }
       : hasHighMarginPrime
         ? { b0: 36, b1: 103, x0: mPadL, x1: 206 }
         : { b0: 36, b1: 103, x0: mPadL, x1: 220 },
     segB: isPairing
-      ? { b0: 112, b1: 142, x0: 278, x1: mw - mPadR }
+      ? hasHighMarginPairing
+        ? { b0: 112, b1: 136, x0: 238, x1: 278 }
+        : { b0: 112, b1: 142, x0: 278, x1: mw - mPadR }
       : hasHighMarginPrime
         ? { b0: hasFourQ ? 117 : 120, b1: 137, x0: 220, x1: 256 }
         : { b0: hasFourQ ? 117 : 120, b1: 140, x0: 234, x1: 274 },
     segC: isPairing
-      ? null
+      ? hasHighMarginPairing
+        ? { b0: 168, b1: 204, x0: 292, x1: mw - mPadR }
+        : null
       : hasHighMarginPrime
         ? { b0: 178, b1: 274, x0: 270, x1: mw - mPadR }
         : { b0: 174, b1: 214, x0: 288, x1: mw - mPadR },
@@ -997,7 +1018,7 @@ export function HallOfFameScalingChart({
       const cx = mxOf(u.bits);
       const cy = myOfLog(u.logSec, u.seg);
       const preferBelow =
-        cy < mPadT + 20 || u.bits === 126 || u.bits === 192 || u.bits === 261 || (u.seg === "A" && idx % 2 === 0);
+        cy < mPadT + 20 || u.bits === 126 || u.bits === 185 || u.bits === 192 || u.bits === 261 || (u.seg === "A" && idx % 2 === 0);
       return {
         id: u.id,
         text: u.mobilePlotLabel,

@@ -472,6 +472,7 @@ const PAIRING_CURVES: readonly CurveCatalogItem[] = [
   { id: "bn-96", label: "BN-96", compact: "BN-96", bits: 47, tone: "amber", seg: "A" },
   { id: "ss-256", label: "SS-256", compact: "SS-256", bits: 49, tone: "amber", seg: "A" },
   { id: "mnt4-126", label: "MNT4-126", compact: "MNT4-126", bits: 52, tone: "sienna", seg: "A" },
+  { id: "mnt6-124", label: "MNT6-124", compact: "MNT6-124", bits: 54, tone: "terracotta", seg: "A" },
   { id: "ss-320", label: "SS-320", compact: "SS-320", bits: 55, tone: "terracotta", seg: "A" },
   { id: "cp3-240", label: "CP3-240", compact: "CP3-240", bits: 57, tone: "copper", seg: "A" },
   { id: "mnt6-159", label: "MNT6-159", compact: "MNT6-159", bits: 58, tone: "vermilion", seg: "A" },
@@ -481,6 +482,7 @@ const PAIRING_CURVES: readonly CurveCatalogItem[] = [
   { id: "bls12-256", label: "BLS12-256", compact: "BLS12-256", bits: 85, tone: "rose", seg: "A" },
   { id: "bn254", label: "BN254", compact: "BN254", bits: 100, tone: "burgundy", seg: "A" },
   { id: "bls12-381", label: "BLS12-381", compact: "BLS12-381", bits: 124, tone: "plum", seg: "B" },
+  { id: "bls24-509", label: "BLS24-509", compact: "BLS24-509", bits: 185, tone: "indigo", seg: "C" },
 ];
 
 // Authentic 36-bulb incandescent LIVE sign coordinates (synced with TelemetryHeader.tsx)
@@ -1272,8 +1274,8 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
     ? new Set(["ecdlp-80", "secp112r1", "p160", "p256", "p521"])
     : new Set(["ecdlp-80", "secp112r1", "p160", "p192", "p256", "p521"]);
   const pairingLandmarks = isChat
-    ? new Set(["ss-128", "ss-256", "bn-128", "bn254", "bls12-381"])
-    : new Set(["ss-128", "ss-192", "ss-256", "bn-128", "bn254", "bls12-381"]);
+    ? new Set(["ss-128", "bn-128", "bn254", "bls12-381", "bls24-509"])
+    : new Set(["ss-128", "ss-192", "bn-128", "bn254", "bls12-381", "bls24-509"]);
   const landmarkIds = isPairing ? pairingLandmarks : primeLandmarks;
 
   const solvedItems: Array<CurveCatalogItem & { displayLabel: string; accent: string; sec: number; others: number[]; isLandmark: boolean }> = [];
@@ -1311,10 +1313,15 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
 
   const gapPx = Math.max(12, Math.min(18, Math.round(plotW * 0.042)));
   const SEG_A = isPairing
-    ? { b0: segAB0, b1: 106, x0: padL, x1: padL + Math.round((plotW - gapPx) * 0.74) }
+    ? { b0: segAB0, b1: 106, x0: padL, x1: padL + Math.round((plotW - gapPx * 2) * 0.62) }
     : { b0: segAB0, b1: 103, x0: padL, x1: padL + Math.round((plotW - gapPx * 2) * 0.56) };
   const SEG_B = isPairing
-    ? { b0: 112, b1: 136, x0: SEG_A.x1 + gapPx, x1: xEnd }
+    ? {
+        b0: 112,
+        b1: 136,
+        x0: SEG_A.x1 + gapPx,
+        x1: SEG_A.x1 + gapPx + Math.round((plotW - gapPx * 2) * 0.16),
+      }
     : {
         b0: 117,
         b1: 137,
@@ -1322,7 +1329,7 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
         x1: SEG_A.x1 + gapPx + Math.round((plotW - gapPx * 2) * 0.16),
       };
   const SEG_C = isPairing
-    ? null
+    ? { b0: 168, b1: 204, x0: SEG_B.x1 + gapPx, x1: xEnd }
     : { b0: 178, b1: 274, x0: SEG_B.x1 + gapPx, x1: xEnd };
 
   const sA = (SEG_A.x1 - SEG_A.x0) / (SEG_A.b1 - SEG_A.b0);
@@ -1425,7 +1432,7 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
   const pHypEnterB: [number, number] = [SEG_B.x0, Math.max(yOneYear + plotH * 0.052, yHyp1 - plotH * 0.035)];
   const pHyp2: [number, number] = [xOf(hyp2Bits), Math.max(yOneYear + plotH * 0.045, yHyp1 - plotH * 0.045)];
   const pHypExitB: [number, number] = [
-    isPairing ? Math.min(xEnd - 8, xOf(130)) : SEG_B.x1,
+    SEG_B.x1,
     Math.max(yOneYear + plotH * 0.04, yHyp1 - plotH * 0.052),
   ];
 
@@ -1439,7 +1446,8 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
         { label: "1h", log: Math.log10(3600), seg: "A" },
         { label: "1 yr", log: Math.log10(SEC_PER_YEAR), seg: "A", strong: true },
         { label: "10¹⁰ yr", log: Math.log10(SEC_PER_YEAR) + 10, seg: "A" },
-        { label: "10¹⁸ yr", log: Math.log10(SEC_PER_YEAR) + 18, seg: "B" },
+        ...(isChat ? [] : [{ label: "10¹⁸ yr", log: Math.log10(SEC_PER_YEAR) + 18, seg: "B" as const }]),
+        { label: "10³⁶ yr", log: Math.log10(SEC_PER_YEAR) + 36, seg: "C" },
       ]
     : [
         { label: "1s", log: 0, seg: "A", strong: true },
@@ -1452,8 +1460,8 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
 
   const xTickBits = isPairing
     ? isChat
-      ? [34, 49, 64, 100, 124]
-      : [34, 42, 49, 64, 100, 124]
+      ? [34, 52, 64, 100, 185]
+      : [34, 42, 52, 64, 100, 124, 185]
     : isChat
       ? [40, 56, 80, 128, 261]
       : [40, 56, 80, 96, 128, 261];
@@ -1499,7 +1507,7 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
     estimateLabelWidth("Danger zone", wmFont, true) > wmSegW - Math.round(12 * k)
       ? ["Danger", "zone"]
       : ["Danger zone"];
-  const wmCenterY = isPairing ? yOneYear + (baseY - yOneYear) * 0.60 : (yOneYear + baseY) / 2;
+  const wmCenterY = (yOneYear + baseY) / 2;
   const wmLineH = wmFont * 1.15;
   const wmTopY =
     wmLines.length === 1 ? wmCenterY + wmFont * 0.34 : wmCenterY - wmLineH * 0.2;
@@ -1570,7 +1578,7 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
         cy: yRef(xOf(u.bits)),
         dotRadius: hollowR,
         fontSize: labelFont,
-        priority: u.id === "p256" || u.id === "p521" || u.id === "bn254" || u.id === "bls12-381" ? 4 : 3,
+        priority: u.id === "p256" || u.id === "p521" || u.id === "bn254" || u.id === "bls12-381" || u.id === "bls24-509" ? 4 : 3,
         preferSide:
           u.id === "p160" || u.id === "bn-128"
             ? ("above" as const)
@@ -2537,7 +2545,7 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
         b0: segAB0,
         b1: 106,
         x0: padL,
-        x1: padL + Math.round((plotW - gapPx) * 0.76),
+        x1: padL + Math.round((plotW - gapPx * 2) * 0.64),
       }
     : {
         b0: segAB0,
@@ -2550,7 +2558,7 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
         b0: 112,
         b1: 136,
         x0: SEG_A.x1 + gapPx,
-        x1: xEnd,
+        x1: SEG_A.x1 + gapPx + Math.round((plotW - gapPx * 2) * 0.15),
       }
     : {
         b0: 117,
@@ -2559,7 +2567,12 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
         x1: SEG_A.x1 + gapPx + Math.round((plotW - gapPx * 2) * 0.145),
       };
   const SEG_C = isPairing
-    ? null
+    ? {
+        b0: 168,
+        b1: 204,
+        x0: SEG_B.x1 + gapPx,
+        x1: xEnd,
+      }
     : {
         b0: 178,
         b1: 274,
@@ -2683,7 +2696,7 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
     Math.max(yOneYear + plotH * 0.042, yHyp1 - plotH * 0.048),
   ];
   const pHypExitB: [number, number] = [
-    isPairing ? Math.min(xEnd - 12 * s, xOf(130)) : SEG_B.x1,
+    SEG_B.x1,
     Math.max(yOneYear + plotH * 0.036, yHyp1 - plotH * 0.056),
   ];
 
@@ -2716,7 +2729,10 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
     { label: "10⁴ yr", log: Math.log10(SEC_PER_YEAR) + 4, seg: "A" },
     { label: "10¹⁰ yr", log: Math.log10(SEC_PER_YEAR) + 10, seg: "A" },
     ...(isPairing
-      ? [{ label: "10¹⁸ yr", log: Math.log10(SEC_PER_YEAR) + 18, seg: "B" as const }]
+      ? [
+          { label: "10¹⁸ yr", log: Math.log10(SEC_PER_YEAR) + 18, seg: "B" as const },
+          { label: "10³⁶ yr", log: Math.log10(SEC_PER_YEAR) + 36, seg: "C" as const },
+        ]
       : [
           { label: "10¹⁹ yr", log: Math.log10(SEC_PER_YEAR) + 19, seg: "B" as const },
           { label: "10³⁸ yr", log: Math.log10(SEC_PER_YEAR) + 38, seg: "C" as const },
@@ -2730,7 +2746,7 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
   });
 
   const anchorBits = isPairing
-    ? [34, 42, 49, 52, 64, 75, 85, 100, 124]
+    ? [34, 42, 49, 52, 64, 75, 85, 100, 124, 185]
     : [40, 48, 56, 80, 96, 128, 192, 223, 261];
   const rawXTicks = activeCurves
     .map((c) => ({
@@ -2917,10 +2933,7 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
     watermarkSingleW > wmSegW - Math.round(22 * s)
       ? ["Asymptotic", "danger zone"]
       : [watermarkText];
-  // On Pairing, diamond #2 sits near the top of Seg B danger zone, so nudge watermark cleanly into the lower half of Seg B
-  const watermarkCenterY = isPairing
-    ? yOneYear + (baseY - yOneYear) * 0.66
-    : (yOneYear + baseY) / 2;
+  const watermarkCenterY = (yOneYear + baseY) / 2;
   const watermarkLineH = cfg.watermarkSize * 1.18;
   const watermarkTopY =
     watermarkLines.length === 1
@@ -3063,7 +3076,8 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
           u.id === "mnt4-298" ||
           u.id === "bls12-256" ||
           u.id === "bn254" ||
-          u.id === "bls12-381";
+          u.id === "bls12-381" ||
+          u.id === "bls24-509";
       } else {
         preferBelow =
           u.id === "curve125" ||
@@ -3083,7 +3097,7 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
         dotRadius: cfg.hollowR,
         fontSize: cfg.unbrokenFontSize,
         priority:
-          u.id === "bls12-381" || u.id === "bn254" || u.id === "ed25519" || u.id === "p256"
+          u.id === "bls24-509" || u.id === "bls12-381" || u.id === "bn254" || u.id === "ed25519" || u.id === "p256"
             ? 4
             : u.seg === "B" || u.seg === "C"
               ? 3

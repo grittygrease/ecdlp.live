@@ -26,6 +26,7 @@ export type CurveId =
   | "bn-96"
   | "ss-256"
   | "mnt4-126"
+  | "mnt6-124"
   | "ss-320"
   | "cp3-240"
   | "mnt6-159"
@@ -34,7 +35,8 @@ export type CurveId =
   | "mnt4-298"
   | "bls12-256"
   | "bn254"
-  | "bls12-381";
+  | "bls12-381"
+  | "bls24-509";
 
 export type CurveTier = "daily" | "stepping" | "canary";
 export type CurveTrack = "prime" | "pairing";
@@ -83,10 +85,10 @@ export interface WeierstrassBigIntParams {
   h: bigint;
   gx: bigint;
   gy: bigint;
-  h2cMap: "sswu" | "svdw" | "bls12-381-g1";
+  h2cMap: "sswu" | "svdw" | "svdw-sha512" | "bls12-381-g1";
 }
 
-/** All 36 curves (20 non-pairing + 16 Pairing-friendly; 31 main-ladder + 5 auxiliary), ordered by ascending difficulty within each track. */
+/** All 38 curves (20 non-pairing + 18 Pairing-friendly; 33 main-ladder + 5 auxiliary), ordered by ascending difficulty within each track. */
 export const ALL_CURVES: readonly CurveMetadata[] = [
   {
     id: "ecdlp-36",
@@ -439,7 +441,7 @@ export const ALL_CURVES: readonly CurveMetadata[] = [
     webcryptoNative: true,
     usageNote: "Maximum-margin NIST Mersenne prime (p = 2⁵²¹ - 1), high-assurance PKI",
   },
-  // Pairing-friendly parallel track (16 curves: 14 above Production Use Line + 2 canaries; 13 main-ladder + 3 auxiliary)
+  // Pairing-friendly parallel track (18 curves: 15 above Production Use Line + 3 canaries; 15 main-ladder + 3 auxiliary)
   {
     id: "ss-36",
     displayName: "SS-36",
@@ -588,6 +590,28 @@ export const ALL_CURVES: readonly CurveMetadata[] = [
     browserSolvable: false,
     webcryptoNative: false,
     usageNote: "Ordinary k=4 · 503-bit target field",
+  },
+  {
+    id: "mnt6-124",
+    displayName: "MNT6-124",
+    alias: "Miyaji-Nakabayashi-Takano k=6 (CM D=19587, h=1)",
+    track: "pairing",
+    tier: "stepping",
+    belowProductionLine: false,
+    startDate: "2026-12-10",
+    bits: 124,
+    effectiveSecurityBits: 54,
+    coordBytes: 16,
+    sigBytes: 32,
+    sigScheme: "ECDSA-SHA256",
+    expectedRhoOps: "~2⁵⁴ exTNFS",
+    embeddingDegree: 6,
+    fieldBits: 124,
+    targetFieldBits: 744,
+    limitingFront: "GT",
+    browserSolvable: false,
+    webcryptoNative: false,
+    usageNote: "Ordinary k=6 · 744-bit target field (K_{3,7} + Phi_8 exTNFS)",
   },
   {
     id: "ss-320",
@@ -786,6 +810,28 @@ export const ALL_CURVES: readonly CurveMetadata[] = [
     webcryptoNative: false,
     usageNote: "drand quicknet, Ethereum Consensus, Zcash, Filecoin",
   },
+  {
+    id: "bls24-509",
+    displayName: "BLS24-509",
+    alias: "BLS24-509-SNARK (k=24, 509b p, 409b r)",
+    track: "pairing",
+    tier: "canary",
+    belowProductionLine: true,
+    startDate: "2026-12-10",
+    bits: 409,
+    effectiveSecurityBits: 185,
+    coordBytes: 64,
+    sigBytes: 104,
+    sigScheme: "ECDSA-SHA512",
+    expectedRhoOps: "~2¹⁸⁵ NFS",
+    embeddingDegree: 24,
+    fieldBits: 509,
+    targetFieldBits: 12205,
+    limitingFront: "GT",
+    browserSolvable: false,
+    webcryptoNative: false,
+    usageNote: "High-assurance 192-bit k=24 zk-SNARK pairing curve (12,205-bit GF(p²⁴))",
+  },
 ] as const;
 
 export const PRIME_CURVES: readonly CurveMetadata[] = ALL_CURVES.filter(
@@ -939,6 +985,7 @@ export type BigIntWeierstrassCurveId =
   | "bn-96"
   | "ss-256"
   | "mnt4-126"
+  | "mnt6-124"
   | "ss-320"
   | "cp3-240"
   | "mnt6-159"
@@ -947,7 +994,8 @@ export type BigIntWeierstrassCurveId =
   | "mnt4-298"
   | "bls12-256"
   | "bn254"
-  | "bls12-381";
+  | "bls12-381"
+  | "bls24-509";
 
 export const SMALL_AND_112_PARAMS: Record<
   BigIntWeierstrassCurveId,
@@ -1225,6 +1273,22 @@ export const SMALL_AND_112_PARAMS: Record<
     gy: 0x19e86a464e2088c96dec50506c955514n,
     h2cMap: "sswu",
   },
+  // Ordinary MNT6 k=6 prime-order (h=1) curve (CM D=19587 = 3*6529, x0 = 0x1e926b8543b71a79,
+  // p = 4*x0^2 + 1 = 5 mod 8, p = 2 mod 7 so K_{3,7} inert, (-2*x0/p) = -1, r = p + 2*x0 prime)
+  "mnt6-124": {
+    id: "mnt6-124",
+    bits: 124,
+    coordBytes: 16,
+    scalarBytes: 16,
+    p: 0x0e9a93c834234c2431400a30c6eb34c5n,
+    a: 0x073d4d36b842b49dd347b163ba234c45n,
+    b: 0x04d388cf2581cdbe8cda76427c17882en,
+    n: 0x0e9a93c834234c246e64e13b4e5969b7n,
+    h: 1n,
+    gx: 0x5n,
+    gy: 0x0648a382f6f3d6663018f19f0a027c24n,
+    h2cMap: "sswu",
+  },
   "ss-320": {
     id: "ss-320",
     bits: 318,
@@ -1367,6 +1431,22 @@ export const SMALL_AND_112_PARAMS: Record<
     gx: 0x17f1d3a73197d7942695638c4fa9ac0fc3688c4f9774b905a14e3a3f171bac586c55e83ff97a1aeffb3af00adb22c6bbn,
     gy: 0x08b3f481e3aaa0f1a09e30ed741d8ae4fcf5e095d5d00af600db18cb2c04b3edd03cc744a2888ae40caa232946c5e7e1n,
     h2cMap: "bls12-381-g1",
+  },
+  // Canonical BLS24-509-SNARK k=24 pairing-friendly curve (El Housni-Guillevic ePrint 2020/1159 / 2022/586,
+  // seed u = 0x811e000000001 = 2^51 + 2^44 + 2^41 - 2^37 + 1, y^2 = x^3 + 1, 509b p, 409b r, h = (u-1)^2/3)
+  "bls24-509": {
+    id: "bls24-509",
+    bits: 409,
+    coordBytes: 64,
+    scalarBytes: 52,
+    p: 0x17452a017cbdd682a502a1e13a9d671d27958eecd2c33c3a36c2ade221d9b956bea4f49b2b5ee7d7d72ad20065dcb2b8e9ca0015b5152c00000811e000000001n,
+    a: 0n,
+    b: 1n,
+    n: 0x1126e414a831633d70af7cd00e285569ef5e4e2c86f03f25ae6c7e77eb5cf329b0f3a2b9dc60598af7558000020478000000001n,
+    h: 0x15b5152c000000000000000000n,
+    gx: 0x95b9e9feb9f982b4ca0ca585bfa9520f5221bb84b5d8912c723a10ea287128232a41ed47f17bb8c479a7b41cdd082b7b18e522f4c4bb4bbf80ecd0121e42f19n,
+    gy: 0x137272dfe54a45bdc9e39fba20a1a786e0b072d7fa05da45cf93d0e03e81043f7cd047ba14871aafdab4b910f33e917f0085f5679d11e2e3b5acfa2e350305dbn,
+    h2cMap: "svdw-sha512",
   },
 };
 
@@ -1686,6 +1766,15 @@ export const RFC9380_SPECS: Record<CurveId, Rfc9380SuiteSpec> = {
     zSigned: -7,
     rfcSection: "RFC 9380 §6.6.2",
   },
+  "mnt6-124": {
+    suiteId: "MNT6124G1_XMD:SHA-256_SSWU_RO_",
+    dst: "ECDLP.LIVE-V1-with-MNT6124G1_XMD:SHA-256_SSWU_RO_",
+    hash: "SHA-256",
+    map: "SSWU",
+    L: 32,
+    zSigned: 6,
+    rfcSection: "RFC 9380 §6.6.2",
+  },
   "ss-320": {
     suiteId: "SS320_XMD:SHA-256_SVDW_RO_",
     dst: "ECDLP.LIVE-V1-with-SS320_XMD:SHA-256_SVDW_RO_",
@@ -1775,6 +1864,15 @@ export const RFC9380_SPECS: Record<CurveId, Rfc9380SuiteSpec> = {
     L: 64,
     zSigned: 11,
     rfcSection: "RFC 9380 §8.8.1",
+  },
+  "bls24-509": {
+    suiteId: "BLS24509G1_XMD:SHA-512_SVDW_RO_",
+    dst: "ECDLP.LIVE-V1-with-BLS24509G1_XMD:SHA-512_SVDW_RO_",
+    hash: "SHA-512",
+    map: "SVDW",
+    L: 96,
+    zSigned: 1,
+    rfcSection: "RFC 9380 §6.6.1",
   },
 };
 

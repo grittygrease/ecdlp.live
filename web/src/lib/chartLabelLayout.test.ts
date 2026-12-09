@@ -377,9 +377,11 @@ describe("buildDangerZonePlateSvg track cutoffs", () => {
     expect(pairingSlide).toContain("SS-128");
     expect(pairingSlide).toContain("SS-192");
     expect(pairingSlide).toContain("BN-96");
+    expect(pairingSlide).toContain("MNT6-124");
     expect(pairingSlide).toContain("MNT4-298");
     expect(pairingSlide).toContain("BLS12-256");
     expect(pairingSlide).toContain("BLS12-381");
+    expect(pairingSlide).toContain("BLS24-509");
     expect(pairingSlide).not.toContain("SS-36");
     expect(pairingSlide).not.toContain("SS-52");
 
@@ -391,8 +393,10 @@ describe("buildDangerZonePlateSvg track cutoffs", () => {
     });
     expect(pairingMobile).toContain("SS-128");
     expect(pairingMobile).toContain("SS-192");
-    expect(pairingMobile).toContain("SS-256");
+    expect(pairingMobile).toContain("MNT4-126");
     expect(pairingMobile).toContain("BN-128");
+    expect(pairingMobile).toContain("BLS12-381");
+    expect(pairingMobile).toContain("BLS24-509");
     expect(pairingMobile).not.toContain("SS-36");
     expect(pairingMobile).not.toContain("SS-52");
 

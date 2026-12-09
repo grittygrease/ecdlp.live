@@ -56,6 +56,8 @@ pub enum CurveId {
     Ss256,
     #[serde(rename = "mnt4-126")]
     Mnt4126,
+    #[serde(rename = "mnt6-124")]
+    Mnt6124,
     #[serde(rename = "ss-320")]
     Ss320,
     #[serde(rename = "cp3-240")]
@@ -74,6 +76,8 @@ pub enum CurveId {
     Bn254,
     #[serde(rename = "bls12-381")]
     Bls12381,
+    #[serde(rename = "bls24-509")]
+    Bls24509,
 }
 
 impl CurveId {
@@ -106,6 +110,7 @@ impl CurveId {
             CurveId::Bn96 => "bn-96",
             CurveId::Ss256 => "ss-256",
             CurveId::Mnt4126 => "mnt4-126",
+            CurveId::Mnt6124 => "mnt6-124",
             CurveId::Ss320 => "ss-320",
             CurveId::Cp3240 => "cp3-240",
             CurveId::Mnt6159 => "mnt6-159",
@@ -115,6 +120,7 @@ impl CurveId {
             CurveId::Bls12256 => "bls12-256",
             CurveId::Bn254 => "bn254",
             CurveId::Bls12381 => "bls12-381",
+            CurveId::Bls24509 => "bls24-509",
         }
     }
 
@@ -147,6 +153,7 @@ impl CurveId {
             "bn-96" => Some(CurveId::Bn96),
             "ss-256" => Some(CurveId::Ss256),
             "mnt4-126" => Some(CurveId::Mnt4126),
+            "mnt6-124" => Some(CurveId::Mnt6124),
             "ss-320" => Some(CurveId::Ss320),
             "cp3-240" => Some(CurveId::Cp3240),
             "mnt6-159" => Some(CurveId::Mnt6159),
@@ -156,6 +163,7 @@ impl CurveId {
             "bls12-256" => Some(CurveId::Bls12256),
             "bn254" => Some(CurveId::Bn254),
             "bls12-381" => Some(CurveId::Bls12381),
+            "bls24-509" => Some(CurveId::Bls24509),
             _ => None,
         }
     }
@@ -689,6 +697,34 @@ pub const ALL_CURVES: &[CurveSpec] = &[
         browser_solvable: false,
         webcrypto_native: false,
         usage_note: "drand quicknet (anchors ecdlp.live), Ethereum Consensus, Zcash, Filecoin",
+    },
+    CurveSpec {
+        id: CurveId::Mnt6124,
+        display_name: "MNT6-124",
+        alias: "MNT6 k=6 (CM D=19587, h=1, 744b GF(p^6))",
+        tier: "stepping",
+        bits: 124,
+        coord_bytes: 16,
+        sig_bytes: 32,
+        sig_scheme: "ECDSA-SHA256",
+        expected_rho_ops: "~2^54 exTNFS",
+        browser_solvable: false,
+        webcrypto_native: false,
+        usage_note: "Prime-order ordinary k=6 curve: 2^62 rho vs. ~2^54 K_{3,7}+Phi_8 Special-exTNFS",
+    },
+    CurveSpec {
+        id: CurveId::Bls24509,
+        display_name: "BLS24-509",
+        alias: "BLS24-509-SNARK k=24 (509b p, 409b r)",
+        tier: "canary",
+        bits: 409,
+        coord_bytes: 64,
+        sig_bytes: 104,
+        sig_scheme: "ECDSA-SHA512",
+        expected_rho_ops: "~2^185 exTNFS",
+        browser_solvable: false,
+        webcrypto_native: false,
+        usage_note: "192-bit security tier k=24 zk-SNARK pairing curve (12,205-bit GF(p^24))",
     },
 ];
 
