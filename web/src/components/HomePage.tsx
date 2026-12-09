@@ -206,37 +206,13 @@ export function HomePage({
 
   return (
     <main className="mx-auto w-full max-w-[920px] flex-1 px-5 sm:px-8">
-      <section className="relative pt-5 pb-3.5 sm:pt-6 sm:pb-4 space-y-1.5">
-        {/* Delicate copperplate real Weierstrass curve y^2 = x^3 - 2.25x + 1.50 resting in clean right margin */}
-        <svg
-          viewBox="0 0 290 96"
-          aria-hidden="true"
-          className="pointer-events-none hidden lg:block absolute right-[-4px] top-2 w-[196px] h-[65px] overflow-visible select-none"
-        >
-          <defs>
-            <linearGradient id="hero-ec-fade" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="var(--accent-prod-line)" stopOpacity="0.42" />
-              <stop offset="76%" stopColor="var(--accent-prod-line)" stopOpacity="0.30" />
-              <stop offset="100%" stopColor="var(--accent-prod-line)" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          <path
-            d="M 288.0 91.8 L 281.3 88.2 L 274.7 84.8 L 268.2 81.5 L 261.7 78.2 L 255.3 75.1 L 248.9 72.2 L 242.6 69.3 L 236.4 66.6 L 230.2 64.1 L 224.1 61.7 L 218.0 59.6 L 212.0 57.8 L 206.1 56.4 L 200.2 55.6 L 194.4 55.5 L 188.7 55.9 L 183.0 56.8 L 177.4 58.0 L 171.9 59.4 L 166.4 60.7 L 161.0 62.1 L 155.7 63.5 L 150.4 64.8 L 145.2 66.1 L 140.1 67.3 L 135.0 68.4 L 130.0 69.5 L 125.1 70.4 L 120.3 71.3 L 115.5 72.1 L 110.9 72.9 L 106.3 73.5 L 101.7 74.1 L 97.3 74.6 L 92.9 75.0 L 88.6 75.3 L 84.4 75.5 L 80.3 75.7 L 76.3 75.8 L 72.3 75.8 L 68.5 75.7 L 64.7 75.5 L 61.1 75.2 L 57.5 74.9 L 54.0 74.5 L 50.6 74.0 L 47.4 73.4 L 44.2 72.8 L 41.1 72.0 L 38.2 71.2 L 35.3 70.3 L 32.6 69.3 L 30.0 68.2 L 27.5 67.0 L 25.2 65.8 L 23.0 64.4 L 20.9 63.0 L 19.0 61.5 L 17.3 59.8 L 15.8 58.0 L 14.4 56.1 L 13.3 53.9 L 12.4 51.5 L 12.0 48.0 L 12.4 44.5 L 13.3 42.1 L 14.4 39.9 L 15.8 38.0 L 17.3 36.2 L 19.0 34.5 L 20.9 33.0 L 23.0 31.6 L 25.2 30.2 L 27.5 29.0 L 30.0 27.8 L 32.6 26.7 L 35.3 25.7 L 38.2 24.8 L 41.1 24.0 L 44.2 23.2 L 47.4 22.6 L 50.6 22.0 L 54.0 21.5 L 57.5 21.1 L 61.1 20.8 L 64.7 20.5 L 68.5 20.3 L 72.3 20.2 L 76.3 20.2 L 80.3 20.3 L 84.4 20.5 L 88.6 20.7 L 92.9 21.0 L 97.3 21.4 L 101.7 21.9 L 106.3 22.5 L 110.9 23.1 L 115.5 23.9 L 120.3 24.7 L 125.1 25.6 L 130.0 26.5 L 135.0 27.6 L 140.1 28.7 L 145.2 29.9 L 150.4 31.2 L 155.7 32.5 L 161.0 33.9 L 166.4 35.3 L 171.9 36.6 L 177.4 38.0 L 183.0 39.2 L 188.7 40.1 L 194.4 40.5 L 200.2 40.4 L 206.1 39.6 L 212.0 38.2 L 218.0 36.4 L 224.1 34.3 L 230.2 31.9 L 236.4 29.4 L 242.6 26.7 L 248.9 23.8 L 255.3 20.9 L 261.7 17.8 L 268.2 14.5 L 274.7 11.2 L 281.3 7.8 L 288.0 4.2"
-            fill="none"
-            stroke="url(#hero-ec-fade)"
-            strokeWidth="1.35"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-
-        <h1 className="relative font-editorial text-[clamp(1.85rem,3.4vw,2.45rem)] font-medium tracking-[-0.02em] leading-[1.08] text-ink max-w-[24ch] sm:max-w-none">
-          How fast can{" "}
-          <em className="italic font-medium text-oxblood pr-0.5">you</em> break an
-          elliptic curve?
+      <section className="pt-6 pb-4 space-y-1.5">
+        <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] leading-[1.12] text-ink">
+          Elliptic-curve hardness, tested{" "}
+          <em className="italic font-medium text-oxblood">daily</em>
         </h1>
 
-        <div className="relative flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] leading-[1.35] text-ink-muted">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs leading-[1.35] text-ink-muted">
           <span className="font-medium text-ink">
             {requestedChallengeNum !== null && isArchiveDayRoute
               ? `Challenge #${requestedChallengeNum} · ${formatReadableUtcDate(effectiveDate)}`
@@ -245,7 +221,7 @@ export function HomePage({
 
           {isArchiveDayRoute ? (
             <span className="inline-flex items-center gap-2 text-ink-muted">
-              <span>Archive challenge</span>
+              <span>Archive</span>
               <span>·</span>
               <Link to="/" className="editorial-link text-oxblood">
                 View today →
@@ -279,7 +255,7 @@ export function HomePage({
         </div>
       </section>
 
-      {/* Parallel Track Switcher — active oxblood underline floats directly on paper with no trailing grey track */}
+      {/* Parallel Track Switcher: active oxblood underline floats directly on paper */}
       <div
         data-testid="track-switcher"
         className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5"
@@ -295,7 +271,7 @@ export function HomePage({
             aria-selected={!isPairing}
             data-testid="track-tab-prime"
             className={cn(
-              "inline-flex items-baseline gap-1.5 pb-2 text-[13px] sm:text-[13.5px] border-b-2 transition-colors whitespace-nowrap",
+              "inline-flex items-baseline gap-1.5 pb-2 text-sm border-b-2 transition-colors whitespace-nowrap",
               !isPairing
                 ? "border-oxblood text-ink font-semibold"
                 : "border-transparent text-ink-secondary hover:text-ink"
@@ -313,7 +289,7 @@ export function HomePage({
             aria-selected={isPairing}
             data-testid="track-tab-pairing"
             className={cn(
-              "inline-flex items-baseline gap-1.5 pb-2 text-[13px] sm:text-[13.5px] border-b-2 transition-colors whitespace-nowrap",
+              "inline-flex items-baseline gap-1.5 pb-2 text-sm border-b-2 transition-colors whitespace-nowrap",
               isPairing
                 ? "border-oxblood text-ink font-semibold"
                 : "border-transparent text-ink-secondary hover:text-ink"
@@ -400,7 +376,7 @@ export function HomePage({
                 )}
               >
                 <span className="flex flex-wrap items-baseline gap-x-1.5 min-w-0">
-                  <span className="font-editorial italic text-[14.5px] text-ink group-hover:text-oxblood transition-colors">
+                  <span className="font-editorial italic text-sm text-ink group-hover:text-oxblood transition-colors shrink-0">
                     The Vault
                   </span>
                   <span className="text-xs text-ink-muted">· Famous public keys</span>
@@ -497,7 +473,7 @@ export function HomePage({
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
                           <CurveGlyph curveId={curve.id} color={p.accent} size={13} />
-                          <span className="text-[14px] leading-[1.25] font-semibold tracking-[-0.015em] text-ink group-hover:text-oxblood transition-colors">
+                          <span className="text-sm leading-[1.25] font-semibold tracking-[-0.015em] text-ink group-hover:text-oxblood transition-colors">
                             {p.curveName}
                           </span>
                           <span
@@ -507,7 +483,7 @@ export function HomePage({
                             {p.bandLabel}
                           </span>
                           {p.specAlias && (
-                            <span className="hidden md:inline text-[11.5px] leading-[1.25] text-ink-muted">
+                            <span className="hidden md:inline text-xs leading-[1.25] text-ink-muted">
                               · {p.specAlias}
                             </span>
                           )}
@@ -519,10 +495,10 @@ export function HomePage({
                           <Pow2 exp={p.log2Work} approx={p.rhoApprox} suffix={workUnit} />
                         </span>
                       </div>
-                      <p className="hidden sm:block mt-0.5 pl-[21px] text-[12px] leading-[1.25] text-ink-body truncate">
+                      <p className="hidden sm:block mt-0.5 pl-[21px] text-xs leading-[1.25] text-ink-body truncate">
                         {p.useCase}
                       </p>
-                      <p className="sm:hidden mt-0.5 pl-[21px] text-[12px] text-ink-body leading-snug">
+                      <p className="sm:hidden mt-0.5 pl-[21px] text-xs text-ink-body leading-snug">
                         {p.mobileSummary}
                       </p>
                     </div>
@@ -557,7 +533,7 @@ export function HomePage({
                           <>
                             <div
                               title={`Exact elapsed: ${formatDurationMs(best.solveMs)}`}
-                              className="text-[13px] leading-[1.25] font-semibold text-ink tabular whitespace-nowrap"
+                              className="text-sm leading-[1.25] font-semibold text-ink tabular whitespace-nowrap"
                             >
                               {formatCompactDurationMs(best.solveMs)}
                             </div>
@@ -607,7 +583,7 @@ export function HomePage({
                   )}
                 >
                   <span className="flex flex-wrap items-baseline gap-x-1.5 min-w-0">
-                    <span className="font-editorial italic text-[14.5px] text-ink group-hover:text-oxblood transition-colors shrink-0">
+                    <span className="font-editorial italic text-sm text-ink group-hover:text-oxblood transition-colors shrink-0">
                       Auxiliary challenges
                     </span>
                     <span className="text-xs text-ink-muted truncate">
@@ -646,8 +622,8 @@ export function HomePage({
                     data-testid="auxiliary-challenges-list"
                     className="animate-reveal pb-3 pt-1.5 space-y-2"
                   >
-                    <p className="px-3 sm:px-3.5 text-[11.5px] leading-relaxed text-ink-muted">
-                      Additional live daily challenges outside the main incremental ladders.
+                    <p className="px-3 sm:px-3.5 text-xs leading-relaxed text-ink-muted">
+                      Daily challenges outside the main ladders.
                       {auxCanarySentence}
                     </p>
                     <ul className="space-y-[2px]">
@@ -677,94 +653,85 @@ export function HomePage({
         </>
       ) : null}
 
-      {/* Latest frontier achievement dispatch — open-paper mineral wash with quiet pigment margin bar */}
+      {/* Latest frontier achievement: borderless open-paper hairline ledger row aligned with Vault and Auxiliary */}
       {latestBiggestAchievement && (
         <aside
           aria-label="Latest biggest verified achievement"
           data-testid="latest-achievement-banner"
-          className="mt-7"
+          className="border-b border-ink/10 px-3 sm:px-3.5 py-3 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-x-4 gap-y-1.5"
         >
-          <div
-            style={
-              {
-                backgroundColor: latestBiggestAchievement.pres.rowWash,
-                borderLeftColor: latestBiggestAchievement.pres.accent,
-              } as CSSProperties
-            }
-            className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-l-[2.5px] px-4 py-4 sm:px-5"
-          >
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+          <div className="min-w-0 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 leading-snug">
+            <span
+              className={cn(
+                "font-editorial italic text-sm shrink-0",
+                latestBiggestAchievement.curve.belowProductionLine
+                  ? "text-crimson font-medium"
+                  : "text-ink"
+              )}
+            >
+              {latestBiggestAchievement.curve.belowProductionLine
+                ? "Canary breach"
+                : latestBiggestAchievement.isFirstOnly
+                  ? "Latest frontier break"
+                  : "Hardest verified break"}
+            </span>
+            <span aria-hidden="true" className="text-xs text-ink-muted">
+              ·
+            </span>
+            <span className="text-xs text-ink-secondary">
+              <Link
+                to={`/solver/${encodeURIComponent(latestBiggestAchievement.record.handle)}`}
+                className="font-semibold text-ink hover:text-oxblood hover:underline underline-offset-4 decoration-ink/30 transition-colors"
+              >
+                {latestBiggestAchievement.record.handle}
+              </Link>{" "}
+              broke{" "}
+              <Link
+                to={`/curve/${latestBiggestAchievement.curve.id}`}
+                style={{ color: latestBiggestAchievement.pres.accent }}
+                className="inline-flex items-center gap-1 font-semibold hover:underline underline-offset-4"
+              >
                 <CurveGlyph
                   curveId={latestBiggestAchievement.curve.id}
                   color={latestBiggestAchievement.pres.accent}
-                  size={15}
+                  size={12}
                 />
-                <span className="font-editorial italic text-[13.5px] font-medium text-oxblood">
-                  {latestBiggestAchievement.curve.belowProductionLine
-                    ? "Canary breach"
-                    : latestBiggestAchievement.isFirstOnly
-                      ? "Latest frontier break"
-                      : "Hardest verified break"}
-                </span>
-                <span className="text-ink-muted">
-                  · {formatReadableUtcDate(latestBiggestAchievement.record.utcDate)}
-                </span>
-                {latestBiggestAchievement.curve.track !== activeTrack && (
-                  <span className="text-ink-muted">
-                    · {latestBiggestAchievement.curve.track === "pairing" ? "Pairing-friendly" : "Prime-field"}
-                  </span>
-                )}
-              </div>
-
-              <h2 className="font-editorial text-[20px] sm:text-[23px] font-medium tracking-[-0.015em] leading-[1.2] text-ink">
-                <Link
-                  to={`/solver/${encodeURIComponent(latestBiggestAchievement.record.handle)}`}
-                  className="font-semibold hover:text-oxblood hover:underline underline-offset-4 decoration-ink/30 transition-colors"
-                >
-                  {latestBiggestAchievement.record.handle}
-                </Link>{" "}
-                broke{" "}
-                <Link
-                  to={`/curve/${latestBiggestAchievement.curve.id}`}
-                  style={{ color: latestBiggestAchievement.pres.accent }}
-                  className="hover:underline underline-offset-4"
-                >
-                  {latestBiggestAchievement.pres.curveName}
-                </Link>{" "}
-                in{" "}
-                <span
-                  title={`Exact elapsed: ${formatDurationMs(latestBiggestAchievement.record.solveMs)}`}
-                  className="tabular"
-                >
-                  {formatCompactDurationMs(latestBiggestAchievement.record.solveMs)}
-                </span>
-              </h2>
-
-              <p className="text-xs leading-relaxed text-ink-body">
+                <span>{latestBiggestAchievement.pres.curveName}</span>
+              </Link>{" "}
+              in{" "}
+              <span
+                title={`Exact elapsed: ${formatDurationMs(latestBiggestAchievement.record.solveMs)}`}
+                className="font-semibold text-ink tabular"
+              >
+                {formatCompactDurationMs(latestBiggestAchievement.record.solveMs)}
+              </span>
+              <span className="text-ink-muted">
+                {" "}
+                (
                 <Pow2
                   exp={latestBiggestAchievement.pres.log2Work}
                   approx={latestBiggestAchievement.pres.rhoApprox}
                   suffix={latestBiggestAchievement.workSuffix}
-                  className="font-medium text-ink"
                 />
-                {" · "}
-                <span>{latestBiggestAchievement.pres.useCase}</span>
-              </p>
-            </div>
-
-            <Link
-              to={`/proof/${latestBiggestAchievement.record.id}`}
-              className="group inline-flex items-center gap-1.5 text-xs font-medium text-oxblood hover:underline underline-offset-4 whitespace-nowrap shrink-0 self-start sm:self-center"
-            >
-              <span>Inspect proof #{latestBiggestAchievement.record.id}</span>
-              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
-            </Link>
+                {latestBiggestAchievement.curve.track !== activeTrack
+                  ? `, ${latestBiggestAchievement.curve.track === "pairing" ? "Pairing" : "Prime"}`
+                  : ""}
+                , {formatReadableUtcDate(latestBiggestAchievement.record.utcDate)})
+              </span>
+            </span>
           </div>
+
+          <Link
+            to={`/proof/${latestBiggestAchievement.record.id}`}
+            className="group inline-flex items-center gap-1.5 text-xs font-medium text-oxblood hover:underline underline-offset-4 whitespace-nowrap shrink-0 tabular"
+          >
+            <span>Proof #{latestBiggestAchievement.record.id}</span>
+            <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+          </Link>
         </aside>
       )}
 
-      <section className="mt-7">
+      <section className="mt-6">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
           {loadingOverview && !overview ? (
             <div className="text-xs text-ink-muted py-1">Loading verified proof ledger…</div>
@@ -793,7 +760,7 @@ export function HomePage({
           <div className="animate-reveal mt-6">
             <Suspense
               fallback={
-                <div className="py-6 text-xs text-ink-faint">Loading verified ledger…</div>
+                <div className="py-6 text-xs text-ink-muted">Loading verified ledger…</div>
               }
             >
               <LeaderboardPanel

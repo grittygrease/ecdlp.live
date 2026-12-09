@@ -259,7 +259,7 @@ export function HallOfFamePage({
         >
           <div
             className={cn(
-              "flex items-center justify-between gap-1 text-[11px] xl:text-[11.5px] leading-tight tracking-[-0.02em] whitespace-nowrap transition-colors",
+              "flex items-center justify-between gap-1 text-[11px] leading-tight tracking-[-0.02em] whitespace-nowrap transition-colors",
               isSolvedCurve
                 ? "font-semibold text-ink group-hover:text-oxblood"
                 : "font-medium text-ink-secondary group-hover:text-oxblood"
@@ -270,7 +270,7 @@ export function HallOfFamePage({
               <span className="truncate">{shortColumnName(col.curveId)}</span>
             </span>
             {hasMixedAuxTracks && (
-              <span className="text-[9.5px] font-normal text-ink-muted shrink-0">
+              <span className="text-[11px] font-normal text-ink-muted shrink-0">
                 {col.meta.track === "pairing" ? "Pairing" : "Prime"}
               </span>
             )}
@@ -279,13 +279,13 @@ export function HallOfFamePage({
           <div className="mt-1.5 flex items-baseline justify-between gap-1 tabular">
             <span
               style={{ color: col.pres.accent }}
-              className="text-[11.5px] font-semibold leading-none"
+              className="text-[11px] font-semibold leading-none"
             >
               <Pow2 exp={col.pres.log2Work} approx={col.pres.rhoApprox} />
             </span>
             <span
               className={cn(
-                "text-[9.5px] leading-none",
+                "text-[11px] leading-none tracking-[-0.02em]",
                 isSolvedCurve ? "text-ink-secondary" : "text-ink-muted"
               )}
               title={`~10^${decExp} expected operations`}
@@ -346,7 +346,7 @@ export function HallOfFamePage({
                     title={`#${rowIdx + 1} · Proof #${entry.id} · ${entry.handle} · Exact ${formatDurationMs(entry.solveMs)} · ${formatReadableUtcDate(entry.utcDate)} UTC${entry.computeMs !== null ? ` · self-reported compute ${formatDurationMs(entry.computeMs)}` : ""}`}
                     className={cn(
                       "block text-ink hover:text-oxblood transition-colors tabular tracking-[-0.02em] whitespace-nowrap leading-tight truncate",
-                      rowIdx === 0 ? "text-[12px] font-semibold" : "text-[11.5px] font-medium"
+                      rowIdx === 0 ? "text-xs font-semibold" : "text-[11px] font-medium"
                     )}
                   >
                     {formatCompactDurationMs(entry.solveMs)}
@@ -384,7 +384,7 @@ export function HallOfFamePage({
                 className="group block focus-visible:outline-2 focus-visible:outline-oxblood"
               >
                 <div
-                  className="px-2 pt-1.5 pb-1 text-[10.5px] font-semibold tabular transition-colors group-hover:text-oxblood"
+                  className="px-2 pt-1.5 pb-1 text-[11px] font-semibold tabular transition-colors group-hover:text-oxblood"
                   style={{
                     color: col.pres.accent,
                     backgroundColor: `color-mix(in srgb, ${col.pres.accent} 13%, var(--bg-paper))`,
@@ -418,200 +418,204 @@ export function HallOfFamePage({
   }
 
   return (
-    <main className="mx-auto w-full max-w-[1280px] flex-1 px-5 pt-5 sm:px-8 space-y-6">
-      {/* Masthead matching the home page's quiet editorial rhythm */}
-      <section className="relative space-y-1.5 pt-1">
-        <Link
-          to={
-            activeTab === "pairing"
-              ? "/pairings"
-              : activeTab === "vault"
-                ? "/vault"
-                : "/"
-          }
-          className="inline-flex items-center gap-1.5 py-1.5 text-xs text-ink-secondary hover:text-oxblood transition-colors"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>
-            {activeTab === "vault"
-              ? "Back to The Vault"
-              : activeTab === "pairing"
-                ? "Back to pairing-friendly ladder"
-                : "Back to leaderboard"}
-          </span>
-        </Link>
-
-        <h1 className="font-editorial text-[clamp(1.85rem,3.4vw,2.4rem)] font-medium tracking-[-0.02em] leading-[1.08] text-ink">
-          Hall of Fame
-        </h1>
-
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12.5px] text-ink-muted">
-          <span>
-            {isVaultTab
-              ? "Verified breaks across famous real-world public keys"
-              : "Top 5 fastest verified breaks per curve"}
-          </span>
-          {data && (
-            <>
-              <span className="hidden sm:inline text-ink-faint">·</span>
-              {isVaultTab ? (
-                <span className="tabular">
-                  {vaultBrokenCount > 0 ? (
-                    <>
-                      <span className="font-medium text-crimson">
-                        {vaultTotalSolves.toLocaleString("en-US")}
-                      </span>{" "}
-                      verified {vaultTotalSolves === 1 ? "break" : "breaks"} across{" "}
-                      <span className="font-medium text-crimson">
-                        {vaultBrokenCount} of {specialRecords.length}
-                      </span>{" "}
-                      famous public keys
-                    </>
-                  ) : vaultPendingCount > 0 ? (
-                    <span className="font-medium text-ochre">
-                      {vaultPendingCount} pending offline validation across {specialRecords.length} famous public keys
-                    </span>
-                  ) : (
-                    <>
-                      <span className="font-medium text-ink">0 of {specialRecords.length}</span>{" "}
-                      famous public keys broken
-                    </>
-                  )}
-                </span>
-              ) : (
-                <span className="tabular">
-                  <span className="font-medium text-ink">
-                    {trackTotalSolves.toLocaleString("en-US")}
-                  </span>{" "}
-                  verified {trackTotalSolves === 1 ? "break" : "breaks"} across{" "}
-                  <span className="font-medium text-ink">
-                    {trackSolvedCurves} of {columns.length}
-                  </span>{" "}
-                  {activeTab === "pairing"
-                    ? "pairing curves"
-                    : activeTab === "auxiliary"
-                      ? columns.length === 1
-                        ? "auxiliary curve"
-                        : "auxiliary curves"
-                      : "prime curves"}
-                </span>
-              )}
-            </>
-          )}
-        </div>
-      </section>
-
-      {/* Track & Challenge Switcher: full parity across Prime, Pairing, Auxiliary, and The Vault */}
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <div
-          role="tablist"
-          aria-label="Hall of Fame category"
-          className="flex flex-wrap items-center gap-x-3.5 sm:gap-x-5 gap-y-1"
-        >
-          <button
-            type="button"
-            role="tab"
-            data-testid="hof-tab-prime"
-            aria-selected={activeTab === "prime"}
-            onClick={() => selectTab("prime")}
-            className={cn(
-              "inline-flex items-baseline gap-1.5 pb-2 text-[13.5px] border-b-2 transition-colors cursor-pointer whitespace-nowrap",
-              activeTab === "prime"
-                ? "border-oxblood text-ink font-semibold"
-                : "border-transparent text-ink-secondary hover:text-ink"
-            )}
-          >
-            <span>Prime curves</span>
-            <span className="text-xs text-ink-muted tabular">({activePrimeLadder.length})</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            data-testid="hof-tab-pairing"
-            aria-selected={activeTab === "pairing"}
-            onClick={() => selectTab("pairing")}
-            className={cn(
-              "inline-flex items-baseline gap-1.5 pb-2 text-[13.5px] border-b-2 transition-colors cursor-pointer whitespace-nowrap",
+    <main className="w-full flex-1 pt-5 space-y-6">
+      {/* Editorial masthead & track rail locked to 920px matching TelemetryHeader & Footer */}
+      <div className="mx-auto w-full max-w-[920px] px-5 sm:px-8 space-y-6">
+        <section className="relative space-y-1.5 pt-1">
+          <Link
+            to={
               activeTab === "pairing"
-                ? "border-oxblood text-ink font-semibold"
-                : "border-transparent text-ink-secondary hover:text-ink"
-            )}
+                ? "/pairings"
+                : activeTab === "vault"
+                  ? "/vault"
+                  : "/"
+            }
+            className="inline-flex items-center gap-1.5 py-1.5 text-xs text-ink-secondary hover:text-oxblood transition-colors"
           >
-            <span>Pairing-friendly</span>
-            <span className="text-xs text-ink-muted tabular">({activePairingLadder.length})</span>
-          </button>
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>
+              {activeTab === "vault"
+                ? "Back to The Vault"
+                : activeTab === "pairing"
+                  ? "Back to pairing-friendly ladder"
+                  : "Back to leaderboard"}
+            </span>
+          </Link>
 
-          {activeAuxiliary.length > 0 && (
+          <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] leading-[1.08] text-ink">
+            Hall of Fame
+          </h1>
+
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-ink-muted">
+            <span>
+              {isVaultTab
+                ? "Verified breaks across famous real-world public keys"
+                : "Top 5 fastest verified breaks per curve"}
+            </span>
+            {data && (
+              <>
+                <span className="hidden sm:inline text-ink-faint">·</span>
+                {isVaultTab ? (
+                  <span className="tabular">
+                    {vaultBrokenCount > 0 ? (
+                      <>
+                        <span className="font-medium text-crimson">
+                          {vaultTotalSolves.toLocaleString("en-US")}
+                        </span>{" "}
+                        verified {vaultTotalSolves === 1 ? "break" : "breaks"} across{" "}
+                        <span className="font-medium text-crimson">
+                          {vaultBrokenCount} of {specialRecords.length}
+                        </span>{" "}
+                        famous public keys
+                      </>
+                    ) : vaultPendingCount > 0 ? (
+                      <span className="font-medium text-ochre">
+                        {vaultPendingCount} pending offline validation across {specialRecords.length} famous public keys
+                      </span>
+                    ) : (
+                      <>
+                        <span className="font-medium text-ink">0 of {specialRecords.length}</span>{" "}
+                        famous public keys broken
+                      </>
+                    )}
+                  </span>
+                ) : (
+                  <span className="tabular">
+                    <span className="font-medium text-ink">
+                      {trackTotalSolves.toLocaleString("en-US")}
+                    </span>{" "}
+                    verified {trackTotalSolves === 1 ? "break" : "breaks"} across{" "}
+                    <span className="font-medium text-ink">
+                      {trackSolvedCurves} of {columns.length}
+                    </span>{" "}
+                    {activeTab === "pairing"
+                      ? "pairing curves"
+                      : activeTab === "auxiliary"
+                        ? columns.length === 1
+                          ? "auxiliary curve"
+                          : "auxiliary curves"
+                        : "prime curves"}
+                  </span>
+                )}
+              </>
+            )}
+          </div>
+        </section>
+
+        {/* Track & Challenge Switcher: full parity across Prime, Pairing, Auxiliary, and The Vault */}
+        <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2.5 sm:gap-3">
+          <div
+            role="tablist"
+            aria-label="Hall of Fame category"
+            className="flex flex-nowrap items-center gap-x-4 sm:gap-x-5 overflow-x-auto max-w-full border-b border-ink/10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
             <button
               type="button"
               role="tab"
-              data-testid="hof-tab-auxiliary"
-              aria-selected={activeTab === "auxiliary"}
-              onClick={() => selectTab("auxiliary")}
+              data-testid="hof-tab-prime"
+              aria-selected={activeTab === "prime"}
+              onClick={() => selectTab("prime")}
               className={cn(
-                "inline-flex items-baseline gap-1.5 pb-2 text-[13.5px] border-b-2 transition-colors cursor-pointer whitespace-nowrap",
-                activeTab === "auxiliary"
+                "inline-flex items-baseline gap-1.5 pb-2 -mb-px text-sm border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0",
+                activeTab === "prime"
                   ? "border-oxblood text-ink font-semibold"
                   : "border-transparent text-ink-secondary hover:text-ink"
               )}
             >
-              <span>Auxiliary</span>
-              <span className="text-xs text-ink-muted tabular">({activeAuxiliary.length})</span>
+              <span>Prime curves</span>
+              <span className="text-xs text-ink-muted tabular">({activePrimeLadder.length})</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              data-testid="hof-tab-pairing"
+              aria-selected={activeTab === "pairing"}
+              onClick={() => selectTab("pairing")}
+              className={cn(
+                "inline-flex items-baseline gap-1.5 pb-2 -mb-px text-sm border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0",
+                activeTab === "pairing"
+                  ? "border-oxblood text-ink font-semibold"
+                  : "border-transparent text-ink-secondary hover:text-ink"
+              )}
+            >
+              <span>Pairing-friendly</span>
+              <span className="text-xs text-ink-muted tabular">({activePairingLadder.length})</span>
+            </button>
+
+            {activeAuxiliary.length > 0 && (
+              <button
+                type="button"
+                role="tab"
+                data-testid="hof-tab-auxiliary"
+                aria-selected={activeTab === "auxiliary"}
+                onClick={() => selectTab("auxiliary")}
+                className={cn(
+                  "inline-flex items-baseline gap-1.5 pb-2 -mb-px text-sm border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0",
+                  activeTab === "auxiliary"
+                    ? "border-oxblood text-ink font-semibold"
+                    : "border-transparent text-ink-secondary hover:text-ink"
+                )}
+              >
+                <span>Auxiliary</span>
+                <span className="text-xs text-ink-muted tabular">({activeAuxiliary.length})</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              role="tab"
+              data-testid="hof-tab-vault"
+              aria-selected={activeTab === "vault"}
+              onClick={() => selectTab("vault")}
+              className={cn(
+                "inline-flex items-baseline gap-1.5 pb-2 -mb-px text-sm border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0",
+                activeTab === "vault"
+                  ? "border-oxblood text-ink font-semibold"
+                  : "border-transparent text-ink-secondary hover:text-ink"
+              )}
+            >
+              <span>The Vault</span>
+              <span className="text-xs text-ink-muted tabular">({SPECIAL_KEYS.length})</span>
+            </button>
+          </div>
+
+          {!isVaultTab && solvedColumns.length > 0 && (
+            <button
+              type="button"
+              onClick={toggleAllMobileCurves}
+              className="lg:hidden self-start text-xs text-oxblood hover:underline underline-offset-2 cursor-pointer whitespace-nowrap"
+            >
+              {allMobileExpanded ? "Collapse top 5" : "Expand all top 5"}
             </button>
           )}
-
-          <button
-            type="button"
-            role="tab"
-            data-testid="hof-tab-vault"
-            aria-selected={activeTab === "vault"}
-            onClick={() => selectTab("vault")}
-            className={cn(
-              "inline-flex items-baseline gap-1.5 pb-2 text-[13.5px] border-b-2 transition-colors cursor-pointer whitespace-nowrap",
-              activeTab === "vault"
-                ? "border-oxblood text-ink font-semibold"
-                : "border-transparent text-ink-secondary hover:text-ink"
-            )}
-          >
-            <span>The Vault</span>
-            <span className="text-xs text-ink-muted tabular">({SPECIAL_KEYS.length})</span>
-          </button>
         </div>
 
-        {!isVaultTab && solvedColumns.length > 0 && (
-          <button
-            type="button"
-            onClick={toggleAllMobileCurves}
-            className="lg:hidden pb-2 text-xs text-oxblood hover:underline underline-offset-2 cursor-pointer whitespace-nowrap"
-          >
-            {allMobileExpanded ? "Collapse top 5" : "Expand all top 5"}
-          </button>
+        {error && (
+          <div className="border-y border-crimson/30 py-3.5 flex items-center justify-between gap-3 text-sm text-crimson">
+            <span>{error}</span>
+            <Button variant="outline" size="sm" onClick={() => void load()}>
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Retry</span>
+            </Button>
+          </div>
         )}
       </div>
 
-      {error && (
-        <div className="border-y border-crimson/30 py-3.5 flex items-center justify-between gap-3 text-sm text-crimson">
-          <span>{error}</span>
-          <Button variant="outline" size="sm" onClick={() => void load()}>
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>Retry</span>
-          </Button>
-        </div>
-      )}
-
       {loading && !data ? (
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1">
-          {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="h-56 bg-linen/30 animate-pulse" />
-          ))}
+        <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8">
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className="h-56 bg-linen/30 animate-pulse" />
+            ))}
+          </div>
         </div>
       ) : data && isVaultTab ? (
-        /* The Vault: Famous Public Keys / Special Challenges Hall of Fame */
+        /* The Vault: Famous Public Keys / Special Challenges Hall of Fame (920px ledger rail) */
         <section
           aria-label="Famous public keys Hall of Fame"
           data-testid="hof-vault-section"
-          className="space-y-4"
+          className="mx-auto w-full max-w-[920px] px-5 sm:px-8 space-y-4"
         >
           <p className="text-xs text-ink-secondary max-w-[74ch]">
             Historical and production elliptic-curve keys tracked as permanent special challenges.
@@ -657,7 +661,7 @@ export function HallOfFamePage({
                       <div className="min-w-0">
                         <div className="flex items-baseline gap-2 min-w-0">
                           <CurveGlyph curveId={item.curveId} color={pres.accent} size={13} />
-                          <span className="text-[14px] font-semibold tracking-[-0.015em] text-ink group-hover:text-oxblood transition-colors truncate">
+                          <span className="text-sm font-semibold tracking-[-0.015em] text-ink group-hover:text-oxblood transition-colors truncate">
                             {item.name}
                           </span>
                           <span className="text-[11px] text-ink-muted tabular shrink-0">
@@ -671,7 +675,7 @@ export function HallOfFamePage({
 
                       <div className="mt-1.5 pl-[21px] sm:mt-0 sm:pl-0 flex items-center gap-2.5 tabular">
                         <div className="flex-1 min-w-0 space-y-1">
-                          <div className="flex items-baseline justify-between gap-2 text-[11.5px]">
+                          <div className="flex items-baseline justify-between gap-2 text-xs">
                             <span
                               style={{ color: pres.accent }}
                               className="font-semibold whitespace-nowrap"
@@ -680,7 +684,7 @@ export function HallOfFamePage({
                             </span>
                             <span className="text-ink-muted whitespace-nowrap">
                               <Pow2 exp={pres.log2Work} approx={pres.rhoApprox} />{" "}
-                              <span className="text-[10px] text-ink-faint">
+                              <span className="text-[11px] text-ink-muted">
                                 (~10<Sup>{decExp}</Sup>)
                               </span>
                             </span>
@@ -746,21 +750,25 @@ export function HallOfFamePage({
           </div>
         </section>
       ) : data ? (
-        <div className="space-y-9">
+        <div className="space-y-8 sm:space-y-10">
           {isAuxTab && (
-            <p className="text-xs text-ink-secondary max-w-[74ch]">
-              Historical, specialized, and secondary curves tracked alongside the main Prime and
-              Pairing ladders. Every active auxiliary curve also appears on its track&apos;s scaling
-              chart.
-            </p>
+            <div className="mx-auto w-full max-w-[920px] px-5 sm:px-8">
+              <p className="text-xs text-ink-secondary max-w-[74ch]">
+                Historical, specialized, and secondary curves tracked alongside the main Prime and
+                Pairing ladders. Every active auxiliary curve also appears on its track&apos;s
+                scaling chart.
+              </p>
+            </div>
           )}
 
-          {/* Desktop (>= lg): Open-paper mineral stalactite gallery */}
-          <section
-            aria-label="Fastest verified breaks gallery"
-            data-testid="hof-desktop-gallery"
-            className="hidden lg:block"
-          >
+          {/* Breakout 1280px gallery rail */}
+          <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8">
+            {/* Desktop (>= lg): Open-paper mineral stalactite gallery */}
+            <section
+              aria-label="Fastest verified breaks gallery"
+              data-testid="hof-desktop-gallery"
+              className="hidden lg:block"
+            >
             {isAuxTab ? (
               <div className="space-y-4">
                 {aboveColumns.length > 0 && (
@@ -783,7 +791,7 @@ export function HallOfFamePage({
                     >
                       <span
                         className={cn(
-                          "font-editorial italic text-[13px] font-medium shrink-0",
+                          "font-editorial italic text-sm font-medium shrink-0",
                           anyProdBreached ? "text-crimson" : "text-prod-line"
                         )}
                       >
@@ -922,7 +930,7 @@ export function HallOfFamePage({
                     >
                       <span
                         className={cn(
-                          "font-editorial italic text-[12.5px] font-medium shrink-0",
+                          "font-editorial italic text-xs font-medium shrink-0",
                           anyProdBreached ? "text-crimson" : "text-prod-line"
                         )}
                       >
@@ -958,7 +966,7 @@ export function HallOfFamePage({
                           className="ledger-specimen-row flex items-baseline justify-between gap-3 px-3 py-2"
                         >
                           <div className="flex items-baseline gap-2 min-w-0">
-                            <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-secondary">
+                            <span className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-secondary">
                               <CurveGlyph curveId={col.curveId} color={col.pres.accent} size={12} />
                               <span className="truncate">{shortColumnName(col.curveId)}</span>
                             </span>
@@ -968,19 +976,19 @@ export function HallOfFamePage({
                             >
                               <Pow2 exp={col.pres.log2Work} approx={col.pres.rhoApprox} />
                             </span>
-                            <span className="text-[10px] text-ink-faint tabular whitespace-nowrap">
+                            <span className="text-[11px] text-ink-muted tabular whitespace-nowrap">
                               ~10<Sup>{decExp}</Sup>
                             </span>
                             {hasMixedAuxTracks && (
-                              <span className="text-[10px] text-ink-muted shrink-0">
+                              <span className="text-[11px] text-ink-muted shrink-0">
                                 · {col.meta.track === "pairing" ? "Pairing" : "Prime"}
                               </span>
                             )}
                           </div>
                           <span
                             className={cn(
-                              "font-editorial italic text-[11.5px] shrink-0",
-                              col.pendingValidationCount > 0 ? "text-ochre" : "text-ink-faint"
+                              "font-editorial italic text-xs shrink-0",
+                              col.pendingValidationCount > 0 ? "text-ochre" : "text-ink-muted"
                             )}
                           >
                             {col.pendingValidationCount > 0 ? "Pending validation" : "Unbroken"}
@@ -1011,21 +1019,21 @@ export function HallOfFamePage({
                         >
                           <div className="flex items-baseline justify-between gap-2">
                             <div className="flex items-baseline gap-2 min-w-0">
-                              <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-ink">
+                              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
                                 <CurveGlyph curveId={col.curveId} color={col.pres.accent} size={13} />
                                 <span className="truncate">{shortColumnName(col.curveId)}</span>
                               </span>
                               <span
                                 style={{ color: col.pres.accent }}
-                                className="text-[11.5px] font-semibold tabular whitespace-nowrap"
+                                className="text-xs font-semibold tabular whitespace-nowrap"
                               >
                                 <Pow2 exp={col.pres.log2Work} approx={col.pres.rhoApprox} />
                               </span>
-                              <span className="text-[10.5px] text-ink-muted tabular whitespace-nowrap">
+                              <span className="text-[11px] text-ink-muted tabular whitespace-nowrap">
                                 ~10<Sup>{decExp}</Sup>
                               </span>
                               {hasMixedAuxTracks && (
-                                <span className="text-[10px] text-ink-muted shrink-0">
+                                <span className="text-[11px] text-ink-muted shrink-0">
                                   · {col.meta.track === "pairing" ? "Pairing" : "Prime"}
                                 </span>
                               )}
@@ -1034,7 +1042,7 @@ export function HallOfFamePage({
                             <div className="inline-flex items-center gap-1.5 shrink-0">
                               <span
                                 title={`Exact elapsed: ${formatDurationMs(first.solveMs)}`}
-                                className="text-[13.5px] font-semibold text-ink tabular whitespace-nowrap"
+                                className="text-sm font-semibold text-ink tabular whitespace-nowrap"
                               >
                                 {formatCompactDurationMs(first.solveMs)}
                               </span>
@@ -1146,8 +1154,9 @@ export function HallOfFamePage({
                 </div>
               ))}
           </section>
+          </div>
 
-          {/* Subtle monograph log-log chart (shown on Prime and Pairing tracks; includes auxiliary curves on each track) */}
+          {/* Subtle monograph log-log chart: 920px editorial rail header above 1280px SVG plate */}
           {(activeTab === "prime" || activeTab === "pairing") && (
             <HallOfFameScalingChart
               track={activeTab}

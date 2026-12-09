@@ -331,8 +331,8 @@ function AxisSquiggleX({ x, y, compact = false }: { x: number; y: number; compac
         height={h * 2 + 3}
         fill="var(--bg-paper)"
       />
-      <path d={p1} fill="none" stroke="var(--ink-muted)" strokeWidth={1.2} strokeLinecap="round" />
-      <path d={p2} fill="none" stroke="var(--ink-muted)" strokeWidth={1.2} strokeLinecap="round" />
+      <path d={p1} fill="none" stroke="var(--ink-muted)" strokeWidth={compact ? 0.9 : 1} strokeLinecap="round" />
+      <path d={p2} fill="none" stroke="var(--ink-muted)" strokeWidth={compact ? 0.9 : 1} strokeLinecap="round" />
     </g>
   );
 }
@@ -353,8 +353,8 @@ function AxisSquiggleY({ x, y, compact = false }: { x: number; y: number; compac
         height={g * 2 + 2}
         fill="var(--bg-paper)"
       />
-      <path d={p1} fill="none" stroke="var(--ink-muted)" strokeWidth={1.2} strokeLinecap="round" />
-      <path d={p2} fill="none" stroke="var(--ink-muted)" strokeWidth={1.2} strokeLinecap="round" />
+      <path d={p1} fill="none" stroke="var(--ink-muted)" strokeWidth={compact ? 0.9 : 1} strokeLinecap="round" />
+      <path d={p2} fill="none" stroke="var(--ink-muted)" strokeWidth={compact ? 0.9 : 1} strokeLinecap="round" />
     </g>
   );
 }
@@ -420,16 +420,16 @@ function CorridorSquiggle({
         d={p1}
         fill="none"
         stroke="var(--accent-oxblood)"
-        strokeOpacity={0.62}
-        strokeWidth={compact ? 1.1 : 1.25}
+        strokeOpacity={0.58}
+        strokeWidth={compact ? 0.95 : 1.05}
         strokeLinecap="round"
       />
       <path
         d={p2}
         fill="none"
         stroke="var(--accent-oxblood)"
-        strokeOpacity={0.62}
-        strokeWidth={compact ? 1.1 : 1.25}
+        strokeOpacity={0.58}
+        strokeWidth={compact ? 0.95 : 1.05}
         strokeLinecap="round"
       />
     </g>
@@ -740,14 +740,21 @@ export function HallOfFameScalingChart({
 
   // Desktop fixed obstacles for collision-free label placement
   const desktopFixedObstacles: Rect[] = [
-    computeTextBox(dBandLabelX, dBandLabelY, "end", estimateLabelWidth(bandLabelText, 10), 10),
+    computeTextBox(dBandLabelX, dBandLabelY, "end", estimateLabelWidth(bandLabelText, 11), 11),
     computeTextBox(
       dProdLineX + 6,
-      padT + 11,
+      padT + 11.5,
       "start",
-      estimateLabelWidth("Production use line", 9.5),
-      9.5
+      estimateLabelWidth("Production use line", 11),
+      11
     ),
+    // Keep curve labels clear of the vertical Production Use Line itself
+    {
+      left: dProdLineX - 3.5,
+      right: dProdLineX + 3.5,
+      top: padT,
+      bottom: baseY,
+    },
     // Keep labels clear of the perpendicular corridor squiggles
     {
       left: dGeo.break1X - 15,
@@ -768,29 +775,35 @@ export function HallOfFameScalingChart({
   ];
 
   const desktopLabelInputs: LabelInput[] = [
-    ...plotted.map((p) => ({
-      id: p.curveId,
-      text: compactPlotLabel(p.curveId),
-      cx: xOf(p.bits),
-      cy: yOfSec(p.bestSec),
-      dotRadius: 5.0,
-      fontSize: 10,
-      priority: 2,
-      preferSide: "above" as const,
-    })),
+    ...plotted.map((p) => {
+      const cx = xOf(p.bits);
+      return {
+        id: p.curveId,
+        text: compactPlotLabel(p.curveId),
+        cx,
+        cy: yOfSec(p.bestSec),
+        dotRadius: 5.0,
+        fontSize: 10,
+        priority: 2,
+        preferSide: "above" as const,
+        ...(cx > dProdLineX ? { minLeft: dProdLineX + 5 } : { maxRight: dProdLineX - 5 }),
+      };
+    }),
     ...unbrokenClusters.map((u, idx) => {
+      const cx = xOf(u.bits);
       const cy = yOfLog(u.logSec, u.seg);
       const preferBelow =
         cy < padT + 22 || u.bits === 126 || u.bits === 192 || u.bits === 261 || (u.seg === "A" && idx % 2 === 0);
       return {
         id: u.id,
         text: u.plotLabel,
-        cx: xOf(u.bits),
+        cx,
         cy,
         dotRadius: 4.0,
-        fontSize: 9.5,
+        fontSize: 9,
         priority: u.seg === "A" ? 1 : 2,
         preferSide: (preferBelow ? "below" : "above") as "above" | "below",
+        ...(cx > dProdLineX ? { minLeft: dProdLineX + 5 } : { maxRight: dProdLineX - 5 }),
       };
     }),
   ];
@@ -889,9 +902,15 @@ export function HallOfFameScalingChart({
       mProdLineX - 4,
       mPadT + 9,
       "end",
-      estimateLabelWidth("Production use line", 8.5),
-      8.5
+      estimateLabelWidth("Production use line", 9),
+      9
     ),
+    {
+      left: mProdLineX - 2.5,
+      right: mProdLineX + 2.5,
+      top: mPadT,
+      bottom: mBaseY,
+    },
     {
       left: mGeo.break1X - 10,
       right: mGeo.break1X + 10,
@@ -911,29 +930,35 @@ export function HallOfFameScalingChart({
   ];
 
   const mobileLabelInputs: LabelInput[] = [
-    ...plotted.map((p) => ({
-      id: p.curveId,
-      text: compactPlotLabel(p.curveId),
-      cx: mxOf(p.bits),
-      cy: myOfSec(p.bestSec),
-      dotRadius: 4.3,
-      fontSize: 8.8,
-      priority: 2,
-      preferSide: "above" as const,
-    })),
+    ...plotted.map((p) => {
+      const cx = mxOf(p.bits);
+      return {
+        id: p.curveId,
+        text: compactPlotLabel(p.curveId),
+        cx,
+        cy: myOfSec(p.bestSec),
+        dotRadius: 4.3,
+        fontSize: 9,
+        priority: 2,
+        preferSide: "above" as const,
+        ...(cx > mProdLineX ? { minLeft: mProdLineX + 3.5 } : { maxRight: mProdLineX - 3.5 }),
+      };
+    }),
     ...unbrokenClusters.map((u, idx) => {
+      const cx = mxOf(u.bits);
       const cy = myOfLog(u.logSec, u.seg);
       const preferBelow =
         cy < mPadT + 20 || u.bits === 126 || u.bits === 192 || u.bits === 261 || (u.seg === "A" && idx % 2 === 0);
       return {
         id: u.id,
         text: u.mobilePlotLabel,
-        cx: mxOf(u.bits),
+        cx,
         cy,
         dotRadius: 3.3,
-        fontSize: 8.2,
+        fontSize: 8,
         priority: u.seg === "A" ? 1 : 2,
         preferSide: (preferBelow ? "below" : "above") as "above" | "below",
+        ...(cx > mProdLineX ? { minLeft: mProdLineX + 3.5 } : { maxRight: mProdLineX - 3.5 }),
       };
     }),
   ];
@@ -962,13 +987,15 @@ export function HallOfFameScalingChart({
     <section
       aria-labelledby="hof-scaling-heading"
       data-testid="hof-scaling-chart"
-      className="pt-4 space-y-2.5"
+      className="pt-4 space-y-3"
     >
+      {/* Steady 920px editorial rail header & controls matching TelemetryHeader/Footer */}
+      <div className="mx-auto w-full max-w-[920px] px-5 sm:px-8 space-y-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div className="space-y-0.5">
           <h2
             id="hof-scaling-heading"
-            className="font-editorial text-[20px] sm:text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight"
+            className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight"
           >
             Observed breaks vs. generic scaling
           </h2>
@@ -1037,7 +1064,7 @@ export function HallOfFameScalingChart({
 
       {/* Quiet single-line readout + whisper key for filled vs hollow bubbles */}
       {(shownSolved || activeUnbroken) && (
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs text-ink-secondary border-t border-ink/10 pt-2 tabular">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs text-ink-secondary border-t border-ink/12 pt-2 tabular">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             {activeUnbroken ? (
               <>
@@ -1100,7 +1127,10 @@ export function HallOfFameScalingChart({
           </div>
         </div>
       )}
+      </div>
 
+      {/* Breakout 1280px SVG plate */}
+      <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8">
       {/* Mobile (< sm): Native 1:1 non-clipping SVG plot */}
       <div className="sm:hidden">
         <svg
@@ -1122,8 +1152,8 @@ export function HallOfFameScalingChart({
             x2={mPadL}
             y2={mBaseY}
             stroke="var(--ink-primary)"
-            strokeOpacity={0.14}
-            strokeWidth={1}
+            strokeOpacity={0.13}
+            strokeWidth={0.85}
           />
 
           {mYTicks.map((tick) => {
@@ -1136,15 +1166,15 @@ export function HallOfFameScalingChart({
                   x2={mw - mPadR}
                   y2={y}
                   stroke="var(--ink-primary)"
-                  strokeOpacity={tick.strong ? 0.14 : 0.065}
-                  strokeWidth={1}
+                  strokeOpacity={tick.strong ? 0.12 : 0.055}
+                  strokeWidth={tick.strong ? 0.95 : 0.85}
                 />
                 <text
-                  x={mPadL - 5}
-                  y={y + 3}
+                  x={mPadL - 6}
+                  y={y + 3.1}
                   textAnchor="end"
                   fill="var(--ink-muted)"
-                  fontSize="8.8"
+                  fontSize="9"
                   fontFamily="Archivo, sans-serif"
                 >
                   {tick.label}
@@ -1163,24 +1193,24 @@ export function HallOfFameScalingChart({
                   x2={x}
                   y2={mBaseY}
                   stroke="var(--ink-primary)"
-                  strokeOpacity={t.isSolved ? 0.06 : 0.03}
-                  strokeWidth={1}
+                  strokeOpacity={t.isSolved ? 0.05 : 0.024}
+                  strokeWidth={0.85}
                 />
                 <line
                   x1={x}
                   y1={mBaseY}
                   x2={x}
-                  y2={mBaseY + 3.5}
+                  y2={mBaseY + 3}
                   stroke="var(--ink-primary)"
-                  strokeOpacity={0.25}
-                  strokeWidth={1}
+                  strokeOpacity={0.24}
+                  strokeWidth={0.85}
                 />
                 <text
                   x={x}
-                  y={mBaseY + 13}
+                  y={mBaseY + 12.5}
                   textAnchor="middle"
-                  fill={t.isSolved ? "var(--ink-body)" : "var(--ink-faint)"}
-                  fontSize="8.5"
+                  fill={t.isSolved ? "var(--ink-body)" : "var(--ink-muted)"}
+                  fontSize="9"
                   fontWeight={t.isSolved ? 600 : 400}
                   fontFamily="Archivo, sans-serif"
                 >
@@ -1203,7 +1233,7 @@ export function HallOfFameScalingChart({
 
           {/* Continuous straight-line reference + smooth narrowing asymptotic cone */}
           <g clipPath={`url(#hof-clip-m-${track})`}>
-            <path d={mGeo.conePath} fill="var(--accent-oxblood)" fillOpacity={0.075} />
+            <path d={mGeo.conePath} fill="var(--accent-oxblood)" fillOpacity={0.07} />
             <path
               d={mGeo.coneUpperPath}
               fill="none"
@@ -1222,9 +1252,9 @@ export function HallOfFameScalingChart({
               d={mGeo.refPath}
               fill="none"
               stroke="var(--accent-oxblood)"
-              strokeOpacity={0.5}
+              strokeOpacity={0.48}
               strokeDasharray="3 3"
-              strokeWidth={1.15}
+              strokeWidth={1.05}
             />
             <CorridorSquiggle
               cx={mGeo.break1X}
@@ -1249,8 +1279,8 @@ export function HallOfFameScalingChart({
             y={mBandLabelY}
             textAnchor="end"
             fill="var(--accent-oxblood)"
-            fillOpacity={0.8}
-            fontSize="8.8"
+            fillOpacity={0.82}
+            fontSize="9"
             fontStyle="italic"
             fontFamily="Newsreader, Georgia, serif"
           >
@@ -1265,16 +1295,16 @@ export function HallOfFameScalingChart({
               x2={mProdLineX}
               y2={mBaseY}
               stroke="var(--accent-prod-line)"
-              strokeOpacity={0.5}
+              strokeOpacity={0.52}
               strokeDasharray="3 3"
-              strokeWidth={1.15}
+              strokeWidth={1}
             />
             <text
               x={mProdLineX - 4}
               y={mPadT + 9}
               textAnchor="end"
               fill="var(--accent-prod-line)"
-              fontSize="8.3"
+              fontSize="9"
               fontStyle="italic"
               fontFamily="Newsreader, Georgia, serif"
             >
@@ -1295,8 +1325,9 @@ export function HallOfFameScalingChart({
                 x2={pl.leader.x2}
                 y2={pl.leader.y2}
                 stroke={isSelected && accent ? accent : "var(--ink-muted)"}
-                strokeOpacity={isSelected ? 0.65 : 0.34}
+                strokeOpacity={isSelected ? 0.68 : 0.32}
                 strokeWidth={0.85}
+                strokeLinecap="round"
               />
             );
           })}
@@ -1392,7 +1423,7 @@ export function HallOfFameScalingChart({
                 strokeWidth={2.5}
                 strokeLinejoin="round"
                 paintOrder="stroke"
-                fontSize="8.2"
+                fontSize="8"
                 fontWeight={isSelected ? 700 : 500}
                 fontFamily="Archivo, sans-serif"
                 className="cursor-pointer"
@@ -1420,7 +1451,7 @@ export function HallOfFameScalingChart({
                   strokeWidth={2.8}
                   strokeLinejoin="round"
                   paintOrder="stroke"
-                  fontSize="8.8"
+                  fontSize="9"
                   fontWeight={isSelected ? 700 : 600}
                   fontFamily="Archivo, sans-serif"
                   className="cursor-pointer"
@@ -1438,7 +1469,7 @@ export function HallOfFameScalingChart({
             x2={mw - mPadR}
             y2={mBaseY}
             stroke="var(--ink-primary)"
-            strokeOpacity={0.22}
+            strokeOpacity={0.24}
             strokeWidth={1}
           />
           <AxisSquiggleX x={mGeo.break1X} y={mBaseY} compact />
@@ -1469,8 +1500,8 @@ export function HallOfFameScalingChart({
             x2={padL}
             y2={baseY}
             stroke="var(--ink-primary)"
-            strokeOpacity={0.14}
-            strokeWidth={1}
+            strokeOpacity={0.13}
+            strokeWidth={0.9}
           />
 
           {/* Horizontal log-time hairlines (logarithmic down to 1ms, squiggle-extended to 10^59 yr) */}
@@ -1484,8 +1515,8 @@ export function HallOfFameScalingChart({
                   x2={w - padR}
                   y2={y}
                   stroke="var(--ink-primary)"
-                  strokeOpacity={tick.strong ? 0.14 : tick.minor ? 0.045 : 0.075}
-                  strokeWidth={1}
+                  strokeOpacity={tick.strong ? 0.12 : tick.minor ? 0.036 : 0.06}
+                  strokeWidth={tick.strong ? 0.95 : 0.85}
                 />
                 {tick.minor ? (
                   <line
@@ -1495,11 +1526,11 @@ export function HallOfFameScalingChart({
                     y2={y}
                     stroke="var(--ink-primary)"
                     strokeOpacity={0.22}
-                    strokeWidth={1}
+                    strokeWidth={0.85}
                   />
                 ) : (
                   <text
-                    x={padL - 9}
+                    x={padL - 8}
                     y={y + 3.4}
                     textAnchor="end"
                     fill="var(--ink-muted)"
@@ -1524,24 +1555,24 @@ export function HallOfFameScalingChart({
                   x2={x}
                   y2={baseY}
                   stroke="var(--ink-primary)"
-                  strokeOpacity={t.isSolved ? 0.06 : 0.03}
-                  strokeWidth={1}
+                  strokeOpacity={t.isSolved ? 0.05 : 0.025}
+                  strokeWidth={0.85}
                 />
                 <line
                   x1={x}
                   y1={baseY}
                   x2={x}
-                  y2={baseY + 4}
+                  y2={baseY + 3.5}
                   stroke="var(--ink-primary)"
-                  strokeOpacity={0.25}
-                  strokeWidth={1}
+                  strokeOpacity={0.24}
+                  strokeWidth={0.9}
                 />
                 <text
                   x={x}
-                  y={baseY + 17}
+                  y={baseY + 15.5}
                   textAnchor="middle"
-                  fill={t.isSolved ? "var(--ink-body)" : "var(--ink-faint)"}
-                  fontSize="9.8"
+                  fill={t.isSolved ? "var(--ink-body)" : "var(--ink-muted)"}
+                  fontSize="10"
                   fontWeight={t.isSolved ? 600 : 400}
                   fontFamily="Archivo, sans-serif"
                 >
@@ -1554,10 +1585,10 @@ export function HallOfFameScalingChart({
           {/* X-axis title */}
           <text
             x={padL + (w - padR - padL) / 2}
-            y={h - 5}
+            y={h - 4}
             textAnchor="middle"
             fill="var(--ink-muted)"
-            fontSize="10.5"
+            fontSize="11"
             fontFamily="Archivo, sans-serif"
           >
             {isPairing ? "Effective security work (log₂)" : "Pollard's rho work (log₂)"}
@@ -1565,28 +1596,28 @@ export function HallOfFameScalingChart({
 
           {/* Continuous straight-line reference + smooth narrowing asymptotic cone */}
           <g clipPath={`url(#hof-clip-d-${track})`}>
-            <path d={dGeo.conePath} fill="var(--accent-oxblood)" fillOpacity={0.075} />
+            <path d={dGeo.conePath} fill="var(--accent-oxblood)" fillOpacity={0.07} />
             <path
               d={dGeo.coneUpperPath}
               fill="none"
               stroke="var(--accent-oxblood)"
-              strokeOpacity={0.22}
-              strokeWidth={0.95}
+              strokeOpacity={0.2}
+              strokeWidth={0.9}
             />
             <path
               d={dGeo.coneLowerPath}
               fill="none"
               stroke="var(--accent-oxblood)"
-              strokeOpacity={0.22}
-              strokeWidth={0.95}
+              strokeOpacity={0.2}
+              strokeWidth={0.9}
             />
             <path
               d={dGeo.refPath}
               fill="none"
               stroke="var(--accent-oxblood)"
-              strokeOpacity={0.5}
+              strokeOpacity={0.48}
               strokeDasharray="4 3"
-              strokeWidth={1.25}
+              strokeWidth={1.15}
             />
             <CorridorSquiggle
               cx={dGeo.break1X}
@@ -1610,8 +1641,8 @@ export function HallOfFameScalingChart({
             y={dBandLabelY}
             textAnchor="end"
             fill="var(--accent-oxblood)"
-            fillOpacity={0.8}
-            fontSize="10"
+            fillOpacity={0.82}
+            fontSize="11"
             fontStyle="italic"
             fontFamily="Newsreader, Georgia, serif"
           >
@@ -1626,15 +1657,15 @@ export function HallOfFameScalingChart({
               x2={dProdLineX}
               y2={baseY}
               stroke="var(--accent-prod-line)"
-              strokeOpacity={0.5}
+              strokeOpacity={0.52}
               strokeDasharray="3.5 3"
-              strokeWidth={1.25}
+              strokeWidth={1.1}
             />
             <text
               x={dProdLineX + 6}
-              y={padT + 11}
+              y={padT + 11.5}
               fill="var(--accent-prod-line)"
-              fontSize="9.8"
+              fontSize="11"
               fontStyle="italic"
               fontFamily="Newsreader, Georgia, serif"
             >
@@ -1655,8 +1686,9 @@ export function HallOfFameScalingChart({
                 x2={pl.leader.x2}
                 y2={pl.leader.y2}
                 stroke={isHovered && accent ? accent : "var(--ink-muted)"}
-                strokeOpacity={isHovered ? 0.68 : 0.34}
-                strokeWidth={0.9}
+                strokeOpacity={isHovered ? 0.68 : 0.32}
+                strokeWidth={0.85}
+                strokeLinecap="round"
               />
             );
           })}
@@ -1757,7 +1789,7 @@ export function HallOfFameScalingChart({
                 strokeWidth={3.0}
                 strokeLinejoin="round"
                 paintOrder="stroke"
-                fontSize="9.5"
+                fontSize="9"
                 fontWeight={isHovered ? 700 : 500}
                 fontFamily="Archivo, sans-serif"
                 className="cursor-pointer"
@@ -1807,7 +1839,7 @@ export function HallOfFameScalingChart({
             x2={w - padR}
             y2={baseY}
             stroke="var(--ink-primary)"
-            strokeOpacity={0.22}
+            strokeOpacity={0.24}
             strokeWidth={1}
           />
           <AxisSquiggleX x={dGeo.break1X} y={baseY} />
@@ -1815,6 +1847,7 @@ export function HallOfFameScalingChart({
           <AxisSquiggleY x={padL} y={dGeo.break1Y} />
           {dGeo.break2Y !== null && <AxisSquiggleY x={padL} y={dGeo.break2Y} />}
         </svg>
+      </div>
       </div>
     </section>
   );

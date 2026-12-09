@@ -3,14 +3,9 @@ import { Link, NavLink, useLocation } from "react-router";
 import { cn } from "@/lib/format";
 
 interface TelemetryHeaderProps {
+  /** Retained for backward compatibility; masthead stays locked to the 920px archival rail across all routes. */
   width?: "default" | "wide" | "xl";
 }
-
-const WIDTH_CLASS: Record<NonNullable<TelemetryHeaderProps["width"]>, string> = {
-  default: "max-w-[920px]",
-  wide: "max-w-[1060px]",
-  xl: "max-w-[1280px]",
-};
 
 interface IncandescentBulb {
   x: number;
@@ -81,7 +76,7 @@ const LIVE_BULBS: readonly IncandescentBulb[] = [
   { x: 388, y: 170, b: 0.97, w: 0 },
 ];
 
-export function TelemetryHeader({ width = "default" }: TelemetryHeaderProps) {
+export function TelemetryHeader(_props: TelemetryHeaderProps) {
   const { pathname } = useLocation();
   const [scrolled, setScrolled] = useState<boolean>(
     () => typeof window !== "undefined" && window.scrollY > 8
@@ -102,6 +97,7 @@ export function TelemetryHeader({ width = "default" }: TelemetryHeaderProps) {
     normalized === "/pairings" ||
     normalized === "/pairing-friendly" ||
     normalized === "/bls12-381" ||
+    normalized.startsWith("/day/") ||
     normalized.startsWith("/curve/") ||
     normalized.startsWith("/proof/") ||
     normalized.startsWith("/solver/") ||
@@ -129,12 +125,7 @@ export function TelemetryHeader({ width = "default" }: TelemetryHeaderProps) {
         scrolled ? "border-ink/14" : "border-transparent"
       )}
     >
-      <div
-        className={cn(
-          "mx-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 md:py-0 md:h-15 px-5 sm:px-8",
-          WIDTH_CLASS[width]
-        )}
-      >
+      <div className="mx-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 md:py-0 md:h-15 px-5 sm:px-8 max-w-[920px]">
         <Link
           to="/"
           aria-label="ecdlp.live home"
@@ -296,7 +287,7 @@ export function TelemetryHeader({ width = "default" }: TelemetryHeaderProps) {
 
         <nav
           aria-label="Primary"
-          className="flex flex-nowrap items-center justify-between w-full sm:w-auto sm:justify-start gap-x-2.5 sm:gap-x-4 md:gap-x-5 text-[12px] sm:text-[13.5px] max-w-full"
+          className="flex flex-nowrap items-center justify-between w-full sm:w-auto sm:justify-start gap-x-2.5 sm:gap-x-4 md:gap-x-5 text-xs sm:text-sm max-w-full"
         >
           <Link
             to="/"

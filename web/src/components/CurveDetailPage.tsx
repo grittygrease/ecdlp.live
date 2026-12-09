@@ -109,7 +109,7 @@ function HistoricalTrendChart({
                   x2={w - padR}
                   y2={y}
                   stroke="var(--ink-primary)"
-                  strokeOpacity="0.09"
+                  strokeOpacity="0.12"
                   strokeWidth={1}
                 />
                 <text
@@ -117,7 +117,7 @@ function HistoricalTrendChart({
                   y={y + 3.5}
                   textAnchor="end"
                   fill="var(--ink-faint)"
-                  fontSize="10"
+                  fontSize="11"
                   fontFamily="Archivo, sans-serif"
                 >
                   {formatCompactDurationMs(Math.round(maxSolveMs * frac))}
@@ -162,7 +162,7 @@ function HistoricalTrendChart({
                     y={h - 8}
                     textAnchor="middle"
                     fill={isHovered ? "var(--ink-primary)" : "var(--ink-faint)"}
-                    fontSize="10"
+                    fontSize="11"
                     fontFamily="Archivo, sans-serif"
                   >
                     {pt.utcDate.slice(5)}
@@ -306,15 +306,14 @@ export function CurveDetailPage({
             </span>
           </div>
           <p className="text-ink-body leading-relaxed">
-            Passed initial server verification with elapsed time locked. Held for independent
-            offline verification before publishing to the ledger.
+            Verified on receipt with elapsed time locked; awaiting offline audit before publication.
           </p>
         </div>
       )}
 
       {detail.curve.totalCurveSolves === 0 ? (
         <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
-          <h2 className="font-editorial text-[20px] font-medium tracking-[-0.015em] text-ink">
+          <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
             Verified proofs
           </h2>
           <span className="font-editorial italic text-ink-muted">No published solution yet.</span>
@@ -323,7 +322,7 @@ export function CurveDetailPage({
         <>
           <div className="flex flex-wrap items-baseline justify-between gap-3 pb-1">
             <div className="flex items-baseline gap-5">
-              <h2 className="font-editorial text-[20px] font-medium tracking-[-0.015em] text-ink">
+              <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
                 Verified proofs
               </h2>
               <div
@@ -365,8 +364,7 @@ export function CurveDetailPage({
 
           {activeEntries.length === 0 ? (
             <p className="py-2 text-sm text-ink-muted">
-              No verified solution recorded for {pres.curveName} on{" "}
-              {formatReadableUtcDate(utcDate)} UTC.
+              No verified proofs on {formatReadableUtcDate(utcDate)} UTC.
             </p>
           ) : (
             <ProofLedgerTable
@@ -393,101 +391,101 @@ export function CurveDetailPage({
   ) : null;
 
   return (
-    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-5 sm:px-8 space-y-5">
-      {/* Quiet Wayfinding & Accessible UTC Date Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-        <Link
-          to={isPairingCurve ? "/pairings" : "/"}
-          className="inline-flex items-center gap-1.5 py-1.5 text-ink-secondary hover:text-oxblood transition-colors"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>{isPairingCurve ? "Back to pairing-friendly ladder" : "Back to leaderboard"}</span>
-        </Link>
-
-        <div className="flex flex-wrap items-center gap-1 text-ink-secondary">
-          <button
-            type="button"
-            onClick={() => shiftUtcDate(-1)}
-            disabled={utcDate <= minCurveDate}
-            aria-label="Previous UTC day"
-            className="inline-flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-[2px] text-ink-secondary hover:bg-linen/70 hover:text-ink disabled:opacity-35 cursor-pointer transition-colors"
+    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-8 sm:px-8 space-y-10">
+      <div className="space-y-4">
+        {/* Quiet Wayfinding & Accessible UTC Date Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+          <Link
+            to={isPairingCurve ? "/pairings" : "/"}
+            className="inline-flex items-center gap-1.5 py-1.5 text-ink-secondary hover:text-oxblood transition-colors"
           >
-            <ChevronLeft className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
-          </button>
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>{isPairingCurve ? "Back to pairing ladder" : "Back to leaderboard"}</span>
+          </Link>
 
-          <div className="relative inline-flex items-center">
+          <div className="flex flex-wrap items-center gap-1 text-ink-secondary">
             <button
               type="button"
-              onClick={openDatePicker}
-              title="Jump to any UTC challenge date"
-              className="inline-flex min-h-[36px] sm:min-h-[28px] items-center gap-1.5 px-2 py-1 rounded-[2px] text-ink font-medium hover:bg-linen/70 hover:text-oxblood transition-colors cursor-pointer whitespace-nowrap"
+              onClick={() => shiftUtcDate(-1)}
+              disabled={utcDate <= minCurveDate}
+              aria-label="Previous UTC day"
+              className="inline-flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-[2px] text-ink-secondary hover:bg-linen/70 hover:text-ink disabled:opacity-35 cursor-pointer transition-colors"
             >
-              <Calendar className="h-3.5 w-3.5 text-ink-muted" />
-              <span>{formatReadableUtcDate(utcDate)} UTC</span>
+              <ChevronLeft className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
             </button>
-            <input
-              ref={dateInputRef}
-              type="date"
-              aria-label="Challenge UTC date"
-              value={utcDate}
-              min={minCurveDate}
-              max={todayDate}
-              onChange={(e) => {
-                if (e.target.value) onDateChange(e.target.value);
-              }}
-              className="sr-only"
-              tabIndex={-1}
-            />
+
+            <div className="relative inline-flex items-center">
+              <button
+                type="button"
+                onClick={openDatePicker}
+                title="Jump to any UTC challenge date"
+                className="inline-flex min-h-[36px] sm:min-h-[28px] items-center gap-1.5 px-2 py-1 rounded-[2px] text-ink font-medium hover:bg-linen/70 hover:text-oxblood transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Calendar className="h-3.5 w-3.5 text-ink-muted" />
+                <span>{formatReadableUtcDate(utcDate)} UTC</span>
+              </button>
+              <input
+                ref={dateInputRef}
+                type="date"
+                aria-label="Challenge UTC date"
+                value={utcDate}
+                min={minCurveDate}
+                max={todayDate}
+                onChange={(e) => {
+                  if (e.target.value) onDateChange(e.target.value);
+                }}
+                className="sr-only"
+                tabIndex={-1}
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => shiftUtcDate(1)}
+              disabled={utcDate >= todayDate}
+              aria-label="Next UTC day"
+              className="inline-flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-[2px] text-ink-secondary hover:bg-linen/70 hover:text-ink disabled:opacity-35 cursor-pointer transition-colors"
+            >
+              <ChevronRight className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+            </button>
+
+            {isHistorical && (
+              <button
+                type="button"
+                onClick={() => onDateChange(todayDate)}
+                className="ml-2 py-1.5 editorial-link text-oxblood cursor-pointer whitespace-nowrap"
+              >
+                Back to today
+              </button>
+            )}
           </div>
-
-          <button
-            type="button"
-            onClick={() => shiftUtcDate(1)}
-            disabled={utcDate >= todayDate}
-            aria-label="Next UTC day"
-            className="inline-flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-[2px] text-ink-secondary hover:bg-linen/70 hover:text-ink disabled:opacity-35 cursor-pointer transition-colors"
-          >
-            <ChevronRight className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
-          </button>
-
-          {isHistorical && (
-            <button
-              type="button"
-              onClick={() => onDateChange(todayDate)}
-              className="ml-2 py-1.5 editorial-link text-oxblood cursor-pointer whitespace-nowrap"
-            >
-              Back to today
-            </button>
-          )}
         </div>
-      </div>
 
-      {error && (
-        <div className="border-y border-crimson/30 py-3.5 flex items-center justify-between gap-3 text-sm text-crimson">
-          <span>{error}</span>
-          <Button variant="outline" size="sm" onClick={() => void loadDetail()}>
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>Retry</span>
-          </Button>
-        </div>
-      )}
+        {error && (
+          <div className="border-y border-crimson/30 py-3.5 flex items-center justify-between gap-3 text-sm text-crimson">
+            <span>{error}</span>
+            <Button variant="outline" size="sm" onClick={() => void loadDetail()}>
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Retry</span>
+            </Button>
+          </div>
+        )}
 
-      {loading && !detail ? (
-        <div className="space-y-4">
-          <div className="h-20 rounded-[3px] bg-linen/40 animate-pulse" />
-          <div className="h-36 rounded-[3px] bg-linen/35 animate-pulse" />
-        </div>
-      ) : detail ? (
-        <>
-          {/* Row 3: Crisp Editorial Masthead */}
-          <section className="space-y-1.5 pt-1">
+        {loading && !detail ? (
+          <div className="space-y-4">
+            <div className="h-20 rounded-[3px] bg-linen/40 animate-pulse" />
+            <div className="h-36 rounded-[3px] bg-linen/35 animate-pulse" />
+          </div>
+        ) : detail ? (
+          /* Crisp Editorial Masthead */
+          <section className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <CurveGlyph
                 curveId={detail.curve.id}
                 color={pres.accent}
                 size={24}
               />
-              <h1 className="font-editorial text-[30px] sm:text-[38px] font-medium tracking-[-0.02em] text-ink leading-[1.06]">
+              <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-[1.08]">
                 {pres.curveName}
               </h1>
               <span
@@ -497,7 +495,7 @@ export function CurveDetailPage({
                 {pres.bandLabel}
               </span>
               {staticMeta.auxiliary && (
-                <span className="text-[11px] text-ink-muted border border-ink/15 rounded-[2px] px-1.5 py-0.5 translate-y-[1px]">
+                <span className="text-[11px] text-ink-muted border border-ink/12 rounded-[2px] px-1.5 py-0.5 translate-y-[1px]">
                   Auxiliary
                 </span>
               )}
@@ -581,33 +579,34 @@ export function CurveDetailPage({
                     </span>
                   </div>
                   {detail.curve.limitingFront === "GT" && (
-                    <p className="text-[11.5px] text-ink-muted">
-                      One-time field precomputation for fixed{" "}
-                      <code className="font-mono text-[11px] text-ink">p</code>; daily keys require
-                      only online individual-log descent.
+                    <p className="text-xs text-ink-muted">
+                      Fixed-<code className="font-mono text-xs text-ink">p</code> field
+                      precomputation is one-time; daily keys need only individual-log descent.
                     </p>
                   )}
                 </div>
               );
             })()}
           </section>
+        ) : null}
+      </div>
 
-          {/* Row 4: Tinted Q Band -> Browser Cracker (36b/52b) -> Verified Proofs -> Shelved Tools */}
-          <ChallengeBench
-            curve={detail.curve}
-            round={detail.beacon.round}
-            utcDate={detail.beacon.utcDate}
-            todayDate={todayDate}
-            beaconTimeSec={detail.beacon.beaconTimeSec}
-            randomnessHex={detail.beacon.randomnessHex}
-            dailyEntries={detail.dailyEntries}
-            proofsSlot={proofsBlock}
-            onSubmitted={() => {
-              void loadDetail();
-            }}
-          />
-        </>
-      ) : null}
+      {detail && (
+        /* Tinted Q Band -> Browser Cracker (36b/52b) -> Verified Proofs -> Shelved Tools */
+        <ChallengeBench
+          curve={detail.curve}
+          round={detail.beacon.round}
+          utcDate={detail.beacon.utcDate}
+          todayDate={todayDate}
+          beaconTimeSec={detail.beacon.beaconTimeSec}
+          randomnessHex={detail.beacon.randomnessHex}
+          dailyEntries={detail.dailyEntries}
+          proofsSlot={proofsBlock}
+          onSubmitted={() => {
+            void loadDetail();
+          }}
+        />
+      )}
     </main>
   );
 }

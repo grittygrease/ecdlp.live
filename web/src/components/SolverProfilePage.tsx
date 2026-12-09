@@ -182,51 +182,51 @@ export function SolverProfilePage({
         : null;
 
   return (
-    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-7 sm:px-8 space-y-10">
-      <div>
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 py-1.5 text-xs text-ink-secondary hover:text-oxblood transition-colors"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Back to leaderboard</span>
-        </Link>
-      </div>
+    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-8 sm:px-8 space-y-10">
+      <section className="space-y-4">
+        <div>
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 py-1.5 text-xs text-ink-secondary hover:text-oxblood transition-colors"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Back to leaderboard</span>
+          </Link>
+        </div>
 
-      {loading && !data ? (
-        <div className="space-y-4">
-          <div className="h-9 w-48 bg-linen/60 animate-pulse rounded-[2px]" />
-          <div className="h-4 w-72 bg-linen/45 animate-pulse rounded-[2px]" />
-          <div className="space-y-[2px] pt-3">
-            {Array.from({ length: 4 }, (_, i) => (
-              <div key={i} className="h-10 bg-linen/30 animate-pulse" />
-            ))}
+        {loading && !data ? (
+          <div className="space-y-4">
+            <div className="h-9 w-48 bg-linen/60 animate-pulse rounded-[2px]" />
+            <div className="h-4 w-72 bg-linen/45 animate-pulse rounded-[2px]" />
+            <div className="space-y-[2px] pt-3">
+              {Array.from({ length: 4 }, (_, i) => (
+                <div key={i} className="h-10 bg-linen/30 animate-pulse" />
+              ))}
+            </div>
           </div>
-        </div>
-      ) : notFound ? (
-        <section className="space-y-3 py-4">
-          <h1 className="font-editorial text-[30px] sm:text-[36px] font-medium tracking-[-0.02em] text-ink leading-tight">
-            {rawHandle}
-          </h1>
-          <p className="text-sm text-ink-muted">
-            No verified breaks recorded for this handle.
-          </p>
-        </section>
-      ) : error && !data ? (
-        <div className="border-y border-crimson/30 py-3.5 flex items-center justify-between gap-3 text-sm text-crimson">
-          <span>{error}</span>
-          {isHandleValid && (
-            <Button variant="outline" size="sm" onClick={() => void load(curveFilter)}>
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>Retry</span>
-            </Button>
-          )}
-        </div>
-      ) : data ? (
-        <>
-          {/* Minimal Editorial Masthead */}
-          <section className="space-y-2">
-            <h1 className="font-editorial text-[30px] sm:text-[38px] font-medium tracking-[-0.02em] text-ink leading-[1.08]">
+        ) : notFound ? (
+          <div className="space-y-2 py-2">
+            <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-tight">
+              {rawHandle}
+            </h1>
+            <p className="text-sm text-ink-muted">
+              No verified proofs for this handle.
+            </p>
+          </div>
+        ) : error && !data ? (
+          <div className="border-y border-crimson/30 py-3.5 flex items-center justify-between gap-3 text-sm text-crimson">
+            <span>{error}</span>
+            {isHandleValid && (
+              <Button variant="outline" size="sm" onClick={() => void load(curveFilter)}>
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>Retry</span>
+              </Button>
+            )}
+          </div>
+        ) : data ? (
+          /* Minimal Editorial Masthead */
+          <div className="space-y-1.5">
+            <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-[1.08]">
               {displayHandle}
             </h1>
             <p className="text-xs text-ink-muted tabular">
@@ -252,7 +252,12 @@ export function SolverProfilePage({
                 </>
               )}
             </p>
-          </section>
+          </div>
+        ) : null}
+      </section>
+
+      {data && (
+        <>
 
           {/* Compact Personal Bests Strip (hardest -> easiest, open-paper mineral washes) */}
           {data.curveBests.length > 0 && (
@@ -283,16 +288,16 @@ export function SolverProfilePage({
                           />
                           <Link
                             to={`/curve/${item.curveId}`}
-                            className="text-[14px] font-semibold tracking-[-0.01em] text-ink hover:text-oxblood transition-colors"
+                            className="text-sm font-semibold tracking-[-0.01em] text-ink hover:text-oxblood transition-colors"
                           >
                             {pres.curveName}
                           </Link>
                           {item.holdsAllTimeRecord && (
-                            <span className="text-[11.5px] leading-[1.25] font-medium text-oxblood">
+                            <span className="text-xs leading-[1.25] font-medium text-oxblood">
                               Record
                             </span>
                           )}
-                          <span className="text-[11.5px] text-ink-muted tabular">
+                          <span className="text-[11px] text-ink-muted tabular">
                             {item.solveCount}×
                           </span>
                         </div>
@@ -302,10 +307,10 @@ export function SolverProfilePage({
                           title={`Inspect fastest ${pres.curveName} proof #${item.fastestProofId}`}
                           className="group inline-flex items-center gap-2 text-right whitespace-nowrap shrink-0"
                         >
-                          <span className="text-[13px] font-semibold text-ink group-hover:text-oxblood transition-colors tabular">
+                          <span className="text-sm font-semibold text-ink group-hover:text-oxblood transition-colors tabular">
                             {formatDurationMs(item.fastestSolveMs)}
                           </span>
-                          <span className="hidden sm:inline text-[11.5px] text-ink-muted tabular">
+                          <span className="hidden sm:inline text-xs text-ink-muted tabular">
                             {formatReadableUtcDate(item.fastestUtcDate)}
                           </span>
                           <ArrowRight className="h-3.5 w-3.5 text-ink-muted/75 group-hover:text-oxblood transition-transform duration-150 group-hover:translate-x-0.5" />
@@ -321,11 +326,11 @@ export function SolverProfilePage({
           {/* Chronological Proof History */}
           <section aria-labelledby="solver-history-heading" className="space-y-4">
             <div className="space-y-3">
-              <div aria-hidden="true" className="h-[1.5px] w-12 bg-ink/32" />
+              <div aria-hidden="true" className="h-px w-12 bg-ink/24" />
               <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
                 <h2
                   id="solver-history-heading"
-                  className="font-editorial text-[22px] sm:text-[24px] font-medium tracking-[-0.015em] text-ink leading-tight"
+                  className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight"
                 >
                   Proof history
                 </h2>
@@ -344,7 +349,7 @@ export function SolverProfilePage({
                           onChange={(e) =>
                             setCurveFilter(e.target.value as CurveId | "all")
                           }
-                          className="h-8 appearance-none rounded-[3px] border border-ink/18 bg-paper-lift pl-2.5 pr-7 text-xs font-medium text-ink hover:border-ink/35 focus-visible:outline-2 focus-visible:outline-oxblood cursor-pointer"
+                          className="h-8 appearance-none rounded-[3px] border border-ink/24 bg-paper-lift pl-2.5 pr-7 text-xs font-medium text-ink hover:border-ink/40 focus-visible:outline-2 focus-visible:outline-oxblood cursor-pointer"
                         >
                           <option value="all">All ({data.totalSolves})</option>
                           {data.curveBests.map((item) => (
@@ -408,7 +413,7 @@ export function SolverProfilePage({
             ) : (
               <>
                 {/* Mobile list (< sm) */}
-                <ul className="sm:hidden divide-y divide-ink/8 border-t-[1.5px] border-t-ink/24 border-b border-b-ink/18">
+                <ul className="sm:hidden divide-y divide-ink/12 border-t border-ink/24 border-b border-ink/12">
                   {shownEntries.map((entry) => {
                     const pres = CURVE_PRESENTATION[entry.curveId];
                     const audit = auditState[entry.id];
@@ -432,17 +437,17 @@ export function SolverProfilePage({
                                 title="Self-reported local compute time (unverified); ranking uses verifiable elapsed time since 00:00 UTC drand drop"
                                 className="text-[11px] text-ink-muted whitespace-nowrap"
                               >
-                                self-reported compute {formatDurationMs(entry.computeMs)}
+                                self-reported {formatDurationMs(entry.computeMs)}
                               </div>
                             )}
                           </div>
                         </div>
 
                         {metaCaption && (
-                          <div className="text-[11.5px] text-ink-muted truncate">{metaCaption}</div>
+                          <div className="text-[11px] text-ink-muted truncate">{metaCaption}</div>
                         )}
 
-                        <div className="flex items-center justify-between gap-3 text-[11.5px]">
+                        <div className="flex items-center justify-between gap-3 text-xs">
                           <span className="text-ink-muted tabular">
                             {formatReadableUtcDate(entry.utcDate)} UTC
                           </span>
@@ -486,9 +491,9 @@ export function SolverProfilePage({
 
                 {/* Desktop booktabs table (>= sm) */}
                 <div className="hidden sm:block overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs border-b border-ink/18">
+                  <table className="w-full text-left border-collapse text-xs border-t border-ink/24 border-b border-ink/12">
                     <thead>
-                      <tr className="border-b-[1.5px] border-ink/26 text-[11.5px] text-ink-muted">
+                      <tr className="border-b border-ink/12 text-[11px] text-ink-muted">
                         <th className="py-2 pr-3 font-normal w-[144px]">Date (UTC)</th>
                         <th className="py-2 px-3 font-normal w-[190px]">Curve</th>
                         <th
@@ -500,7 +505,7 @@ export function SolverProfilePage({
                         <th className="py-2 pl-3 text-right font-normal w-[195px]">Proof</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-ink/8">
+                    <tbody className="divide-y divide-ink/12">
                       {shownEntries.map((entry) => {
                         const pres = CURVE_PRESENTATION[entry.curveId];
                         const audit = auditState[entry.id];
@@ -531,16 +536,16 @@ export function SolverProfilePage({
                                 {entry.computeMs !== null && (
                                   <span
                                     title="Self-reported local compute time (unverified); ranking uses verifiable elapsed time since 00:00 UTC drand drop"
-                                    className="text-[11.5px] text-ink-muted tabular whitespace-nowrap"
+                                    className="text-[11px] text-ink-muted tabular whitespace-nowrap"
                                   >
-                                    self-reported compute {formatDurationMs(entry.computeMs)}
+                                    self-reported {formatDurationMs(entry.computeMs)}
                                   </span>
                                 )}
                               </div>
                               {metaCaption && (
                                 <div
                                   title={entry.clientMeta ?? undefined}
-                                  className="mt-0.5 text-[11.5px] text-ink-muted truncate max-w-[340px]"
+                                  className="mt-0.5 text-[11px] text-ink-muted truncate max-w-[340px]"
                                 >
                                   {metaCaption}
                                 </div>
@@ -570,7 +575,7 @@ export function SolverProfilePage({
                                     onClick={() => void verifyProof(entry)}
                                     className="editorial-link text-xs text-ink-secondary cursor-pointer disabled:opacity-40"
                                   >
-                                    {audit?.status === "checking" ? "Verifying…" : "Verify signature"}
+                                    {audit?.status === "checking" ? "Verifying…" : "Verify"}
                                   </button>
                                 )}
                                 <Link
@@ -593,12 +598,12 @@ export function SolverProfilePage({
                 {(remainingLoaded > 0 || hasMore || isUnfolded) && (
                   <div className="pt-2.5 space-y-1.5">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5 text-xs">
-                      <span className="font-editorial italic text-[13px] text-ink-muted tabular">
+                      <span className="font-editorial italic text-xs text-ink-muted tabular">
                         {remainingLoaded > 0 || hasMore
                           ? `Showing 1–${shownEntries.length} of ${
                               curveFilter === "all" ? data.totalSolves.toLocaleString("en-US") : `${entries.length}${hasMore ? "+" : ""}`
                             } proofs`
-                          : `All ${shownEntries.length.toLocaleString("en-US")} proofs unfolded`}
+                          : `All ${shownEntries.length.toLocaleString("en-US")} proofs shown`}
                       </span>
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                         {(remainingLoaded > 0 || hasMore) && (
@@ -610,10 +615,10 @@ export function SolverProfilePage({
                           >
                             <span>
                               {loadingMore
-                                ? "Unfolding earlier proofs…"
+                                ? "Loading earlier…"
                                 : remainingLoaded > 0
                                   ? `Unfold ${Math.min(UNFOLD_STEP, remainingLoaded)} more`
-                                  : "Unfold earlier proofs"}
+                                  : "Load earlier"}
                             </span>
                             <ChevronDown className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-y-0.5" />
                           </button>
@@ -624,7 +629,7 @@ export function SolverProfilePage({
                             onClick={() => setVisibleCount(INITIAL_VISIBLE_PROOFS)}
                             className="inline-flex items-center gap-1 text-ink-muted hover:text-ink cursor-pointer"
                           >
-                            <span>Fold back to top {INITIAL_VISIBLE_PROOFS}</span>
+                            <span>Collapse</span>
                             <ChevronUp className="h-3.5 w-3.5" />
                           </button>
                         )}
@@ -647,7 +652,7 @@ export function SolverProfilePage({
             )}
           </section>
         </>
-      ) : null}
+      )}
     </main>
   );
 }

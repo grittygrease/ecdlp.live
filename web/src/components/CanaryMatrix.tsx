@@ -62,7 +62,7 @@ export function CanaryMatrix({
 
     const meterTooltip = p.secondaryFrontLabel
       ? `Effective classical security: ${p.log2Work}-bit on shared /${SHARED_LOG2_SCALE_MAX} log2 scale (${p.secondaryFrontLabel}).`
-      : `Estimated Pollard's rho work: ${p.log2Work}-bit on shared /${SHARED_LOG2_SCALE_MAX} log2 scale (not a completion or safety percentage)`;
+      : `Estimated Pollard's rho work: ${p.log2Work}-bit on shared /${SHARED_LOG2_SCALE_MAX} log2 scale.`;
 
     const washStyle = {
       "--row-wash": p.rowWash,
@@ -96,12 +96,12 @@ export function CanaryMatrix({
             <div className="flex items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
                 <CurveGlyph curveId={curve.id} color={p.accent} size={14} />
-                <span className="text-[15px] leading-[1.25] font-semibold tracking-[-0.015em] text-ink group-hover:text-oxblood transition-colors">
+                <span className="text-sm leading-[1.25] font-semibold tracking-[-0.015em] text-ink group-hover:text-oxblood transition-colors">
                   {p.curveName}
                 </span>
                 <span
                   style={{ color: p.accent }}
-                  className="text-[11.5px] leading-[1.25] font-medium whitespace-nowrap"
+                  className="text-[11px] leading-[1.25] font-medium whitespace-nowrap"
                 >
                   {p.bandLabel}
                 </span>
@@ -122,12 +122,12 @@ export function CanaryMatrix({
               </span>
             </div>
 
-            <p className="hidden sm:block mt-0.5 pl-[22px] text-[12.5px] leading-[1.25] text-ink-body truncate">
+            <p className="hidden sm:block mt-0.5 pl-[22px] text-xs leading-[1.25] text-ink-body truncate">
               {p.useCase}
             </p>
             <p
               className={cn(
-                "sm:hidden mt-0.5 pl-[22px] text-[12.5px] text-ink-body leading-snug",
+                "sm:hidden mt-0.5 pl-[22px] text-xs text-ink-body leading-snug",
                 isPreProductionRow && "pr-[68px]"
               )}
             >
@@ -184,7 +184,7 @@ export function CanaryMatrix({
                 }}
               />
             </div>
-            <span className="text-[11.5px] font-medium text-ink-secondary tabular w-[52px] text-right shrink-0 whitespace-nowrap">
+            <span className="text-[11px] font-medium text-ink-secondary tabular w-[52px] text-right shrink-0 whitespace-nowrap">
               <Pow2 exp={p.log2Work} approx={p.rhoApprox} />
             </span>
           </div>
@@ -200,7 +200,7 @@ export function CanaryMatrix({
                   >
                     Breached · {formatCompactDurationMs(best.solveMs)}
                   </div>
-                  <div className="text-[11.5px] text-ink-body whitespace-nowrap">
+                  <div className="text-[11px] text-ink-body whitespace-nowrap">
                     {best.handle} · {formatReadableUtcDate(best.utcDate)}
                   </div>
                 </>
@@ -208,11 +208,11 @@ export function CanaryMatrix({
                 <>
                   <div
                     title={`Exact elapsed: ${formatDurationMs(best.solveMs)}`}
-                    className="text-[13.5px] leading-[1.25] font-semibold text-ink tabular whitespace-nowrap"
+                    className="text-sm leading-[1.25] font-semibold text-ink tabular whitespace-nowrap"
                   >
                     {formatCompactDurationMs(best.solveMs)}
                   </div>
-                  <div className="mt-0.5 text-[11.5px] leading-[1.25] text-ink-body whitespace-nowrap">
+                  <div className="mt-0.5 text-[11px] leading-[1.25] text-ink-body whitespace-nowrap">
                     <span>{best.handle}</span>
                     {" · "}
                     <span className="text-ink-muted">{formatReadableUtcDate(best.utcDate)}</span>
@@ -265,7 +265,7 @@ export function CanaryMatrix({
           </span>
           <span
             aria-hidden="true"
-            className="hidden lg:inline text-[10px] font-mono text-ink-muted tabular w-[52px] text-right shrink-0 whitespace-nowrap"
+            className="hidden lg:inline text-[11px] font-mono text-ink-muted tabular w-[52px] text-right shrink-0 whitespace-nowrap"
           >
             log₂
           </span>
@@ -279,17 +279,17 @@ export function CanaryMatrix({
       </div>
       <div className="sm:hidden flex items-baseline justify-between px-3 pb-1 text-xs font-medium text-ink-muted">
         <h2 id="speedrun-ladder-heading-mobile" className="font-medium">
-          Curve ladder
+          Curve
         </h2>
-        <span className="text-[11.5px]">{isPairingTrack ? "Expected work" : "Expected ops"}</span>
+        <span>{isPairingTrack ? "Expected work" : "Expected ops"}</span>
       </div>
 
-      {/* Above Production Use Line — open-paper mineral washes separated by crisp 2px cotton-rag seams */}
+      {/* Above Production Use Line: open-paper mineral washes separated by crisp 2px cotton-rag seams */}
       <ul className="space-y-[2px]">
         {aboveLine.map((curve, idx) => renderRow(curve, idx, idx === aboveLine.length - 1))}
       </ul>
 
-      {/* Production Use Line — Concept 5 Tapered Gallery Wire with grid-anchored perched finch */}
+      {/* Production Use Line: Concept 5 Tapered Gallery Wire with grid-anchored perched finch */}
       <div
         role="separator"
         aria-label={
@@ -307,7 +307,7 @@ export function CanaryMatrix({
           />
         </div>
         {anyCanaryBreached && (
-          <p className="pt-1 text-center text-[11.5px] font-medium text-crimson leading-snug">
+          <p className="pt-1 text-center text-xs font-medium text-crimson leading-snug">
             {anyProductionBreached && anySpecialBreached
               ? "A production curve and a famous public key have verified breaks."
               : anySpecialBreached
@@ -317,15 +317,14 @@ export function CanaryMatrix({
         )}
       </div>
 
-      {/* Below Production Use Line — guarded load-bearing curves */}
+      {/* Below Production Use Line: guarded load-bearing curves */}
       <ul className="space-y-[2px]">{belowLine.map((curve, idx) => renderRow(curve, idx))}</ul>
 
       {isPairingTrack && (
-        <p className="pt-2.5 px-3 sm:px-3.5 text-[11.5px] leading-relaxed text-ink-muted">
-          Target-field NFS estimates (<span className="font-mono text-[11px]">~2<Sup>k</Sup></span>) measure
-          one-time precomputation for a fixed prime <span className="font-mono text-[11px]">p</span>{" "}
-          in curve-op-equivalent scale; once precomputed, daily keys require only the shorter
-          online descent.
+        <p className="pt-2.5 px-3 sm:px-3.5 text-xs leading-relaxed text-ink-muted">
+          Target-field NFS estimates (<span className="font-mono text-[11px]">~2<Sup>k</Sup></span>)
+          reflect one-time precomputation for a fixed prime <span className="font-mono text-[11px]">p</span>{" "}
+          on a curve-op-equivalent scale; daily keys then require only the shorter online descent.
         </p>
       )}
     </section>

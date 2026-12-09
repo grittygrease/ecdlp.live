@@ -409,3 +409,33 @@ describe("buildDangerZonePlateSvg track cutoffs", () => {
     expect(primeSlide).not.toContain(">64b<");
   });
 });
+
+describe("Production Use Line horizontal boundary enforcement", () => {
+  it("anchors secp256k1 · P-256 · BP256r1, Ed25519, and FourQ strictly right of prodLineX with zero overlaps", () => {
+    const prodLineX = 597;
+    const bounds: Rect = { left: 61, right: 934, top: 5, bottom: 370 };
+    const inputs: LabelInput[] = [
+      { id: "p192", text: "P-192", cx: 521, cy: 190, dotRadius: 4, fontSize: 9, priority: 1, preferSide: "above", maxRight: prodLineX - 5 },
+      { id: "fourq", text: "FourQ", cx: 613.5, cy: 146, dotRadius: 4, fontSize: 9, priority: 2, preferSide: "above", minLeft: prodLineX + 5 },
+      { id: "ed25519", text: "Ed25519", cx: 635.5, cy: 136, dotRadius: 4, fontSize: 9, priority: 2, preferSide: "below", minLeft: prodLineX + 5 },
+      { id: "cluster-128", text: "secp256k1 · P-256 · BP256r1", cx: 646.5, cy: 131, dotRadius: 4, fontSize: 9, priority: 2, preferSide: "above", minLeft: prodLineX + 5 },
+      { id: "p384", text: "P-384", cx: 750, cy: 84, dotRadius: 4, fontSize: 9, priority: 2, preferSide: "below", minLeft: prodLineX + 5 },
+      { id: "ed448", text: "Ed448", cx: 816, cy: 55, dotRadius: 4, fontSize: 9, priority: 2, preferSide: "above", minLeft: prodLineX + 5 },
+      { id: "p521", text: "P-521", cx: 896, cy: 20, dotRadius: 4, fontSize: 9, priority: 2, preferSide: "below", minLeft: prodLineX + 5 },
+    ];
+    const placed = placeChartLabels(inputs, {
+      bounds,
+      fixedObstacles: [{ left: prodLineX - 3.5, right: prodLineX + 3.5, top: 22, bottom: 374 }],
+      gapX: 6,
+      gapY: 4,
+      compact: false,
+    });
+    assertNoOverlaps(placed, bounds, 5.5, 3.5);
+    const p192 = placed.find((p) => p.id === "p192")!;
+    expect(p192.box.right).toBeLessThanOrEqual(prodLineX - 5 + 0.01);
+    for (const prodId of ["fourq", "ed25519", "cluster-128", "p384", "ed448", "p521"]) {
+      const lbl = placed.find((p) => p.id === prodId)!;
+      expect(lbl.box.left, `${prodId} must stay strictly right of prodLineX`).toBeGreaterThanOrEqual(prodLineX + 5 - 0.01);
+    }
+  });
+});

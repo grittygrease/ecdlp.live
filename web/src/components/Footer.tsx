@@ -1,22 +1,16 @@
 import { Link } from "react-router";
-import { cn } from "@/lib/format";
 
 interface FooterProps {
+  /** Retained for backward compatibility; footer stays locked to the 920px archival rail across all routes. */
   width?: "default" | "wide" | "xl";
 }
 
-const WIDTH_CLASS: Record<NonNullable<FooterProps["width"]>, string> = {
-  default: "max-w-[920px]",
-  wide: "max-w-[1060px]",
-  xl: "max-w-[1280px]",
-};
-
-export function Footer({ width = "default" }: FooterProps) {
+export function Footer(_props: FooterProps) {
   return (
     <footer className="mt-20">
-      <div className={cn("mx-auto px-5 sm:px-8", WIDTH_CLASS[width])}>
+      <div className="mx-auto px-5 sm:px-8 max-w-[920px]">
         <div className="border-t-[3px] border-double border-ink/24 py-7 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-ink-muted">
-          <div className="inline-flex items-center gap-2 font-editorial text-[13px] text-ink-muted">
+          <div className="inline-flex items-center gap-2 font-editorial text-sm text-ink-muted">
             <svg
               viewBox="0 0 28 16"
               aria-hidden="true"

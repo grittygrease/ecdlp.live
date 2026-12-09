@@ -1011,11 +1011,11 @@ export function EcdlpTutorial() {
           </p>
         </div>
 
-        {/* Plate switcher: active oxblood underline floats directly on paper without trailing grey rule */}
+        {/* Plate switcher: single-row hairline track so active oxblood underline never wraps on mobile */}
         <div
           role="tablist"
           aria-label="ECDLP visual plates"
-          className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px]"
+          className="flex flex-nowrap items-center gap-x-5 sm:gap-x-6 overflow-x-auto max-w-full border-b border-ink/10 text-xs sm:text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {(
             [
@@ -1043,7 +1043,7 @@ export function EcdlpTutorial() {
                 setPlayingMov(false);
               }}
               className={cn(
-                "inline-flex items-baseline gap-1.5 pb-2 border-b-2 transition-colors cursor-pointer whitespace-nowrap",
+                "inline-flex items-baseline gap-1.5 pb-2 -mb-px border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0",
                 stage === id
                   ? "border-oxblood text-ink font-medium"
                   : "border-transparent text-ink-secondary hover:text-ink"

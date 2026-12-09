@@ -10,11 +10,11 @@
   --color-paper-lift: #faf7f1;
   --color-linen: #ebe3d5;
   --color-ink: #1b1414;
-  --color-ink-body: #4c3f3b;
-  --color-ink-secondary: #524541;
-  --color-ink-muted: #574a45;
-  --color-ink-subtle: #5e504c;
-  --color-ink-faint: #6d5d57;
+  --color-ink-secondary: #433733;
+  --color-ink-body: #433733;
+  --color-ink-muted: #665851;
+  --color-ink-subtle: #665851;
+  --color-ink-faint: #665851;
   --color-oxblood: #6d2222;
   --color-oxblood-deep: #4f1818;
   --color-oxblood-hover: #561919;
@@ -40,10 +40,10 @@
   --paper-grain-opacity: 0.036;
   --paper-grain-blend: multiply;
   --ink-primary: #1b1414;
-  --ink-body: #4c3f3b;
-  --ink-secondary: #524541;
-  --ink-muted: #574a45;
-  --ink-faint: #6d5d57;
+  --ink-secondary: #433733;
+  --ink-body: var(--ink-secondary);
+  --ink-muted: #665851;
+  --ink-faint: var(--ink-muted);
   --rule-hairline: rgba(27, 20, 20, 0.12);
   --rule-strong: rgba(27, 20, 20, 0.28);
   --rule-dotted: rgba(27, 20, 20, 0.36);
@@ -64,139 +64,144 @@
   --live-sign-bg: #171412;
   --live-sign-stroke: transparent;
 
-  /* Mineral-pigment difficulty ladder bands (Daylight — richer watercolor wash on cotton rag) */
-  --tone-teal-accent: #0c635c;
-  --tone-teal-tint: rgba(12, 99, 92, 0.15);
-  --tone-teal-bg: rgba(12, 99, 92, 0.085);
-  --tone-teal-wash: linear-gradient(90deg, rgba(12, 99, 92, 0.13) 0%, rgba(12, 99, 92, 0.072) 58%, rgba(12, 99, 92, 0.032) 100%);
-  --tone-teal-wash-hover: rgba(12, 99, 92, 0.155);
-  --tone-teal-border: rgba(12, 99, 92, 0.28);
+  /* Five stepped archival pigment bands (Daylight watercolor washes on cotton rag, WCAG AA >= 5.7:1 on paper, >= 4.75:1 on wash) */
+  /* Band 1 Warm-up: muted botanical sage / verdigris (3 progressive steps) */
+  --tone-teal-accent: #34645c;
+  --tone-teal-tint: rgba(52, 100, 92, 0.13);
+  --tone-teal-bg: rgba(52, 100, 92, 0.078);
+  --tone-teal-wash: linear-gradient(90deg, rgba(52, 100, 92, 0.115) 0%, rgba(52, 100, 92, 0.064) 58%, rgba(52, 100, 92, 0.029) 100%);
+  --tone-teal-wash-hover: rgba(52, 100, 92, 0.147);
+  --tone-teal-border: rgba(52, 100, 92, 0.285);
 
-  --tone-forest-accent: #166b3a;
-  --tone-forest-tint: rgba(22, 107, 58, 0.15);
-  --tone-forest-bg: rgba(22, 107, 58, 0.09);
-  --tone-forest-wash: linear-gradient(90deg, rgba(22, 107, 58, 0.135) 0%, rgba(22, 107, 58, 0.076) 58%, rgba(22, 107, 58, 0.035) 100%);
-  --tone-forest-wash-hover: rgba(22, 107, 58, 0.16);
-  --tone-forest-border: rgba(22, 107, 58, 0.29);
+  --tone-forest-accent: #345b4b;
+  --tone-forest-tint: rgba(52, 91, 75, 0.14);
+  --tone-forest-bg: rgba(52, 91, 75, 0.085);
+  --tone-forest-wash: linear-gradient(90deg, rgba(52, 91, 75, 0.125) 0%, rgba(52, 91, 75, 0.07) 58%, rgba(52, 91, 75, 0.031) 100%);
+  --tone-forest-wash-hover: rgba(52, 91, 75, 0.157);
+  --tone-forest-border: rgba(52, 91, 75, 0.295);
 
-  --tone-olive-accent: #2f6a1b;
-  --tone-olive-tint: rgba(47, 106, 27, 0.16);
-  --tone-olive-bg: rgba(47, 106, 27, 0.092);
-  --tone-olive-wash: linear-gradient(90deg, rgba(47, 106, 27, 0.14) 0%, rgba(47, 106, 27, 0.078) 58%, rgba(47, 106, 27, 0.036) 100%);
-  --tone-olive-wash-hover: rgba(47, 106, 27, 0.165);
-  --tone-olive-border: rgba(47, 106, 27, 0.30);
+  --tone-olive-accent: #3e553d;
+  --tone-olive-tint: rgba(62, 85, 61, 0.147);
+  --tone-olive-bg: rgba(62, 85, 61, 0.09);
+  --tone-olive-wash: linear-gradient(90deg, rgba(62, 85, 61, 0.132) 0%, rgba(62, 85, 61, 0.074) 58%, rgba(62, 85, 61, 0.033) 100%);
+  --tone-olive-wash-hover: rgba(62, 85, 61, 0.164);
+  --tone-olive-border: rgba(62, 85, 61, 0.302);
 
-  --tone-ochre-accent: #7a5b00;
-  --tone-ochre-tint: rgba(122, 91, 0, 0.16);
-  --tone-ochre-bg: rgba(122, 91, 0, 0.10);
-  --tone-ochre-wash: linear-gradient(90deg, rgba(122, 91, 0, 0.15) 0%, rgba(122, 91, 0, 0.084) 58%, rgba(122, 91, 0, 0.04) 100%);
-  --tone-ochre-wash-hover: rgba(122, 91, 0, 0.175);
-  --tone-ochre-border: rgba(122, 91, 0, 0.32);
+  /* Band 2 Sprint: mineral ochre / antique brass (2 progressive steps) */
+  --tone-ochre-accent: #755a25;
+  --tone-ochre-tint: rgba(117, 90, 37, 0.149);
+  --tone-ochre-bg: rgba(117, 90, 37, 0.091);
+  --tone-ochre-wash: linear-gradient(90deg, rgba(117, 90, 37, 0.134) 0%, rgba(117, 90, 37, 0.075) 58%, rgba(117, 90, 37, 0.034) 100%);
+  --tone-ochre-wash-hover: rgba(117, 90, 37, 0.166);
+  --tone-ochre-border: rgba(117, 90, 37, 0.304);
 
-  --tone-amber-accent: #944a00;
-  --tone-amber-tint: rgba(148, 74, 0, 0.16);
-  --tone-amber-bg: rgba(148, 74, 0, 0.105);
-  --tone-amber-wash: linear-gradient(90deg, rgba(148, 74, 0, 0.155) 0%, rgba(148, 74, 0, 0.088) 58%, rgba(148, 74, 0, 0.042) 100%);
-  --tone-amber-wash-hover: rgba(148, 74, 0, 0.18);
-  --tone-amber-border: rgba(148, 74, 0, 0.33);
+  --tone-amber-accent: #7a4e1e;
+  --tone-amber-tint: rgba(122, 78, 30, 0.155);
+  --tone-amber-bg: rgba(122, 78, 30, 0.095);
+  --tone-amber-wash: linear-gradient(90deg, rgba(122, 78, 30, 0.14) 0%, rgba(122, 78, 30, 0.078) 58%, rgba(122, 78, 30, 0.035) 100%);
+  --tone-amber-wash-hover: rgba(122, 78, 30, 0.172);
+  --tone-amber-border: rgba(122, 78, 30, 0.31);
 
-  --tone-sienna-accent: #9b4205;
-  --tone-sienna-tint: rgba(155, 66, 5, 0.16);
-  --tone-sienna-bg: rgba(155, 66, 5, 0.108);
-  --tone-sienna-wash: linear-gradient(90deg, rgba(155, 66, 5, 0.16) 0%, rgba(155, 66, 5, 0.09) 58%, rgba(155, 66, 5, 0.044) 100%);
-  --tone-sienna-wash-hover: rgba(155, 66, 5, 0.185);
-  --tone-sienna-border: rgba(155, 66, 5, 0.34);
+  /* Band 3 Marathon: burnt sienna / raw umber (3 progressive steps) */
+  --tone-sienna-accent: #804926;
+  --tone-sienna-tint: rgba(128, 73, 38, 0.157);
+  --tone-sienna-bg: rgba(128, 73, 38, 0.097);
+  --tone-sienna-wash: linear-gradient(90deg, rgba(128, 73, 38, 0.142) 0%, rgba(128, 73, 38, 0.08) 58%, rgba(128, 73, 38, 0.035) 100%);
+  --tone-sienna-wash-hover: rgba(128, 73, 38, 0.174);
+  --tone-sienna-border: rgba(128, 73, 38, 0.312);
 
-  --tone-terracotta-accent: #a03b0b;
-  --tone-terracotta-tint: rgba(160, 59, 11, 0.16);
-  --tone-terracotta-bg: rgba(160, 59, 11, 0.112);
-  --tone-terracotta-wash: linear-gradient(90deg, rgba(160, 59, 11, 0.165) 0%, rgba(160, 59, 11, 0.094) 58%, rgba(160, 59, 11, 0.046) 100%);
-  --tone-terracotta-wash-hover: rgba(160, 59, 11, 0.19);
-  --tone-terracotta-border: rgba(160, 59, 11, 0.35);
+  --tone-terracotta-accent: #854024;
+  --tone-terracotta-tint: rgba(133, 64, 36, 0.161);
+  --tone-terracotta-bg: rgba(133, 64, 36, 0.099);
+  --tone-terracotta-wash: linear-gradient(90deg, rgba(133, 64, 36, 0.146) 0%, rgba(133, 64, 36, 0.082) 58%, rgba(133, 64, 36, 0.036) 100%);
+  --tone-terracotta-wash-hover: rgba(133, 64, 36, 0.178);
+  --tone-terracotta-border: rgba(133, 64, 36, 0.316);
 
-  --tone-copper-accent: #a2350d;
-  --tone-copper-tint: rgba(162, 53, 13, 0.165);
-  --tone-copper-bg: rgba(162, 53, 13, 0.115);
-  --tone-copper-wash: linear-gradient(90deg, rgba(162, 53, 13, 0.168) 0%, rgba(162, 53, 13, 0.096) 58%, rgba(162, 53, 13, 0.047) 100%);
-  --tone-copper-wash-hover: rgba(162, 53, 13, 0.192);
-  --tone-copper-border: rgba(162, 53, 13, 0.35);
+  --tone-copper-accent: #893723;
+  --tone-copper-tint: rgba(137, 55, 35, 0.163);
+  --tone-copper-bg: rgba(137, 55, 35, 0.101);
+  --tone-copper-wash: linear-gradient(90deg, rgba(137, 55, 35, 0.148) 0%, rgba(137, 55, 35, 0.083) 58%, rgba(137, 55, 35, 0.037) 100%);
+  --tone-copper-wash-hover: rgba(137, 55, 35, 0.18);
+  --tone-copper-border: rgba(137, 55, 35, 0.318);
 
-  --tone-vermilion-accent: #a32c12;
-  --tone-vermilion-tint: rgba(163, 44, 18, 0.17);
-  --tone-vermilion-bg: rgba(163, 44, 18, 0.118);
-  --tone-vermilion-wash: linear-gradient(90deg, rgba(163, 44, 18, 0.17) 0%, rgba(163, 44, 18, 0.098) 58%, rgba(163, 44, 18, 0.048) 100%);
-  --tone-vermilion-wash-hover: rgba(163, 44, 18, 0.195);
-  --tone-vermilion-border: rgba(163, 44, 18, 0.36);
+  /* Band 4 Legacy: Venetian red / carmine / deep garnet (5 progressive steps approaching Production Use Line) */
+  --tone-vermilion-accent: #8e3024;
+  --tone-vermilion-tint: rgba(142, 48, 36, 0.165);
+  --tone-vermilion-bg: rgba(142, 48, 36, 0.102);
+  --tone-vermilion-wash: linear-gradient(90deg, rgba(142, 48, 36, 0.15) 0%, rgba(142, 48, 36, 0.084) 58%, rgba(142, 48, 36, 0.037) 100%);
+  --tone-vermilion-wash-hover: rgba(142, 48, 36, 0.182);
+  --tone-vermilion-border: rgba(142, 48, 36, 0.32);
 
-  --tone-cinnabar-accent: #a12517;
-  --tone-cinnabar-tint: rgba(161, 37, 23, 0.17);
-  --tone-cinnabar-bg: rgba(161, 37, 23, 0.122);
-  --tone-cinnabar-wash: linear-gradient(90deg, rgba(161, 37, 23, 0.173) 0%, rgba(161, 37, 23, 0.10) 58%, rgba(161, 37, 23, 0.049) 100%);
-  --tone-cinnabar-wash-hover: rgba(161, 37, 23, 0.198);
-  --tone-cinnabar-border: rgba(161, 37, 23, 0.36);
+  --tone-cinnabar-accent: #8c2924;
+  --tone-cinnabar-tint: rgba(140, 41, 36, 0.167);
+  --tone-cinnabar-bg: rgba(140, 41, 36, 0.103);
+  --tone-cinnabar-wash: linear-gradient(90deg, rgba(140, 41, 36, 0.152) 0%, rgba(140, 41, 36, 0.085) 58%, rgba(140, 41, 36, 0.038) 100%);
+  --tone-cinnabar-wash-hover: rgba(140, 41, 36, 0.184);
+  --tone-cinnabar-border: rgba(140, 41, 36, 0.322);
 
-  --tone-carmine-accent: #9d1e1d;
-  --tone-carmine-tint: rgba(157, 30, 29, 0.17);
-  --tone-carmine-bg: rgba(157, 30, 29, 0.125);
-  --tone-carmine-wash: linear-gradient(90deg, rgba(157, 30, 29, 0.175) 0%, rgba(157, 30, 29, 0.102) 58%, rgba(157, 30, 29, 0.05) 100%);
-  --tone-carmine-wash-hover: rgba(157, 30, 29, 0.20);
-  --tone-carmine-border: rgba(157, 30, 29, 0.37);
+  --tone-carmine-accent: #872225;
+  --tone-carmine-tint: rgba(135, 34, 37, 0.169);
+  --tone-carmine-bg: rgba(135, 34, 37, 0.105);
+  --tone-carmine-wash: linear-gradient(90deg, rgba(135, 34, 37, 0.154) 0%, rgba(135, 34, 37, 0.086) 58%, rgba(135, 34, 37, 0.038) 100%);
+  --tone-carmine-wash-hover: rgba(135, 34, 37, 0.186);
+  --tone-carmine-border: rgba(135, 34, 37, 0.324);
 
-  --tone-garnet-accent: #9a1920;
-  --tone-garnet-tint: rgba(154, 25, 32, 0.175);
-  --tone-garnet-bg: rgba(154, 25, 32, 0.128);
-  --tone-garnet-wash: linear-gradient(90deg, rgba(154, 25, 32, 0.178) 0%, rgba(154, 25, 32, 0.105) 59%, rgba(154, 25, 32, 0.052) 100%);
-  --tone-garnet-wash-hover: rgba(154, 25, 32, 0.205);
-  --tone-garnet-border: rgba(154, 25, 32, 0.37);
+  --tone-garnet-accent: #801c26;
+  --tone-garnet-tint: rgba(128, 28, 38, 0.171);
+  --tone-garnet-bg: rgba(128, 28, 38, 0.106);
+  --tone-garnet-wash: linear-gradient(90deg, rgba(128, 28, 38, 0.156) 0%, rgba(128, 28, 38, 0.087) 58%, rgba(128, 28, 38, 0.039) 100%);
+  --tone-garnet-wash-hover: rgba(128, 28, 38, 0.188);
+  --tone-garnet-border: rgba(128, 28, 38, 0.326);
 
-  --tone-rose-accent: #961524;
-  --tone-rose-tint: rgba(150, 21, 36, 0.18);
-  --tone-rose-bg: rgba(150, 21, 36, 0.132);
-  --tone-rose-wash: linear-gradient(90deg, rgba(150, 21, 36, 0.182) 0%, rgba(150, 21, 36, 0.108) 60%, rgba(150, 21, 36, 0.054) 100%);
-  --tone-rose-wash-hover: rgba(150, 21, 36, 0.21);
-  --tone-rose-border: rgba(150, 21, 36, 0.38);
+  --tone-rose-accent: #761925;
+  --tone-rose-tint: rgba(118, 25, 37, 0.173);
+  --tone-rose-bg: rgba(118, 25, 37, 0.107);
+  --tone-rose-wash: linear-gradient(90deg, rgba(118, 25, 37, 0.158) 0%, rgba(118, 25, 37, 0.088) 58%, rgba(118, 25, 37, 0.04) 100%);
+  --tone-rose-wash-hover: rgba(118, 25, 37, 0.19);
+  --tone-rose-border: rgba(118, 25, 37, 0.328);
 
-  --tone-burgundy-accent: #7f1226;
-  --tone-burgundy-tint: rgba(127, 18, 38, 0.18);
-  --tone-burgundy-bg: rgba(127, 18, 38, 0.14);
-  --tone-burgundy-wash: linear-gradient(90deg, rgba(127, 18, 38, 0.19) 0%, rgba(127, 18, 38, 0.114) 60%, rgba(127, 18, 38, 0.058) 100%);
-  --tone-burgundy-wash-hover: rgba(127, 18, 38, 0.22);
-  --tone-burgundy-border: rgba(127, 18, 38, 0.40);
+  /* Band 5 Production: deep oxblood stepping smoothly into warm iron-gall espresso/charcoal */
+  --tone-burgundy-accent: #6d1d24;
+  --tone-burgundy-tint: rgba(109, 29, 36, 0.171);
+  --tone-burgundy-bg: rgba(109, 29, 36, 0.106);
+  --tone-burgundy-wash: linear-gradient(90deg, rgba(109, 29, 36, 0.156) 0%, rgba(109, 29, 36, 0.087) 58%, rgba(109, 29, 36, 0.039) 100%);
+  --tone-burgundy-wash-hover: rgba(109, 29, 36, 0.188);
+  --tone-burgundy-border: rgba(109, 29, 36, 0.326);
 
-  --tone-plum-accent: #64123c;
-  --tone-plum-tint: rgba(100, 18, 60, 0.19);
-  --tone-plum-bg: rgba(100, 18, 60, 0.145);
-  --tone-plum-wash: linear-gradient(90deg, rgba(100, 18, 60, 0.195) 0%, rgba(100, 18, 60, 0.118) 60%, rgba(100, 18, 60, 0.06) 100%);
-  --tone-plum-wash-hover: rgba(100, 18, 60, 0.225);
-  --tone-plum-border: rgba(100, 18, 60, 0.40);
+  --tone-plum-accent: #612225;
+  --tone-plum-tint: rgba(97, 34, 37, 0.163);
+  --tone-plum-bg: rgba(97, 34, 37, 0.101);
+  --tone-plum-wash: linear-gradient(90deg, rgba(97, 34, 37, 0.148) 0%, rgba(97, 34, 37, 0.083) 58%, rgba(97, 34, 37, 0.037) 100%);
+  --tone-plum-wash-hover: rgba(97, 34, 37, 0.18);
+  --tone-plum-border: rgba(97, 34, 37, 0.318);
 
-  --tone-mulberry-accent: #541348;
-  --tone-mulberry-tint: rgba(84, 19, 72, 0.19);
-  --tone-mulberry-bg: rgba(84, 19, 72, 0.15);
-  --tone-mulberry-wash: linear-gradient(90deg, rgba(84, 19, 72, 0.20) 0%, rgba(84, 19, 72, 0.122) 60%, rgba(84, 19, 72, 0.062) 100%);
-  --tone-mulberry-wash-hover: rgba(84, 19, 72, 0.23);
-  --tone-mulberry-border: rgba(84, 19, 72, 0.41);
+  --tone-mulberry-accent: #552727;
+  --tone-mulberry-tint: rgba(85, 39, 39, 0.155);
+  --tone-mulberry-bg: rgba(85, 39, 39, 0.095);
+  --tone-mulberry-wash: linear-gradient(90deg, rgba(85, 39, 39, 0.14) 0%, rgba(85, 39, 39, 0.078) 58%, rgba(85, 39, 39, 0.035) 100%);
+  --tone-mulberry-wash-hover: rgba(85, 39, 39, 0.172);
+  --tone-mulberry-border: rgba(85, 39, 39, 0.31);
 
-  --tone-amethyst-accent: #441452;
-  --tone-amethyst-tint: rgba(68, 20, 82, 0.19);
-  --tone-amethyst-bg: rgba(68, 20, 82, 0.155);
-  --tone-amethyst-wash: linear-gradient(90deg, rgba(68, 20, 82, 0.205) 0%, rgba(68, 20, 82, 0.125) 60%, rgba(68, 20, 82, 0.065) 100%);
-  --tone-amethyst-wash-hover: rgba(68, 20, 82, 0.235);
-  --tone-amethyst-border: rgba(68, 20, 82, 0.42);
+  --tone-amethyst-accent: #492c2a;
+  --tone-amethyst-tint: rgba(73, 44, 42, 0.147);
+  --tone-amethyst-bg: rgba(73, 44, 42, 0.09);
+  --tone-amethyst-wash: linear-gradient(90deg, rgba(73, 44, 42, 0.132) 0%, rgba(73, 44, 42, 0.074) 58%, rgba(73, 44, 42, 0.033) 100%);
+  --tone-amethyst-wash-hover: rgba(73, 44, 42, 0.164);
+  --tone-amethyst-border: rgba(73, 44, 42, 0.302);
 
-  --tone-indigo-accent: #2f1e5e;
-  --tone-indigo-tint: rgba(47, 30, 94, 0.19);
-  --tone-indigo-bg: rgba(47, 30, 94, 0.158);
-  --tone-indigo-wash: linear-gradient(90deg, rgba(47, 30, 94, 0.21) 0%, rgba(47, 30, 94, 0.128) 60%, rgba(47, 30, 94, 0.066) 100%);
-  --tone-indigo-wash-hover: rgba(47, 30, 94, 0.24);
-  --tone-indigo-border: rgba(47, 30, 94, 0.43);
+  --tone-indigo-accent: #3e2f2c;
+  --tone-indigo-tint: rgba(62, 47, 44, 0.141);
+  --tone-indigo-bg: rgba(62, 47, 44, 0.086);
+  --tone-indigo-wash: linear-gradient(90deg, rgba(62, 47, 44, 0.126) 0%, rgba(62, 47, 44, 0.071) 58%, rgba(62, 47, 44, 0.032) 100%);
+  --tone-indigo-wash-hover: rgba(62, 47, 44, 0.158);
+  --tone-indigo-border: rgba(62, 47, 44, 0.296);
 
-  --tone-prussian-accent: #1d2f5f;
-  --tone-prussian-tint: rgba(29, 47, 95, 0.19);
-  --tone-prussian-bg: rgba(29, 47, 95, 0.16);
-  --tone-prussian-wash: linear-gradient(90deg, rgba(29, 47, 95, 0.215) 0%, rgba(29, 47, 95, 0.13) 60%, rgba(29, 47, 95, 0.068) 100%);
-  --tone-prussian-wash-hover: rgba(29, 47, 95, 0.245);
-  --tone-prussian-border: rgba(29, 47, 95, 0.44);
+  --tone-prussian-accent: #332c2a;
+  --tone-prussian-tint: rgba(51, 44, 42, 0.135);
+  --tone-prussian-bg: rgba(51, 44, 42, 0.082);
+  --tone-prussian-wash: linear-gradient(90deg, rgba(51, 44, 42, 0.12) 0%, rgba(51, 44, 42, 0.067) 58%, rgba(51, 44, 42, 0.03) 100%);
+  --tone-prussian-wash-hover: rgba(51, 44, 42, 0.152);
+  --tone-prussian-border: rgba(51, 44, 42, 0.29);
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: light;
@@ -213,11 +218,11 @@
   --color-paper-lift: #1c1816;
   --color-linen: #26201d;
   --color-ink: #ede6da;
-  --color-ink-body: #ccc1b3;
-  --color-ink-secondary: #bdb1a3;
-  --color-ink-muted: #9a8d80;
-  --color-ink-subtle: #a79a8d;
-  --color-ink-faint: #988b7e;
+  --color-ink-secondary: #c9bfb3;
+  --color-ink-body: #c9bfb3;
+  --color-ink-muted: #96897c;
+  --color-ink-subtle: #96897c;
+  --color-ink-faint: #96897c;
   --color-oxblood: #d46d64;
   --color-oxblood-deep: #ad4941;
   --color-oxblood-hover: #e28077;
@@ -241,10 +246,10 @@
   --paper-grain-opacity: 0.048;
   --paper-grain-blend: soft-light;
   --ink-primary: #ede6da;
-  --ink-body: #ccc1b3;
-  --ink-secondary: #bdb1a3;
-  --ink-muted: #9a8d80;
-  --ink-faint: #988b7e;
+  --ink-secondary: #c9bfb3;
+  --ink-body: var(--ink-secondary);
+  --ink-muted: #96897c;
+  --ink-faint: var(--ink-muted);
   --rule-hairline: rgba(237, 230, 218, 0.11);
   --rule-strong: rgba(237, 230, 218, 0.26);
   --rule-dotted: rgba(237, 230, 218, 0.32);
@@ -265,139 +270,144 @@
   --live-sign-bg: #0c0908;
   --live-sign-stroke: rgba(245, 158, 50, 0.16);
 
-  /* Mineral gouache pigments (Nocturnal — richer striking ladder gradient, WCAG AA >= 5.0:1) */
-  --tone-teal-accent: #4fbbae;
-  --tone-teal-tint: rgba(79, 187, 174, 0.18);
-  --tone-teal-bg: rgba(79, 187, 174, 0.11);
-  --tone-teal-wash: linear-gradient(90deg, rgba(79, 187, 174, 0.17) 0%, rgba(79, 187, 174, 0.095) 58%, rgba(79, 187, 174, 0.045) 100%);
-  --tone-teal-wash-hover: rgba(79, 187, 174, 0.21);
-  --tone-teal-border: rgba(79, 187, 174, 0.30);
+  /* Five stepped archival gouache bands (Nocturnal smoked charcoal, WCAG AA >= 5.85:1 on paper, >= 4.64:1 on wash) */
+  /* Band 1 Warm-up: muted botanical sage / verdigris (3 progressive steps) */
+  --tone-teal-accent: #74afa2;
+  --tone-teal-tint: rgba(116, 175, 162, 0.17);
+  --tone-teal-bg: rgba(116, 175, 162, 0.099);
+  --tone-teal-wash: linear-gradient(90deg, rgba(116, 175, 162, 0.145) 0%, rgba(116, 175, 162, 0.081) 58%, rgba(116, 175, 162, 0.038) 100%);
+  --tone-teal-wash-hover: rgba(116, 175, 162, 0.187);
+  --tone-teal-border: rgba(116, 175, 162, 0.31);
 
-  --tone-forest-accent: #5eb97e;
-  --tone-forest-tint: rgba(94, 185, 126, 0.18);
-  --tone-forest-bg: rgba(94, 185, 126, 0.11);
-  --tone-forest-wash: linear-gradient(90deg, rgba(94, 185, 126, 0.172) 0%, rgba(94, 185, 126, 0.096) 58%, rgba(94, 185, 126, 0.046) 100%);
-  --tone-forest-wash-hover: rgba(94, 185, 126, 0.215);
-  --tone-forest-border: rgba(94, 185, 126, 0.30);
+  --tone-forest-accent: #79a990;
+  --tone-forest-tint: rgba(121, 169, 144, 0.175);
+  --tone-forest-bg: rgba(121, 169, 144, 0.102);
+  --tone-forest-wash: linear-gradient(90deg, rgba(121, 169, 144, 0.15) 0%, rgba(121, 169, 144, 0.084) 58%, rgba(121, 169, 144, 0.039) 100%);
+  --tone-forest-wash-hover: rgba(121, 169, 144, 0.192);
+  --tone-forest-border: rgba(121, 169, 144, 0.315);
 
-  --tone-olive-accent: #93bc5d;
-  --tone-olive-tint: rgba(147, 188, 93, 0.18);
-  --tone-olive-bg: rgba(147, 188, 93, 0.11);
-  --tone-olive-wash: linear-gradient(90deg, rgba(147, 188, 93, 0.175) 0%, rgba(147, 188, 93, 0.098) 58%, rgba(147, 188, 93, 0.048) 100%);
-  --tone-olive-wash-hover: rgba(147, 188, 93, 0.218);
-  --tone-olive-border: rgba(147, 188, 93, 0.30);
+  --tone-olive-accent: #89a77c;
+  --tone-olive-tint: rgba(137, 167, 124, 0.179);
+  --tone-olive-bg: rgba(137, 167, 124, 0.105);
+  --tone-olive-wash: linear-gradient(90deg, rgba(137, 167, 124, 0.154) 0%, rgba(137, 167, 124, 0.086) 58%, rgba(137, 167, 124, 0.04) 100%);
+  --tone-olive-wash-hover: rgba(137, 167, 124, 0.196);
+  --tone-olive-border: rgba(137, 167, 124, 0.319);
 
-  --tone-ochre-accent: #deb048;
-  --tone-ochre-tint: rgba(222, 176, 72, 0.19);
-  --tone-ochre-bg: rgba(222, 176, 72, 0.115);
-  --tone-ochre-wash: linear-gradient(90deg, rgba(222, 176, 72, 0.182) 0%, rgba(222, 176, 72, 0.104) 58%, rgba(222, 176, 72, 0.05) 100%);
-  --tone-ochre-wash-hover: rgba(222, 176, 72, 0.225);
-  --tone-ochre-border: rgba(222, 176, 72, 0.32);
+  /* Band 2 Sprint: mineral ochre / antique brass (2 progressive steps) */
+  --tone-ochre-accent: #cfaf64;
+  --tone-ochre-tint: rgba(207, 175, 100, 0.181);
+  --tone-ochre-bg: rgba(207, 175, 100, 0.106);
+  --tone-ochre-wash: linear-gradient(90deg, rgba(207, 175, 100, 0.156) 0%, rgba(207, 175, 100, 0.087) 58%, rgba(207, 175, 100, 0.041) 100%);
+  --tone-ochre-wash-hover: rgba(207, 175, 100, 0.198);
+  --tone-ochre-border: rgba(207, 175, 100, 0.321);
 
-  --tone-amber-accent: #e49547;
-  --tone-amber-tint: rgba(228, 149, 71, 0.19);
-  --tone-amber-bg: rgba(228, 149, 71, 0.12);
-  --tone-amber-wash: linear-gradient(90deg, rgba(228, 149, 71, 0.188) 0%, rgba(228, 149, 71, 0.108) 58%, rgba(228, 149, 71, 0.052) 100%);
-  --tone-amber-wash-hover: rgba(228, 149, 71, 0.23);
-  --tone-amber-border: rgba(228, 149, 71, 0.33);
+  --tone-amber-accent: #d49c5c;
+  --tone-amber-tint: rgba(212, 156, 92, 0.185);
+  --tone-amber-bg: rgba(212, 156, 92, 0.109);
+  --tone-amber-wash: linear-gradient(90deg, rgba(212, 156, 92, 0.16) 0%, rgba(212, 156, 92, 0.09) 58%, rgba(212, 156, 92, 0.042) 100%);
+  --tone-amber-wash-hover: rgba(212, 156, 92, 0.202);
+  --tone-amber-border: rgba(212, 156, 92, 0.325);
 
-  --tone-sienna-accent: #e78449;
-  --tone-sienna-tint: rgba(231, 132, 73, 0.19);
-  --tone-sienna-bg: rgba(231, 132, 73, 0.122);
-  --tone-sienna-wash: linear-gradient(90deg, rgba(231, 132, 73, 0.192) 0%, rgba(231, 132, 73, 0.112) 58%, rgba(231, 132, 73, 0.054) 100%);
-  --tone-sienna-wash-hover: rgba(231, 132, 73, 0.235);
-  --tone-sienna-border: rgba(231, 132, 73, 0.34);
+  /* Band 3 Marathon: warm russet-amber / burnished terracotta / hammered copper (distinct from Band 4 red) */
+  --tone-sienna-accent: #d8954f;
+  --tone-sienna-tint: rgba(216, 149, 79, 0.187);
+  --tone-sienna-bg: rgba(216, 149, 79, 0.11);
+  --tone-sienna-wash: linear-gradient(90deg, rgba(216, 149, 79, 0.162) 0%, rgba(216, 149, 79, 0.091) 58%, rgba(216, 149, 79, 0.042) 100%);
+  --tone-sienna-wash-hover: rgba(216, 149, 79, 0.204);
+  --tone-sienna-border: rgba(216, 149, 79, 0.327);
 
-  --tone-terracotta-accent: #e87650;
-  --tone-terracotta-tint: rgba(232, 118, 80, 0.20);
-  --tone-terracotta-bg: rgba(232, 118, 80, 0.125);
-  --tone-terracotta-wash: linear-gradient(90deg, rgba(232, 118, 80, 0.196) 0%, rgba(232, 118, 80, 0.115) 58%, rgba(232, 118, 80, 0.056) 100%);
-  --tone-terracotta-wash-hover: rgba(232, 118, 80, 0.24);
-  --tone-terracotta-border: rgba(232, 118, 80, 0.35);
+  --tone-terracotta-accent: #d98a4a;
+  --tone-terracotta-tint: rgba(217, 138, 74, 0.189);
+  --tone-terracotta-bg: rgba(217, 138, 74, 0.112);
+  --tone-terracotta-wash: linear-gradient(90deg, rgba(217, 138, 74, 0.164) 0%, rgba(217, 138, 74, 0.092) 58%, rgba(217, 138, 74, 0.043) 100%);
+  --tone-terracotta-wash-hover: rgba(217, 138, 74, 0.206);
+  --tone-terracotta-border: rgba(217, 138, 74, 0.329);
 
-  --tone-copper-accent: #e77054;
-  --tone-copper-tint: rgba(231, 112, 84, 0.20);
-  --tone-copper-bg: rgba(231, 112, 84, 0.128);
-  --tone-copper-wash: linear-gradient(90deg, rgba(231, 112, 84, 0.199) 0%, rgba(231, 112, 84, 0.118) 58%, rgba(231, 112, 84, 0.057) 100%);
-  --tone-copper-wash-hover: rgba(231, 112, 84, 0.242);
-  --tone-copper-border: rgba(231, 112, 84, 0.355);
+  --tone-copper-accent: #d77e48;
+  --tone-copper-tint: rgba(215, 126, 72, 0.191);
+  --tone-copper-bg: rgba(215, 126, 72, 0.113);
+  --tone-copper-wash: linear-gradient(90deg, rgba(215, 126, 72, 0.166) 0%, rgba(215, 126, 72, 0.093) 58%, rgba(215, 126, 72, 0.043) 100%);
+  --tone-copper-wash-hover: rgba(215, 126, 72, 0.208);
+  --tone-copper-border: rgba(215, 126, 72, 0.331);
 
-  --tone-vermilion-accent: #e66a58;
-  --tone-vermilion-tint: rgba(230, 106, 88, 0.20);
-  --tone-vermilion-bg: rgba(230, 106, 88, 0.13);
-  --tone-vermilion-wash: linear-gradient(90deg, rgba(230, 106, 88, 0.202) 0%, rgba(230, 106, 88, 0.12) 58%, rgba(230, 106, 88, 0.058) 100%);
-  --tone-vermilion-wash-hover: rgba(230, 106, 88, 0.245);
-  --tone-vermilion-border: rgba(230, 106, 88, 0.36);
+  /* Band 4 Legacy: Venetian red / carmine / deep garnet (5 progressive steps approaching Production Use Line) */
+  --tone-vermilion-accent: #de7768;
+  --tone-vermilion-tint: rgba(222, 119, 104, 0.193);
+  --tone-vermilion-bg: rgba(222, 119, 104, 0.114);
+  --tone-vermilion-wash: linear-gradient(90deg, rgba(222, 119, 104, 0.168) 0%, rgba(222, 119, 104, 0.094) 58%, rgba(222, 119, 104, 0.044) 100%);
+  --tone-vermilion-wash-hover: rgba(222, 119, 104, 0.21);
+  --tone-vermilion-border: rgba(222, 119, 104, 0.333);
 
-  --tone-cinnabar-accent: #e4665e;
-  --tone-cinnabar-tint: rgba(228, 102, 94, 0.20);
-  --tone-cinnabar-bg: rgba(228, 102, 94, 0.132);
-  --tone-cinnabar-wash: linear-gradient(90deg, rgba(228, 102, 94, 0.205) 0%, rgba(228, 102, 94, 0.122) 58%, rgba(228, 102, 94, 0.06) 100%);
-  --tone-cinnabar-wash-hover: rgba(228, 102, 94, 0.248);
-  --tone-cinnabar-border: rgba(228, 102, 94, 0.365);
+  --tone-cinnabar-accent: #df746c;
+  --tone-cinnabar-tint: rgba(223, 116, 108, 0.195);
+  --tone-cinnabar-bg: rgba(223, 116, 108, 0.116);
+  --tone-cinnabar-wash: linear-gradient(90deg, rgba(223, 116, 108, 0.17) 0%, rgba(223, 116, 108, 0.095) 58%, rgba(223, 116, 108, 0.044) 100%);
+  --tone-cinnabar-wash-hover: rgba(223, 116, 108, 0.212);
+  --tone-cinnabar-border: rgba(223, 116, 108, 0.335);
 
-  --tone-carmine-accent: #e26265;
-  --tone-carmine-tint: rgba(226, 98, 101, 0.20);
-  --tone-carmine-bg: rgba(226, 98, 101, 0.135);
-  --tone-carmine-wash: linear-gradient(90deg, rgba(226, 98, 101, 0.208) 0%, rgba(226, 98, 101, 0.124) 58%, rgba(226, 98, 101, 0.062) 100%);
-  --tone-carmine-wash-hover: rgba(226, 98, 101, 0.25);
-  --tone-carmine-border: rgba(226, 98, 101, 0.37);
+  --tone-carmine-accent: #dd7271;
+  --tone-carmine-tint: rgba(221, 114, 113, 0.197);
+  --tone-carmine-bg: rgba(221, 114, 113, 0.117);
+  --tone-carmine-wash: linear-gradient(90deg, rgba(221, 114, 113, 0.172) 0%, rgba(221, 114, 113, 0.096) 58%, rgba(221, 114, 113, 0.045) 100%);
+  --tone-carmine-wash-hover: rgba(221, 114, 113, 0.214);
+  --tone-carmine-border: rgba(221, 114, 113, 0.337);
 
-  --tone-garnet-accent: #e0606b;
-  --tone-garnet-tint: rgba(224, 96, 107, 0.205);
-  --tone-garnet-bg: rgba(224, 96, 107, 0.138);
-  --tone-garnet-wash: linear-gradient(90deg, rgba(224, 96, 107, 0.213) 0%, rgba(224, 96, 107, 0.128) 59%, rgba(224, 96, 107, 0.065) 100%);
-  --tone-garnet-wash-hover: rgba(224, 96, 107, 0.255);
-  --tone-garnet-border: rgba(224, 96, 107, 0.375);
+  --tone-garnet-accent: #da7176;
+  --tone-garnet-tint: rgba(218, 113, 118, 0.197);
+  --tone-garnet-bg: rgba(218, 113, 118, 0.117);
+  --tone-garnet-wash: linear-gradient(90deg, rgba(218, 113, 118, 0.172) 0%, rgba(218, 113, 118, 0.096) 58%, rgba(218, 113, 118, 0.045) 100%);
+  --tone-garnet-wash-hover: rgba(218, 113, 118, 0.214);
+  --tone-garnet-border: rgba(218, 113, 118, 0.337);
 
-  --tone-rose-accent: #df5f71;
-  --tone-rose-tint: rgba(223, 95, 113, 0.21);
-  --tone-rose-bg: rgba(223, 95, 113, 0.142);
-  --tone-rose-wash: linear-gradient(90deg, rgba(223, 95, 113, 0.218) 0%, rgba(223, 95, 113, 0.132) 60%, rgba(223, 95, 113, 0.068) 100%);
-  --tone-rose-wash-hover: rgba(223, 95, 113, 0.26);
-  --tone-rose-border: rgba(223, 95, 113, 0.38);
+  --tone-rose-accent: #d67278;
+  --tone-rose-tint: rgba(214, 114, 120, 0.199);
+  --tone-rose-bg: rgba(214, 114, 120, 0.118);
+  --tone-rose-wash: linear-gradient(90deg, rgba(214, 114, 120, 0.174) 0%, rgba(214, 114, 120, 0.097) 58%, rgba(214, 114, 120, 0.045) 100%);
+  --tone-rose-wash-hover: rgba(214, 114, 120, 0.216);
+  --tone-rose-border: rgba(214, 114, 120, 0.339);
 
-  --tone-burgundy-accent: #d6637d;
-  --tone-burgundy-tint: rgba(214, 99, 125, 0.21);
-  --tone-burgundy-bg: rgba(214, 99, 125, 0.148);
-  --tone-burgundy-wash: linear-gradient(90deg, rgba(214, 99, 125, 0.225) 0%, rgba(214, 99, 125, 0.138) 60%, rgba(214, 99, 125, 0.072) 100%);
-  --tone-burgundy-wash-hover: rgba(214, 99, 125, 0.268);
-  --tone-burgundy-border: rgba(214, 99, 125, 0.39);
+  /* Band 5 Production: deep oxblood stepping smoothly into warm iron-gall espresso/charcoal */
+  --tone-burgundy-accent: #d37777;
+  --tone-burgundy-tint: rgba(211, 119, 119, 0.197);
+  --tone-burgundy-bg: rgba(211, 119, 119, 0.117);
+  --tone-burgundy-wash: linear-gradient(90deg, rgba(211, 119, 119, 0.172) 0%, rgba(211, 119, 119, 0.096) 58%, rgba(211, 119, 119, 0.045) 100%);
+  --tone-burgundy-wash-hover: rgba(211, 119, 119, 0.214);
+  --tone-burgundy-border: rgba(211, 119, 119, 0.337);
 
-  --tone-plum-accent: #c86f9e;
-  --tone-plum-tint: rgba(200, 111, 158, 0.22);
-  --tone-plum-bg: rgba(200, 111, 158, 0.15);
-  --tone-plum-wash: linear-gradient(90deg, rgba(200, 111, 158, 0.228) 0%, rgba(200, 111, 158, 0.14) 60%, rgba(200, 111, 158, 0.074) 100%);
-  --tone-plum-wash-hover: rgba(200, 111, 158, 0.27);
-  --tone-plum-border: rgba(200, 111, 158, 0.39);
+  --tone-plum-accent: #ca817c;
+  --tone-plum-tint: rgba(202, 129, 124, 0.189);
+  --tone-plum-bg: rgba(202, 129, 124, 0.112);
+  --tone-plum-wash: linear-gradient(90deg, rgba(202, 129, 124, 0.164) 0%, rgba(202, 129, 124, 0.092) 58%, rgba(202, 129, 124, 0.043) 100%);
+  --tone-plum-wash-hover: rgba(202, 129, 124, 0.206);
+  --tone-plum-border: rgba(202, 129, 124, 0.329);
 
-  --tone-mulberry-accent: #be76b4;
-  --tone-mulberry-tint: rgba(190, 118, 180, 0.22);
-  --tone-mulberry-bg: rgba(190, 118, 180, 0.152);
-  --tone-mulberry-wash: linear-gradient(90deg, rgba(190, 118, 180, 0.232) 0%, rgba(190, 118, 180, 0.142) 60%, rgba(190, 118, 180, 0.076) 100%);
-  --tone-mulberry-wash-hover: rgba(190, 118, 180, 0.275);
-  --tone-mulberry-border: rgba(190, 118, 180, 0.40);
+  --tone-mulberry-accent: #c28a82;
+  --tone-mulberry-tint: rgba(194, 138, 130, 0.181);
+  --tone-mulberry-bg: rgba(194, 138, 130, 0.106);
+  --tone-mulberry-wash: linear-gradient(90deg, rgba(194, 138, 130, 0.156) 0%, rgba(194, 138, 130, 0.087) 58%, rgba(194, 138, 130, 0.041) 100%);
+  --tone-mulberry-wash-hover: rgba(194, 138, 130, 0.198);
+  --tone-mulberry-border: rgba(194, 138, 130, 0.321);
 
-  --tone-amethyst-accent: #b47ec9;
-  --tone-amethyst-tint: rgba(180, 126, 201, 0.22);
-  --tone-amethyst-bg: rgba(180, 126, 201, 0.155);
-  --tone-amethyst-wash: linear-gradient(90deg, rgba(180, 126, 201, 0.235) 0%, rgba(180, 126, 201, 0.145) 60%, rgba(180, 126, 201, 0.078) 100%);
-  --tone-amethyst-wash-hover: rgba(180, 126, 201, 0.28);
-  --tone-amethyst-border: rgba(180, 126, 201, 0.40);
+  --tone-amethyst-accent: #b99289;
+  --tone-amethyst-tint: rgba(185, 146, 137, 0.173);
+  --tone-amethyst-bg: rgba(185, 146, 137, 0.101);
+  --tone-amethyst-wash: linear-gradient(90deg, rgba(185, 146, 137, 0.148) 0%, rgba(185, 146, 137, 0.083) 58%, rgba(185, 146, 137, 0.038) 100%);
+  --tone-amethyst-wash-hover: rgba(185, 146, 137, 0.19);
+  --tone-amethyst-border: rgba(185, 146, 137, 0.313);
 
-  --tone-indigo-accent: #958ad8;
-  --tone-indigo-tint: rgba(149, 138, 216, 0.22);
-  --tone-indigo-bg: rgba(149, 138, 216, 0.158);
-  --tone-indigo-wash: linear-gradient(90deg, rgba(149, 138, 216, 0.24) 0%, rgba(149, 138, 216, 0.148) 60%, rgba(149, 138, 216, 0.08) 100%);
-  --tone-indigo-wash-hover: rgba(149, 138, 216, 0.285);
-  --tone-indigo-border: rgba(149, 138, 216, 0.41);
+  --tone-indigo-accent: #b09990;
+  --tone-indigo-tint: rgba(176, 153, 144, 0.167);
+  --tone-indigo-bg: rgba(176, 153, 144, 0.097);
+  --tone-indigo-wash: linear-gradient(90deg, rgba(176, 153, 144, 0.142) 0%, rgba(176, 153, 144, 0.08) 58%, rgba(176, 153, 144, 0.037) 100%);
+  --tone-indigo-wash-hover: rgba(176, 153, 144, 0.184);
+  --tone-indigo-border: rgba(176, 153, 144, 0.307);
 
-  --tone-prussian-accent: #7da0dc;
-  --tone-prussian-tint: rgba(125, 160, 220, 0.22);
-  --tone-prussian-bg: rgba(125, 160, 220, 0.16);
-  --tone-prussian-wash: linear-gradient(90deg, rgba(125, 160, 220, 0.242) 0%, rgba(125, 160, 220, 0.15) 60%, rgba(125, 160, 220, 0.082) 100%);
-  --tone-prussian-wash-hover: rgba(125, 160, 220, 0.29);
-  --tone-prussian-border: rgba(125, 160, 220, 0.42);
+  --tone-prussian-accent: #a99f97;
+  --tone-prussian-tint: rgba(169, 159, 151, 0.161);
+  --tone-prussian-bg: rgba(169, 159, 151, 0.092);
+  --tone-prussian-wash: linear-gradient(90deg, rgba(169, 159, 151, 0.136) 0%, rgba(169, 159, 151, 0.076) 58%, rgba(169, 159, 151, 0.035) 100%);
+  --tone-prussian-wash-hover: rgba(169, 159, 151, 0.178);
+  --tone-prussian-border: rgba(169, 159, 151, 0.301);
 
   color-scheme: dark;
 }
@@ -465,9 +475,77 @@ textarea {
   caret-color: var(--accent-oxblood);
 }
 
-:focus-visible {
-  outline: 2px solid var(--accent-oxblood);
-  outline-offset: 2px;
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent-oxblood);
+    outline-offset: 2px;
+  }
+}
+
+/* Archival ledger form primitives (shared contract for open-paper instruments) */
+@layer components {
+  .ledger-input {
+    border: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--ink-primary) 24%, transparent);
+    border-radius: 0;
+    background-color: color-mix(in srgb, var(--bg-paper-lift) 55%, transparent);
+    padding: 0.5rem 0.625rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--ink-primary);
+    transition:
+      border-color 150ms ease,
+      background-color 150ms ease,
+      box-shadow 150ms ease;
+  }
+
+  .ledger-input::placeholder {
+    color: color-mix(in srgb, var(--ink-muted) 75%, transparent);
+  }
+
+  .ledger-input:focus,
+  .ledger-input:focus-visible {
+    outline: none;
+    border-bottom-color: var(--accent-oxblood);
+    background-color: color-mix(in srgb, var(--bg-paper-lift) 95%, transparent);
+    box-shadow: inset 0 -1px 0 0 var(--accent-oxblood);
+  }
+
+  .ledger-textarea {
+    border: 0;
+    border-top: 1px solid color-mix(in srgb, var(--ink-primary) 22%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--ink-primary) 22%, transparent);
+    border-radius: 0;
+    background-color: color-mix(in srgb, var(--bg-paper-lift) 55%, transparent);
+    padding: 0.625rem 0.75rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    line-height: 1.625;
+    color: var(--ink-primary);
+    resize: vertical;
+    transition:
+      border-color 150ms ease,
+      background-color 150ms ease;
+  }
+
+  .ledger-textarea::placeholder {
+    color: color-mix(in srgb, var(--ink-muted) 75%, transparent);
+  }
+
+  .ledger-textarea:focus,
+  .ledger-textarea:focus-visible {
+    outline: none;
+    border-top-color: var(--accent-oxblood);
+    border-bottom-color: var(--accent-oxblood);
+    background-color: color-mix(in srgb, var(--bg-paper-lift) 95%, transparent);
+  }
+
+  .ledger-status {
+    border-left: 2px solid color-mix(in srgb, var(--ink-primary) 28%, transparent);
+    padding: 0.625rem 0.875rem;
+    font-size: 0.75rem;
+    line-height: 1.45;
+  }
 }
 
 .tabular {

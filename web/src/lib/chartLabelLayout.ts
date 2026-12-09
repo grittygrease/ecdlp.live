@@ -22,6 +22,10 @@ export interface LabelInput {
   priority?: number;
   /** Preferred natural side relative to the dot. */
   preferSide?: "above" | "below";
+  /** Optional strict horizontal floor (e.g. keep production labels strictly right of Production Use Line). */
+  minLeft?: number;
+  /** Optional strict horizontal ceiling (e.g. keep legacy labels strictly left of Production Use Line). */
+  maxRight?: number;
 }
 
 export interface PlacedLabel {
@@ -246,13 +250,17 @@ function generateCandidates(
   };
 
   // Tier 0: Immediate editorial placements (no leader line needed)
+  const effLeft = Math.max(bounds.left, item.minLeft ?? bounds.left);
+  const effRight = Math.min(bounds.right, item.maxRight ?? bounds.right);
   push(cx, cy - upBase, "middle", preferBelow ? 3 : 0, 0);
   push(cx, cy + downBase, "middle", preferBelow ? 0 : 2.5, 0);
-  // Clamped top/bottom center whenever the dot is close enough to left/right edge that centered text clips bounds
-  const clampedMidX = Math.max(bounds.left + width / 2, Math.min(bounds.right - width / 2, cx));
-  if (Math.abs(clampedMidX - cx) > 0.01 && Math.abs(clampedMidX - cx) <= width * 0.65) {
-    push(clampedMidX, cy - upBase, "middle", (preferBelow ? 3 : 0.4) + Math.abs(clampedMidX - cx) * 0.08, 0);
-    push(clampedMidX, cy + downBase, "middle", (preferBelow ? 0.4 : 3) + Math.abs(clampedMidX - cx) * 0.08, 0);
+  // Clamped top/bottom center whenever the dot is close enough to an edge or divider line that centered text clips
+  if (effRight - effLeft >= width) {
+    const clampedMidX = Math.max(effLeft + width / 2, Math.min(effRight - width / 2, cx));
+    if (Math.abs(clampedMidX - cx) > 0.01 && Math.abs(clampedMidX - cx) <= width * 0.72) {
+      push(clampedMidX, cy - upBase, "middle", (preferBelow ? 3 : 0.4) + Math.abs(clampedMidX - cx) * 0.06, 0);
+      push(clampedMidX, cy + downBase, "middle", (preferBelow ? 0.4 : 3) + Math.abs(clampedMidX - cx) * 0.06, 0);
+    }
   }
   push(cx - diagX, cy - diagUpY, "end", preferBelow ? 5 : 2.8, 0);
   push(cx + diagX, cy + diagDownY, "start", preferBelow ? 2.8 : 3.0, 0);
@@ -273,9 +281,12 @@ function generateCandidates(
     // Straight vertical callouts (ideal for floor-clustered series on mobile)
     push(cx, cy - dyUp, "middle", tierBase + (preferBelow ? 3 : 0), tier);
     push(cx, cy + dyDown, "middle", tierBase + (preferBelow ? 0 : 2.5), tier);
-    if (Math.abs(clampedMidX - cx) > 0.01) {
-      push(clampedMidX, cy - dyUp, "middle", tierBase + 1.5, tier);
-      push(clampedMidX, cy + dyDown, "middle", tierBase + 3.5, tier);
+    if (effRight - effLeft >= width) {
+      const clampedMidX = Math.max(effLeft + width / 2, Math.min(effRight - width / 2, cx));
+      if (Math.abs(clampedMidX - cx) > 0.01) {
+        push(clampedMidX, cy - dyUp, "middle", tierBase + 1.5, tier);
+        push(clampedMidX, cy + dyDown, "middle", tierBase + 3.5, tier);
+      }
     }
 
     // Diagonal fan-outs pointing away from the dot (especially natural along rising curves)
@@ -366,19 +377,26 @@ export function placeChartLabels(
       penalty: number;
     } | null = null;
 
+    const itemBounds: Rect = {
+      left: Math.max(bounds.left, item.minLeft ?? bounds.left),
+      right: Math.min(bounds.right, item.maxRight ?? bounds.right),
+      top: bounds.top,
+      bottom: bounds.bottom,
+    };
+
     for (const cand of candidates) {
       const box = computeTextBox(cand.x, cand.y, cand.textAnchor, width, item.fontSize);
       const leader = buildLeader(item.cx, item.cy, item.dotRadius, box, leaderThreshold);
 
       // Hard checks
-      const inBounds = rectInsideBounds(box, bounds);
+      const inBounds = rectInsideBounds(box, itemBounds);
       let hardOverlap = 0;
       if (!inBounds) {
         hardOverlap +=
-          Math.max(0, bounds.left - box.left) * 50 +
-          Math.max(0, box.right - bounds.right) * 50 +
-          Math.max(0, bounds.top - box.top) * 50 +
-          Math.max(0, box.bottom - bounds.bottom) * 50;
+          Math.max(0, itemBounds.left - box.left) * 50 +
+          Math.max(0, box.right - itemBounds.right) * 50 +
+          Math.max(0, itemBounds.top - box.top) * 50 +
+          Math.max(0, box.bottom - itemBounds.bottom) * 50;
       }
 
       for (const pb of placedBoxes) {
