@@ -25,6 +25,7 @@ import {
 } from "@/lib/format";
 import { CURVE_PRESENTATION, SHARED_LOG2_SCALE_MAX } from "@/lib/humanCopy";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
+import { selectHomeHighlights, type RankedHomeHighlight } from "@/lib/predictedZone";
 import {
   dailyAnchorForDate,
   DRAND_QUICKNET,
@@ -161,42 +162,12 @@ export function HomePage({
   const skeletonAboveCount = trackMetaList.filter((c) => !c.belowProductionLine).length;
   const skeletonBelowCount = trackMetaList.filter((c) => c.belowProductionLine).length;
 
-  // Select the single biggest verified achievement:
-  // production canary breaches always take global priority on either tab;
-  // otherwise scope to the active track (Prime or Pairing, including auxiliary curves on that track)
-  // and pick highest effective security work, breaking ties by most recent verification, then bit width.
-  const latestBiggestAchievement = useMemo(() => {
-    if (!overview) return null;
-    const allSolved = overview.curves.filter(
-      (c): c is CurveOverviewItem & { allTimeRecord: NonNullable<CurveOverviewItem["allTimeRecord"]> } =>
-        c.allTimeRecord !== null
-    );
-    if (allSolved.length === 0) return null;
-    const prodBreaches = allSolved.filter((c) => c.belowProductionLine);
-    const trackSolved = allSolved.filter((c) => c.track === activeTrack);
-    const pool = prodBreaches.length > 0 ? prodBreaches : trackSolved.length > 0 ? trackSolved : allSolved;
-    const sorted = [...pool].sort((a, b) => {
-      if (a.belowProductionLine !== b.belowProductionLine) {
-        return a.belowProductionLine ? -1 : 1;
-      }
-      if (a.effectiveSecurityBits !== b.effectiveSecurityBits) {
-        return b.effectiveSecurityBits - a.effectiveSecurityBits;
-      }
-      const aTime = a.allTimeRecord.verifiedAtMs ?? 0;
-      const bTime = b.allTimeRecord.verifiedAtMs ?? 0;
-      if (aTime !== bTime) return bTime - aTime;
-      return b.bits - a.bits;
-    });
-    const top = sorted[0];
-    const pres = CURVE_PRESENTATION[top.id];
-    const workSuffix = top.expectedRhoOps.split(" ").slice(1).join(" ") || "ops";
-    return {
-      curve: top,
-      record: top.allTimeRecord,
-      pres,
-      workSuffix,
-      isFirstOnly: (top.totalCurveSolves ?? 0) === 1,
-    };
+  // Select bottom-of-page achievement highlights:
+  // - primary: global production canary breach if any exists, otherwise the hardest solved curve on the active track
+  // - mostImpressive: strongest verified break strictly outside the predicted scaling zone, shown as a second row when it differs from primary
+  const homeHighlights = useMemo(() => {
+    if (!overview) return { primary: null, mostImpressive: null };
+    return selectHomeHighlights(overview.curves, activeTrack);
   }, [overview, activeTrack]);
 
   // Quietly highlight the hardest broken main-ladder pairing curve when viewing the Prime track so visitors discover /pairings
@@ -672,76 +643,122 @@ export function HomePage({
         </>
       ) : null}
 
-      {/* Latest frontier achievement: full-row clickable open-paper hairline ledger row aligned with Vault and Auxiliary */}
-      {latestBiggestAchievement && (
-        <Link
-          to={`/proof/${latestBiggestAchievement.record.id}`}
-          aria-label={`View proof #${latestBiggestAchievement.record.id} for ${latestBiggestAchievement.pres.curveName}`}
-          data-testid="latest-achievement-banner"
-          className={cn(
-            "group block border-b px-3 sm:px-3.5 py-2.5 sm:py-3 transition-colors cursor-pointer",
-            latestBiggestAchievement.curve.belowProductionLine
-              ? "border-crimson/35 bg-crimson/[0.05] hover:bg-crimson/[0.09]"
-              : "border-ink/10 hover:bg-linen/45"
-          )}
-        >
-          <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-x-4 gap-y-1">
-            <div className="min-w-0 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 leading-snug">
-              <span
-                className={cn(
-                  "font-editorial italic text-sm transition-colors shrink-0",
-                  latestBiggestAchievement.curve.belowProductionLine
-                    ? "text-crimson font-medium"
-                    : "text-ink group-hover:text-oxblood"
-                )}
-              >
-                {latestBiggestAchievement.curve.belowProductionLine
-                  ? "Canary breach"
-                  : activeTrack === "pairing"
-                    ? "Best pairing break"
-                    : "Latest frontier break"}
-              </span>
-              <span aria-hidden="true" className="text-xs text-ink-muted">
-                ·
-              </span>
-              <span
-                style={{ color: latestBiggestAchievement.pres.accent }}
-                className="inline-flex items-center gap-1 text-xs font-semibold shrink-0"
-              >
-                <CurveGlyph
-                  curveId={latestBiggestAchievement.curve.id}
-                  color={latestBiggestAchievement.pres.accent}
-                  size={12}
-                />
-                <span>{latestBiggestAchievement.pres.curveName}</span>
-              </span>
-              <span
-                title={`Exact elapsed: ${formatDurationMs(latestBiggestAchievement.record.solveMs)}`}
-                className="text-xs font-semibold text-ink tabular shrink-0"
-              >
-                {formatCompactDurationMs(latestBiggestAchievement.record.solveMs)}
-              </span>
-              <span className="text-xs text-ink-secondary shrink-0">
-                by {latestBiggestAchievement.record.handle}
-              </span>
-              <span className="text-xs text-ink-muted tabular">
-                ·{" "}
-                <Pow2
-                  exp={latestBiggestAchievement.pres.log2Work}
-                  approx={latestBiggestAchievement.pres.rhoApprox}
-                  suffix={latestBiggestAchievement.workSuffix}
-                />{" "}
-                · {formatReadableUtcDate(latestBiggestAchievement.record.utcDate).replace(/,\s*\d{4}$/, "")}
-              </span>
-            </div>
+      {/* Bottom frontier & predicted-zone anomaly highlights: full-row clickable open-paper hairline ledger rows aligned with Vault and Auxiliary */}
+      {(() => {
+        const formatFloorHint = (sec: number): string => {
+          if (!Number.isFinite(sec) || sec <= 0) return "<1ms";
+          if (sec < 31_557_600) {
+            return formatCompactDurationMs(Math.max(1, Math.round(sec * 1000)));
+          }
+          const years = sec / 31_557_600;
+          if (years < 1000) return `${Math.round(years)} yr`;
+          return `10^${Math.round(Math.log10(years))} yr`;
+        };
 
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-oxblood group-hover:underline underline-offset-4 whitespace-nowrap shrink-0 tabular">
-              <span>View proof #{latestBiggestAchievement.record.id}</span>
-              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
-            </span>
-          </div>
-        </Link>
-      )}
+        const renderHighlightRow = (item: RankedHomeHighlight, kind: "primary" | "impressive") => {
+          const pres = CURVE_PRESENTATION[item.curve.id];
+          const workSuffix = item.curve.expectedRhoOps.split(" ").slice(1).join(" ") || "ops";
+          const isCanaryBreach = kind === "primary" && item.curve.belowProductionLine;
+          const isImpressive = kind === "impressive";
+          const showOutsideNote = item.zone.outsidePredictedZone && !isCanaryBreach;
+          const label = isImpressive
+            ? "Most impressive"
+            : isCanaryBreach
+              ? "Canary breach"
+              : activeTrack === "pairing"
+                ? "Best pairing break"
+                : "Latest frontier break";
+
+          return (
+            <Link
+              key={`${kind}-${item.curve.id}-${item.record.id}`}
+              to={`/proof/${item.record.id}`}
+              aria-label={`View proof #${item.record.id} for ${pres.curveName}`}
+              data-testid={isImpressive ? "most-impressive-banner" : "latest-achievement-banner"}
+              className={cn(
+                "group block border-b px-3 sm:px-3.5 py-2.5 sm:py-3 transition-colors cursor-pointer",
+                isCanaryBreach
+                  ? "border-crimson/35 bg-crimson/[0.05] hover:bg-crimson/[0.09]"
+                  : isImpressive || showOutsideNote
+                    ? "border-crimson/25 bg-crimson/[0.035] hover:bg-crimson/[0.07]"
+                    : "border-ink/10 hover:bg-linen/45"
+              )}
+            >
+              <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-x-4 gap-y-1">
+                <div className="min-w-0 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 leading-snug">
+                  <span
+                    className={cn(
+                      "font-editorial italic text-sm transition-colors shrink-0",
+                      isCanaryBreach || isImpressive
+                        ? "text-crimson font-medium"
+                        : "text-ink group-hover:text-oxblood"
+                    )}
+                  >
+                    {label}
+                  </span>
+                  <span aria-hidden="true" className="text-xs text-ink-muted">
+                    ·
+                  </span>
+                  <span
+                    style={{ color: pres.accent }}
+                    className="inline-flex items-center gap-1 text-xs font-semibold shrink-0"
+                  >
+                    <CurveGlyph
+                      curveId={item.curve.id}
+                      color={pres.accent}
+                      size={12}
+                    />
+                    <span>{pres.curveName}</span>
+                  </span>
+                  <span
+                    title={`Wall-clock since 00:00 UTC: ${formatDurationMs(item.record.solveMs)}`}
+                    className="text-xs font-semibold text-ink tabular shrink-0"
+                  >
+                    {formatCompactDurationMs(item.record.solveMs)}
+                  </span>
+                  <span className="text-xs text-ink-secondary shrink-0">
+                    by {item.record.handle}
+                  </span>
+                  <span className="text-xs text-ink-muted tabular">
+                    ·{" "}
+                    <Pow2
+                      exp={pres.log2Work}
+                      approx={pres.rhoApprox}
+                      suffix={workSuffix}
+                    />
+                    {showOutsideNote && (
+                      <>
+                        {" "}
+                        ·{" "}
+                        <span
+                          className="text-crimson font-medium"
+                          title={`Faster than the predicted scaling cone floor (~${formatFloorHint(item.zone.predictedFloorSec)})`}
+                        >
+                          outside predicted zone
+                        </span>
+                      </>
+                    )}{" "}
+                    · {formatReadableUtcDate(item.record.utcDate).replace(/,\s*\d{4}$/, "")}
+                  </span>
+                </div>
+
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-oxblood group-hover:underline underline-offset-4 whitespace-nowrap shrink-0 tabular">
+                  <span>View proof #{item.record.id}</span>
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                </span>
+              </div>
+            </Link>
+          );
+        };
+
+        return (
+          <>
+            {homeHighlights.primary && renderHighlightRow(homeHighlights.primary, "primary")}
+            {homeHighlights.mostImpressive &&
+              renderHighlightRow(homeHighlights.mostImpressive, "impressive")}
+          </>
+        );
+      })()}
 
       <section className="mt-6">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">

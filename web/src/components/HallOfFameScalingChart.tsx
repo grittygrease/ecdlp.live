@@ -15,6 +15,12 @@ import {
 } from "@/lib/chartLabelLayout";
 import type { HallOfFameCurveRecord, LeaderboardEntry } from "@/lib/api";
 import {
+  evaluatePredictedZone,
+  expectedLogSec,
+  LOG10_2,
+  RATE_REF_OPS_PER_SEC,
+} from "@/lib/predictedZone";
+import {
   getActivePairingCurves,
   getActivePrimeCurves,
   todayUtcDate,
@@ -32,18 +38,7 @@ interface HallOfFameScalingChartProps {
 
 type TimeBasis = "elapsed" | "compute";
 
-// Generic algorithm throughput reference (curve ops/sec or NFS op-equivalent/sec):
-// - Center reference line: fast multi-GPU rig (~10^12 ops/s)
-// - Outlier check floor: large GPU cluster (~10^13 ops/s)
-const RATE_REF_OPS_PER_SEC = 1e12;
-const RATE_FAST_OPS_PER_SEC = 1e13;
 const SEC_PER_YEAR = 31_557_600;
-const LOG10_2 = Math.LOG10E * Math.LN2;
-
-/** Pure log-linear generic scaling: log10(2^bits / opsPerSec). */
-function expectedLogSec(bits: number, opsPerSec: number): number {
-  return bits * LOG10_2 - Math.log10(opsPerSec);
-}
 
 function formatSuperscriptInt(n: number): string {
   const digits: Record<string, string> = {
@@ -532,8 +527,11 @@ export function HallOfFameScalingChart({
 
       const best = timed[0];
       const bits = meta.effectiveSecurityBits;
-      const expFastLog = expectedLogSec(bits, RATE_FAST_OPS_PER_SEC);
-      const isOutlier = bits >= minChartBits && Math.log10(Math.max(best.sec, 1e-4)) < expFastLog - Math.log10(50);
+      const isOutlier = evaluatePredictedZone(
+        bits,
+        best.sec * 1000,
+        isPairing ? "pairing" : "prime"
+      ).outsidePredictedZone;
 
       solvedItems.push({
         curveId: meta.id,
@@ -1210,7 +1208,7 @@ export function HallOfFameScalingChart({
                 </span>
                 <span>by {shownSolved.bestEntry.handle}</span>
                 {shownSolved.isOutlier && (
-                  <span className="font-semibold text-crimson">· below generic band</span>
+                  <span className="font-semibold text-crimson">· outside predicted zone</span>
                 )}
               </>
             ) : null}

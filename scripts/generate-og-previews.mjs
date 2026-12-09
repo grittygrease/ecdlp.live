@@ -400,6 +400,7 @@ function buildOgCaptureCss(track, rowCount = 12) {
     [data-testid="auxiliary-challenges-section"],
     [data-testid="auxiliary-challenges-bar"],
     [data-testid="latest-achievement-banner"],
+    [data-testid="most-impressive-banner"],
     main > section:last-of-type,
     footer {
       display: none !important;
