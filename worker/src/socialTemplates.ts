@@ -83,6 +83,10 @@ export const CURVE_HISTORICAL_BENCHMARKS: Partial<Record<CurveId, HistoricalBenc
     benchmarkNote: "Same 384-bit curve size as NIST P-384, yet k=2 collapses it into 768-bit F_{p^2}* NFS (~2^60 precomp) instead of 2^191 rho.",
     shortBenchmark: "384-bit size, 768-bit F_{p^2}* NFS (~2^60 precomp)",
   },
+  "bls12-184": {
+    benchmarkNote: "Mini-BLS12 k=12 curve (184-bit p, 124-bit r, 2,208-bit F_{p^12}*): G1 GLV Pollard's rho (~2^61 ops) bridges MNT6-159 (~2^58) and BN-128 (2^64).",
+    shortBenchmark: "mini-BLS12 k=12, 124-bit G1 subgroup (~2^61 ops)",
+  },
   "bn-128": {
     benchmarkNote: "With k=12 pushing the target field to 1,536 bits, 2^64 curve rho is the bottleneck again, 14 bits past 2017's 114-bit BN prime-field world record.",
     shortBenchmark: "2^64 curve rho, 14 bits past 2017's 114-bit BN record",

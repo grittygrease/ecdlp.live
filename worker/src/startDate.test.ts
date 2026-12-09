@@ -44,6 +44,7 @@ const SCHEDULED_2026_12_09_IDS: readonly CurveId[] = [
 
 const SCHEDULED_2026_12_10_IDS: readonly CurveId[] = [
   "mnt6-124",
+  "bls12-184",
   "mnt4-298",
   "bls12-256",
   "bls24-509",
@@ -79,9 +80,9 @@ describe("Curve startDate scheduling & automatic midnight UTC rollover", () => {
 
     const scheduledDec10 = ALL_CURVES.filter((c) => c.startDate === "2026-12-10").map((c) => c.id);
     expect(scheduledDec10).toEqual(SCHEDULED_2026_12_10_IDS);
-    expect(getActiveCurves("2026-12-10")).toHaveLength(38);
+    expect(getActiveCurves("2026-12-10")).toHaveLength(39);
     expect(getActivePrimeLadderCurves("2026-12-10")).toHaveLength(18);
-    expect(getActivePairingLadderCurves("2026-12-10")).toHaveLength(15);
+    expect(getActivePairingLadderCurves("2026-12-10")).toHaveLength(16);
     expect(getActiveAuxiliaryCurves("2026-12-10")).toHaveLength(5);
     for (const id of SCHEDULED_2026_12_10_IDS) {
       expect(isCurveActiveOnDate(id, "2026-12-09")).toBe(false);
@@ -455,24 +456,24 @@ describe("Curve startDate scheduling & automatic midnight UTC rollover", () => {
       PUBLIC_ORIGIN: "https://staging.ecdlp.live",
     };
 
-    // 1. /api/health reports all 38 curves on staging
+    // 1. /api/health reports all 39 curves on staging
     const healthRes = await app.fetch(new Request("https://staging.ecdlp.live/api/health"), stagingEnv);
     expect(healthRes.status).toBe(200);
     const health = (await healthRes.json()) as { curveCount: number; environment: string };
     expect(health.environment).toBe("staging");
-    expect(health.curveCount).toBe(38);
+    expect(health.curveCount).toBe(39);
 
-    // 2. /api/overview returns all 38 curves including every scheduled curve
+    // 2. /api/overview returns all 39 curves including every scheduled curve
     const ovRes = await app.fetch(new Request("https://staging.ecdlp.live/api/overview"), stagingEnv);
     expect(ovRes.status).toBe(200);
     const ov = (await ovRes.json()) as { curves: Array<{ id: CurveId }> };
-    expect(ov.curves).toHaveLength(38);
+    expect(ov.curves).toHaveLength(39);
     for (const id of [...SCHEDULED_2026_12_09_IDS, ...SCHEDULED_2026_12_10_IDS]) {
       expect(ov.curves.some((c) => c.id === id), `staging overview must include ${id}`).toBe(true);
     }
 
-    // 3. Per-curve detail resolves scheduled curves like bn-96, fourq, mnt6-124, mnt4-298, bls12-256 & bls24-509 on 2026-12-08 in staging
-    for (const id of ["bn-96", "fourq", "curve125", "mnt6-124", "mnt4-298", "bls12-256", "bls24-509"] as const) {
+    // 3. Per-curve detail resolves scheduled curves on 2026-12-08 in staging
+    for (const id of ["bn-96", "fourq", "curve125", "mnt6-124", "bls12-184", "mnt4-298", "bls12-256", "bls24-509"] as const) {
       const res = await app.fetch(new Request(`https://staging.ecdlp.live/api/curve/${id}`), stagingEnv);
       expect(res.status, `staging /api/curve/${id}`).toBe(200);
       const body = (await res.json()) as {
@@ -506,11 +507,11 @@ describe("Curve startDate scheduling & automatic midnight UTC rollover", () => {
       expect(stagingLlmsText, `staging /llms-full.txt must include ${id}`).toContain(id);
     }
 
-    // 4. Hall of Fame & History include all 38 curves on staging
+    // 4. Hall of Fame & History include all 39 curves on staging
     const hofRes = await app.fetch(new Request("https://staging.ecdlp.live/api/hall-of-fame"), stagingEnv);
     expect(hofRes.status).toBe(200);
     const hof = (await hofRes.json()) as { curveRecords: Array<{ curveId: CurveId }> };
-    expect(hof.curveRecords).toHaveLength(38);
+    expect(hof.curveRecords).toHaveLength(39);
 
     const histRes = await app.fetch(
       new Request("https://staging.ecdlp.live/api/history?end=2026-12-08&days=1"),
@@ -518,7 +519,7 @@ describe("Curve startDate scheduling & automatic midnight UTC rollover", () => {
     );
     expect(histRes.status).toBe(200);
     const hist = (await histRes.json()) as { days: Array<{ challenges: Array<{ curveId: CurveId }> }> };
-    expect(hist.days[0].challenges).toHaveLength(38);
+    expect(hist.days[0].challenges).toHaveLength(39);
 
     // 5. SSR metadata resolves scheduled curves when isStaging is true
     const stagingMeta = await resolveRouteMetaTags(

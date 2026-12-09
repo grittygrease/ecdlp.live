@@ -477,6 +477,7 @@ const PAIRING_CURVES: readonly CurveCatalogItem[] = [
   { id: "cp3-240", label: "CP3-240", compact: "CP3-240", bits: 57, tone: "copper", seg: "A" },
   { id: "mnt6-159", label: "MNT6-159", compact: "MNT6-159", bits: 58, tone: "vermilion", seg: "A" },
   { id: "ss-384", label: "SS-384", compact: "SS-384", bits: 60, tone: "cinnabar", seg: "A" },
+  { id: "bls12-184", label: "BLS12-184", compact: "BLS12-184", bits: 61, tone: "cinnabar", seg: "A" },
   { id: "bn-128", label: "BN-128", compact: "BN-128", bits: 64, tone: "carmine", seg: "A" },
   { id: "mnt4-298", label: "MNT4-298", compact: "MNT4-298", bits: 75, tone: "garnet", seg: "A" },
   { id: "bls12-256", label: "BLS12-256", compact: "BLS12-256", bits: 85, tone: "rose", seg: "A" },

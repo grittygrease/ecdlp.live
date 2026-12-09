@@ -10,7 +10,7 @@
 
 `ecdlp.live` establishes verifiable empirical upper bounds on how long it takes to break elliptic-curve cryptography across security levels. It does not establish lower bounds or asymptotic complexity, and the absence of a submitted solution does not mean no solution exists.
 
-At `00:00:00 UTC` every day, public randomness from the League of Entropy `drand quicknet` beacon deterministically derives thirty-eight fresh elliptic-curve public keys `Q` via IETF RFC 9380 `hash_to_curve` (`derivationVersion: "rfc9380-v1"`) across two curated main ladders (18 prime-field curves + 15 pairing-friendly curves) plus 5 auxiliary challenges (`SS-256`, `SS-320`, `SS-384`, `FourQ`, and `BrainpoolP256r1`, expandable below The Vault on the home page). No private key is ever generated, known, or stored by anyone.
+At `00:00:00 UTC` every day, public randomness from the League of Entropy `drand quicknet` beacon deterministically derives thirty-nine fresh elliptic-curve public keys `Q` via IETF RFC 9380 `hash_to_curve` (`derivationVersion: "rfc9380-v1"`) across two curated main ladders (18 prime-field curves + 16 pairing-friendly curves) plus 5 auxiliary challenges (`SS-256`, `SS-320`, `SS-384`, `FourQ`, and `BrainpoolP256r1`, expandable below The Vault on the home page). No private key is ever generated, known, or stored by anyone.
 
 Competitors prove they solved `Q = [d]G` by signing a handle-bound message without revealing `d`. Curves below `2^60` effective work publish immediately (`201 Created`). Any valid signature at or above `2^60` effective work, below the **Production Use Line** (`FourQ`, `Ed25519`, `secp256k1`, `P-256`, `BrainpoolP256r1`, `P-384`, `Ed448`, `P-521`, `BN254`, `BLS12-381`, `BLS24-509`), or targeting **The Vault** (`/vault`) is verified on arrival, timestamp-locked (`202 Accepted`, `status: "pending_validation"`), and held privately for independent offline verification before publishing or triggering the site-wide canary breach banner.
 
@@ -62,6 +62,7 @@ Competitors prove they solved `Q = [d]G` by signing a handle-bound message witho
 | `cp3-240` | Ordinary Cocks-Pinch legacy (k=3) | 118 | `~2^57` NFS | `CP3240G1_XMD:SHA-256_SSWU_RO_` | RFC 9380 §6.6.2 | SSWU + `[h]P` | 48B | -4 |
 | `mnt6-159` | Ordinary MNT6 legacy (k=6) | 158 | `~2^58` exTNFS | `MNT6159G1_XMD:SHA-256_SSWU_RO_` | RFC 9380 §6.6.2 | SSWU + `[3]P` | 36B | 5 |
 | `ss-384` | Auxiliary · 384-bit MOV legacy (k=2) | 382 | `~2^60` NFS | `SS384_XMD:SHA-256_SVDW_RO_` | RFC 9380 §6.6.1 | SVDW + `[4]P` | 64B | 1 |
+| `bls12-184` | Pairing stepping (k=12) | 124 | `~2^61` ops | `BLS12184G1_XMD:SHA-256_SVDW_RO_` | RFC 9380 §6.6.1 | SVDW + `[h]P` | 39B | 3 |
 | `bn-128` | Pairing stepping (k=12) | 128 | `2^64` ops | `BN128G1_XMD:SHA-256_SVDW_RO_` | RFC 9380 §6.6.1 | SVDW | 32B | 1 |
 | `mnt4-298` | Retired libsnark legacy (k=4) | 298 | `~2^75` NFS | `MNT4298G1_XMD:SHA-256_SSWU_RO_` | RFC 9380 §6.6.2 | SSWU | 54B | 31 |
 | `bls12-256` | Pairing stepping (k=12) | 172 | `~2^85` ops | `BLS12256G1_XMD:SHA-256_SVDW_RO_` | RFC 9380 §6.6.1 | SVDW + `[h]P` | 48B | -3 |

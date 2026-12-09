@@ -31,6 +31,7 @@ export type CurveId =
   | "cp3-240"
   | "mnt6-159"
   | "ss-384"
+  | "bls12-184"
   | "bn-128"
   | "mnt4-298"
   | "bls12-256"
@@ -704,6 +705,28 @@ export const ALL_CURVES: readonly CurveMetadata[] = [
     usageNote: "Supersingular k=2 · 768-bit target field",
   },
   {
+    id: "bls12-184",
+    displayName: "BLS12-184",
+    alias: "Mini-BLS12 k=12 (u = 0x73310b6c)",
+    track: "pairing",
+    tier: "stepping",
+    belowProductionLine: false,
+    startDate: "2026-12-10",
+    bits: 124,
+    effectiveSecurityBits: 61,
+    coordBytes: 23,
+    sigBytes: 32,
+    sigScheme: "ECDSA-SHA256",
+    expectedRhoOps: "~2⁶¹ ops",
+    embeddingDegree: 12,
+    fieldBits: 184,
+    targetFieldBits: 2208,
+    limitingFront: "G1",
+    browserSolvable: false,
+    webcryptoNative: false,
+    usageNote: "Mini-BLS12 k=12 · 2,208-bit field",
+  },
+  {
     id: "bn-128",
     displayName: "BN-128",
     alias: "Barreto-Naehrig k=12 (mini-BN254)",
@@ -990,6 +1013,7 @@ export type BigIntWeierstrassCurveId =
   | "cp3-240"
   | "mnt6-159"
   | "ss-384"
+  | "bls12-184"
   | "bn-128"
   | "mnt4-298"
   | "bls12-256"
@@ -1357,6 +1381,22 @@ export const SMALL_AND_112_PARAMS: Record<
     h: 1n,
     gx: 1n,
     gy: 2n,
+    h2cMap: "svdw",
+  },
+  // Barreto-Lynn-Scott k=12 stepping stone (y^2 = x^3 + 4, SHA-256 NUMS seed u = 0x73310b6c,
+  // 184-bit p = 7 mod 12, 124-bit prime r = u^4 - u^2 + 1, cofactor h = (u-1)^2/3, G1 = [h](3, y_min))
+  "bls12-184": {
+    id: "bls12-184",
+    bits: 124,
+    coordBytes: 23,
+    scalarBytes: 16,
+    p: 0xb551a9c27acd335b8b8e94ab0bb5d9923dd44d82589c4fn,
+    a: 0n,
+    b: 4n,
+    n: 0x0a7e999cce302f6ff19cd85de7627b71n,
+    h: 0x1147088d2b281f93n,
+    gx: 0x94a6a017efa689d2f46948f928a1cfa6492077c843f6ean,
+    gy: 0x0fe45b7f3727ef4a4529787e7520947fcd77cc6a37c0b2n,
     h2cMap: "svdw",
   },
   "bn-128": {
@@ -1818,6 +1858,15 @@ export const RFC9380_SPECS: Record<CurveId, Rfc9380SuiteSpec> = {
     map: "SVDW",
     L: 28,
     zSigned: 1,
+    rfcSection: "RFC 9380 §6.6.1",
+  },
+  "bls12-184": {
+    suiteId: "BLS12184G1_XMD:SHA-256_SVDW_RO_",
+    dst: "ECDLP.LIVE-V1-with-BLS12184G1_XMD:SHA-256_SVDW_RO_",
+    hash: "SHA-256",
+    map: "SVDW",
+    L: 39,
+    zSigned: 3,
     rfcSection: "RFC 9380 §6.6.1",
   },
   "bn-128": {

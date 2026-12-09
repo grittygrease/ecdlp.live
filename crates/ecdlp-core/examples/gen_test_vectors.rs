@@ -124,6 +124,7 @@ fn main() {
             CurveId::Ss384,
             "123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef1",
         ),
+        (CurveId::Bls12184, "0123456789abcdef0123456789abcde1"),
         (CurveId::Bn128, "2468ace013579bdf2468ace013579bdf"),
         (
             CurveId::Mnt4298,

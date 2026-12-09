@@ -1357,7 +1357,7 @@ describe("X (Twitter) OAuth 1.0a signing, composition & posting pipeline", () =>
     expect(xWeightedLength(r10m.text)).toBeLessThanOrEqual(X_MAX_WEIGHTED_CHARS);
     expect(postedTweets).toHaveLength(2);
 
-    // Dec 10 debuts MNT6-124, MNT4-298, BLS12-256, and BLS24-509 (4 new curves)
+    // Dec 10 debuts MNT6-124, BLS12-184, MNT4-298, BLS12-256, and BLS24-509 (5 new curves)
     const dec10Reminder = composeUpcomingReminderTweet({
       nextUtcDate: "2026-12-10",
       lead: "10m",
@@ -1365,7 +1365,7 @@ describe("X (Twitter) OAuth 1.0a signing, composition & posting pipeline", () =>
       publicOrigin: "https://ecdlp.live",
     });
     expect(dec10Reminder).toContain("Challenge #5");
-    expect(dec10Reminder).toContain("4 new curves");
+    expect(dec10Reminder).toContain("5 new curves");
     expect(dec10Reminder).toContain("https://ecdlp.live/day/2026-12-10");
     expect(xWeightedLength(dec10Reminder)).toBeLessThanOrEqual(X_MAX_WEIGHTED_CHARS);
 
@@ -1395,8 +1395,8 @@ describe("X (Twitter) OAuth 1.0a signing, composition & posting pipeline", () =>
     expect(upcomingMeta!.title).toBe("Challenge #5 (2026-12-10 UTC) | ecdlp.live");
     expect(upcomingMeta!.canonicalUrl).toBe("https://ecdlp.live/day/2026-12-10");
     expect(upcomingMeta!.imageUrl).toContain("-2026-12-10");
-    expect(upcomingMeta!.description).toContain("38 fresh elliptic-curve public keys");
-    expect(upcomingMeta!.description).toContain("MNT6-124, MNT4-298, BLS12-256, BLS24-509");
+    expect(upcomingMeta!.description).toContain("39 fresh elliptic-curve public keys");
+    expect(upcomingMeta!.description).toContain("MNT6-124, BLS12-184, MNT4-298, BLS12-256, BLS24-509");
 
     // 2. Active day on Dec 10 with ?track=pairing selects pairing OG image + &day=2026-12-10
     const activePairingMeta = await resolveRouteMetaTags(

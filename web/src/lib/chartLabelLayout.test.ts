@@ -378,6 +378,7 @@ describe("buildDangerZonePlateSvg track cutoffs", () => {
     expect(pairingSlide).toContain("SS-192");
     expect(pairingSlide).toContain("BN-96");
     expect(pairingSlide).toContain("MNT6-124");
+    expect(pairingSlide).toContain("BLS12-184");
     expect(pairingSlide).toContain("MNT4-298");
     expect(pairingSlide).toContain("BLS12-256");
     expect(pairingSlide).toContain("BLS12-381");

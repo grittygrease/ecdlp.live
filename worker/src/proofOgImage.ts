@@ -84,6 +84,7 @@ export const CURVE_VISUALS: Record<CurveId, CurveVisualSpec> = {
   "cp3-240": { accentHex: "#A2350D", bandLabel: "Legacy", family: "cp3_k3" },
   "mnt6-159": { accentHex: "#A32C12", bandLabel: "Legacy", family: "mnt6_k6" },
   "ss-384": { accentHex: "#A12517", bandLabel: "Legacy", family: "supersingular_k2" },
+  "bls12-184": { accentHex: "#9F211A", bandLabel: "Legacy", family: "bn_bls12" },
   "bn-128": { accentHex: "#9D1E1D", bandLabel: "Legacy", family: "bn_bls12" },
   "mnt4-298": { accentHex: "#9A1920", bandLabel: "Legacy", family: "mnt4_k4" },
   "bls12-256": { accentHex: "#8D1525", bandLabel: "Legacy", family: "bn_bls12" },

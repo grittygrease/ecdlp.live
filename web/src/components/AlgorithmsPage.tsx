@@ -47,6 +47,7 @@ interface AlgoEntry {
 function buildAlgorithms(today: string, includeScheduled: boolean): AlgoEntry[] {
   const hasSecp144k1 = isCurveActiveOnDate("secp144k1", today, includeScheduled);
   const hasBn96 = isCurveActiveOnDate("bn-96", today, includeScheduled);
+  const hasBls12184 = isCurveActiveOnDate("bls12-184", today, includeScheduled);
   const hasBls12256 = isCurveActiveOnDate("bls12-256", today, includeScheduled);
   const hasBls24509 = isCurveActiveOnDate("bls24-509", today, includeScheduled);
   const hasFourQ = isCurveActiveOnDate("fourq", today, includeScheduled);
@@ -126,6 +127,7 @@ function buildAlgorithms(today: string, includeScheduled: boolean): AlgoEntry[] 
         <>
           Curves y<Sup>2</Sup> = x<Sup>3</Sup> + b ({hasSecp144k1 ? "secp144k1, " : ""}secp256k1,{" "}
           {hasBn96 ? "BN-96, " : ""}
+          {hasBls12184 ? "BLS12-184, " : ""}
           {hasBls12256 ? "BLS12-256, " : ""}BN254, BLS12-381{hasBls24509 ? ", BLS24-509" : ""}) admit a fast endomorphism collapsing 6
           symmetry/negation points per state (√6 ≈ 2.45× speedup).
           {hasFourQ && (
@@ -215,6 +217,7 @@ export function AlgorithmsPage() {
   const hasMnt6 = isCurveActiveOnDate("mnt6-159", today, includeScheduled);
   const hasMnt6124 = isCurveActiveOnDate("mnt6-124", today, includeScheduled);
   const hasMnt4298 = isCurveActiveOnDate("mnt4-298", today, includeScheduled);
+  const hasBls12184 = isCurveActiveOnDate("bls12-184", today, includeScheduled);
   const hasBls12256 = isCurveActiveOnDate("bls12-256", today, includeScheduled);
   const hasBls24509 = isCurveActiveOnDate("bls24-509", today, includeScheduled);
   const hasSs384 = isCurveActiveOnDate("ss-384", today, includeScheduled);
@@ -784,7 +787,24 @@ export function AlgorithmsPage() {
                 ).
               </>
             )}
-            {hasMnt4298 && (hasBls12256 || hasBls24509) ? " " : ""}
+            {hasMnt4298 && (hasBls12184 || hasBls12256 || hasBls24509) ? " " : ""}
+            {hasBls12184 && (
+              <>
+                <Link to="/curve/bls12-184" className="editorial-link text-ink">
+                  BLS12-184
+                </Link>{" "}
+                (<code className="font-mono text-[11px]">k = 12</code>, 2,208-bit{" "}
+                <code className="font-mono text-[11px]">
+                  <FieldStar exp="12" />
+                </code>
+                ) bridges MNT6-159 and BN-128 at ~61-bit GLV rho in its 124-bit{" "}
+                <code className="font-mono text-[11px]">
+                  G<Sub>1</Sub>
+                </code>{" "}
+                subgroup.
+              </>
+            )}
+            {hasBls12184 && (hasBls12256 || hasBls24509) ? " " : ""}
             {hasBls12256 && (
               <>
                 <Link to="/curve/bls12-256" className="editorial-link text-ink">

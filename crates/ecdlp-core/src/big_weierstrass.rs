@@ -428,6 +428,22 @@ impl BigWeierstrassCurve {
                 gx: from_hex("007a2caf82a1ba85213fe6ca3875aee86aba8f73d69060c4079492b948dea216b5b9c8d2af46"),
                 gy: from_hex("02db619461cc82672f7f159fec2e89d0148dcc9862d36778c1afd96a71e29cba48e710a48ab2"),
             }),
+            // Mini-BLS12 k=12 stepping stone: SHA-256 NUMS u = 0x73310b6c, y^2 = x^3 + 4, 184b p, 124b r
+            CurveId::Bls12184 => Some(Self {
+                id,
+                coord_bytes: 23,
+                scalar_bytes: 16,
+                h2c_map: H2cMapKind::Svdw,
+                z_signed: 3,
+                h2c_l_bytes: 39,
+                p: from_hex("b551a9c27acd335b8b8e94ab0bb5d9923dd44d82589c4f"),
+                a: BigUint::zero(),
+                b: BigUint::from(4u32),
+                n: from_hex("0a7e999cce302f6ff19cd85de7627b71"),
+                h: from_hex("1147088d2b281f93"),
+                gx: from_hex("94a6a017efa689d2f46948f928a1cfa6492077c843f6ea"),
+                gy: from_hex("0fe45b7f3727ef4a4529787e7520947fcd77cc6a37c0b2"),
+            }),
             // Mini-BLS12 k=12 stepping stone: SHA-256 NUMS x = 0x77a11f9b687, y^2 = x^3 + 4, 256b p, 172b r
             CurveId::Bls12256 => Some(Self {
                 id,
@@ -784,6 +800,7 @@ mod tests {
             (CurveId::Cp3240, 0x415263748596a7b1u64),
             (CurveId::Mnt6159, 0x5162738495a6b7c1u64),
             (CurveId::Ss384, 0x468ace013579bdf1u64),
+            (CurveId::Bls12184, 0x7418529630fedcbau64),
             (CurveId::Bn128, 0x987654321fedcba9u64),
             (CurveId::Mnt4298, 0x718293a4b5c6d7e9u64),
             (CurveId::Bls12256, 0x8293a4b5c6d7e8f1u64),

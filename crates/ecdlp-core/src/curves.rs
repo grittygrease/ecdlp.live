@@ -66,6 +66,8 @@ pub enum CurveId {
     Mnt6159,
     #[serde(rename = "ss-384")]
     Ss384,
+    #[serde(rename = "bls12-184")]
+    Bls12184,
     #[serde(rename = "bn-128")]
     Bn128,
     #[serde(rename = "mnt4-298")]
@@ -115,6 +117,7 @@ impl CurveId {
             CurveId::Cp3240 => "cp3-240",
             CurveId::Mnt6159 => "mnt6-159",
             CurveId::Ss384 => "ss-384",
+            CurveId::Bls12184 => "bls12-184",
             CurveId::Bn128 => "bn-128",
             CurveId::Mnt4298 => "mnt4-298",
             CurveId::Bls12256 => "bls12-256",
@@ -158,6 +161,7 @@ impl CurveId {
             "cp3-240" => Some(CurveId::Cp3240),
             "mnt6-159" => Some(CurveId::Mnt6159),
             "ss-384" => Some(CurveId::Ss384),
+            "bls12-184" => Some(CurveId::Bls12184),
             "bn-128" => Some(CurveId::Bn128),
             "mnt4-298" => Some(CurveId::Mnt4298),
             "bls12-256" => Some(CurveId::Bls12256),
@@ -724,7 +728,21 @@ pub const ALL_CURVES: &[CurveSpec] = &[
         expected_rho_ops: "~2^185 exTNFS",
         browser_solvable: false,
         webcrypto_native: false,
-        usage_note: "192-bit security tier k=24 zk-SNARK pairing curve (12,205-bit GF(p^24))",
+        usage_note: "k=24 recursive zk-SNARKs (12,205-bit GF(p^24))",
+    },
+    CurveSpec {
+        id: CurveId::Bls12184,
+        display_name: "BLS12-184",
+        alias: "Mini-BLS12 k=12 (u = 0x73310b6c, 184b p, 124b r)",
+        tier: "stepping",
+        bits: 124,
+        coord_bytes: 23,
+        sig_bytes: 32,
+        sig_scheme: "ECDSA-SHA256",
+        expected_rho_ops: "~2^61 ops",
+        browser_solvable: false,
+        webcrypto_native: false,
+        usage_note: "Mini-BLS12 k=12 (2,208-bit GF(p^12))",
     },
 ];
 
