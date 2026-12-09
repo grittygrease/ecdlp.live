@@ -65,8 +65,8 @@ export function CountdownWhisper({
   }
 
   return (
-    <span className={cn("tabular", className)}>
-      Next keys at 00:00 UTC ({formatResetRemaining(remainingSec)})
+    <span className={cn("tabular", className)} title="Daily keys rotate at 00:00 UTC">
+      Next keys in {formatResetRemaining(remainingSec)}
     </span>
   );
 }

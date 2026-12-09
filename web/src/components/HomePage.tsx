@@ -244,8 +244,8 @@ export function HomePage({
             <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-ink-muted">
               <span>
                 {upcomingChallengeNum !== null
-                  ? `Challenge #${upcomingChallengeNum} (${formatReadableUtcDate(requestedDate)}) drops at 00:00 UTC`
-                  : `${formatReadableUtcDate(requestedDate)} drops at 00:00 UTC`}
+                  ? `Challenge #${upcomingChallengeNum} (${formatReadableUtcDate(requestedDate)})`
+                  : formatReadableUtcDate(requestedDate)}
               </span>
               {overview && (
                 <>
