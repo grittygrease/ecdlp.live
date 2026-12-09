@@ -364,7 +364,7 @@ export function FamousKeyDetailPage({
           <section className="space-y-2.5">
             <div className="flex items-center gap-2.5">
               <CurveGlyph curveId={special.curveId} color={pres.accent} size={20} />
-              <h1 className="font-editorial text-[26px] sm:text-[34px] font-medium tracking-[-0.02em] leading-[1.12] text-ink">
+              <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] leading-[1.12] text-ink">
                 {renderVaultKeyName(special.name)}
               </h1>
             </div>
@@ -436,7 +436,7 @@ export function FamousKeyDetailPage({
 
             <div
               data-testid="special-public-key"
-              className="font-mono text-[13.5px] sm:text-[17px] leading-[1.45] sm:leading-[1.5] font-medium text-ink [overflow-wrap:anywhere] select-all"
+              className="font-mono text-sm sm:text-base leading-[1.45] sm:leading-[1.5] font-medium text-ink [overflow-wrap:anywhere] select-all"
             >
               {special.publicKey.compressedHex}
             </div>
@@ -477,7 +477,7 @@ export function FamousKeyDetailPage({
             {provenanceOpen && (
               <div className="animate-reveal pt-3 border-t border-ink/12 space-y-3 text-xs">
                 <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                  <span className="font-mono text-[11.5px] font-medium text-ink">
+                  <span className="font-mono text-xs font-medium text-ink">
                     {encoding.standard} · {encoding.formatFormula}
                   </span>
                   <span className="text-ink-secondary">
@@ -500,7 +500,7 @@ export function FamousKeyDetailPage({
                         {copiedKey === "native" ? "Copied" : "Copy"}
                       </button>
                     </div>
-                    <div className="font-mono text-[11.5px] text-ink [overflow-wrap:anywhere] select-all">
+                    <div className="font-mono text-xs text-ink [overflow-wrap:anywhere] select-all">
                       {special.nativeEncodingValue}
                     </div>
                   </div>
@@ -521,7 +521,7 @@ export function FamousKeyDetailPage({
                           {copiedKey === "uncomp" ? "Copied" : "Copy"}
                         </button>
                       </div>
-                      <div className="font-mono text-[11.5px] text-ink-body [overflow-wrap:anywhere] select-all">
+                      <div className="font-mono text-xs text-ink-body [overflow-wrap:anywhere] select-all">
                         {special.publicKey.uncompressedHex}
                       </div>
                     </div>
@@ -529,14 +529,14 @@ export function FamousKeyDetailPage({
                     <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2">
                       <div className="border-l-2 border-ink/16 pl-3 py-0.5 space-y-0.5">
                         <dt className="text-ink-muted">X coordinate</dt>
-                        <dd className="font-mono text-[11.5px] text-ink [overflow-wrap:anywhere] select-all">
+                        <dd className="font-mono text-xs text-ink [overflow-wrap:anywhere] select-all">
                           0x{special.publicKey.xHex}
                         </dd>
                       </div>
                       {special.publicKey.yHex && (
                         <div className="border-l-2 border-ink/16 pl-3 py-0.5 space-y-0.5">
                           <dt className="text-ink-muted">Y coordinate</dt>
-                          <dd className="font-mono text-[11.5px] text-ink [overflow-wrap:anywhere] select-all">
+                          <dd className="font-mono text-xs text-ink [overflow-wrap:anywhere] select-all">
                             0x{special.publicKey.yHex}
                           </dd>
                         </div>
@@ -557,7 +557,7 @@ export function FamousKeyDetailPage({
                         {copiedKey === "x25519" ? "Copied" : "Copy"}
                       </button>
                     </div>
-                    <div className="font-mono text-[11.5px] text-ink-body [overflow-wrap:anywhere] select-all">
+                    <div className="font-mono text-xs text-ink-body [overflow-wrap:anywhere] select-all">
                       {special.publicKey.x25519UHex}
                     </div>
                   </div>
@@ -587,7 +587,7 @@ export function FamousKeyDetailPage({
             {(special.pendingValidationCount ?? 0) > 0 && (
               <div
                 data-testid="pending-validation-callout"
-                className="border-l-2 border-ochre/70 bg-ochre/[0.06] pl-3.5 pr-3 py-2.5 text-xs space-y-1"
+                className="ledger-status border-l-2 border-ochre/70 bg-ochre/[0.06] px-3.5 py-2.5 text-xs space-y-1"
               >
                 <div className="font-medium text-ochre inline-flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5 shrink-0" />
@@ -598,15 +598,15 @@ export function FamousKeyDetailPage({
                   </span>
                 </div>
                 <p className="text-ink-body leading-relaxed">
-                  Passed initial server verification with timestamp locked. Held for independent
-                  offline verification before publishing or raising a site-wide canary alert.
+                  Server-verified with timestamp locked; held for independent offline verification
+                  before publishing or raising a canary alert.
                 </p>
               </div>
             )}
 
             {detail && detail.entries.length === 0 ? (
               <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
-                <h2 className="font-editorial text-[20px] font-medium tracking-[-0.015em] text-ink">
+                <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
                   Verified proofs
                 </h2>
                 <span className="text-ink-muted italic font-editorial">
@@ -616,7 +616,7 @@ export function FamousKeyDetailPage({
             ) : detail ? (
               <>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="font-editorial text-[20px] font-medium tracking-[-0.015em] text-crimson">
+                  <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-crimson">
                     Verified proofs ({detail.entries.length})
                   </h2>
                   <span className="text-xs text-ink-secondary">
@@ -640,18 +640,18 @@ export function FamousKeyDetailPage({
                               Proof #{entry.id} · {formatReadableUtcDate(utcDate)} UTC
                             </span>
                             {entry.verifiedBy && (
-                              <span className="text-ink-faint font-mono text-[11px]">
+                              <span className="text-ink-muted font-mono text-[11px]">
                                 ({entry.verifiedBy})
                               </span>
                             )}
                           </div>
-                          <div className="font-mono text-[11.5px] text-ink-secondary">
+                          <div className="font-mono text-xs text-ink-secondary">
                             {middleTruncate(entry.signatureHex, 18, 14)}
                           </div>
                           {check?.label && (
                             <div
                               className={cn(
-                                "text-[11.5px] font-medium",
+                                "text-xs font-medium",
                                 check.status === "valid" ? "text-moss" : "text-crimson"
                               )}
                             >
@@ -695,7 +695,7 @@ export function FamousKeyDetailPage({
             ) : null}
           </section>
 
-          {/* Shelved Manual Submission Drawer — exact structural parity with /curve/:id */}
+          {/* Shelved Manual Submission Drawer: exact structural parity with /curve/:id */}
           <section
             aria-label="Manual signature verification and submission"
             className="border-y border-ink/12"
@@ -723,11 +723,11 @@ export function FamousKeyDetailPage({
               <div className="animate-reveal pb-5 pt-1">
                 <div className="border-l-2 border-ink/18 pl-4 space-y-4">
                   <div className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <label htmlFor="special-handle" className="text-ink-subtle">
+                    <div className="flex items-center justify-between px-2.5 text-xs">
+                      <label htmlFor="special-handle" className="text-ink-muted">
                         Handle (no @)
                       </label>
-                      <span className="text-xs text-ink-faint tabular">
+                      <span className="text-xs text-ink-muted tabular">
                         {safeHandle.length}/15
                       </span>
                     </div>
@@ -741,18 +741,18 @@ export function FamousKeyDetailPage({
                       placeholder="satoshi"
                       autoComplete="off"
                       spellCheck={false}
-                      className="w-full h-9 rounded-[2px] border border-ink/22 bg-paper px-3 text-sm text-ink placeholder:text-ink-muted focus:border-oxblood"
+                      className="ledger-input w-full border-0 border-b border-ink/24 bg-paper-lift/55 px-2.5 py-2 text-sm text-ink placeholder:text-ink-muted/75 focus:border-oxblood focus:bg-paper-lift/95 focus:outline-none transition-colors"
                     />
                     {!handleValid && handle.length > 0 && (
-                      <p className="text-xs text-crimson">
+                      <p className="px-2.5 text-xs text-crimson">
                         1 to 15 ASCII letters, digits, or underscores only.
                       </p>
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-oxblood/45 bg-paper-lift/65 pl-3 pr-2.5 py-2 text-xs">
+                  <div className="ledger-status flex flex-wrap items-center justify-between gap-2 border-l-2 border-oxblood/45 bg-paper-lift/55 px-3.5 py-2 text-xs">
                     <div className="min-w-0 flex-1">
-                      <span className="text-ink-faint mr-2">Sign UTF-8 message:</span>
+                      <span className="text-ink-muted mr-2">Sign UTF-8 message</span>
                       <span className="font-mono text-oxblood [overflow-wrap:anywhere] select-all">
                         {messagePreview}
                       </span>
@@ -760,15 +760,15 @@ export function FamousKeyDetailPage({
                     <button
                       type="button"
                       onClick={() => copy("msg", messagePreview)}
-                      className="editorial-link py-1 -my-1 text-xs text-ink-subtle shrink-0 cursor-pointer"
+                      className="editorial-link py-1 -my-1 text-xs text-ink-secondary shrink-0 cursor-pointer"
                     >
                       {copiedKey === "msg" ? "Copied" : "Copy"}
                     </button>
                   </div>
 
                   <div className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <label htmlFor="special-sig" className="text-ink-subtle">
+                    <div className="flex items-center justify-between px-2.5 text-xs">
+                      <label htmlFor="special-sig" className="text-ink-muted">
                         Signature hex (
                         {special.curveId === "ed25519"
                           ? "64B canonical RFC 8032 R||S"
@@ -778,7 +778,7 @@ export function FamousKeyDetailPage({
                       <span
                         className={cn(
                           "text-xs tabular",
-                          cleanedSigLenBytes === -2 ? "text-crimson font-medium" : "text-ink-faint"
+                          cleanedSigLenBytes === -2 ? "text-crimson font-medium" : "text-ink-muted"
                         )}
                       >
                         {cleanedSigLenBytes > 0
@@ -803,12 +803,12 @@ export function FamousKeyDetailPage({
                       placeholder={`Paste ${special.curve.sigBytes * 2}-char hex signature…`}
                       autoComplete="off"
                       spellCheck={false}
-                      className="w-full rounded-[2px] border border-ink/22 bg-paper p-2.5 font-mono text-xs text-ink placeholder:text-ink-muted focus:border-oxblood resize-y [overflow-wrap:anywhere]"
+                      className="ledger-textarea w-full border-0 border-y border-ink/22 bg-paper-lift/55 px-3 py-2.5 font-mono text-xs leading-relaxed text-ink placeholder:text-ink-muted/75 focus:border-oxblood focus:bg-paper-lift/95 focus:outline-none transition-colors resize-y [overflow-wrap:anywhere]"
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <label className="inline-flex items-center gap-2 text-xs text-ink-subtle cursor-pointer select-none">
+                    <label className="inline-flex items-center gap-2 px-2.5 text-xs text-ink-muted cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={useCustomTestKey}
@@ -819,7 +819,7 @@ export function FamousKeyDetailPage({
                         }}
                         className="accent-oxblood cursor-pointer"
                       />
-                      <span>Verify against a custom test public key Q (dry run only)</span>
+                      <span>Dry-run against a custom test public key Q</span>
                     </label>
 
                     {useCustomTestKey && (
@@ -840,10 +840,10 @@ export function FamousKeyDetailPage({
                           placeholder="Paste test public key hex…"
                           autoComplete="off"
                           spellCheck={false}
-                          className="w-full h-9 rounded-[2px] border border-ink/22 bg-paper px-3 font-mono text-xs text-ink placeholder:text-ink-muted focus:border-oxblood"
+                          className="ledger-input w-full border-0 border-b border-ink/24 bg-paper-lift/55 px-2.5 py-2 font-mono text-xs text-ink placeholder:text-ink-muted/75 focus:border-oxblood focus:bg-paper-lift/95 focus:outline-none transition-colors"
                         />
                         {customPkInvalid && (
-                          <p className="text-xs text-crimson">
+                          <p className="px-2.5 text-xs text-crimson">
                             Public key must be even-length hexadecimal.
                           </p>
                         )}
@@ -854,7 +854,7 @@ export function FamousKeyDetailPage({
                   <div className="flex flex-wrap items-center gap-2.5">
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
                       disabled={
                         checking ||
@@ -885,12 +885,17 @@ export function FamousKeyDetailPage({
                   {checkResult && (
                     <div
                       className={cn(
-                        "border-l-2 pl-3 pr-2.5 py-2 text-xs",
+                        "ledger-status animate-reveal border-l-2 px-3.5 py-2.5 text-xs flex items-start gap-2",
                         checkResult.valid
                           ? "border-moss/75 bg-moss/[0.06] text-moss"
                           : "border-crimson/75 bg-crimson/[0.06] text-crimson"
                       )}
                     >
+                      {checkResult.valid ? (
+                        <CheckCircle2 className="h-4 w-4 text-moss shrink-0 mt-0.5" />
+                      ) : (
+                        <AlertCircle className="h-4 w-4 text-crimson shrink-0 mt-0.5" />
+                      )}
                       {checkResult.valid ? (
                         <span>
                           Valid signature ({checkResult.engineLabel}, {checkResult.checkMs}ms)
@@ -905,7 +910,7 @@ export function FamousKeyDetailPage({
                   {submitSuccess && submitSuccess.status === "pending_validation" && (
                     <div
                       data-testid="pending-receipt"
-                      className="border-l-2 border-ochre/75 bg-ochre/[0.07] pl-3.5 pr-3 py-3 text-xs space-y-2"
+                      className="ledger-status animate-reveal border-l-2 border-ochre/75 bg-ochre/[0.07] px-3.5 py-2.5 text-xs space-y-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="font-medium text-ochre inline-flex items-center gap-1.5">
@@ -947,8 +952,7 @@ export function FamousKeyDetailPage({
                         </div>
                       </div>
                       <p className="text-ink-body leading-relaxed">
-                        Signature passed server verification for {special.name}. Your submission
-                        timestamp (
+                        Signature verified by server for {special.name}. Timestamp (
                         <span className="font-mono text-ink">
                           {new Date(submitSuccess.receipt.verifiedAtMs)
                             .toISOString()
@@ -956,14 +960,14 @@ export function FamousKeyDetailPage({
                             .slice(0, 19)}{" "}
                           UTC
                         </span>
-                        ) is locked. All Vault submissions undergo independent offline verification
-                        before publishing or flipping the global canary.
+                        ) is locked; held for independent offline verification before publishing or
+                        flipping the global canary.
                       </p>
                       <div className="font-mono text-[11px] text-ink-muted">
                         Fingerprint: {submitSuccess.receipt.signatureSha256.slice(0, 16)}
                       </div>
                       {receiptPoll && (
-                        <div className="pt-1 border-t border-ochre/20 text-[11.5px] text-ink-secondary">
+                        <div className="pt-1 border-t border-ochre/20 text-xs text-ink-secondary">
                           Current status:{" "}
                           <strong className="text-ink">{receiptPoll.status}</strong>
                           {receiptPoll.status === "approved" && receiptPoll.acceptedSubmissionId && (
@@ -977,7 +981,7 @@ export function FamousKeyDetailPage({
                   )}
 
                   {submitSuccess && submitSuccess.status !== "pending_validation" && (
-                    <div className="border-l-2 border-crimson/70 bg-crimson/[0.06] pl-3.5 pr-3 py-2.5 text-xs text-crimson space-y-1">
+                    <div className="ledger-status border-l-2 border-crimson/70 bg-crimson/[0.06] px-3.5 py-2.5 text-xs text-crimson space-y-1">
                       <div className="font-semibold">
                         Proof #{submitSuccess.submission.id} recorded for {special.name}. Global
                         canary flipped.
@@ -993,7 +997,14 @@ export function FamousKeyDetailPage({
                     </div>
                   )}
 
-                  {submitError && <p className="text-xs text-crimson">{submitError}</p>}
+                  {submitError && (
+                    <div
+                      role="alert"
+                      className="ledger-status border-l-2 border-crimson/70 bg-crimson/[0.05] px-3.5 py-2.5 text-xs text-crimson"
+                    >
+                      {submitError}
+                    </div>
+                  )}
                 </div>
               </div>
             )}

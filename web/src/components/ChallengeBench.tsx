@@ -451,14 +451,14 @@ export function ChallengeBench({
     return (
       <div
         role="alert"
-        className="border-l-2 border-crimson/65 bg-crimson/[0.045] pl-3.5 pr-3 py-2.5 text-xs text-ink space-y-1.5"
+        className="ledger-status border-l-2 border-crimson/70 bg-crimson/[0.05] px-3.5 py-2.5 text-xs text-ink space-y-1.5"
       >
         <p className="text-crimson font-medium">{submitConflict.message}</p>
         {!submitConflict.isReusedNonce && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-ink-secondary">
             <span>
               {rhoSolved
-                ? "Pick a custom handle above to re-sign instantly (no re-solve needed)."
+                ? "Pick a custom handle above to re-sign without re-solving."
                 : "Try a custom handle above to record your own entry."}
             </span>
             <button
@@ -492,7 +492,7 @@ export function ChallengeBench({
           publicKeyHex={(browserPubKey ?? curve.publicKey).compressedHex}
           handle={handleValid ? safeHandle : defaultAnonHandle}
           leadingControl={
-            <label className="inline-flex items-center gap-2 text-xs text-ink-subtle">
+            <label className="inline-flex items-center gap-2 text-xs text-ink-muted">
               <span>Handle</span>
               <input
                 ref={browserHandleInputRef}
@@ -503,7 +503,7 @@ export function ChallengeBench({
                 onChange={(e) => updateUserHandle(e.target.value)}
                 placeholder={defaultAnonHandle}
                 spellCheck={false}
-                className="h-9 w-44 rounded-[2px] border border-ink/22 bg-paper-lift px-2.5 font-mono text-xs text-ink focus:border-oxblood outline-none"
+                className="ledger-input h-9 w-44 border-0 border-b border-ink/24 bg-paper-lift/55 px-2.5 py-2 font-mono text-sm text-ink placeholder:text-ink-muted/75 focus:border-oxblood focus:bg-paper-lift/95 focus:outline-none transition-colors"
               />
             </label>
           }
@@ -525,7 +525,7 @@ export function ChallengeBench({
         {rhoSolved && (
           <div
             data-testid="browser-solve-ready"
-            className="animate-reveal flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-l-2 border-moss/65 bg-moss/[0.045] pl-3.5 pr-3 py-2.5 text-xs"
+            className="ledger-status animate-reveal flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-l-2 border-moss/70 bg-moss/[0.05] px-3.5 py-2.5 text-xs"
           >
             <div className="space-y-0.5 text-ink-subtle">
               <div className="text-ink font-medium">
@@ -593,7 +593,7 @@ export function ChallengeBench({
         )}
 
         {acceptedSubmit && (
-          <div className="animate-reveal border-l-2 border-moss/75 bg-moss/[0.06] pl-3.5 pr-3 py-2.5 text-xs space-y-2.5">
+          <div className="ledger-status animate-reveal border-l-2 border-moss/75 bg-moss/[0.06] px-3.5 py-2.5 text-xs space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="space-y-0.5">
                 <div className="font-medium text-moss">
@@ -644,7 +644,14 @@ export function ChallengeBench({
         )}
 
         {renderConflictNotice()}
-        {submitError && <p className="text-xs text-crimson">{submitError}</p>}
+        {submitError && (
+          <div
+            role="alert"
+            className="ledger-status border-l-2 border-crimson/70 bg-crimson/[0.05] px-3.5 py-2.5 text-xs text-crimson"
+          >
+            {submitError}
+          </div>
+        )}
       </div>
     );
   }
@@ -666,7 +673,7 @@ export function ChallengeBench({
       {isBrowserSolvableCurve && (
         <section className="space-y-3 pt-1">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="font-editorial text-[20px] font-medium tracking-[-0.015em] text-ink">
+            <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
               Solve in your browser
             </h2>
             {isFiftyTwoBrowserCurve && (
@@ -679,10 +686,10 @@ export function ChallengeBench({
         </section>
       )}
 
-      {/* Verified Proofs & Multi-Day Trend — promoted above the shelves */}
+      {/* Verified Proofs & Multi-Day Trend: promoted above the shelves */}
       {proofsSlot}
 
-      {/* Shelved Tools — tucked cleanly out of the way until needed */}
+      {/* Shelved Tools: tucked cleanly out of the way until needed */}
       <section
         aria-label="Solver tools and manual submission"
         className="border-y border-ink/12 divide-y divide-ink/10"
@@ -722,11 +729,11 @@ export function ChallengeBench({
             <div className="animate-reveal pb-5 pt-1">
               <div className="border-l-2 border-ink/18 pl-4 space-y-4">
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <label htmlFor="ecdlp-handle" className="text-ink-subtle">
+                  <div className="flex items-center justify-between px-2.5 text-xs">
+                    <label htmlFor="ecdlp-handle" className="text-ink-muted">
                       Handle (no @)
                     </label>
-                    <span className="text-xs text-ink-faint tabular">
+                    <span className="text-xs text-ink-muted tabular">
                       {safeHandle.length}/15
                     </span>
                   </div>
@@ -741,18 +748,18 @@ export function ChallengeBench({
                     placeholder="satoshi"
                     autoComplete="off"
                     spellCheck={false}
-                    className="w-full h-9 rounded-[3px] border border-ink/22 bg-paper px-3 text-sm text-ink placeholder:text-ink-muted focus:border-oxblood"
+                    className="ledger-input w-full border-0 border-b border-ink/24 bg-paper-lift/55 px-2.5 py-2 text-sm text-ink placeholder:text-ink-muted/75 focus:border-oxblood focus:bg-paper-lift/95 focus:outline-none transition-colors"
                   />
                   {!handleValid && handle.length > 0 && (
-                    <p className="text-xs text-crimson">
+                    <p className="px-2.5 text-xs text-crimson">
                       1 to 15 ASCII letters, digits, or underscores only.
                     </p>
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-oxblood/45 pl-3 py-1 text-xs">
+                <div className="ledger-status flex flex-wrap items-center justify-between gap-2 border-l-2 border-oxblood/45 bg-paper-lift/55 px-3.5 py-2 text-xs">
                   <div className="min-w-0 flex-1">
-                    <span className="text-ink-faint mr-2">Sign UTF-8 message</span>
+                    <span className="text-ink-muted mr-2">Sign UTF-8 message</span>
                     <span className="font-mono text-oxblood [overflow-wrap:anywhere] select-all">
                       {messagePreview}
                     </span>
@@ -760,14 +767,14 @@ export function ChallengeBench({
                   <button
                     type="button"
                     onClick={() => copy("msg", messagePreview)}
-                    className="editorial-link text-xs text-ink-subtle shrink-0 cursor-pointer"
+                    className="editorial-link text-xs text-ink-secondary shrink-0 cursor-pointer"
                   >
                     {copiedKey === "msg" ? "Copied" : "Copy"}
                   </button>
                 </div>
 
                 {curve.id === "fourq" && (
-                  <p className="text-[11.5px] leading-relaxed text-ink-secondary">
+                  <p className="text-xs leading-relaxed text-ink-secondary">
                     <span className="font-medium text-ink">Strict SchnorrQ rules:</span> 64-byte{" "}
                     <code className="font-mono text-ink">R || S</code> where{" "}
                     <code className="font-mono text-ink">R = [r]G</code> is 32B FourQlib compressed
@@ -785,8 +792,8 @@ export function ChallengeBench({
                 )}
 
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <label htmlFor="ecdlp-sig" className="text-ink-subtle">
+                  <div className="flex items-center justify-between px-2.5 text-xs">
+                    <label htmlFor="ecdlp-sig" className="text-ink-muted">
                       Signature hex (
                       {curve.id === "ed25519"
                         ? "64B canonical RFC 8032 R||S"
@@ -800,7 +807,7 @@ export function ChallengeBench({
                     <span
                       className={cn(
                         "text-xs tabular",
-                        cleanedSigLenBytes === -2 ? "text-crimson font-medium" : "text-ink-faint"
+                        cleanedSigLenBytes === -2 ? "text-crimson font-medium" : "text-ink-muted"
                       )}
                     >
                       {cleanedSigLenBytes > 0
@@ -821,17 +828,17 @@ export function ChallengeBench({
                     placeholder={`Paste ${curve.sigBytes * 2}-char hex signature…`}
                     autoComplete="off"
                     spellCheck={false}
-                    className="w-full rounded-[3px] border border-ink/22 bg-paper p-2.5 font-mono text-xs text-ink placeholder:text-ink-muted focus:border-oxblood resize-y [overflow-wrap:anywhere]"
+                    className="ledger-textarea w-full border-0 border-y border-ink/22 bg-paper-lift/55 px-3 py-2.5 font-mono text-xs leading-relaxed text-ink placeholder:text-ink-muted/75 focus:border-oxblood focus:bg-paper-lift/95 focus:outline-none transition-colors resize-y [overflow-wrap:anywhere]"
                   />
                   {!sigHexCharsValid && (
-                    <p className="text-xs text-crimson">
+                    <p className="px-2.5 text-xs text-crimson">
                       Hex characters only (0–9, a–f, optional 0x prefix).
                     </p>
                   )}
                 </div>
 
                 <div className="space-y-2">
-                  <label className="inline-flex items-center gap-2 text-xs text-ink-subtle cursor-pointer select-none">
+                  <label className="inline-flex items-center gap-2 px-2.5 text-xs text-ink-muted cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={useCustomTestKey}
@@ -842,12 +849,12 @@ export function ChallengeBench({
                       }}
                       className="accent-oxblood cursor-pointer"
                     />
-                    <span>Verify against a custom test public key Q (dry run only)</span>
+                    <span>Dry-run against a custom test public key Q</span>
                   </label>
 
                   {useCustomTestKey && (
                     <div className="space-y-1">
-                      <label htmlFor="ecdlp-test-pk" className="block text-xs text-ink-subtle">
+                      <label htmlFor="ecdlp-test-pk" className="block px-2.5 text-xs text-ink-muted">
                         Test public key Q (
                         {curve.id === "ed25519"
                           ? "32B RFC 8032 compressed hex"
@@ -877,10 +884,10 @@ export function ChallengeBench({
                         }
                         autoComplete="off"
                         spellCheck={false}
-                        className="w-full h-9 rounded-[3px] border border-ink/22 bg-paper px-3 font-mono text-xs text-ink placeholder:text-ink-muted focus:border-oxblood"
+                        className="ledger-input w-full border-0 border-b border-ink/24 bg-paper-lift/55 px-2.5 py-2 font-mono text-xs text-ink placeholder:text-ink-muted/75 focus:border-oxblood focus:bg-paper-lift/95 focus:outline-none transition-colors"
                       />
                       {!customPkHexCharsValid && (
-                        <p className="text-xs text-crimson">
+                        <p className="px-2.5 text-xs text-crimson">
                           Hex characters only (0–9, a–f, optional 0x prefix).
                         </p>
                       )}
@@ -888,10 +895,10 @@ export function ChallengeBench({
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <Button
                     variant="secondary"
-                    size="md"
+                    size="sm"
                     disabled={
                       checking ||
                       !handleValid ||
@@ -908,7 +915,7 @@ export function ChallengeBench({
 
                   <Button
                     variant="primary"
-                    size="md"
+                    size="sm"
                     disabled={!canSubmitProof || submitting}
                     onClick={() => void handleSubmit()}
                   >
@@ -921,10 +928,10 @@ export function ChallengeBench({
                   <div
                     data-testid="local-verify-result"
                     className={cn(
-                      "animate-reveal border-l-2 pl-3.5 py-2 text-xs flex items-start gap-2",
+                      "ledger-status animate-reveal border-l-2 px-3.5 py-2.5 text-xs flex items-start gap-2",
                       checkResult.valid
-                        ? "border-moss/65 bg-moss/[0.045] text-ink"
-                        : "border-crimson/65 bg-crimson/[0.05] text-crimson"
+                        ? "border-moss/70 bg-moss/[0.05] text-ink"
+                        : "border-crimson/70 bg-crimson/[0.05] text-crimson"
                     )}
                   >
                     {checkResult.valid ? (
@@ -938,7 +945,7 @@ export function ChallengeBench({
                           ? `Valid signature (${checkResult.engineLabel}, ${checkResult.checkMs}ms)`
                           : `Invalid signature (${checkResult.engineLabel})`}
                       </div>
-                      <div className="font-mono text-[11px] text-ink-subtle [overflow-wrap:anywhere]">
+                      <div className="font-mono text-[11px] text-ink-muted [overflow-wrap:anywhere]">
                         Public key Q:{" "}
                         <span className="text-ink">
                           {checkResult.publicKey.compressedHex}
@@ -959,7 +966,7 @@ export function ChallengeBench({
                 {pendingSubmit && !isBrowserSolvableCurve && (
                   <div
                     data-testid="pending-receipt"
-                    className="animate-reveal border-l-2 border-ochre/75 bg-ochre/[0.07] pl-3.5 pr-3 py-3 text-xs space-y-2"
+                    className="ledger-status animate-reveal border-l-2 border-ochre/75 bg-ochre/[0.07] px-3.5 py-2.5 text-xs space-y-2"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="font-medium text-ochre inline-flex items-center gap-1.5">
@@ -1002,7 +1009,7 @@ export function ChallengeBench({
                       </div>
                     </div>
                     <p className="text-ink-body leading-relaxed">
-                      Signature passed server verification. Your elapsed time (
+                      Signature verified by server. Elapsed time (
                       <strong className="font-semibold text-ink tabular">
                         {formatDurationMs(pendingSubmit.receipt.solveMs)}
                       </strong>
@@ -1014,15 +1021,15 @@ export function ChallengeBench({
                           .slice(0, 19)}{" "}
                         UTC
                       </span>
-                      ) are locked. Submissions at or above <Pow2 exp={60} /> effective work undergo
-                      independent offline verification before publishing to the ledger and Hall of
-                      Fame. You will not lose your time or placement while waiting.
+                      ) are locked. Submissions at <Pow2 exp={60} /> work or above undergo
+                      independent offline verification before publishing; your placement is
+                      preserved.
                     </p>
                     <div className="font-mono text-[11px] text-ink-muted">
                       Fingerprint: {pendingSubmit.receipt.signatureSha256.slice(0, 16)}
                     </div>
                     {receiptPoll && (
-                      <div className="pt-1 border-t border-ochre/20 text-[11.5px] text-ink-secondary flex flex-wrap items-center gap-2">
+                      <div className="pt-1 border-t border-ochre/20 text-xs text-ink-secondary flex flex-wrap items-center gap-2">
                         <span>
                           Current status:{" "}
                           <strong className="text-ink">{receiptPoll.status}</strong>
@@ -1042,7 +1049,7 @@ export function ChallengeBench({
                 )}
 
                 {acceptedSubmit && !isBrowserSolvableCurve && (
-                  <div className="animate-reveal border-l-2 border-moss/75 bg-moss/[0.06] pl-3.5 py-2 text-xs space-y-1.5">
+                  <div className="ledger-status animate-reveal border-l-2 border-moss/75 bg-moss/[0.06] px-3.5 py-2.5 text-xs space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="font-medium text-moss">
                         Proof #{acceptedSubmit.submission.id} recorded · Daily Rank #
@@ -1066,7 +1073,12 @@ export function ChallengeBench({
                 {!isBrowserSolvableCurve && renderConflictNotice()}
 
                 {submitError && !isBrowserSolvableCurve && (
-                  <p className="text-xs text-crimson">{submitError}</p>
+                  <div
+                    role="alert"
+                    className="ledger-status border-l-2 border-crimson/70 bg-crimson/[0.05] px-3.5 py-2.5 text-xs text-crimson"
+                  >
+                    {submitError}
+                  </div>
                 )}
               </div>
             </div>

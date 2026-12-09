@@ -90,11 +90,11 @@ export function OfflineBundleVerifier({ defaultOpen = false }: OfflineBundleVeri
         className="group w-full flex items-center justify-between gap-4 py-3 text-left transition-colors hover:bg-linen/40 px-2.5 -mx-2.5 sm:px-3 sm:-mx-3 cursor-pointer"
       >
         <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
-          <span className="font-editorial italic text-[14.5px] text-ink group-hover:text-oxblood transition-colors shrink-0">
+          <span className="font-editorial italic text-base text-ink group-hover:text-oxblood transition-colors shrink-0">
             Verify offline bundle
           </span>
           <span className="text-xs text-ink-muted">
-            · Zero network · runs 100% locally in your browser
+            · Local browser check · 0 network requests
           </span>
         </span>
         <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted group-hover:text-oxblood transition-colors shrink-0">
@@ -109,16 +109,15 @@ export function OfflineBundleVerifier({ defaultOpen = false }: OfflineBundleVeri
           className="animate-reveal pb-4 pt-2 space-y-3.5"
         >
           <p className="max-w-[68ch] text-xs leading-relaxed text-ink-body">
-            Checks the <code className="font-mono text-[11.5px] text-ink">drand quicknet</code>{" "}
-            BLS12-381 pairing signature, RFC 9380{" "}
-            <code className="font-mono text-[11.5px] text-ink">hash_to_curve</code> key derivation,
-            handle-bound message, and strict ECDSA, EdDSA, or SchnorrQ signature directly in memory.
-            Accepts full published bundles, Vault bundles, and minimal bilateral NDA bundles with
-            zero HTTP requests.
+            Verifies the <code className="font-mono text-xs text-ink">drand quicknet</code>{" "}
+            BLS12-381 signature, RFC 9380{" "}
+            <code className="font-mono text-xs text-ink">hash_to_curve</code> key derivation,
+            handle-bound message, and strict ECDSA, EdDSA, or SchnorrQ signature in memory. Accepts
+            published, Vault, and minimal bilateral bundles.
           </p>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
               <input
                 ref={fileInputRef}
                 id="offline-bundle-file"
@@ -165,7 +164,7 @@ export function OfflineBundleVerifier({ defaultOpen = false }: OfflineBundleVeri
               )}
             </div>
             <span className="font-mono text-[11px] text-ink-muted">
-              0 network requests
+              Air-gapped safe
             </span>
           </div>
 
@@ -178,7 +177,7 @@ export function OfflineBundleVerifier({ defaultOpen = false }: OfflineBundleVeri
             onDrop={handleDrop}
             className={cn(
               "transition-colors",
-              dragActive && "ring-1 ring-oxblood/50 bg-oxblood/[0.03]"
+              dragActive && "bg-oxblood/[0.04]"
             )}
           >
             <textarea
@@ -194,7 +193,10 @@ export function OfflineBundleVerifier({ defaultOpen = false }: OfflineBundleVeri
               spellCheck={false}
               placeholder='Paste an ecdlp.live proof bundle JSON (or drop a .json file here)…'
               aria-label="Offline proof bundle JSON"
-              className="w-full border border-ink/16 bg-paper-lift/80 px-3 py-2.5 font-mono text-[11.5px] leading-[1.55] text-ink placeholder:text-ink-muted/75 focus:border-oxblood/60 focus:outline-none resize-y"
+              className={cn(
+                "ledger-textarea w-full border-0 border-y border-ink/22 bg-paper-lift/55 px-3 py-2.5 font-mono text-xs leading-relaxed text-ink placeholder:text-ink-muted/75 focus:border-oxblood focus:bg-paper-lift/95 focus:outline-none transition-colors resize-y [overflow-wrap:anywhere]",
+                dragActive && "border-oxblood"
+              )}
             />
           </div>
 
@@ -209,15 +211,12 @@ export function OfflineBundleVerifier({ defaultOpen = false }: OfflineBundleVeri
             >
               {verifying ? "Verifying locally…" : "Verify bundle offline"}
             </Button>
-            <span className="text-[11.5px] text-ink-muted">
-              Works identically with Wi-Fi disabled or inside an air-gapped browser tab.
-            </span>
           </div>
 
           {fileError && (
             <div
               role="alert"
-              className="border-l-[2.5px] border-crimson bg-crimson/[0.06] px-3.5 py-2.5 text-xs text-crimson"
+              className="ledger-status border-l-2 border-crimson bg-crimson/[0.06] px-3.5 py-2.5 text-xs text-crimson"
             >
               {fileError}
             </div>
@@ -228,7 +227,7 @@ export function OfflineBundleVerifier({ defaultOpen = false }: OfflineBundleVeri
               data-testid="offline-bundle-result"
               data-valid={report.valid ? "true" : "false"}
               className={cn(
-                "border-l-[2.5px] px-3.5 py-3 space-y-3",
+                "ledger-status border-l-2 px-3.5 py-2.5 text-xs space-y-3",
                 report.valid
                   ? report.isProductionCanary
                     ? "border-crimson bg-crimson/[0.06]"
@@ -273,10 +272,10 @@ export function OfflineBundleVerifier({ defaultOpen = false }: OfflineBundleVeri
               <p className="text-xs leading-relaxed text-ink-body">{report.summary}</p>
 
               {(report.curveName || report.handle || report.round) && (
-                <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2 border-y border-ink/10 py-2 text-[11.5px]">
+                <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2 border-y border-ink/12 py-2 text-xs">
                   {report.curveName && (
                     <div className="min-w-0">
-                      <dt className="text-[10.5px] text-ink-muted">Target</dt>
+                      <dt className="text-[11px] text-ink-muted">Target</dt>
                       <dd className="font-mono text-ink truncate">
                         {report.vaultName ? `${report.vaultName}` : report.curveName}
                       </dd>
@@ -284,7 +283,7 @@ export function OfflineBundleVerifier({ defaultOpen = false }: OfflineBundleVeri
                   )}
                   {report.round !== null && (
                     <div className="min-w-0">
-                      <dt className="text-[10.5px] text-ink-muted">drand anchor</dt>
+                      <dt className="text-[11px] text-ink-muted">drand anchor</dt>
                       <dd className="font-mono text-ink tabular">
                         #{report.round} ({report.utcDate})
                       </dd>
@@ -292,12 +291,12 @@ export function OfflineBundleVerifier({ defaultOpen = false }: OfflineBundleVeri
                   )}
                   {report.handle && (
                     <div className="min-w-0">
-                      <dt className="text-[10.5px] text-ink-muted">Handle</dt>
+                      <dt className="text-[11px] text-ink-muted">Handle</dt>
                       <dd className="font-mono text-ink truncate">{report.handle}</dd>
                     </div>
                   )}
                   <div className="min-w-0">
-                    <dt className="text-[10.5px] text-ink-muted">Bundle mode</dt>
+                    <dt className="text-[11px] text-ink-muted">Bundle mode</dt>
                     <dd className="font-mono text-ink">
                       {report.isMinimalBilateral ? "Minimal bilateral" : "Full export"}
                     </dd>

@@ -169,56 +169,56 @@ export const DANGER_ZONE_THEMES: Record<DangerZoneThemeId, ThemePalette> = {
     paper: "#f5f0e7",
     paperLift: "#faf7f1",
     ink: "#1b1414",
-    inkBody: "#4c3f3b",
-    inkSecondary: "#524541",
-    inkMuted: "#574a45",
-    inkFaint: "#6d5d57",
+    inkBody: "#433733",
+    inkSecondary: "#433733",
+    inkMuted: "#665851",
+    inkFaint: "#665851",
     inkDeepLabel: "#3a191c",
     rule: "#1b1414",
     oxblood: "#6d2222",
-    coneFillOp: 0.082,
-    coneEdgeOp: 0.24,
-    coneRefOp: 0.54,
-    coneSquiggleOp: 0.66,
+    coneFillOp: 0.076,
+    coneEdgeOp: 0.22,
+    coneRefOp: 0.5,
+    coneSquiggleOp: 0.62,
     prodLine: "#7f1226",
     danger: "#a61c24",
     dangerText: "#8f1820",
-    dangerHatchOp: 0.16,
-    dangerWash0: 0.058,
-    dangerWash50: 0.098,
-    dangerWash100: 0.145,
-    dangerEdgeOp: 0.54,
-    dangerSquiggleOp: 0.36,
-    gridStrongOp: 0.14,
-    gridNormOp: 0.072,
-    gridMinorOp: 0.045,
-    gridXSolvedOp: 0.055,
-    gridXUnbrokenOp: 0.032,
-    spineOp: 0.16,
-    baselineOp: 0.28,
-    observedPathOp: 0.34,
+    dangerHatchOp: 0.135,
+    dangerWash0: 0.055,
+    dangerWash50: 0.092,
+    dangerWash100: 0.138,
+    dangerEdgeOp: 0.52,
+    dangerSquiggleOp: 0.34,
+    gridStrongOp: 0.115,
+    gridNormOp: 0.056,
+    gridMinorOp: 0.032,
+    gridXSolvedOp: 0.045,
+    gridXUnbrokenOp: 0.024,
+    spineOp: 0.14,
+    baselineOp: 0.24,
+    observedPathOp: 0.32,
     liveSignBg: "#171412",
     liveSignStroke: "rgba(23, 20, 18, 0.35)",
     tones: {
-      teal: "#0c635c",
-      forest: "#166b3a",
-      olive: "#2f6a1b",
-      ochre: "#7a5b00",
-      amber: "#944a00",
-      sienna: "#9b4205",
-      terracotta: "#a03b0b",
-      copper: "#a2350d",
-      vermilion: "#a32c12",
-      cinnabar: "#a12517",
-      carmine: "#9d1e1d",
-      garnet: "#9a1920",
-      rose: "#961524",
-      burgundy: "#7f1226",
-      plum: "#64123c",
-      mulberry: "#541348",
-      amethyst: "#441452",
-      indigo: "#2f1e5e",
-      prussian: "#1d2f5f",
+      teal: "#34645c",
+      forest: "#345b4b",
+      olive: "#3e553d",
+      ochre: "#755a25",
+      amber: "#7a4e1e",
+      sienna: "#804926",
+      terracotta: "#854024",
+      copper: "#893723",
+      vermilion: "#8e3024",
+      cinnabar: "#882924",
+      carmine: "#822224",
+      garnet: "#7c1d25",
+      rose: "#761925",
+      burgundy: "#6d1d24",
+      plum: "#5f2127",
+      mulberry: "#532428",
+      amethyst: "#482729",
+      indigo: "#3d2929",
+      prussian: "#332c2a",
     },
   },
   night: {
@@ -230,56 +230,56 @@ export const DANGER_ZONE_THEMES: Record<DangerZoneThemeId, ThemePalette> = {
     paper: "#141110",
     paperLift: "#1c1816",
     ink: "#ede6da",
-    inkBody: "#ccc1b3",
-    inkSecondary: "#bdb1a3",
-    inkMuted: "#9a8d80",
-    inkFaint: "#877b6f",
+    inkBody: "#c9bfb3",
+    inkSecondary: "#c9bfb3",
+    inkMuted: "#96897c",
+    inkFaint: "#96897c",
     inkDeepLabel: "#e4d8ca",
     rule: "#ede6da",
     oxblood: "#d46d64",
-    coneFillOp: 0.115,
-    coneEdgeOp: 0.3,
-    coneRefOp: 0.62,
-    coneSquiggleOp: 0.72,
+    coneFillOp: 0.105,
+    coneEdgeOp: 0.28,
+    coneRefOp: 0.58,
+    coneSquiggleOp: 0.68,
     prodLine: "#cf6774",
     danger: "#e06d70",
     dangerText: "#f08a8e",
-    dangerHatchOp: 0.18,
-    dangerWash0: 0.068,
-    dangerWash50: 0.115,
-    dangerWash100: 0.175,
-    dangerEdgeOp: 0.62,
-    dangerSquiggleOp: 0.42,
-    gridStrongOp: 0.15,
-    gridNormOp: 0.075,
-    gridMinorOp: 0.045,
-    gridXSolvedOp: 0.062,
-    gridXUnbrokenOp: 0.034,
-    spineOp: 0.19,
-    baselineOp: 0.3,
-    observedPathOp: 0.42,
+    dangerHatchOp: 0.15,
+    dangerWash0: 0.062,
+    dangerWash50: 0.108,
+    dangerWash100: 0.165,
+    dangerEdgeOp: 0.58,
+    dangerSquiggleOp: 0.38,
+    gridStrongOp: 0.125,
+    gridNormOp: 0.06,
+    gridMinorOp: 0.035,
+    gridXSolvedOp: 0.05,
+    gridXUnbrokenOp: 0.026,
+    spineOp: 0.16,
+    baselineOp: 0.26,
+    observedPathOp: 0.4,
     liveSignBg: "#110e0d",
     liveSignStroke: "rgba(237, 230, 218, 0.22)",
     tones: {
-      teal: "#4fbbae",
-      forest: "#5eb97e",
-      olive: "#93bc5d",
-      ochre: "#deb048",
-      amber: "#e49547",
-      sienna: "#e78449",
-      terracotta: "#e87650",
-      copper: "#e77054",
-      vermilion: "#e66a58",
-      cinnabar: "#e4665e",
-      carmine: "#e26265",
-      garnet: "#e0606b",
-      rose: "#df5f71",
-      burgundy: "#d6637d",
-      plum: "#c86f9e",
-      mulberry: "#be76b4",
-      amethyst: "#b47ec9",
-      indigo: "#958ad8",
-      prussian: "#7da0dc",
+      teal: "#74afa2",
+      forest: "#79a990",
+      olive: "#89a77c",
+      ochre: "#cfaf64",
+      amber: "#d49c5c",
+      sienna: "#d78f61",
+      terracotta: "#da8361",
+      copper: "#dc7b63",
+      vermilion: "#de7768",
+      cinnabar: "#dc756c",
+      carmine: "#da7470",
+      garnet: "#d87374",
+      rose: "#d67278",
+      burgundy: "#d37777",
+      plum: "#cb7f7c",
+      mulberry: "#c38782",
+      amethyst: "#ba8f89",
+      indigo: "#b29790",
+      prussian: "#a99f97",
     },
   },
 };
@@ -667,9 +667,9 @@ function buildCandidates(input: LabelInput, compact: boolean, scaleFactor: numbe
   const r = input.dotRadius;
   const fs = input.fontSize;
   const s = scaleFactor;
-  const nearAbove = r + (compact ? 6.5 : 8.5) * s;
-  const nearBelow = r + fs * 0.92 + (compact ? 4.5 : 6) * s;
-  const sideGap = r + (compact ? 6.5 : 8.5) * s;
+  const nearAbove = r + (compact ? 5.6 : 7.2) * s;
+  const nearBelow = r + fs * 0.88 + (compact ? 3.8 : 5.0) * s;
+  const sideGap = r + (compact ? 5.6 : 7.2) * s;
   const midY = fs * 0.32;
   const preferBelow = input.preferSide === "below";
 
@@ -832,14 +832,14 @@ function placeChartLabels(
     };
 
     const { dist, nx, ny } = pointToRectDist(item.cx, item.cy, chosen.box);
-    const leaderThreshold = item.dotRadius + (compact ? 11 : 14) * scaleFactor;
+    const leaderThreshold = item.dotRadius + (compact ? 9.5 : 12.0) * scaleFactor;
     let leader: { x1: number; y1: number; x2: number; y2: number } | null = null;
     if (dist > leaderThreshold) {
       const dx = nx - item.cx;
       const dy = ny - item.cy;
       const len = Math.hypot(dx, dy) || 1;
-      const startOffset = item.dotRadius + 2.5 * scaleFactor;
-      const endOffset = 2.5 * scaleFactor;
+      const startOffset = item.dotRadius + 2.2 * scaleFactor;
+      const endOffset = 2.2 * scaleFactor;
       if (len > startOffset + endOffset + 2) {
         leader = {
           x1: item.cx + (dx / len) * startOffset,
@@ -985,8 +985,8 @@ function corridorSquiggle(
     `C ${w2.c2x.toFixed(1)},${w2.c2y.toFixed(1)} ${w2.c1x.toFixed(1)},${w2.c1y.toFixed(1)} ${w2.ax.toFixed(1)},${w2.ay.toFixed(1)} Z`;
   return `
     <path d="${mask}" fill="${theme.paper}" />
-    <path d="${p1}" fill="none" stroke="${theme.oxblood}" stroke-opacity="${theme.coneSquiggleOp}" stroke-width="${(1.35 * s).toFixed(2)}" stroke-linecap="round" />
-    <path d="${p2}" fill="none" stroke="${theme.oxblood}" stroke-opacity="${theme.coneSquiggleOp}" stroke-width="${(1.35 * s).toFixed(2)}" stroke-linecap="round" />
+    <path d="${p1}" fill="none" stroke="${theme.oxblood}" stroke-opacity="${theme.coneSquiggleOp}" stroke-width="${Math.max(0.9, Math.min(1.15, 1.05 * s)).toFixed(2)}" stroke-linecap="round" />
+    <path d="${p2}" fill="none" stroke="${theme.oxblood}" stroke-opacity="${theme.coneSquiggleOp}" stroke-width="${Math.max(0.9, Math.min(1.15, 1.05 * s)).toFixed(2)}" stroke-linecap="round" />
   `;
 }
 
@@ -1026,12 +1026,13 @@ function smallAxisSquiggleX(xCenter: number, yLine: number, theme: ThemePalette,
   const g = 4.2 * s;
   const h = 6.6 * s;
   const c = 3.4 * s;
+  const sw = Math.max(0.85, Math.min(1.05, 0.95 * s)).toFixed(2);
   const p1 = `M ${(xCenter - g).toFixed(1)},${(yLine + h).toFixed(1)} C ${(xCenter - g - c).toFixed(1)},${(yLine + 1.8 * s).toFixed(1)} ${(xCenter - g + c).toFixed(1)},${(yLine - 1.8 * s).toFixed(1)} ${(xCenter - g).toFixed(1)},${(yLine - h).toFixed(1)}`;
   const p2 = `M ${(xCenter + g).toFixed(1)},${(yLine + h).toFixed(1)} C ${(xCenter + g - c).toFixed(1)},${(yLine + 1.8 * s).toFixed(1)} ${(xCenter + g + c).toFixed(1)},${(yLine - 1.8 * s).toFixed(1)} ${(xCenter + g).toFixed(1)},${(yLine - h).toFixed(1)}`;
   return `
     <rect x="${(xCenter - g - 1).toFixed(1)}" y="${(yLine - h - 2).toFixed(1)}" width="${(g * 2 + 2).toFixed(1)}" height="${(h * 2 + 4).toFixed(1)}" fill="${theme.paper}" />
-    <path d="${p1}" fill="none" stroke="${theme.inkMuted}" stroke-width="${(1.3 * s).toFixed(2)}" stroke-linecap="round" />
-    <path d="${p2}" fill="none" stroke="${theme.inkMuted}" stroke-width="${(1.3 * s).toFixed(2)}" stroke-linecap="round" />
+    <path d="${p1}" fill="none" stroke="${theme.inkMuted}" stroke-width="${sw}" stroke-linecap="round" />
+    <path d="${p2}" fill="none" stroke="${theme.inkMuted}" stroke-width="${sw}" stroke-linecap="round" />
   `;
 }
 
@@ -1039,12 +1040,13 @@ function smallAxisSquiggleY(xAxis: number, yCenter: number, theme: ThemePalette,
   const g = 4.0 * s;
   const w = 7.0 * s;
   const c = 3.1 * s;
+  const sw = Math.max(0.85, Math.min(1.05, 0.95 * s)).toFixed(2);
   const p1 = `M ${(xAxis - w).toFixed(1)},${(yCenter - g).toFixed(1)} C ${(xAxis - 1.8 * s).toFixed(1)},${(yCenter - g - c).toFixed(1)} ${(xAxis + 1.8 * s).toFixed(1)},${(yCenter - g + c).toFixed(1)} ${(xAxis + w).toFixed(1)},${(yCenter - g).toFixed(1)}`;
   const p2 = `M ${(xAxis - w).toFixed(1)},${(yCenter + g).toFixed(1)} C ${(xAxis - 1.8 * s).toFixed(1)},${(yCenter + g - c).toFixed(1)} ${(xAxis + 1.8 * s).toFixed(1)},${(yCenter + g + c).toFixed(1)} ${(xAxis + w).toFixed(1)},${(yCenter + g).toFixed(1)}`;
   return `
     <rect x="${(xAxis - w - 2).toFixed(1)}" y="${(yCenter - g - 1).toFixed(1)}" width="${(w * 2 + 4).toFixed(1)}" height="${(g * 2 + 2).toFixed(1)}" fill="${theme.paper}" />
-    <path d="${p1}" fill="none" stroke="${theme.inkMuted}" stroke-width="${(1.3 * s).toFixed(2)}" stroke-linecap="round" />
-    <path d="${p2}" fill="none" stroke="${theme.inkMuted}" stroke-width="${(1.3 * s).toFixed(2)}" stroke-linecap="round" />
+    <path d="${p1}" fill="none" stroke="${theme.inkMuted}" stroke-width="${sw}" stroke-linecap="round" />
+    <path d="${p2}" fill="none" stroke="${theme.inkMuted}" stroke-width="${sw}" stroke-linecap="round" />
   `;
 }
 
@@ -1094,20 +1096,20 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
   const padBot = Math.round((isChat ? 10 : isSquare ? 13 : isPortrait ? 14 : 18) * k);
   const innerW = W - padX * 2;
 
-  const titleSize = +((isChat ? 20 : isSquare ? 22 : isPortrait ? 23.5 : isPairing ? 25.5 : 23.2) * k).toFixed(1);
-  const subSize = +((isChat ? 10.8 : isSquare ? 11.6 : isPortrait ? 12 : 12.6) * k).toFixed(1);
+  const titleSize = Math.round((isChat ? 20 : isSquare ? 22 : isPortrait ? 24 : isPairing ? 25 : 23) * k);
+  const subSize = Math.round((isChat ? 11 : 12) * k);
   const wordmarkH = +((isChat ? 14.5 : isSquare ? 15.5 : isPortrait ? 16 : 17) * k).toFixed(1);
   const wordmarkW = (1134 / 196) * wordmarkH;
-  const axisFont = +((isChat ? 10.2 : isSquare ? 10.8 : 11.2) * k).toFixed(1);
-  const axisTitleFont = +((isChat ? 10.2 : 11) * k).toFixed(1);
-  const labelFont = +((isChat ? 11 : isSquare ? 11.4 : 11.8) * k).toFixed(1);
+  const axisFont = Math.round((isChat ? 10 : 11) * k);
+  const axisTitleFont = Math.round((isChat ? 10 : 11) * k);
+  const labelFont = Math.round((isChat ? 11 : isSquare ? 11 : 12) * k);
   const dotR = +((isChat ? 4.4 : 4.8) * k).toFixed(1);
   const hollowR = +((isChat ? 3.7 : 4.1) * k).toFixed(1);
-  const bandFont = +((isChat ? 11.4 : isSquare ? 12.2 : 12.6) * k).toFixed(1);
-  const prodFont = +((isChat ? 10.8 : 11.6) * k).toFixed(1);
-  const hypFont = +((isChat ? 10.4 : 11.2) * k).toFixed(1);
-  const wmFont = +((isChat ? 13.5 : isSquare ? 14.5 : 15) * k).toFixed(1);
-  const legendFont = +((isChat ? 10.2 : isSquare ? 10.6 : 11) * k).toFixed(1);
+  const bandFont = Math.round((isChat ? 11 : 12) * k);
+  const prodFont = Math.round((isChat ? 11 : 12) * k);
+  const hypFont = Math.round((isChat ? 10 : 11) * k);
+  const wmFont = Math.round((isChat ? 14 : 15) * k);
+  const legendFont = Math.round((isChat ? 10 : 11) * k);
 
   const titleText = isChat
     ? isPairing
@@ -1138,7 +1140,7 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
     mastheadSvg += wm.svg;
     mastheadSvg += `<text x="${(W - padX).toFixed(1)}" y="${(padTop + wordmarkH * 0.74).toFixed(1)}" text-anchor="end" fill="${theme.inkFaint}" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="${(11.4 * k).toFixed(1)}">${escapeXml(brandTag)}</text>`;
     const barY = padTop + wordmarkH + Math.round(10 * k);
-    mastheadSvg += `<line x1="${padX}" y1="${barY}" x2="${W - padX}" y2="${barY}" stroke="${theme.rule}" stroke-opacity="0.12" stroke-width="1" />`;
+    mastheadSvg += `<line x1="${padX}" y1="${barY}" x2="${W - padX}" y2="${barY}" stroke="${theme.rule}" stroke-opacity="0.12" stroke-width="0.85" />`;
 
     const titleLines =
       isPhone && isPairing
@@ -1156,7 +1158,7 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
       curY += subSize * 1.42;
     }
     headerRuleY = curY + Math.round(4 * k);
-    mastheadSvg += `<line x1="${padX}" y1="${headerRuleY.toFixed(1)}" x2="${W - padX}" y2="${headerRuleY.toFixed(1)}" stroke="${theme.rule}" stroke-opacity="0.11" stroke-width="1" />`;
+    mastheadSvg += `<line x1="${padX}" y1="${headerRuleY.toFixed(1)}" x2="${W - padX}" y2="${headerRuleY.toFixed(1)}" stroke="${theme.rule}" stroke-opacity="0.11" stroke-width="0.85" />`;
   } else {
     // Compact single-header for 4:3 chat bubble & 1:1 phone square
     const wmX = W - padX - wordmarkW;
@@ -1177,7 +1179,7 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
       curY += subSize * 1.38;
     }
     headerRuleY = curY + Math.round(2 * k);
-    mastheadSvg += `<line x1="${padX}" y1="${headerRuleY.toFixed(1)}" x2="${W - padX}" y2="${headerRuleY.toFixed(1)}" stroke="${theme.rule}" stroke-opacity="0.12" stroke-width="1" />`;
+    mastheadSvg += `<line x1="${padX}" y1="${headerRuleY.toFixed(1)}" x2="${W - padX}" y2="${headerRuleY.toFixed(1)}" stroke="${theme.rule}" stroke-opacity="0.12" stroke-width="0.85" />`;
   }
 
   // === 2. FOOTER & BELOW-CHART TAKEAWAY RESERVATION ===
@@ -1192,9 +1194,9 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
   let calloutY = 0;
   let readingKeyH = 0;
   let readingKeyY = 0;
-  const calloutTitleSize = +((isPhone ? 15.8 : 14.8) * k).toFixed(1);
-  const calloutBodySize = +((isPhone ? 12.2 : 11.6) * k).toFixed(1);
-  const calloutNoteSize = +((isPhone ? 11.2 : 10.6) * k).toFixed(1);
+  const calloutTitleSize = Math.round((isPhone ? 16 : 15) * k);
+  const calloutBodySize = Math.round(12 * k);
+  const calloutNoteSize = Math.round(11 * k);
   const calloutTitle = "Danger zone: asymptotic breakthrough";
   const calloutBody = isPairing
     ? "A verified break in ≤ 1 yr at ≥ 2⁷⁰ work cannot come from faster hardware alone; it indicates a sharper exTNFS or quantum attack."
@@ -1594,12 +1596,12 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
     if (isPhone) {
       const colGap = Math.round(14 * k);
       const colW = (innerW - colGap) / 2;
-      const headFs = +(12.6 * k).toFixed(1);
-      const bodyFs = +(11.4 * k).toFixed(1);
+      const headFs = Math.round(13 * k);
+      const bodyFs = Math.round(11 * k);
       const leftLines = wrapTextLines("Faster rigs shift breaks vertically inside the cone.", colW, bodyFs, false);
       const rightLines = wrapTextLines("New math or quantum bends into the red zone.", colW, bodyFs, false);
       belowSvg += `<g>
-        <line x1="${padX}" y1="${readingKeyY}" x2="${W - padX}" y2="${readingKeyY}" stroke="${theme.rule}" stroke-opacity="0.10" stroke-width="1" />
+        <line x1="${padX}" y1="${readingKeyY}" x2="${W - padX}" y2="${readingKeyY}" stroke="${theme.rule}" stroke-opacity="0.10" stroke-width="0.85" />
         <text x="${padX}" y="${(readingKeyY + 18 * k).toFixed(1)}" fill="${theme.oxblood}" font-family="Newsreader, Georgia, serif" font-style="italic" font-weight="600" font-size="${headFs}">Hardware scaling</text>
         ${leftLines
           .map(
@@ -1619,7 +1621,7 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
   }
 
   // === 11. STREAMLINED PHONE FOOTER LEGEND ===
-  let footerSvg = `<line x1="${padX}" y1="${footerRuleY.toFixed(1)}" x2="${W - padX}" y2="${footerRuleY.toFixed(1)}" stroke="${theme.rule}" stroke-opacity="0.10" stroke-width="1" />`;
+  let footerSvg = `<line x1="${padX}" y1="${footerRuleY.toFixed(1)}" x2="${W - padX}" y2="${footerRuleY.toFixed(1)}" stroke="${theme.rule}" stroke-opacity="0.10" stroke-width="0.85" />`;
   const renderSmallGlyph = (kind: string, gx: number, gy: number, fs: number) => {
     const r = Math.max(3.4, fs * 0.34);
     const sw = Math.max(12, fs * 1.2);
@@ -1767,23 +1769,23 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
   <rect x="0" y="0" width="${W}" height="${H}" fill="url(#${idPrefix}bg-grad)" />
   ${mastheadSvg}
 
-  <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${baseY}" stroke="${theme.rule}" stroke-opacity="${theme.spineOp}" stroke-width="1" />
+  <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${baseY}" stroke="${theme.rule}" stroke-opacity="${theme.spineOp}" stroke-width="0.9" />
 
   ${yTicks
     .map((t) => {
       const y = yOfLog(t.log, t.seg);
       return `<g>
-      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${xEnd}" y2="${y.toFixed(1)}" stroke="${theme.rule}" stroke-opacity="${t.strong ? theme.gridStrongOp : theme.gridNormOp}" stroke-width="1" />
-      <text x="${(padL - 7 * k).toFixed(1)}" y="${(y + axisFont * 0.34).toFixed(1)}" text-anchor="end" fill="${t.seg === "A" ? theme.inkMuted : theme.inkFaint}" font-size="${axisFont}" font-family="Archivo, sans-serif">${t.label}</text>
+      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${xEnd}" y2="${y.toFixed(1)}" stroke="${theme.rule}" stroke-opacity="${t.strong ? theme.gridStrongOp : theme.gridNormOp}" stroke-width="${t.strong ? "0.95" : "0.85"}" />
+      <text x="${(padL - 6.5 * k).toFixed(1)}" y="${(y + axisFont * 0.34).toFixed(1)}" text-anchor="end" fill="${theme.inkMuted}" font-size="${axisFont}" font-family="Archivo, sans-serif">${t.label}</text>
     </g>`;
     })
     .join("")}
 
   ${xTicks
     .map((t) => `<g>
-      <line x1="${t.x.toFixed(1)}" y1="${padT}" x2="${t.x.toFixed(1)}" y2="${baseY}" stroke="${theme.rule}" stroke-opacity="${t.isSolved ? theme.gridXSolvedOp : theme.gridXUnbrokenOp}" stroke-width="1" />
-      <line x1="${t.x.toFixed(1)}" y1="${baseY}" x2="${t.x.toFixed(1)}" y2="${(baseY + 4 * k).toFixed(1)}" stroke="${theme.rule}" stroke-opacity="0.28" stroke-width="1" />
-      <text x="${t.x.toFixed(1)}" y="${(baseY + axisFont * 1.48).toFixed(1)}" text-anchor="middle" fill="${t.isSolved ? theme.inkBody : theme.inkFaint}" font-size="${axisFont}" font-weight="${t.isSolved ? 600 : 400}" font-family="Archivo, sans-serif">${t.bits}</text>
+      <line x1="${t.x.toFixed(1)}" y1="${padT}" x2="${t.x.toFixed(1)}" y2="${baseY}" stroke="${theme.rule}" stroke-opacity="${t.isSolved ? theme.gridXSolvedOp : theme.gridXUnbrokenOp}" stroke-width="0.85" />
+      <line x1="${t.x.toFixed(1)}" y1="${baseY}" x2="${t.x.toFixed(1)}" y2="${(baseY + 3.5 * k).toFixed(1)}" stroke="${theme.rule}" stroke-opacity="0.25" stroke-width="0.9" />
+      <text x="${t.x.toFixed(1)}" y="${(baseY + axisFont * 1.42).toFixed(1)}" text-anchor="middle" fill="${t.isSolved ? theme.inkBody : theme.inkMuted}" font-size="${axisFont}" font-weight="${t.isSolved ? 600 : 400}" font-family="Archivo, sans-serif">${t.bits}</text>
     </g>`)
     .join("")}
 
@@ -1836,7 +1838,7 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
     .filter((pl) => pl.leader)
     .map(
       (pl) =>
-        `<line x1="${pl.leader!.x1.toFixed(1)}" y1="${pl.leader!.y1.toFixed(1)}" x2="${pl.leader!.x2.toFixed(1)}" y2="${pl.leader!.y2.toFixed(1)}" stroke="${theme.inkMuted}" stroke-opacity="0.45" stroke-width="0.9" />`
+        `<line x1="${pl.leader!.x1.toFixed(1)}" y1="${pl.leader!.y1.toFixed(1)}" x2="${pl.leader!.x2.toFixed(1)}" y2="${pl.leader!.y2.toFixed(1)}" stroke="${theme.inkMuted}" stroke-opacity="0.40" stroke-width="0.85" stroke-linecap="round" />`
     )
     .join("")}
 
@@ -1880,7 +1882,7 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
     })
     .join("")}
 
-  <line x1="${padL}" y1="${baseY}" x2="${xEnd}" y2="${baseY}" stroke="${theme.rule}" stroke-opacity="${theme.baselineOp}" stroke-width="1.15" />
+  <line x1="${padL}" y1="${baseY}" x2="${xEnd}" y2="${baseY}" stroke="${theme.rule}" stroke-opacity="${theme.baselineOp}" stroke-width="1" />
   ${smallAxisSquiggleX(break1X, baseY, theme, sqScale)}
   ${break2X !== null ? smallAxisSquiggleX(break2X, baseY, theme, sqScale) : ""}
   ${smallAxisSquiggleY(padL, break1Y, theme, sqScale)}
@@ -1976,27 +1978,27 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
       padTop: 48,
       padBot: 34,
       titleSize: 48,
-      subSize: 18.5,
+      subSize: 18,
       wordmarkH: 34,
       brandSubSize: 15,
       plotPadL: 92,
       plotPadR: 32,
       plotPadT: 30,
       plotPadB: 62,
-      axisFontSize: 14.5,
+      axisFontSize: 14,
       axisTitleSize: 16,
-      labelFontSize: 14.5,
-      unbrokenFontSize: 14,
+      labelFontSize: 14,
+      unbrokenFontSize: 13,
       dotR: 6.4,
       hollowR: 5.5,
       calloutTitleSize: 20,
       calloutBodySize: 15,
-      calloutNoteSize: 13.5,
+      calloutNoteSize: 13,
       calloutW: 515,
-      bandTitleSize: 18.5,
+      bandTitleSize: 18,
       bandSubSize: 14,
-      prodTitleSize: 17.5,
-      prodSubSize: 13.5,
+      prodTitleSize: 17,
+      prodSubSize: 13,
       watermarkSize: 21,
       legendSize: 15,
       legendRows: 1,
@@ -2007,29 +2009,29 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
       padTop: 42,
       padBot: 30,
       titleSize: 42,
-      subSize: 16.5,
+      subSize: 16,
       wordmarkH: 30,
       brandSubSize: 14,
       plotPadL: 84,
       plotPadR: 28,
       plotPadT: 26,
       plotPadB: 56,
-      axisFontSize: 13.5,
-      axisTitleSize: 14.5,
-      labelFontSize: 13.2,
-      unbrokenFontSize: 12.8,
+      axisFontSize: 13,
+      axisTitleSize: 14,
+      labelFontSize: 13,
+      unbrokenFontSize: 12,
       dotR: 5.8,
       hollowR: 5.0,
-      calloutTitleSize: 18.5,
-      calloutBodySize: 13.8,
-      calloutNoteSize: 12.5,
+      calloutTitleSize: 18,
+      calloutBodySize: 14,
+      calloutNoteSize: 12,
       calloutW: 455,
-      bandTitleSize: 16.5,
-      bandSubSize: 12.8,
+      bandTitleSize: 16,
+      bandSubSize: 13,
       prodTitleSize: 16,
-      prodSubSize: 12.2,
-      watermarkSize: 18.5,
-      legendSize: 13.5,
+      prodSubSize: 12,
+      watermarkSize: 18,
+      legendSize: 13,
       legendRows: 1,
       scaleFactor: 1.14,
     },
@@ -2038,29 +2040,29 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
       padTop: 30,
       padBot: 22,
       titleSize: 32,
-      subSize: 13.5,
+      subSize: 14,
       wordmarkH: 24,
-      brandSubSize: 11.8,
+      brandSubSize: 12,
       plotPadL: 68,
       plotPadR: 22,
       plotPadT: 20,
       plotPadB: 44,
-      axisFontSize: 11.2,
+      axisFontSize: 11,
       axisTitleSize: 12,
-      labelFontSize: 11.2,
-      unbrokenFontSize: 10.8,
+      labelFontSize: 11,
+      unbrokenFontSize: 11,
       dotR: 4.8,
       hollowR: 4.2,
       calloutTitleSize: 15,
-      calloutBodySize: 11.4,
-      calloutNoteSize: 10.4,
+      calloutBodySize: 11,
+      calloutNoteSize: 10,
       calloutW: 368,
-      bandTitleSize: 13.5,
-      bandSubSize: 10.6,
+      bandTitleSize: 14,
+      bandSubSize: 11,
       prodTitleSize: 13,
-      prodSubSize: 10.2,
-      watermarkSize: 14.8,
-      legendSize: 11.4,
+      prodSubSize: 10,
+      watermarkSize: 15,
+      legendSize: 11,
       legendRows: 1,
       scaleFactor: 0.94,
     },
@@ -2068,30 +2070,30 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
       padX: 36,
       padTop: 26,
       padBot: 20,
-      titleSize: 31,
-      subSize: 13.2,
+      titleSize: 30,
+      subSize: 13,
       wordmarkH: 24,
-      brandSubSize: 11.5,
+      brandSubSize: 12,
       plotPadL: 68,
       plotPadR: 20,
       plotPadT: 18,
       plotPadB: 42,
       axisFontSize: 11,
-      axisTitleSize: 11.8,
+      axisTitleSize: 12,
       labelFontSize: 11,
-      unbrokenFontSize: 10.6,
+      unbrokenFontSize: 10,
       dotR: 4.7,
       hollowR: 4.1,
-      calloutTitleSize: 14.5,
+      calloutTitleSize: 14,
       calloutBodySize: 11,
       calloutNoteSize: 10,
       calloutW: 360,
-      bandTitleSize: 13.2,
-      bandSubSize: 10.4,
-      prodTitleSize: 12.8,
+      bandTitleSize: 13,
+      bandSubSize: 10,
+      prodTitleSize: 13,
       prodSubSize: 10,
-      watermarkSize: 14.5,
-      legendSize: 11.2,
+      watermarkSize: 14,
+      legendSize: 11,
       legendRows: 1,
       scaleFactor: 0.92,
     },
@@ -2100,29 +2102,29 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
       padTop: 30,
       padBot: 22,
       titleSize: 36,
-      subSize: 14.8,
+      subSize: 15,
       wordmarkH: 28,
-      brandSubSize: 12.5,
+      brandSubSize: 12,
       plotPadL: 78,
       plotPadR: 26,
       plotPadT: 20,
       plotPadB: 46,
-      axisFontSize: 12.2,
+      axisFontSize: 12,
       axisTitleSize: 13,
-      labelFontSize: 12.4,
+      labelFontSize: 12,
       unbrokenFontSize: 12,
       dotR: 5.3,
       hollowR: 4.6,
-      calloutTitleSize: 16.5,
-      calloutBodySize: 12.5,
-      calloutNoteSize: 11.2,
+      calloutTitleSize: 16,
+      calloutBodySize: 12,
+      calloutNoteSize: 11,
       calloutW: 435,
       bandTitleSize: 15,
-      bandSubSize: 11.6,
-      prodTitleSize: 14.5,
+      bandSubSize: 12,
+      prodTitleSize: 14,
       prodSubSize: 11,
-      watermarkSize: 16.5,
-      legendSize: 12.5,
+      watermarkSize: 16,
+      legendSize: 12,
       legendRows: 1,
       scaleFactor: 1.04,
     },
@@ -2131,29 +2133,29 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
       padTop: 24,
       padBot: 18,
       titleSize: 28,
-      subSize: 12.8,
+      subSize: 13,
       wordmarkH: 22,
-      brandSubSize: 10.8,
+      brandSubSize: 11,
       plotPadL: 60,
       plotPadR: 16,
       plotPadT: 18,
       plotPadB: 40,
-      axisFontSize: 10.8,
-      axisTitleSize: 11.4,
-      labelFontSize: 11.0,
-      unbrokenFontSize: 10.4,
+      axisFontSize: 11,
+      axisTitleSize: 11,
+      labelFontSize: 11,
+      unbrokenFontSize: 10,
       dotR: 4.8,
       hollowR: 4.1,
-      calloutTitleSize: 13.4,
-      calloutBodySize: 10.4,
-      calloutNoteSize: 9.4,
+      calloutTitleSize: 13,
+      calloutBodySize: 10,
+      calloutNoteSize: 9,
       calloutW: 325,
-      bandTitleSize: 12.6,
-      bandSubSize: 9.8,
-      prodTitleSize: 12.2,
-      prodSubSize: 9.5,
-      watermarkSize: 13.5,
-      legendSize: 10.8,
+      bandTitleSize: 13,
+      bandSubSize: 10,
+      prodTitleSize: 12,
+      prodSubSize: 10,
+      watermarkSize: 13,
+      legendSize: 11,
       legendRows: 2,
       scaleFactor: 0.88,
     },
@@ -2169,22 +2171,22 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
       plotPadR: 22,
       plotPadT: 22,
       plotPadB: 50,
-      axisFontSize: 12.8,
-      axisTitleSize: 13.5,
-      labelFontSize: 12.6,
-      unbrokenFontSize: 12.0,
+      axisFontSize: 13,
+      axisTitleSize: 14,
+      labelFontSize: 12,
+      unbrokenFontSize: 12,
       dotR: 5.5,
       hollowR: 4.6,
-      calloutTitleSize: 21,
-      calloutBodySize: 15.2,
-      calloutNoteSize: 13.5,
+      calloutTitleSize: 20,
+      calloutBodySize: 15,
+      calloutNoteSize: 13,
       calloutW: 0,
       bandTitleSize: 15,
-      bandSubSize: 11.5,
-      prodTitleSize: 14.5,
-      prodSubSize: 11.2,
+      bandSubSize: 12,
+      prodTitleSize: 15,
+      prodSubSize: 11,
       watermarkSize: 17,
-      legendSize: 13.2,
+      legendSize: 13,
       legendRows: 2,
       scaleFactor: 1.02,
     },
@@ -2193,26 +2195,26 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
       padTop: 46,
       padBot: 34,
       titleSize: 44,
-      subSize: 17.5,
+      subSize: 17,
       wordmarkH: 28,
-      brandSubSize: 13.5,
+      brandSubSize: 13,
       plotPadL: 78,
       plotPadR: 22,
       plotPadT: 24,
       plotPadB: 54,
-      axisFontSize: 13.5,
-      axisTitleSize: 14.5,
-      labelFontSize: 13.2,
-      unbrokenFontSize: 12.6,
+      axisFontSize: 13,
+      axisTitleSize: 14,
+      labelFontSize: 13,
+      unbrokenFontSize: 12,
       dotR: 5.8,
       hollowR: 4.9,
       calloutTitleSize: 24,
-      calloutBodySize: 16.8,
-      calloutNoteSize: 14.5,
+      calloutBodySize: 16,
+      calloutNoteSize: 14,
       calloutW: 0,
       bandTitleSize: 16,
-      bandSubSize: 12.5,
-      prodTitleSize: 15.5,
+      bandSubSize: 12,
+      prodTitleSize: 15,
       prodSubSize: 12,
       watermarkSize: 18,
       legendSize: 14,
@@ -2231,21 +2233,21 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
       plotPadR: 16,
       plotPadT: 22,
       plotPadB: 48,
-      axisFontSize: 12.2,
-      axisTitleSize: 13.0,
-      labelFontSize: 12.0,
-      unbrokenFontSize: 11.4,
+      axisFontSize: 12,
+      axisTitleSize: 13,
+      labelFontSize: 12,
+      unbrokenFontSize: 11,
       dotR: 5.4,
       hollowR: 4.5,
-      calloutTitleSize: 21.5,
-      calloutBodySize: 15.0,
-      calloutNoteSize: 13.2,
+      calloutTitleSize: 21,
+      calloutBodySize: 15,
+      calloutNoteSize: 13,
       calloutW: 0,
-      bandTitleSize: 14.2,
-      bandSubSize: 11.2,
-      prodTitleSize: 13.8,
-      prodSubSize: 10.6,
-      watermarkSize: 15.5,
+      bandTitleSize: 14,
+      bandSubSize: 11,
+      prodTitleSize: 14,
+      prodSubSize: 11,
+      watermarkSize: 15,
       legendSize: 13,
       legendRows: 2,
       scaleFactor: 0.94,
@@ -2333,7 +2335,7 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
     mastheadSvg += wm.svg;
     mastheadSvg += `<text x="${(W - cfg.padX).toFixed(1)}" y="${(headerTopY + cfg.wordmarkH * 0.74).toFixed(1)}" text-anchor="end" fill="${theme.inkFaint}" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="${cfg.brandSubSize}">${escapeXml(brandTrackLabel)}</text>`;
     const topDividerY = headerTopY + cfg.wordmarkH + Math.round(16 * k);
-    mastheadSvg += `<line x1="${cfg.padX}" y1="${topDividerY}" x2="${W - cfg.padX}" y2="${topDividerY}" stroke="${theme.rule}" stroke-opacity="0.12" stroke-width="1" />`;
+    mastheadSvg += `<line x1="${cfg.padX}" y1="${topDividerY}" x2="${W - cfg.padX}" y2="${topDividerY}" stroke="${theme.rule}" stroke-opacity="0.12" stroke-width="0.85" />`;
 
     let curY = topDividerY + Math.round(14 * k) + effectiveTitleSize * 0.85;
     for (const line of titleLines) {
@@ -2346,7 +2348,7 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
       curY += cfg.subSize * 1.44;
     }
     headerRuleY = curY + Math.round(6 * k);
-    mastheadSvg += `<line x1="${cfg.padX}" y1="${headerRuleY.toFixed(1)}" x2="${W - cfg.padX}" y2="${headerRuleY.toFixed(1)}" stroke="${theme.rule}" stroke-opacity="0.11" stroke-width="1" />`;
+    mastheadSvg += `<line x1="${cfg.padX}" y1="${headerRuleY.toFixed(1)}" x2="${W - cfg.padX}" y2="${headerRuleY.toFixed(1)}" stroke="${theme.rule}" stroke-opacity="0.11" stroke-width="0.85" />`;
   } else {
     const wmX = W - cfg.padX - wordmarkW;
     const wm = renderWordmarkSvg(wmX, headerTopY + 2, cfg.wordmarkH, theme, idPrefix);
@@ -2365,7 +2367,7 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
     }
     const brandBotY = headerTopY + cfg.wordmarkH + cfg.brandSubSize + 14;
     headerRuleY = Math.max(curY - cfg.subSize * 0.15, brandBotY) + Math.round(10 * k);
-    mastheadSvg += `<line x1="${cfg.padX}" y1="${headerRuleY.toFixed(1)}" x2="${W - cfg.padX}" y2="${headerRuleY.toFixed(1)}" stroke="${theme.rule}" stroke-opacity="0.12" stroke-width="1" />`;
+    mastheadSvg += `<line x1="${cfg.padX}" y1="${headerRuleY.toFixed(1)}" x2="${W - cfg.padX}" y2="${headerRuleY.toFixed(1)}" stroke="${theme.rule}" stroke-opacity="0.12" stroke-width="0.85" />`;
   }
 
   // === 2. FOOTER & BELOW-PLOT CALLOUT RESERVATION ===
@@ -2824,8 +2826,8 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
       ? "bends far below two-front work"
       : "slope bends far below two-front work"
     : "slope bends far below Pollard's rho";
-  const hypLblFont1 = +(cfg.labelFontSize * 0.94).toFixed(1);
-  const hypLblFont2 = +(cfg.labelFontSize * 0.83).toFixed(1);
+  const hypLblFont1 = Math.max(9, Math.round(cfg.labelFontSize * 0.94));
+  const hypLblFont2 = Math.max(8, Math.round(cfg.labelFontSize * 0.84));
   const hypMaxW = Math.max(
     estimateLabelWidth(hypLbl1, hypLblFont1, true),
     estimateLabelWidth(hypLbl2, hypLblFont2, false)
@@ -3096,7 +3098,7 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
         false
       );
       belowCalloutSvg += `<g>
-        <line x1="${cfg.padX}" y1="${rkY}" x2="${W - cfg.padX}" y2="${rkY}" stroke="${theme.rule}" stroke-opacity="0.10" stroke-width="1" />
+        <line x1="${cfg.padX}" y1="${rkY}" x2="${W - cfg.padX}" y2="${rkY}" stroke="${theme.rule}" stroke-opacity="0.10" stroke-width="0.85" />
         <text x="${cfg.padX}" y="${(rkY + 24 * k).toFixed(1)}" fill="${theme.oxblood}" font-family="Newsreader, Georgia, serif" font-style="italic" font-weight="600" font-size="${headFs}">Constant-factor hardware</text>
         ${leftLines
           .map(
@@ -3168,7 +3170,7 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
     };
   };
 
-  let footerSvg = `<line x1="${cfg.padX}" y1="${footerRuleY.toFixed(1)}" x2="${W - cfg.padX}" y2="${footerRuleY.toFixed(1)}" stroke="${theme.rule}" stroke-opacity="0.10" stroke-width="1" />`;
+  let footerSvg = `<line x1="${cfg.padX}" y1="${footerRuleY.toFixed(1)}" x2="${W - cfg.padX}" y2="${footerRuleY.toFixed(1)}" stroke="${theme.rule}" stroke-opacity="0.10" stroke-width="0.85" />`;
   const colophon = "ecdlp.live · Built by cryptography.consulting";
 
   if (cfg.legendRows === 1) {
@@ -3291,17 +3293,17 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
   <rect x="0" y="0" width="${W}" height="${H}" fill="url(#${idPrefix}bg-grad)" />
   ${mastheadSvg}
 
-  <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${baseY}" stroke="${theme.rule}" stroke-opacity="${theme.spineOp}" stroke-width="1" />
+  <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${baseY}" stroke="${theme.rule}" stroke-opacity="${theme.spineOp}" stroke-width="0.9" />
 
   ${yTicks
     .map((t) => {
       const y = yOfLog(t.log, t.seg);
       return `<g>
-      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${xEnd}" y2="${y.toFixed(1)}" stroke="${theme.rule}" stroke-opacity="${t.strong ? theme.gridStrongOp : t.minor ? theme.gridMinorOp : theme.gridNormOp}" stroke-width="1" />
+      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${xEnd}" y2="${y.toFixed(1)}" stroke="${theme.rule}" stroke-opacity="${t.strong ? theme.gridStrongOp : t.minor ? theme.gridMinorOp : theme.gridNormOp}" stroke-width="${t.strong ? "0.95" : "0.85"}" />
       ${
         t.minor
-          ? `<line x1="${(padL - 4.5 * s).toFixed(1)}" y1="${y.toFixed(1)}" x2="${padL}" y2="${y.toFixed(1)}" stroke="${theme.rule}" stroke-opacity="0.24" stroke-width="1" />`
-          : `<text x="${(padL - 11 * s).toFixed(1)}" y="${(y + cfg.axisFontSize * 0.34).toFixed(1)}" text-anchor="end" fill="${t.seg === "A" ? theme.inkMuted : theme.inkFaint}" font-size="${cfg.axisFontSize}" font-family="Archivo, sans-serif">${t.label}</text>`
+          ? `<line x1="${(padL - 4 * s).toFixed(1)}" y1="${y.toFixed(1)}" x2="${padL}" y2="${y.toFixed(1)}" stroke="${theme.rule}" stroke-opacity="0.22" stroke-width="0.85" />`
+          : `<text x="${(padL - 9.5 * s).toFixed(1)}" y="${(y + cfg.axisFontSize * 0.34).toFixed(1)}" text-anchor="end" fill="${theme.inkMuted}" font-size="${cfg.axisFontSize}" font-family="Archivo, sans-serif">${t.label}</text>`
       }
     </g>`;
     })
@@ -3311,9 +3313,9 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
     .map((t) => {
       const x = t.x;
       return `<g>
-      <line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${baseY}" stroke="${theme.rule}" stroke-opacity="${t.isSolved ? theme.gridXSolvedOp : theme.gridXUnbrokenOp}" stroke-width="1" />
-      <line x1="${x.toFixed(1)}" y1="${baseY}" x2="${x.toFixed(1)}" y2="${(baseY + 5 * s).toFixed(1)}" stroke="${theme.rule}" stroke-opacity="0.26" stroke-width="1" />
-      <text x="${x.toFixed(1)}" y="${(baseY + cfg.axisFontSize * 1.65).toFixed(1)}" text-anchor="middle" fill="${t.isSolved ? theme.inkBody : theme.inkFaint}" font-size="${(cfg.axisFontSize * 0.96).toFixed(1)}" font-weight="${t.isSolved ? 600 : 400}" font-family="Archivo, sans-serif">${t.bits}</text>
+      <line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${baseY}" stroke="${theme.rule}" stroke-opacity="${t.isSolved ? theme.gridXSolvedOp : theme.gridXUnbrokenOp}" stroke-width="0.85" />
+      <line x1="${x.toFixed(1)}" y1="${baseY}" x2="${x.toFixed(1)}" y2="${(baseY + 4.5 * s).toFixed(1)}" stroke="${theme.rule}" stroke-opacity="0.24" stroke-width="0.9" />
+      <text x="${x.toFixed(1)}" y="${(baseY + cfg.axisFontSize * 1.52).toFixed(1)}" text-anchor="middle" fill="${t.isSolved ? theme.inkBody : theme.inkMuted}" font-size="${cfg.axisFontSize}" font-weight="${t.isSolved ? 600 : 400}" font-family="Archivo, sans-serif">${t.bits}</text>
     </g>`;
     })
     .join("")}
@@ -3388,7 +3390,7 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
     .filter((pl) => pl.leader)
     .map(
       (pl) =>
-        `<line x1="${pl.leader!.x1.toFixed(1)}" y1="${pl.leader!.y1.toFixed(1)}" x2="${pl.leader!.x2.toFixed(1)}" y2="${pl.leader!.y2.toFixed(1)}" stroke="${theme.inkMuted}" stroke-opacity="0.42" stroke-width="${(0.95 * s).toFixed(2)}" />`
+        `<line x1="${pl.leader!.x1.toFixed(1)}" y1="${pl.leader!.y1.toFixed(1)}" x2="${pl.leader!.x2.toFixed(1)}" y2="${pl.leader!.y2.toFixed(1)}" stroke="${theme.inkMuted}" stroke-opacity="0.38" stroke-width="${Math.max(0.85, Math.min(1.0, 0.88 * s)).toFixed(2)}" stroke-linecap="round" />`
     )
     .join("")}
 
@@ -3440,7 +3442,7 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
     })
     .join("")}
 
-  <line x1="${padL}" y1="${baseY}" x2="${xEnd}" y2="${baseY}" stroke="${theme.rule}" stroke-opacity="${theme.baselineOp}" stroke-width="${(1.15 * s).toFixed(2)}" />
+  <line x1="${padL}" y1="${baseY}" x2="${xEnd}" y2="${baseY}" stroke="${theme.rule}" stroke-opacity="${theme.baselineOp}" stroke-width="1" />
   ${smallAxisSquiggleX(break1X, baseY, theme, s)}
   ${break2X !== null ? smallAxisSquiggleX(break2X, baseY, theme, s) : ""}
   ${smallAxisSquiggleY(padL, break1Y, theme, s)}
