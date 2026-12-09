@@ -257,7 +257,7 @@ export function App() {
         onOpenSpecial={openSpecialFromBanner}
       />
 
-      <TelemetryHeader width={pageWidth} />
+      <TelemetryHeader />
 
       <RouteErrorBoundary resetKey={location.pathname + location.search}>
         <Suspense fallback={<RouteLoadingFallback width={pageWidth} />}>
@@ -378,7 +378,7 @@ export function App() {
         </Suspense>
       </RouteErrorBoundary>
 
-      <Footer width={pageWidth} />
+      <Footer />
     </div>
   );
 }
