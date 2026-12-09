@@ -208,8 +208,8 @@ export function HomePage({
     <main className="mx-auto w-full max-w-[920px] flex-1 px-5 sm:px-8">
       <section className="pt-6 pb-4 space-y-1.5">
         <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] leading-[1.12] text-ink">
-          Elliptic-curve hardness, tested{" "}
-          <em className="italic font-medium text-oxblood">daily</em>
+          <em className="italic font-medium text-oxblood">Daily</em>{" "}
+          elliptic-curve challenges
         </h1>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs leading-[1.35] text-ink-muted">
