@@ -1570,6 +1570,62 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                 </pre>
               </div>
             </div>
+
+            <details className="border-y border-ink/12 py-3 text-xs">
+              <summary className="cursor-pointer font-medium text-ink select-none">
+                Anonymous authorship commitments (optional{" "}
+                <code className="font-mono text-xs text-ink">binding</code> &amp; post-quantum key
+                reveal)
+              </summary>
+              <div className="mt-3 max-w-[66ch] space-y-2.5 text-xs leading-[1.65] text-ink-body">
+                <p>
+                  Solvers who want to stay anonymous at submission time and prove authorship later
+                  can submit under a short pseudonym (e.g.{" "}
+                  <code className="font-mono text-ink">anon_7f3a</code>) with the optional{" "}
+                  <code className="font-mono text-ink">binding</code> field (1 to{" "}
+                  {BINDING_MAX_LEN} URL-safe ASCII chars; up to 1,024 bits hex or 1,536 bits
+                  base64url):
+                </p>
+                <ul className="space-y-1.5 list-disc pl-5">
+                  <li>
+                    <span className="font-medium text-ink">
+                      Post-quantum public-key commitment (recommended for reusable or selective
+                      disclosure):
+                    </span>{" "}
+                    Generate a fresh PQ keypair (e.g. ML-DSA or SLH-DSA) and set{" "}
+                    <code className="font-mono text-ink">
+                      binding = SHA-512(pq_pk || salt)
+                    </code>{" "}
+                    (512-bit hash gives 256-bit Grover preimage resistance). Later, reveal{" "}
+                    <code className="font-mono text-ink">(pq_pk, salt)</code> and sign a claim
+                    statement or a referee&apos;s interactive challenge nonce with{" "}
+                    <code className="font-mono text-ink">pq_sk</code> elsewhere. Signing a published
+                    bundle with an uncommitted PQ key proves nothing; committing{" "}
+                    <code className="font-mono text-ink">pq_pk</code> in{" "}
+                    <code className="font-mono text-ink">binding</code> ties authorship to the
+                    original ECC proof.
+                  </li>
+                  <li>
+                    <span className="font-medium text-ink">
+                      Hash-only commit-and-reveal (one-time public reveal):
+                    </span>{" "}
+                    Set{" "}
+                    <code className="font-mono text-ink">
+                      binding = SHA-512(identity || salt)
+                    </code>{" "}
+                    with a random salt (at least 256 bits) and publish the preimage when ready to
+                    claim credit. No PQ signature is needed for a single public reveal.
+                  </li>
+                  <li>
+                    <span className="font-medium text-ink">Pre-computed PQ signature hash:</span>{" "}
+                    Putting{" "}
+                    <code className="font-mono text-ink">SHA-512(pq_sig || salt)</code> over a
+                    pre-fixed claim also works, but locks the claim text before submission and still
+                    requires a random salt for deterministic PQ schemes.
+                  </li>
+                </ul>
+              </div>
+            </details>
           </section>
         </article>
       )}
