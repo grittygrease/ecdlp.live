@@ -748,6 +748,13 @@ export function HallOfFameScalingChart({
       estimateLabelWidth("Production use line", 11),
       11
     ),
+    // Keep curve labels clear of the vertical Production Use Line itself
+    {
+      left: dProdLineX - 3.5,
+      right: dProdLineX + 3.5,
+      top: padT,
+      bottom: baseY,
+    },
     // Keep labels clear of the perpendicular corridor squiggles
     {
       left: dGeo.break1X - 15,
@@ -768,29 +775,35 @@ export function HallOfFameScalingChart({
   ];
 
   const desktopLabelInputs: LabelInput[] = [
-    ...plotted.map((p) => ({
-      id: p.curveId,
-      text: compactPlotLabel(p.curveId),
-      cx: xOf(p.bits),
-      cy: yOfSec(p.bestSec),
-      dotRadius: 5.0,
-      fontSize: 10,
-      priority: 2,
-      preferSide: "above" as const,
-    })),
+    ...plotted.map((p) => {
+      const cx = xOf(p.bits);
+      return {
+        id: p.curveId,
+        text: compactPlotLabel(p.curveId),
+        cx,
+        cy: yOfSec(p.bestSec),
+        dotRadius: 5.0,
+        fontSize: 10,
+        priority: 2,
+        preferSide: "above" as const,
+        ...(cx > dProdLineX ? { minLeft: dProdLineX + 5 } : { maxRight: dProdLineX - 5 }),
+      };
+    }),
     ...unbrokenClusters.map((u, idx) => {
+      const cx = xOf(u.bits);
       const cy = yOfLog(u.logSec, u.seg);
       const preferBelow =
         cy < padT + 22 || u.bits === 126 || u.bits === 192 || u.bits === 261 || (u.seg === "A" && idx % 2 === 0);
       return {
         id: u.id,
         text: u.plotLabel,
-        cx: xOf(u.bits),
+        cx,
         cy,
         dotRadius: 4.0,
         fontSize: 9,
         priority: u.seg === "A" ? 1 : 2,
         preferSide: (preferBelow ? "below" : "above") as "above" | "below",
+        ...(cx > dProdLineX ? { minLeft: dProdLineX + 5 } : { maxRight: dProdLineX - 5 }),
       };
     }),
   ];
@@ -893,6 +906,12 @@ export function HallOfFameScalingChart({
       9
     ),
     {
+      left: mProdLineX - 2.5,
+      right: mProdLineX + 2.5,
+      top: mPadT,
+      bottom: mBaseY,
+    },
+    {
       left: mGeo.break1X - 10,
       right: mGeo.break1X + 10,
       top: mGeo.break1Y - mGeo.coneHalfY(mGeo.break1X) - 8,
@@ -911,29 +930,35 @@ export function HallOfFameScalingChart({
   ];
 
   const mobileLabelInputs: LabelInput[] = [
-    ...plotted.map((p) => ({
-      id: p.curveId,
-      text: compactPlotLabel(p.curveId),
-      cx: mxOf(p.bits),
-      cy: myOfSec(p.bestSec),
-      dotRadius: 4.3,
-      fontSize: 9,
-      priority: 2,
-      preferSide: "above" as const,
-    })),
+    ...plotted.map((p) => {
+      const cx = mxOf(p.bits);
+      return {
+        id: p.curveId,
+        text: compactPlotLabel(p.curveId),
+        cx,
+        cy: myOfSec(p.bestSec),
+        dotRadius: 4.3,
+        fontSize: 9,
+        priority: 2,
+        preferSide: "above" as const,
+        ...(cx > mProdLineX ? { minLeft: mProdLineX + 3.5 } : { maxRight: mProdLineX - 3.5 }),
+      };
+    }),
     ...unbrokenClusters.map((u, idx) => {
+      const cx = mxOf(u.bits);
       const cy = myOfLog(u.logSec, u.seg);
       const preferBelow =
         cy < mPadT + 20 || u.bits === 126 || u.bits === 192 || u.bits === 261 || (u.seg === "A" && idx % 2 === 0);
       return {
         id: u.id,
         text: u.mobilePlotLabel,
-        cx: mxOf(u.bits),
+        cx,
         cy,
         dotRadius: 3.3,
         fontSize: 8,
         priority: u.seg === "A" ? 1 : 2,
         preferSide: (preferBelow ? "below" : "above") as "above" | "below",
+        ...(cx > mProdLineX ? { minLeft: mProdLineX + 3.5 } : { maxRight: mProdLineX - 3.5 }),
       };
     }),
   ];
@@ -962,8 +987,10 @@ export function HallOfFameScalingChart({
     <section
       aria-labelledby="hof-scaling-heading"
       data-testid="hof-scaling-chart"
-      className="pt-4 space-y-2.5"
+      className="pt-4 space-y-3"
     >
+      {/* Steady 920px editorial rail header & controls matching TelemetryHeader/Footer */}
+      <div className="mx-auto w-full max-w-[920px] px-5 sm:px-8 space-y-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div className="space-y-0.5">
           <h2
@@ -1100,7 +1127,10 @@ export function HallOfFameScalingChart({
           </div>
         </div>
       )}
+      </div>
 
+      {/* Breakout 1280px SVG plate */}
+      <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8">
       {/* Mobile (< sm): Native 1:1 non-clipping SVG plot */}
       <div className="sm:hidden">
         <svg
@@ -1817,6 +1847,7 @@ export function HallOfFameScalingChart({
           <AxisSquiggleY x={padL} y={dGeo.break1Y} />
           {dGeo.break2Y !== null && <AxisSquiggleY x={padL} y={dGeo.break2Y} />}
         </svg>
+      </div>
       </div>
     </section>
   );

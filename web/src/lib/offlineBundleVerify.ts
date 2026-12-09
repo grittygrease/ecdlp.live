@@ -810,7 +810,7 @@ async function verifyDailyCurveBundle(
     engineLabel: engine,
     elapsedMs: Math.max(1, Math.round(performance.now() - t0)),
     checks,
-    summary: `Verified ${meta.displayName} proof for ${handleRaw} (${anchor.utcDate} UTC, round #${round}) locally with zero network requests.`,
+    summary: `Verified ${meta.displayName} proof for ${handleRaw} (${anchor.utcDate} UTC, round #${round}).`,
   };
 }
 
@@ -1104,6 +1104,6 @@ async function verifySpecialBundle(
     engineLabel: engine,
     elapsedMs: Math.max(1, Math.round(performance.now() - t0)),
     checks,
-    summary: `Verified Vault signature for ${spec.name} (${meta.displayName}) by ${handleRaw} locally with zero network requests.`,
+    summary: `Verified Vault signature for ${spec.name} (${meta.displayName}) by ${handleRaw}.`,
   };
 }

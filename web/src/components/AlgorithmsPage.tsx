@@ -379,8 +379,8 @@ export function AlgorithmsPage() {
   return (
     <main className="w-full flex-1 pt-8 space-y-12">
       {/* Editorial Header aligned to 920px masthead/footer rail */}
-      <section className="mx-auto w-full max-w-[920px] px-5 sm:px-8 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+      <section className="mx-auto w-full max-w-[920px] px-5 sm:px-8 grid grid-cols-1 sm:grid-cols-[auto_1fr] items-center gap-y-3 sm:gap-x-6">
+        <div className="order-1 text-xs">
           <Link
             to="/"
             className="inline-flex items-center gap-1.5 py-1.5 text-ink-secondary hover:text-oxblood transition-colors"
@@ -388,27 +388,9 @@ export function AlgorithmsPage() {
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to leaderboard</span>
           </Link>
-
-          <nav aria-label="Page sections" className="flex flex-wrap items-center gap-x-5 gap-y-1 text-ink-secondary">
-            <a href="#ecdlp-tutorial" className="hover:text-oxblood transition-colors">
-              Group law &amp; rho
-            </a>
-            <a href="#algorithms" className="hover:text-oxblood transition-colors">
-              Algorithms
-            </a>
-            <a href="#pairings" className="hover:text-oxblood transition-colors">
-              Pairing attacks
-            </a>
-            <a href="#parameters" className="hover:text-oxblood transition-colors">
-              {activeCurves.length}-curve ledger
-            </a>
-            <Link to="/pairings" className="text-oxblood hover:underline transition-colors">
-              Pairing ladder →
-            </Link>
-          </nav>
         </div>
 
-        <div className="space-y-1.5 pt-1">
+        <div className="order-2 sm:order-3 sm:col-span-2 space-y-1.5 pt-0.5 sm:pt-1">
           <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-[1.08]">
             ECDLP algorithms &amp; mathematical notes
           </h1>
@@ -417,6 +399,27 @@ export function AlgorithmsPage() {
             {activeCurves.length}-curve domain parameter ledger.
           </p>
         </div>
+
+        <nav
+          aria-label="Page sections"
+          className="order-3 sm:order-2 sm:justify-self-end flex flex-nowrap sm:flex-wrap items-center gap-x-4 sm:gap-x-5 gap-y-1 overflow-x-auto max-w-full pt-0.5 sm:pt-0 text-xs text-ink-secondary [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          <a href="#ecdlp-tutorial" className="hover:text-oxblood transition-colors whitespace-nowrap shrink-0">
+            Group law &amp; rho
+          </a>
+          <a href="#algorithms" className="hover:text-oxblood transition-colors whitespace-nowrap shrink-0">
+            Algorithms
+          </a>
+          <a href="#pairings" className="hover:text-oxblood transition-colors whitespace-nowrap shrink-0">
+            Pairing attacks
+          </a>
+          <a href="#parameters" className="hover:text-oxblood transition-colors whitespace-nowrap shrink-0">
+            {activeCurves.length}-curve ledger
+          </a>
+          <Link to="/pairings" className="text-oxblood hover:underline transition-colors whitespace-nowrap shrink-0">
+            Pairing ladder →
+          </Link>
+        </nav>
       </section>
 
       {/* Interactive 4-Plate Mathematical Tutorial aligned to 920px editorial rail */}

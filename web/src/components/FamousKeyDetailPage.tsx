@@ -877,7 +877,7 @@ export function FamousKeyDetailPage({
                         onClick={() => void handleSubmit()}
                       >
                         <Send className="h-3.5 w-3.5" />
-                        <span>{submitting ? "Verifying…" : "Verify & Submit"}</span>
+                        <span>{submitting ? "Submitting…" : "Submit proof"}</span>
                       </Button>
                     )}
                   </div>

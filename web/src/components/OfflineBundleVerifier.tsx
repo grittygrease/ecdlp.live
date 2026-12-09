@@ -94,7 +94,7 @@ export function OfflineBundleVerifier({ defaultOpen = false }: OfflineBundleVeri
             Verify offline bundle
           </span>
           <span className="text-xs text-ink-muted">
-            · Local browser check · 0 network requests
+            · Runs locally in browser
           </span>
         </span>
         <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted group-hover:text-oxblood transition-colors shrink-0">
@@ -163,9 +163,6 @@ export function OfflineBundleVerifier({ defaultOpen = false }: OfflineBundleVeri
                 </button>
               )}
             </div>
-            <span className="font-mono text-[11px] text-ink-muted">
-              Air-gapped safe
-            </span>
           </div>
 
           <div
@@ -209,7 +206,7 @@ export function OfflineBundleVerifier({ defaultOpen = false }: OfflineBundleVeri
               disabled={verifying || rawJson.trim().length === 0}
               onClick={() => void runVerification(rawJson)}
             >
-              {verifying ? "Verifying locally…" : "Verify bundle offline"}
+              {verifying ? "Verifying…" : "Verify bundle"}
             </Button>
           </div>
 
@@ -259,8 +256,8 @@ export function OfflineBundleVerifier({ defaultOpen = false }: OfflineBundleVeri
                   >
                     {report.valid
                       ? report.isProductionCanary
-                        ? "Verified offline · Production canary breach"
-                        : "Verified offline"
+                        ? "Verified · Production canary breach"
+                        : "Verified"
                       : "Verification failed"}
                   </span>
                 </div>

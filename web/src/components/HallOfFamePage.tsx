@@ -503,11 +503,11 @@ export function HallOfFamePage({
         </section>
 
         {/* Track & Challenge Switcher: full parity across Prime, Pairing, Auxiliary, and The Vault */}
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2.5 sm:gap-3">
           <div
             role="tablist"
             aria-label="Hall of Fame category"
-            className="flex flex-wrap items-center gap-x-3.5 sm:gap-x-5 gap-y-1"
+            className="flex flex-nowrap items-center gap-x-4 sm:gap-x-5 overflow-x-auto max-w-full border-b border-ink/10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             <button
               type="button"
@@ -516,7 +516,7 @@ export function HallOfFamePage({
               aria-selected={activeTab === "prime"}
               onClick={() => selectTab("prime")}
               className={cn(
-                "inline-flex items-baseline gap-1.5 pb-2 text-sm border-b-2 transition-colors cursor-pointer whitespace-nowrap",
+                "inline-flex items-baseline gap-1.5 pb-2 -mb-px text-sm border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0",
                 activeTab === "prime"
                   ? "border-oxblood text-ink font-semibold"
                   : "border-transparent text-ink-secondary hover:text-ink"
@@ -533,7 +533,7 @@ export function HallOfFamePage({
               aria-selected={activeTab === "pairing"}
               onClick={() => selectTab("pairing")}
               className={cn(
-                "inline-flex items-baseline gap-1.5 pb-2 text-sm border-b-2 transition-colors cursor-pointer whitespace-nowrap",
+                "inline-flex items-baseline gap-1.5 pb-2 -mb-px text-sm border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0",
                 activeTab === "pairing"
                   ? "border-oxblood text-ink font-semibold"
                   : "border-transparent text-ink-secondary hover:text-ink"
@@ -551,7 +551,7 @@ export function HallOfFamePage({
                 aria-selected={activeTab === "auxiliary"}
                 onClick={() => selectTab("auxiliary")}
                 className={cn(
-                  "inline-flex items-baseline gap-1.5 pb-2 text-sm border-b-2 transition-colors cursor-pointer whitespace-nowrap",
+                  "inline-flex items-baseline gap-1.5 pb-2 -mb-px text-sm border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0",
                   activeTab === "auxiliary"
                     ? "border-oxblood text-ink font-semibold"
                     : "border-transparent text-ink-secondary hover:text-ink"
@@ -569,7 +569,7 @@ export function HallOfFamePage({
               aria-selected={activeTab === "vault"}
               onClick={() => selectTab("vault")}
               className={cn(
-                "inline-flex items-baseline gap-1.5 pb-2 text-sm border-b-2 transition-colors cursor-pointer whitespace-nowrap",
+                "inline-flex items-baseline gap-1.5 pb-2 -mb-px text-sm border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0",
                 activeTab === "vault"
                   ? "border-oxblood text-ink font-semibold"
                   : "border-transparent text-ink-secondary hover:text-ink"
@@ -584,7 +584,7 @@ export function HallOfFamePage({
             <button
               type="button"
               onClick={toggleAllMobileCurves}
-              className="lg:hidden pb-2 text-xs text-oxblood hover:underline underline-offset-2 cursor-pointer whitespace-nowrap"
+              className="lg:hidden self-start text-xs text-oxblood hover:underline underline-offset-2 cursor-pointer whitespace-nowrap"
             >
               {allMobileExpanded ? "Collapse top 5" : "Expand all top 5"}
             </button>
@@ -750,7 +750,7 @@ export function HallOfFamePage({
           </div>
         </section>
       ) : data ? (
-        <div className="space-y-6">
+        <div className="space-y-8 sm:space-y-10">
           {isAuxTab && (
             <div className="mx-auto w-full max-w-[920px] px-5 sm:px-8">
               <p className="text-xs text-ink-secondary max-w-[74ch]">
@@ -761,8 +761,8 @@ export function HallOfFamePage({
             </div>
           )}
 
-          {/* Breakout 1280px gallery & scaling chart rail */}
-          <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8 space-y-10">
+          {/* Breakout 1280px gallery rail */}
+          <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8">
             {/* Desktop (>= lg): Open-paper mineral stalactite gallery */}
             <section
               aria-label="Fastest verified breaks gallery"
@@ -1154,8 +1154,9 @@ export function HallOfFamePage({
                 </div>
               ))}
           </section>
+          </div>
 
-          {/* Subtle monograph log-log chart (shown on Prime and Pairing tracks; includes auxiliary curves on each track) */}
+          {/* Subtle monograph log-log chart: 920px editorial rail header above 1280px SVG plate */}
           {(activeTab === "prime" || activeTab === "pairing") && (
             <HallOfFameScalingChart
               track={activeTab}
@@ -1164,7 +1165,6 @@ export function HallOfFamePage({
               onOpenCurve={(curveId) => navigate(`/curve/${curveId}`)}
             />
           )}
-          </div>
         </div>
       ) : null}
     </main>

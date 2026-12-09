@@ -308,27 +308,27 @@
   --tone-amber-wash-hover: rgba(212, 156, 92, 0.202);
   --tone-amber-border: rgba(212, 156, 92, 0.325);
 
-  /* Band 3 Marathon: burnt sienna / raw umber (3 progressive steps) */
-  --tone-sienna-accent: #d78f61;
-  --tone-sienna-tint: rgba(215, 143, 97, 0.187);
-  --tone-sienna-bg: rgba(215, 143, 97, 0.11);
-  --tone-sienna-wash: linear-gradient(90deg, rgba(215, 143, 97, 0.162) 0%, rgba(215, 143, 97, 0.091) 58%, rgba(215, 143, 97, 0.042) 100%);
-  --tone-sienna-wash-hover: rgba(215, 143, 97, 0.204);
-  --tone-sienna-border: rgba(215, 143, 97, 0.327);
+  /* Band 3 Marathon: warm russet-amber / burnished terracotta / hammered copper (distinct from Band 4 red) */
+  --tone-sienna-accent: #d8954f;
+  --tone-sienna-tint: rgba(216, 149, 79, 0.187);
+  --tone-sienna-bg: rgba(216, 149, 79, 0.11);
+  --tone-sienna-wash: linear-gradient(90deg, rgba(216, 149, 79, 0.162) 0%, rgba(216, 149, 79, 0.091) 58%, rgba(216, 149, 79, 0.042) 100%);
+  --tone-sienna-wash-hover: rgba(216, 149, 79, 0.204);
+  --tone-sienna-border: rgba(216, 149, 79, 0.327);
 
-  --tone-terracotta-accent: #da8361;
-  --tone-terracotta-tint: rgba(218, 131, 97, 0.189);
-  --tone-terracotta-bg: rgba(218, 131, 97, 0.112);
-  --tone-terracotta-wash: linear-gradient(90deg, rgba(218, 131, 97, 0.164) 0%, rgba(218, 131, 97, 0.092) 58%, rgba(218, 131, 97, 0.043) 100%);
-  --tone-terracotta-wash-hover: rgba(218, 131, 97, 0.206);
-  --tone-terracotta-border: rgba(218, 131, 97, 0.329);
+  --tone-terracotta-accent: #d98a4a;
+  --tone-terracotta-tint: rgba(217, 138, 74, 0.189);
+  --tone-terracotta-bg: rgba(217, 138, 74, 0.112);
+  --tone-terracotta-wash: linear-gradient(90deg, rgba(217, 138, 74, 0.164) 0%, rgba(217, 138, 74, 0.092) 58%, rgba(217, 138, 74, 0.043) 100%);
+  --tone-terracotta-wash-hover: rgba(217, 138, 74, 0.206);
+  --tone-terracotta-border: rgba(217, 138, 74, 0.329);
 
-  --tone-copper-accent: #dc7b63;
-  --tone-copper-tint: rgba(220, 123, 99, 0.191);
-  --tone-copper-bg: rgba(220, 123, 99, 0.113);
-  --tone-copper-wash: linear-gradient(90deg, rgba(220, 123, 99, 0.166) 0%, rgba(220, 123, 99, 0.093) 58%, rgba(220, 123, 99, 0.043) 100%);
-  --tone-copper-wash-hover: rgba(220, 123, 99, 0.208);
-  --tone-copper-border: rgba(220, 123, 99, 0.331);
+  --tone-copper-accent: #d77e48;
+  --tone-copper-tint: rgba(215, 126, 72, 0.191);
+  --tone-copper-bg: rgba(215, 126, 72, 0.113);
+  --tone-copper-wash: linear-gradient(90deg, rgba(215, 126, 72, 0.166) 0%, rgba(215, 126, 72, 0.093) 58%, rgba(215, 126, 72, 0.043) 100%);
+  --tone-copper-wash-hover: rgba(215, 126, 72, 0.208);
+  --tone-copper-border: rgba(215, 126, 72, 0.331);
 
   /* Band 4 Legacy: Venetian red / carmine / deep garnet (5 progressive steps approaching Production Use Line) */
   --tone-vermilion-accent: #de7768;

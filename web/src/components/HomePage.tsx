@@ -661,26 +661,19 @@ export function HomePage({
           className="border-b border-ink/10 px-3 sm:px-3.5 py-3 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-x-4 gap-y-1.5"
         >
           <div className="min-w-0 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 leading-snug">
-            <span className="inline-flex items-center gap-1.5 shrink-0">
-              <CurveGlyph
-                curveId={latestBiggestAchievement.curve.id}
-                color={latestBiggestAchievement.pres.accent}
-                size={13}
-              />
-              <span
-                className={cn(
-                  "font-editorial italic text-sm",
-                  latestBiggestAchievement.curve.belowProductionLine
-                    ? "text-crimson font-medium"
-                    : "text-ink"
-                )}
-              >
-                {latestBiggestAchievement.curve.belowProductionLine
-                  ? "Canary breach"
-                  : latestBiggestAchievement.isFirstOnly
-                    ? "Latest frontier break"
-                    : "Hardest verified break"}
-              </span>
+            <span
+              className={cn(
+                "font-editorial italic text-sm shrink-0",
+                latestBiggestAchievement.curve.belowProductionLine
+                  ? "text-crimson font-medium"
+                  : "text-ink"
+              )}
+            >
+              {latestBiggestAchievement.curve.belowProductionLine
+                ? "Canary breach"
+                : latestBiggestAchievement.isFirstOnly
+                  ? "Latest frontier break"
+                  : "Hardest verified break"}
             </span>
             <span aria-hidden="true" className="text-xs text-ink-muted">
               ·
@@ -696,9 +689,14 @@ export function HomePage({
               <Link
                 to={`/curve/${latestBiggestAchievement.curve.id}`}
                 style={{ color: latestBiggestAchievement.pres.accent }}
-                className="font-semibold hover:underline underline-offset-4"
+                className="inline-flex items-center gap-1 font-semibold hover:underline underline-offset-4"
               >
-                {latestBiggestAchievement.pres.curveName}
+                <CurveGlyph
+                  curveId={latestBiggestAchievement.curve.id}
+                  color={latestBiggestAchievement.pres.accent}
+                  size={12}
+                />
+                <span>{latestBiggestAchievement.pres.curveName}</span>
               </Link>{" "}
               in{" "}
               <span

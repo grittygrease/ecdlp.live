@@ -503,7 +503,7 @@ export function ChallengeBench({
                 onChange={(e) => updateUserHandle(e.target.value)}
                 placeholder={defaultAnonHandle}
                 spellCheck={false}
-                className="ledger-input h-9 w-44 border-0 border-b border-ink/24 bg-paper-lift/55 px-2.5 py-2 font-mono text-sm text-ink placeholder:text-ink-muted/75 focus:border-oxblood focus:bg-paper-lift/95 focus:outline-none transition-colors"
+                className="ledger-input h-9 w-44 border-0 border-b border-ink/24 bg-paper-lift/55 px-2.5 py-2 text-sm text-ink placeholder:text-ink-muted/75 focus:border-oxblood focus:bg-paper-lift/95 focus:outline-none transition-colors"
               />
             </label>
           }
