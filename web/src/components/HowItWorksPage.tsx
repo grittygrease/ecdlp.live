@@ -182,6 +182,12 @@ export function HowItWorksPage({ initialTab }: HowItWorksPageProps) {
   const hasMnt6124 = isCurveActiveOnDate("mnt6-124", today, includeScheduled);
   const hasMnt4298 = isCurveActiveOnDate("mnt4-298", today, includeScheduled);
   const hasBls24509 = isCurveActiveOnDate("bls24-509", today, includeScheduled);
+  const hasSs512 = isCurveActiveOnDate("ss-512", today, includeScheduled);
+  const sha512EcdsaList = [
+    ...(hasP521 ? ["P-521"] : []),
+    ...(hasBls24509 ? ["BLS24-509"] : []),
+    ...(hasSs512 ? ["SS-512"] : []),
+  ];
   const hasSecp144k1 = isCurveActiveOnDate("secp144k1", today, includeScheduled);
 
   const hardestPrimeName =
@@ -280,7 +286,7 @@ pubkey   = SEC1_v2_compressed(Q) | RFC8032_compressed(Q)${hasFourQ ? " | FourQ_3
     },
     {
       scope: "ECDSA hash",
-      digest: `SHA-256 (P-384: SHA-384${hasP521 && hasBls24509 ? "; P-521 & BLS24-509: SHA-512" : hasP521 ? "; P-521: SHA-512" : hasBls24509 ? "; BLS24-509: SHA-512" : ""}). Per FIPS 186-4 bits2int, truncate leftmost bitlen(n) bits when digest_bits > bitlen(n); when digest_bits <= bitlen(n) (e.g. SHA-512 on 521-bit P-521), use the full digest integer OS2IP(H(msg)) mod n without truncation.`,
+      digest: `SHA-256 (P-384: SHA-384${sha512EcdsaList.length > 0 ? `; ${sha512EcdsaList.join(", ")}: SHA-512` : ""}). Per FIPS 186-4 bits2int, truncate leftmost bitlen(n) bits when digest_bits > bitlen(n); when digest_bits <= bitlen(n) (e.g. SHA-512 on 521-bit P-521), use the full digest integer OS2IP(H(msg)) mod n without truncation.`,
     },
     {
       scope: hasFourQ ? "EdDSA & SchnorrQ hash" : "EdDSA hash",

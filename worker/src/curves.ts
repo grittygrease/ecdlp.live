@@ -33,6 +33,7 @@ export type CurveId =
   | "ss-384"
   | "bls12-184"
   | "bn-128"
+  | "ss-512"
   | "mnt4-298"
   | "bls12-256"
   | "bn254"
@@ -748,6 +749,29 @@ export const ALL_CURVES: readonly CurveMetadata[] = [
     usageNote: "Barreto-Naehrig k=12 · 1,536-bit target field",
   },
   {
+    id: "ss-512",
+    displayName: "SS-512",
+    alias: "Supersingular k=2 (SHA-512 NUMS p, PBC Type-A scale)",
+    track: "pairing",
+    tier: "stepping",
+    belowProductionLine: false,
+    auxiliary: true,
+    startDate: "2026-12-10",
+    bits: 510,
+    effectiveSecurityBits: 70,
+    coordBytes: 64,
+    sigBytes: 128,
+    sigScheme: "ECDSA-SHA512",
+    expectedRhoOps: "~2⁷⁰ NFS",
+    embeddingDegree: 2,
+    fieldBits: 512,
+    targetFieldBits: 1024,
+    limitingFront: "GT",
+    browserSolvable: false,
+    webcryptoNative: false,
+    usageNote: "Supersingular k=2 · 1,024-bit field",
+  },
+  {
     id: "mnt4-298",
     displayName: "MNT4-298",
     alias: "Retired libsnark / ark-mnt4-298 (k=4)",
@@ -1015,6 +1039,7 @@ export type BigIntWeierstrassCurveId =
   | "ss-384"
   | "bls12-184"
   | "bn-128"
+  | "ss-512"
   | "mnt4-298"
   | "bls12-256"
   | "bn254"
@@ -1412,6 +1437,21 @@ export const SMALL_AND_112_PARAMS: Record<
     gx: 1n,
     gy: 2n,
     h2cMap: "svdw",
+  },
+  // Supersingular k=2 (y^2 = x^3 + x, SHA-512 NUMS ctr=35404, 512b p = 3 mod 8, 510b n, h=4, 1,024b GF(p^2))
+  "ss-512": {
+    id: "ss-512",
+    bits: 510,
+    coordBytes: 64,
+    scalarBytes: 64,
+    p: 0xb37b0f66791cecccab01f7a0339b81ef06870b10af4ad39bfc72ec66ba83e158cc1dee19f691a4a703ae0c117ff472aed89b2d738cf40399c26210aee9dcb5dbn,
+    a: 1n,
+    b: 0n,
+    n: 0x2cdec3d99e473b332ac07de80ce6e07bc1a1c2c42bd2b4e6ff1cbb19aea0f85633077b867da46929c0eb83045ffd1cabb626cb5ce33d00e67098842bba772d77n,
+    h: 4n,
+    gx: 9n,
+    gy: 0x0024213b934383fa702f5693c9bf645702d72c4e1e2f67ae112c36e72cdb42cdd644ea31e57a9f3624eccd5f936e25b6ab426976a0b32571bfd59ba6c1c95498n,
+    h2cMap: "svdw-sha512",
   },
   // Canonical retired libsnark / ark-mnt4-298 pairing-friendly cycle curve (Ben-Sasson et al. 2014, k=4)
   "mnt4-298": {
@@ -1876,6 +1916,15 @@ export const RFC9380_SPECS: Record<CurveId, Rfc9380SuiteSpec> = {
     map: "SVDW",
     L: 32,
     zSigned: 1,
+    rfcSection: "RFC 9380 §6.6.1",
+  },
+  "ss-512": {
+    suiteId: "SS512_XMD:SHA-512_SVDW_RO_",
+    dst: "ECDLP.LIVE-V1-with-SS512_XMD:SHA-512_SVDW_RO_",
+    hash: "SHA-512",
+    map: "SVDW",
+    L: 96,
+    zSigned: -3,
     rfcSection: "RFC 9380 §6.6.1",
   },
   "mnt4-298": {

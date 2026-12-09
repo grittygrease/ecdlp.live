@@ -30,6 +30,12 @@ export function buildPlainTextProtocolSpec(
   const hasEd448 = isCurveActiveOnDate("ed448", utcDate, includeScheduled);
   const hasP521 = isCurveActiveOnDate("p521", utcDate, includeScheduled);
   const hasBls24509 = isCurveActiveOnDate("bls24-509", utcDate, includeScheduled);
+  const hasSs512 = isCurveActiveOnDate("ss-512", utcDate, includeScheduled);
+  const sha512EcdsaCurves = [
+    ...(hasP521 ? ["P-521"] : []),
+    ...(hasBls24509 ? ["BLS24-509"] : []),
+    ...(hasSs512 ? ["SS-512"] : []),
+  ];
 
   const activeCustomIds = (
     Object.keys(SMALL_AND_112_PARAMS) as BigIntWeierstrassCurveId[]
@@ -112,7 +118,7 @@ export function buildPlainTextProtocolSpec(
     "- Daily curve challenge (UTF-8): `ecdlp.live|v1|<curve_id>|<round>|<handle>` when `binding` is omitted/empty, or `ecdlp.live|v1|<curve_id>|<round>|<handle>|<binding>` when `binding` is present.",
     "- The Vault (UTF-8): `ecdlp.live|v1|special|<slug>|<handle>` when `binding` is omitted/empty, or `ecdlp.live|v1|special|<slug>|<handle>|<binding>` when `binding` is present.",
     "- Injectivity & backwards compatibility: because neither `<handle>` nor `<binding>` may contain `|`, the 5-field and 6-field encodings are strictly injective and 100% backwards-compatible with existing proofs.",
-    `- Digest assignment: SHA-256 on all ECDSA curves except P-384 (SHA-384)${hasP521 && hasBls24509 ? ", P-521 (SHA-512), and BLS24-509 (SHA-512)" : hasP521 ? " and P-521 (SHA-512)" : hasBls24509 ? " and BLS24-509 (SHA-512)" : ""}; SHA-512 inside Ed25519${hasFourQ ? " and FourQ SchnorrQ" : ""}${hasEd448 ? "; SHAKE256 (114B output with dom4(0, \"\")) inside Ed448" : ""}. Per FIPS 186-4 / SEC 1, when \`digest_bits > bitlen(n)\` take the leftmost \`bitlen(n)\` bits; when \`digest_bits <= bitlen(n)\` (such as SHA-512 on 521-bit P-521), use the full digest integer \`z = OS2IP(H(msg))\` without truncation.`,
+    `- Digest assignment: SHA-256 on all ECDSA curves except P-384 (SHA-384)${sha512EcdsaCurves.length > 0 ? `, plus ${sha512EcdsaCurves.join(", ")} (SHA-512)` : ""}; SHA-512 inside Ed25519${hasFourQ ? " and FourQ SchnorrQ" : ""}${hasEd448 ? "; SHAKE256 (114B output with dom4(0, \"\")) inside Ed448" : ""}. Per FIPS 186-4 / SEC 1, when \`digest_bits > bitlen(n)\` take the leftmost \`bitlen(n)\` bits; when \`digest_bits <= bitlen(n)\` (such as SHA-512 on 521-bit P-521), use the full digest integer \`z = OS2IP(H(msg))\` without truncation.`,
     "",
     "## 5. Wire Formats",
     "",

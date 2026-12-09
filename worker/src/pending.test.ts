@@ -449,7 +449,7 @@ describe("Offline validation quarantine lifecycle & independent Python audit", (
     expect(pyOut).toContain("VERDICT: INDEPENDENT VAULT AUDIT PASSED.");
   });
 
-  it("verifies curve125, eccp-131, secp144k1, fourq, ed448, p521, brainpoolp256r1, cp3-240, mnt6-159, bls12-184, mnt4-298, and bls12-256 bundles independently through scripts/independent-verify-bundle.py", async () => {
+  it("verifies curve125, eccp-131, secp144k1, fourq, ed448, p521, brainpoolp256r1, cp3-240, mnt6-159, bls12-184, ss-512, mnt4-298, and bls12-256 bundles independently through scripts/independent-verify-bundle.py", async () => {
     const { d1, rawDb } = createSqliteTestD1({ applyAllMigrations: true });
     // Seed 2026-12-06 beacon (round 34570612 matching Rust vectors)
     const round = 34570612;
@@ -468,7 +468,7 @@ describe("Offline validation quarantine lifecycle & independent Python audit", (
       );
 
     const rustVecs: Record<
-      "curve125" | "eccp-131" | "secp144k1" | "fourq" | "ed448" | "p521" | "brainpoolp256r1" | "cp3-240" | "mnt6-159" | "bls12-184" | "mnt4-298" | "bls12-256" | "mnt6-124" | "bls24-509",
+      "curve125" | "eccp-131" | "secp144k1" | "fourq" | "ed448" | "p521" | "brainpoolp256r1" | "cp3-240" | "mnt6-159" | "bls12-184" | "ss-512" | "mnt4-298" | "bls12-256" | "mnt6-124" | "bls24-509",
       { pubHex: string; sigHex: string; drandDerivedHex: string; expectedStatus: 201 | 202; cofactor: bigint }
     > = {
       curve125: {
@@ -569,6 +569,13 @@ describe("Offline validation quarantine lifecycle & independent Python audit", (
         expectedStatus: 202,
         cofactor: 0x15b5152c000000000000000000n,
       },
+      "ss-512": {
+        pubHex: "02592a9247d60995c39f27f095ecb072c83f0b0d703657fd475416913a8b87881054366b119e41f91f1080b0b6fc671cdf5897cc15f0cb6dad566cccc8e78ba624",
+        sigHex: "12a8c52d6d2eee80d6a14a2d6f1dbaeeb6c498a655a2603e5c3f5eeeb02498a556a1e5cfea078514dc8ec123f46f797cda100d549033b9c5cca34be8d14e512000ba1b835fcf0d41c3b0d42edc8c0b9c321abe14dfcd9368faec67b19df2bc0a51c3b0a848976da2dc236f20f0318b26dacdcecab06ae0e80fc07072f76a4e58",
+        drandDerivedHex: "038cc72b163d5cafb965a4a43865282206141a4664285d21aa1f477a3bbf734fd9ab786092dcf8c0c5777ff5dc429c6fe7e1b6192427c746c77203db9206ff618e",
+        expectedStatus: 202,
+        cofactor: 4n,
+      },
     };
 
     const app = createApp({
@@ -599,6 +606,7 @@ describe("Offline validation quarantine lifecycle & independent Python audit", (
       "bls12-256",
       "mnt6-124",
       "bls24-509",
+      "ss-512",
     ] as const) {
       const vec = rustVecs[curveId];
       const submitResp = await app.fetch(

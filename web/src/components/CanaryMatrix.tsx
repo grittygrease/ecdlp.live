@@ -1,4 +1,4 @@
-import { Fragment, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { ArrowRight } from "lucide-react";
 import { CurveGlyph } from "@/components/CurveGlyph";
 import { Pow2, Sup } from "@/components/MathText";
@@ -12,7 +12,6 @@ import {
 import { CURVE_PRESENTATION, SHARED_LOG2_SCALE_MAX } from "@/lib/humanCopy";
 import type { CurveOverviewItem } from "@/lib/api";
 import {
-  OFFLINE_VALIDATION_MIN_SECURITY_BITS,
   PAIRING_LADDER_CURVES,
   PRIME_LADDER_CURVES,
   todayUtcDate,
@@ -290,29 +289,7 @@ export function CanaryMatrix({
 
       {/* Above Production Use Line: open-paper mineral washes separated by crisp 2px cotton-rag seams */}
       <ul className="space-y-[2px]">
-        {aboveLine.map((curve, idx) => {
-          const isFirstAuditRow =
-            curve.effectiveSecurityBits >= OFFLINE_VALIDATION_MIN_SECURITY_BITS &&
-            (idx === 0 ||
-              aboveLine[idx - 1].effectiveSecurityBits < OFFLINE_VALIDATION_MIN_SECURITY_BITS);
-          return (
-            <Fragment key={curve.id}>
-              {isFirstAuditRow && (
-                <li
-                  role="separator"
-                  aria-label="Offline audit threshold: submissions at or above 2^60 effective work lock timestamp (HTTP 202) and undergo offline verification before publishing"
-                  className="py-2 px-3 sm:px-3.5 flex items-center gap-2.5 select-none"
-                >
-                  <span className="text-[11px] font-editorial italic text-ink-muted shrink-0">
-                    Offline audit threshold (<Pow2 exp={OFFLINE_VALIDATION_MIN_SECURITY_BITS} />+)
-                  </span>
-                  <span aria-hidden="true" className="flex-1 h-px bg-ink/14" />
-                </li>
-              )}
-              {renderRow(curve, idx)}
-            </Fragment>
-          );
-        })}
+        {aboveLine.map((curve, idx) => renderRow(curve, idx))}
       </ul>
 
       {/* Production Use Line: Concept 5 Tapered Gallery Wire with clear rag-paper perch for the finch */}

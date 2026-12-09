@@ -70,6 +70,8 @@ pub enum CurveId {
     Bls12184,
     #[serde(rename = "bn-128")]
     Bn128,
+    #[serde(rename = "ss-512")]
+    Ss512,
     #[serde(rename = "mnt4-298")]
     Mnt4298,
     #[serde(rename = "bls12-256")]
@@ -119,6 +121,7 @@ impl CurveId {
             CurveId::Ss384 => "ss-384",
             CurveId::Bls12184 => "bls12-184",
             CurveId::Bn128 => "bn-128",
+            CurveId::Ss512 => "ss-512",
             CurveId::Mnt4298 => "mnt4-298",
             CurveId::Bls12256 => "bls12-256",
             CurveId::Bn254 => "bn254",
@@ -163,6 +166,7 @@ impl CurveId {
             "ss-384" => Some(CurveId::Ss384),
             "bls12-184" => Some(CurveId::Bls12184),
             "bn-128" => Some(CurveId::Bn128),
+            "ss-512" => Some(CurveId::Ss512),
             "mnt4-298" => Some(CurveId::Mnt4298),
             "bls12-256" => Some(CurveId::Bls12256),
             "bn254" => Some(CurveId::Bn254),
@@ -743,6 +747,20 @@ pub const ALL_CURVES: &[CurveSpec] = &[
         browser_solvable: false,
         webcrypto_native: false,
         usage_note: "Mini-BLS12 k=12 (2,208-bit GF(p^12))",
+    },
+    CurveSpec {
+        id: CurveId::Ss512,
+        display_name: "SS-512",
+        alias: "Supersingular k=2 (SHA-512 NUMS p, PBC Type-A scale)",
+        tier: "stepping",
+        bits: 510,
+        coord_bytes: 64,
+        sig_bytes: 128,
+        sig_scheme: "ECDSA-SHA512",
+        expected_rho_ops: "~2^70 NFS",
+        browser_solvable: false,
+        webcrypto_native: false,
+        usage_note: "Supersingular k=2 (1,024-bit GF(p^2), Boneh-Franklin scale)",
     },
 ];
 

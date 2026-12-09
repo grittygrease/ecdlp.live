@@ -180,7 +180,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
   curve125: {
     curveName: "Curve125",
     specAlias: "p = 2¹²⁵ − 9",
-    useCase: "Montgomery / Edwards NUMS curve (A = 163634, h = 4)",
+    useCase: "Montgomery / Edwards NUMS (h = 4)",
     mobileSummary: "Montgomery / Edwards NUMS (h = 4)",
     bandLabel: "Legacy",
     ...toneTokens("copper"),
@@ -191,7 +191,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
   "eccp-131": {
     curveName: "ECCp-131",
     specAlias: "Certicom 1997",
-    useCase: "Certicom Level I challenge · unsolved in public literature",
+    useCase: "Certicom 1997 · unsolved in literature",
     mobileSummary: "Certicom 1997 (unsolved challenge)",
     bandLabel: "Legacy",
     ...toneTokens("vermilion"),
@@ -201,7 +201,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
   secp144k1: {
     curveName: "secp144k1",
     specAlias: "Koblitz GLV",
-    useCase: "Prime-field Koblitz y² = x³ + 7 (p = 2¹⁴⁴ − 1869, order-3 GLV)",
+    useCase: "Koblitz y² = x³ + 7 · order-3 GLV",
     mobileSummary: "Koblitz y² = x³ + 7 (GLV)",
     bandLabel: "Legacy",
     ...toneTokens("cinnabar"),
@@ -426,7 +426,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
   "mnt6-124": {
     curveName: "MNT6-124",
     specAlias: null,
-    useCase: "Ordinary k=6 · 744-bit target field (h = 1, K₃,₇ + Φ₈ tower)",
+    useCase: "Ordinary k=6 · 744-bit field",
     mobileSummary: "Ordinary k=6 · 744-bit field",
     bandLabel: "Legacy",
     ...toneTokens("terracotta"),
@@ -462,7 +462,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
   "cp3-240": {
     curveName: "CP3-240",
     specAlias: "D=7",
-    useCase: "Cocks-Pinch k=3 · 720-bit target field (random prime)",
+    useCase: "Cocks-Pinch k=3 · 720-bit field",
     mobileSummary: "Cocks-Pinch k=3 · 720-bit field",
     bandLabel: "Legacy",
     ...toneTokens("copper"),
@@ -480,7 +480,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
   "mnt6-159": {
     curveName: "MNT6-159",
     specAlias: null,
-    useCase: "Ordinary k=6 · 954-bit target field (composite exTNFS)",
+    useCase: "Ordinary k=6 · 954-bit field",
     mobileSummary: "Ordinary k=6 · 954-bit field",
     bandLabel: "Legacy",
     ...toneTokens("vermilion"),
@@ -542,10 +542,28 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     log2Work: 64,
     embeddingDegree: 12,
   },
+  "ss-512": {
+    curveName: "SS-512",
+    specAlias: "PBC Type-A scale",
+    useCase: "Supersingular k=2 · 1,024-bit field",
+    mobileSummary: "Supersingular k=2 · 1,024-bit field",
+    bandLabel: "Legacy",
+    ...toneTokens("garnet"),
+    rhoShort: "~2⁷⁰",
+    rhoApprox: true,
+    log2Work: 70,
+    embeddingDegree: 2,
+    secondaryFrontLabel: "255-bit curve subgroup vs. ~70-bit NFS precomp (1,024-bit target field)",
+    pairingComparison: {
+      groupBits: 255,
+      targetBits: 70,
+      targetLabel: "NFS on 1,024-bit GF(p²)",
+    },
+  },
   "mnt4-298": {
     curveName: "MNT4-298",
-    specAlias: "libsnark / ark-mnt4-298",
-    useCase: "Retired libsnark recursive-SNARK curve (BCTV14) · 1,192-bit GF(p⁴)",
+    specAlias: "libsnark",
+    useCase: "Retired libsnark k=4 · 1,192-bit field",
     mobileSummary: "Retired libsnark k=4 · 1,192-bit field",
     bandLabel: "Legacy",
     ...toneTokens("garnet"),
@@ -563,7 +581,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
   "bls12-256": {
     curveName: "BLS12-256",
     specAlias: null,
-    useCase: "Barreto-Lynn-Scott k=12 · 3,070-bit target field",
+    useCase: "Mini-BLS12 k=12 · 3,070-bit field",
     mobileSummary: "Mini-BLS12 k=12 · 172-bit G1 subgroup",
     bandLabel: "Legacy",
     ...toneTokens("rose"),
@@ -617,7 +635,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
   "bls24-509": {
     curveName: "BLS24-509",
     specAlias: null,
-    useCase: "High-margin k=24 recursive zk-SNARKs · 12,205-bit GF(p²⁴)",
+    useCase: "k=24 recursive zk-SNARKs",
     mobileSummary: "High-margin k=24 zk-SNARKs",
     bandLabel: "Production",
     ...toneTokens("indigo"),

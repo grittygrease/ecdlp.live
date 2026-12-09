@@ -218,7 +218,7 @@ export function App() {
             : `${seg} UTC Daily Challenge`;
         document.title = `${prefix}${dayHeading} | ecdlp.live`;
       } else {
-        document.title = `${prefix}ecdlp.live | Daily Elliptic-Curve Key Recovery Challenges`;
+        document.title = `${prefix}ecdlp.live | Daily Elliptic Curve Key Recovery Challenges`;
       }
     } else if (pathname.startsWith("/curve/")) {
       const seg = pathname.slice("/curve/".length);
@@ -228,10 +228,10 @@ export function App() {
         const dateSuffix = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? ` (${dateParam} UTC)` : "";
         document.title = `${prefix}${label}${dateSuffix} | ecdlp.live`;
       } else {
-        document.title = `${prefix}ecdlp.live | Daily Elliptic-Curve Key Recovery Challenges`;
+        document.title = `${prefix}ecdlp.live | Daily Elliptic Curve Key Recovery Challenges`;
       }
     } else {
-      document.title = `${prefix}ecdlp.live | Daily Elliptic-Curve Key Recovery Challenges`;
+      document.title = `${prefix}ecdlp.live | Daily Elliptic Curve Key Recovery Challenges`;
     }
   }, [pathname, location.search, isStaging]);
 

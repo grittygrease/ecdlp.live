@@ -52,6 +52,7 @@ function buildAlgorithms(today: string, includeScheduled: boolean): AlgoEntry[] 
   const hasBls24509 = isCurveActiveOnDate("bls24-509", today, includeScheduled);
   const hasFourQ = isCurveActiveOnDate("fourq", today, includeScheduled);
   const hasSs384 = isCurveActiveOnDate("ss-384", today, includeScheduled);
+  const hasSs512 = isCurveActiveOnDate("ss-512", today, includeScheduled);
   const hasMnt6 = isCurveActiveOnDate("mnt6-159", today, includeScheduled);
   const hasMnt6124 = isCurveActiveOnDate("mnt6-124", today, includeScheduled);
 
@@ -142,14 +143,17 @@ function buildAlgorithms(today: string, includeScheduled: boolean): AlgoEntry[] 
       ),
     },
     {
-      name: "Pollard’s Kangaroo (Lambda)",
+      name: "Pollard’s Kangaroo & Gaudry–Schost",
       time: "O(√w)",
       memory: "O(1) · tunable",
       model: "Key in a known range",
       notes: (
         <>
-          Collision walk when d lies in a known interval of width w ≪ n, reducing work to O(√w).
-          Inapplicable on ecdlp.live because daily targets are uniform over the full group.
+          Bounded-interval walk when d lies in a known range of width w ≪ n: classic Pollard’s
+          Kangaroo runs in ~2√w ops (without equivalence classes), while Gaudry–Schost with ±P
+          equivalence classes improves this to ~1.36√w (with later refinements down to ~1.253√w and
+          ~1.10√w). Inapplicable on ecdlp.live because daily targets are uniform over the full
+          group.
         </>
       ),
     },
@@ -162,7 +166,7 @@ function buildAlgorithms(today: string, includeScheduled: boolean): AlgoEntry[] 
         <>
           Translates ECDLP via a bilinear pairing into <FieldStar exp="k" />, where sub-exponential
           NFS applies. Breaks supersingular k = 2 curves (SS-128 through{" "}
-          {hasSs384 ? "SS-384" : "SS-256"}) far faster than Pollard’s rho.
+          {hasSs512 ? "SS-512" : hasSs384 ? "SS-384" : "SS-256"}) far faster than Pollard’s rho.
         </>
       ),
     },
@@ -221,6 +225,7 @@ export function AlgorithmsPage() {
   const hasBls12256 = isCurveActiveOnDate("bls12-256", today, includeScheduled);
   const hasBls24509 = isCurveActiveOnDate("bls24-509", today, includeScheduled);
   const hasSs384 = isCurveActiveOnDate("ss-384", today, includeScheduled);
+  const hasSs512 = isCurveActiveOnDate("ss-512", today, includeScheduled);
 
   const renderCurveParamsDetail = (c: CurveMetadata) => {
     const custom = getWeierstrassBigIntParams(c.id);

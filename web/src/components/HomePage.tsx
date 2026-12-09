@@ -184,7 +184,7 @@ export function HomePage({
       <section className="pt-6 pb-4 space-y-1.5">
         <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] leading-[1.12] text-ink">
           <em className="italic font-medium text-oxblood">Daily</em>{" "}
-          elliptic-curve key recovery challenges
+          elliptic curve key recovery challenges
         </h1>
 
         <p className="text-xs leading-relaxed text-ink-secondary max-w-[74ch]">

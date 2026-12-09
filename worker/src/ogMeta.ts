@@ -496,7 +496,7 @@ export async function resolveRouteMetaTags(
   if (opts?.isStaging) {
     return applyEnvironmentMeta(
       {
-        title: "ecdlp.live | Daily Elliptic-Curve Key Recovery Challenges",
+        title: "ecdlp.live | Daily Elliptic Curve Key Recovery Challenges",
         description:
           "Staging environment for ecdlp.live (separate D1 database, not indexed for search).",
         canonicalUrl: `${origin}${pathname === "/" ? "/" : pathname}`,
@@ -519,7 +519,7 @@ export async function resolveRouteMetaTags(
         : "";
     return applyEnvironmentMeta(
       {
-        title: "ecdlp.live | Daily Elliptic-Curve Key Recovery Challenges",
+        title: "ecdlp.live | Daily Elliptic Curve Key Recovery Challenges",
         description:
           "Empirical wall-clock upper bounds on daily elliptic-curve key recovery challenges across prime-field and pairing-friendly curves, derived at 00:00 UTC from drand quicknet via RFC 9380.",
         canonicalUrl: `${origin}/`,

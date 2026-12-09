@@ -428,6 +428,22 @@ impl BigWeierstrassCurve {
                 gx: from_hex("007a2caf82a1ba85213fe6ca3875aee86aba8f73d69060c4079492b948dea216b5b9c8d2af46"),
                 gy: from_hex("02db619461cc82672f7f159fec2e89d0148dcc9862d36778c1afd96a71e29cba48e710a48ab2"),
             }),
+            // Supersingular k=2 (y^2 = x^3 + x, SHA-512 NUMS ctr=35404, 512b p = 3 mod 8, 510b n, h=4, 1,024b GF(p^2))
+            CurveId::Ss512 => Some(Self {
+                id,
+                coord_bytes: 64,
+                scalar_bytes: 64,
+                h2c_map: H2cMapKind::SvdwSha512,
+                z_signed: -3,
+                h2c_l_bytes: 96,
+                p: from_hex("b37b0f66791cecccab01f7a0339b81ef06870b10af4ad39bfc72ec66ba83e158cc1dee19f691a4a703ae0c117ff472aed89b2d738cf40399c26210aee9dcb5db"),
+                a: BigUint::one(),
+                b: BigUint::zero(),
+                n: from_hex("2cdec3d99e473b332ac07de80ce6e07bc1a1c2c42bd2b4e6ff1cbb19aea0f85633077b867da46929c0eb83045ffd1cabb626cb5ce33d00e67098842bba772d77"),
+                h: BigUint::from(4u32),
+                gx: BigUint::from(9u32),
+                gy: from_hex("0024213b934383fa702f5693c9bf645702d72c4e1e2f67ae112c36e72cdb42cdd644ea31e57a9f3624eccd5f936e25b6ab426976a0b32571bfd59ba6c1c95498"),
+            }),
             // Mini-BLS12 k=12 stepping stone: SHA-256 NUMS u = 0x73310b6c, y^2 = x^3 + 4, 184b p, 124b r
             CurveId::Bls12184 => Some(Self {
                 id,
@@ -704,7 +720,7 @@ impl BigWeierstrassCurve {
     }
 
     pub fn hash_to_scalar(&self, msg: &[u8]) -> BigUint {
-        if matches!(self.id, CurveId::P521 | CurveId::Bls24509) {
+        if matches!(self.id, CurveId::P521 | CurveId::Bls24509 | CurveId::Ss512) {
             let digest = Sha512::digest(msg);
             bits2int(&digest, self.n.bits() as usize) % &self.n
         } else {
@@ -802,6 +818,7 @@ mod tests {
             (CurveId::Ss384, 0x468ace013579bdf1u64),
             (CurveId::Bls12184, 0x7418529630fedcbau64),
             (CurveId::Bn128, 0x987654321fedcba9u64),
+            (CurveId::Ss512, 0x6543210fedcba987u64),
             (CurveId::Mnt4298, 0x718293a4b5c6d7e9u64),
             (CurveId::Bls12256, 0x8293a4b5c6d7e8f1u64),
             (CurveId::Bn254, 0x0fedcba987654321u64),

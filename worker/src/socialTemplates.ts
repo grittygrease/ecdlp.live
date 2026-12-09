@@ -91,6 +91,10 @@ export const CURVE_HISTORICAL_BENCHMARKS: Partial<Record<CurveId, HistoricalBenc
     benchmarkNote: "With k=12 pushing the target field to 1,536 bits, 2^64 curve rho is the bottleneck again, 14 bits past 2017's 114-bit BN prime-field world record.",
     shortBenchmark: "2^64 curve rho, 14 bits past 2017's 114-bit BN record",
   },
+  "ss-512": {
+    benchmarkNote: "Supersingular k=2 at classic Boneh-Franklin / PBC Type-A scale (512-bit p, 510-bit subgroup, 1,024-bit F_{p^2}*): ~2^70 NFS baseline (~2^63 under Multi-Plane Shared-FB K_0).",
+    shortBenchmark: "1,024-bit F_{p^2}* Boneh-Franklin / PBC Type-A scale (~2^70 NFS)",
+  },
   "mnt4-298": {
     benchmarkNote: "MNT4-298 (retired libsnark recursive-SNARK curve, k=4, 1,192-bit F_{p^4}*) sits at ~2^75 target-field NFS work and has never been broken publicly.",
     shortBenchmark: "retired libsnark MNT4-298 (~2^75 F_{p^4}* NFS, never broken)",
