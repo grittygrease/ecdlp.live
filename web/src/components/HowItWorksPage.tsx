@@ -398,28 +398,33 @@ python3 scripts/independent-verify-bundle.py https://ecdlp.live/api/proof/2407/b
     {
       method: "GET",
       path: "/api/tlog/status",
-      summary: "Clause 10 log parameters (ML-DSA-65-MTL-SHAKE-192 public key, 48B SID, 98-slot tapered cadence, latest Signed Ladder).",
+      summary: "Clause 10 (beta) log parameters (ML-DSA-65-MTL-SHAKE-192 public key, 48B SID, 98-slot tapered cadence, latest signed checkpoint).",
+    },
+    {
+      method: "GET",
+      path: "/api/tlog/landmarks?limit=30&offset=0",
+      summary: "Paginated list of sealed time-bucket checkpoints (newest first) with per-bucket submission counts and snapshot heads.",
     },
     {
       method: "GET",
       path: "/api/tlog/ladder[/<index>]",
-      summary: "MTL Mode Signed Ladder (ML-DSA-65), Condensed authentication path, SEAL snapshot heads, and RFC 10049 Roughtime anchors.",
+      summary: "Signed time-bucket checkpoint (ML-DSA-65 Signed Ladder, Condensed path, SEAL snapshot heads, window entries, and prev/next navigation).",
     },
     {
       method: "GET",
       path: "/api/tlog/bucket/curve/<YYYY-MM-DD>/<curve_id>[?landmark=<index>]",
-      summary: "Two-read Bucketized SEAL proof for any daily curve bucket (proves #1 rank, Unbroken m_b=0, or blinded HTTP 202 commitment).",
+      summary: "Two-read Bucketized SEAL proof for a daily curve bucket (proves #1 rank, Unbroken m_b=0, or blinded HTTP 202 commitment, with prev/next day navigation).",
     },
     {
       method: "GET",
       path: "/api/tlog/bucket/vault/<slug>[?landmark=<index>]",
-      summary: "Two-read Bucketized SEAL proof for any Vault key bucket against a sealed Landmark.",
+      summary: "Two-read Bucketized SEAL proof for a Vault key bucket against a sealed checkpoint.",
     },
     {
       method: "POST",
-      path: "/api/tlog/landmark/<index>/roughtime",
+      path: "/api/tlog/landmark/<index>/timestamp",
       body: "{ server_name, server_public_key_hex, request_packet_hex, response_packet_hex }",
-      summary: "Permissionless submission of an RFC 10049 Roughtime SREP receipt anchoring Landmark <index>; verified before storage.",
+      summary: "Optional permissionless submission of an externally signed timestamp attestation anchoring checkpoint <index>; verified before storage.",
     },
   ];
 
@@ -818,7 +823,7 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                 9. Disclosure and privacy properties
               </a>
               <a href="#spec-10" className="editorial-link hover:text-oxblood">
-                10. Transparency log
+                10. Transparency log (beta)
               </a>
               <a href="#spec-11" className="editorial-link hover:text-oxblood">
                 11. Test vectors
@@ -1835,17 +1840,29 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
             </div>
           </section>
 
-          {/* Clause 10: Ordered Transparency Log */}
+          {/* Clause 10: Ordered Transparency Log (Beta) */}
           <section id="spec-10" className="border-t border-ink/12 pt-6 space-y-5 scroll-mt-20">
-            <h3 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
-              10. Ordered transparency log (SEAL snapshots &amp; MTL mode)
-            </h3>
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h3 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
+                10. Ordered transparency log{" "}
+                <span className="italic font-normal text-oxblood">(beta)</span>
+              </h3>
+              <Link
+                to="/log"
+                className="editorial-link text-xs text-oxblood"
+              >
+                Browse live transparency log →
+              </Link>
+            </div>
             <p className="max-w-[66ch] text-sm leading-[1.68] text-ink-body">
-              Every accepted submission (<code className="font-mono text-xs text-ink">201</code>{" "}
-              immediate or <code className="font-mono text-xs text-ink">202</code> quarantine) and
-              quarantine approval appends a fixed{" "}
-              <code className="font-mono text-xs text-ink">129</code>-byte leaf to its ordered
-              contest bucket (<code className="font-mono text-xs text-ink">curve:&lt;date&gt;:&lt;curve_id&gt;</code>{" "}
+              <span className="font-medium text-ink">Status: Beta.</span> Bucket cadence, wire
+              fields, and log signing keys may evolve during beta; downloaded proof bundles remain
+              self-contained and verifiable offline. Every accepted submission (
+              <code className="font-mono text-xs text-ink">201</code> immediate or{" "}
+              <code className="font-mono text-xs text-ink">202</code> quarantine) and quarantine
+              approval appends a fixed <code className="font-mono text-xs text-ink">129</code>-byte
+              leaf to its ordered contest bucket (
+              <code className="font-mono text-xs text-ink">curve:&lt;date&gt;:&lt;curve_id&gt;</code>{" "}
               or <code className="font-mono text-xs text-ink">vault:&lt;slug&gt;</code>). Bucket
               heads fold into a Specialized Bucketized SEAL Public Snapshot (
               <code className="font-mono text-xs text-ink">draft-sullivan-seal-concrete-01</code>{" "}
@@ -1922,7 +1939,7 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
             <div className="space-y-3">
               <div className="flex items-baseline justify-between gap-3">
                 <h4 className="font-editorial italic text-base font-medium text-ink">
-                  10.3 Tapered landmarks, MTL mode signed ladders, and Roughtime bracketing
+                  10.3 Tapered time buckets, MTL mode signed ladders, and time anchoring
                 </h4>
                 <CopyTextButton
                   copyKey="tlog-mtl"
@@ -1961,21 +1978,21 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
               </div>
 
               <p className="max-w-[66ch] text-sm leading-[1.68] text-ink-body">
-                Empty windows emit no Landmark. Each emitted Landmark signs the compact binary-rung
-                Ladder (<code className="font-mono text-xs text-ink">&lt;= 16</code> rungs across a
-                full year) once with FIPS 204{" "}
+                Empty windows emit no checkpoint. Each sealed time bucket signs the compact
+                binary-rung Ladder (<code className="font-mono text-xs text-ink">&lt;= 16</code>{" "}
+                rungs across a full year) once with FIPS 204{" "}
                 <code className="font-mono text-xs text-ink">ML-DSA-65</code> (
                 <code className="font-mono text-xs text-ink">3,309 B</code>). Individual proofs carry{" "}
                 <code className="font-mono text-xs text-ink">0 B</code> of post-quantum signature
                 via Condensed paths (<code className="font-mono text-xs text-ink">&lt;= 460 B</code>,
                 backward-compatible with older cached ladders per MTL §6.8) or bundle the Signed
-                Ladder for zero-network verification. Each Landmark embeds a verified{" "}
+                Ladder for zero-network verification. Each checkpoint embeds a verified{" "}
                 <code className="font-mono text-xs text-ink">drand quicknet</code> round (
-                <code className="font-mono text-xs text-ink">not-before</code>) and accepts{" "}
-                <code className="font-mono text-xs text-ink">RFC 10049</code> Roughtime receipts (
-                <code className="font-mono text-xs text-ink">not-after</code>; note RFC 10049 v1
-                §9.5 is Ed25519-only, while <code className="font-mono text-xs text-ink">ML-DSA-65</code>{" "}
-                protects the Ladder itself post-quantum).
+                <code className="font-mono text-xs text-ink">not-before</code>) and accepts optional
+                externally signed timestamp attestations (
+                <code className="font-mono text-xs text-ink">not-after</code>) while{" "}
+                <code className="font-mono text-xs text-ink">ML-DSA-65</code> protects the Ladder
+                itself post-quantum.
               </p>
 
               <div className="overflow-x-auto border-y border-ink/12 bg-paper-lift/65">
@@ -2220,10 +2237,10 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
             <EndpointList endpoints={vaultEndpoints} />
           </section>
 
-          {/* Group 4: Ordered Transparency Log (Clause 10) */}
+          {/* Group 4: Ordered Transparency Log (Clause 10, Beta) */}
           <section className="space-y-2.5">
             <h3 className="font-editorial italic text-base font-medium text-ink-secondary">
-              Ordered transparency log (Clause 10)
+              Ordered transparency log (Clause 10 · beta)
             </h3>
             <EndpointList endpoints={tlogEndpoints} />
           </section>
