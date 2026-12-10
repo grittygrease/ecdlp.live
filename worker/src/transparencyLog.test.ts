@@ -870,6 +870,26 @@ describe("Clause 10: End-to-End Worker + D1 + Quarantine Privacy + Offline Bundl
     expect(verifiedReport.checks.some((c) => c.id === "tlog-seal" && c.ok)).toBe(true);
     expect(verifiedReport.checks.some((c) => c.id === "tlog-mtl" && c.ok)).toBe(true);
 
+    // Also exercise the lazy browser verifier helpers directly
+    const {
+      verifyProofBundleTransparencyLog,
+      verifyLandmarkDetailInBrowser,
+      verifyBucketProofInBrowser,
+    } = await import("../../web/src/lib/tlogVerify");
+    const browserBundleRes = verifyProofBundleTransparencyLog(bundleWithTlog as never);
+    expect(browserBundleRes?.status).toBe("verified");
+    const lm0Full = await (
+      await app.fetch(new Request("https://staging.ecdlp.live/api/tlog/ladder/0"), env)
+    ).json();
+    expect(verifyLandmarkDetailInBrowser(lm0Full as never).status).toBe("verified");
+    const bucketFull = await (
+      await app.fetch(
+        new Request("https://staging.ecdlp.live/api/tlog/bucket/curve/2026-12-05/ecdlp-36"),
+        env
+      )
+    ).json();
+    expect(verifyBucketProofInBrowser(bucketFull as never).status).toBe("verified");
+
     // Tamper 1 hex char in signedLadderHex -> offline verifier MUST reject!
     const tampered = JSON.parse(JSON.stringify(bundleWithTlog)) as {
       transparencyLog: { landmark: { signedLadderHex: string } };

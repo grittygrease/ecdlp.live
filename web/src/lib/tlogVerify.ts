@@ -164,12 +164,10 @@ export function verifyBucketProofInBrowser(
 
     const recomputedSnap = bytesToHex(
       computePublicSnapshot({
-        vaultHead: hexToBytes(bucket.snapshot.vaultHeadHex),
-        dayHeads: bucket.snapshot.dayHeads.map((d) => ({
-          utcDate: d.utcDate,
-          dayHead: hexToBytes(d.dayHeadHex),
-        })),
+        dayCount: bucket.snapshot.dayCount,
         totalLeafCount: bucket.snapshot.totalLeafCount,
+        vaultHead: hexToBytes(bucket.snapshot.vaultHeadHex),
+        dayHeads: bucket.snapshot.dayHeads.map((d) => hexToBytes(d.dayHeadHex)),
       })
     );
     if (recomputedSnap !== bucket.snapshot.pubSnapshotHex.toLowerCase()) {
@@ -266,12 +264,10 @@ export function verifyProofBundleTransparencyLog(
 
     const snapHex = bytesToHex(
       computePublicSnapshot({
-        vaultHead: hexToBytes(tlog.snapshot.vaultHeadHex),
-        dayHeads: tlog.snapshot.dayHeads.map((d) => ({
-          utcDate: d.utcDate,
-          dayHead: hexToBytes(d.dayHeadHex),
-        })),
+        dayCount: tlog.snapshot.dayCount,
         totalLeafCount: tlog.snapshot.totalLeafCount,
+        vaultHead: hexToBytes(tlog.snapshot.vaultHeadHex),
+        dayHeads: tlog.snapshot.dayHeads.map((d) => hexToBytes(d.dayHeadHex)),
       })
     );
     if (snapHex !== tlog.snapshot.pubSnapshotHex.toLowerCase()) {
