@@ -45,6 +45,13 @@ export default defineConfig({
   },
   test: {
     include: ["worker/src/**/*.test.ts", "web/src/**/*.test.{ts,tsx}"],
+    pool: "forks",
+    poolOptions: {
+      forks: {
+        maxForks: 2,
+        minForks: 1,
+      },
+    },
     testTimeout: 240_000,
     hookTimeout: 120_000,
   },

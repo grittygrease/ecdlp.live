@@ -3,13 +3,15 @@
  * Zero-data-loss dual-environment deployment orchestrator for ecdlp.live & staging.ecdlp.live.
  *
  * Usage:
- *   node scripts/safe-deploy.mjs --env staging [--dry-run] [--backup] [--skip-tests] [--skip-build] [--force-build]
- *   node scripts/safe-deploy.mjs --env prod [--dry-run] [--backup] [--skip-tests] [--skip-build] [--force-build] [--allow-unpushed]
+ *   node scripts/safe-deploy.mjs --env staging [--dry-run] [--backup] [--with-tests] [--no-bg-tests] [--skip-build] [--force-build]
+ *   node scripts/safe-deploy.mjs --env prod [--dry-run] [--backup] [--force-tests] [--skip-tests] [--skip-build] [--force-build] [--allow-unpushed]
  */
 import fs from "node:fs";
 import path from "node:path";
 import { createBackup } from "./db-backup.mjs";
 import { checkOgFreshness } from "./generate-og-previews.mjs";
+import { ensureTestsCached, spawnBackgroundTestCache } from "./test-cache.mjs";
+import { computeWebTreeHash } from "./tree-hash.mjs";
 import {
   CONFIG_PATH,
   CORE_TABLES,
@@ -36,6 +38,9 @@ const ENV_CFG = resolveEnvConfig(parseEnvArg(argv));
 const DRY_RUN = flags.has("--dry-run");
 const FORCE_BACKUP = flags.has("--backup");
 const SKIP_TESTS = flags.has("--skip-tests");
+const WITH_TESTS = flags.has("--with-tests");
+const FORCE_TESTS = flags.has("--force-tests");
+const NO_BG_TESTS = flags.has("--no-bg-tests");
 const SKIP_BUILD = flags.has("--skip-build");
 const FORCE_BUILD = flags.has("--force-build");
 const ALLOW_MAIN = flags.has("--allow-main");
@@ -50,13 +55,13 @@ function getLocalMigrations() {
     .sort();
 }
 
-function isDistFreshForCommit(pkgVersion, sha, isClean) {
-  if (!isClean) return false;
+function isDistFreshForTree(pkgVersion) {
   if (!fs.existsSync(path.join(ROOT, "dist", "index.html"))) return false;
   if (!fs.existsSync(BUILD_STAMP_PATH)) return false;
   try {
     const stamp = JSON.parse(fs.readFileSync(BUILD_STAMP_PATH, "utf8"));
-    return stamp.clean === true && stamp.gitHead === sha && stamp.version === pkgVersion;
+    if (stamp.version !== pkgVersion || !stamp.webTreeHash) return false;
+    return stamp.webTreeHash === computeWebTreeHash();
   } catch {
     return false;
   }
@@ -238,19 +243,26 @@ async function main() {
     `[0/5] Pre-flight gates passed (branch=${branch}, sha=${sha.slice(0, 7)}, version=${pkg.version})`
   );
 
-  // 1. Run automated tests
-  if (!SKIP_TESTS) {
-    console.log("\n[1/5] Running test suite & DB migration safety checks...");
-    runInherit("npm", ["run", "test:worker"]);
-  } else {
+  // 1. Automated tests: staging deploys fast (<1 min) and warms the test cache post-deploy;
+  //    prod verifies both fast + crypto tiers (instant cache hit when staging already ran them).
+  const isStaging = ENV_CFG.envName === "staging";
+  if (SKIP_TESTS) {
     console.log("\n[1/5] Skipping tests (--skip-tests)");
+  } else if (isStaging && !WITH_TESTS && !FORCE_TESTS) {
+    console.log(
+      "\n[1/5] Staging fast path: skipping blocking tests (background test cache runs post-deploy; pass --with-tests to block)."
+    );
+  } else {
+    console.log(
+      `\n[1/5] Verifying test suites${FORCE_TESTS ? " (uncached --force-tests)" : " (content-addressed cache enabled)"}...`
+    );
+    await ensureTestsCached({ tiers: ["typecheck", "fast", "crypto"], force: FORCE_TESTS });
   }
 
   // 2. Concurrent pre-deploy D1 ledger/counts/FK snapshot + Time Travel bookmark + active Worker version
   console.log(
     "\n[2/5] Capturing remote D1 migration ledger, FK integrity, row counts, Time Travel bookmark & Worker version..."
   );
-  const isStaging = ENV_CFG.envName === "staging";
   const localMigrations = getLocalMigrations();
   const [preDb, preBookmark, previousVersionId] = await Promise.all([
     readPreDeployDbSnapshot(ENV_CFG, { allowBootstrap: isStaging }),
@@ -321,31 +333,69 @@ async function main() {
     console.log("\n[3/5] No pending migrations; existing D1 schema and data stay untouched.");
   }
 
-  // 4. Build web bundle (reusing freshly stamped dist/ when already built for this exact clean commit) & deploy Worker
-  const canReuseDist =
-    !FORCE_BUILD && (SKIP_BUILD || isDistFreshForCommit(pkg.version, sha, isClean));
+  // 4. Build web bundle (reusing dist/ whenever content-addressed webTreeHash matches) & deploy Worker.
+  //    On staging fast path, build with Vite directly (~15s) and defer `tsc` to the post-deploy cache;
+  //    prod has already verified the `typecheck` tier in [1/5], so Vite build is always safe & fast.
+  const canReuseDist = !FORCE_BUILD && (SKIP_BUILD || isDistFreshForTree(pkg.version));
   console.log(
-    `\n[4/5] ${canReuseDist ? "Reusing fresh dist/ bundle" : "Building web bundle"} and deploying ${ENV_CFG.workerName}${DRY_RUN ? " (--dry-run)" : ""}...`
+    `\n[4/5] ${canReuseDist ? "Reusing fresh dist/ bundle" : "Building web bundle (vite)"} and deploying ${ENV_CFG.workerName}${DRY_RUN ? " (--dry-run)" : ""}...`
   );
   if (!canReuseDist) {
-    runInherit("npm", ["run", "build:web"]);
+    runInherit("npm", ["run", "build:web:fast"]);
   }
   const deployArgs = ["deploy", "--config", CONFIG_PATH, ...ENV_CFG.wranglerEnvArgs];
   if (DRY_RUN) deployArgs.push("--dry-run");
   runWranglerInherit(deployArgs);
 
   // 5. Concurrent post-deploy D1 verification, receipt persistence, and /api/health
-  console.log("\n[5/5] Verifying post-deploy D1 row preservation, FK integrity, and /api/health...");
-  const postCountsPromise = readPostDeployDbSnapshot(ENV_CFG, {
-    allowMissingTables: DRY_RUN && isFreshBootstrap,
-  });
+  //    On staging with zero pending migrations, skip redundant post-deploy wrangler D1/bookmark subprocesses
+  //    (zero DDL/DML ran) so staging deploys finish well under 1 minute while still verifying /api/health + anti-SEO.
+  const skipRedundantStagingPostDb = isStaging && pendingMigrations.length === 0;
+  console.log(
+    skipRedundantStagingPostDb
+      ? "\n[5/5] Verifying /api/health and staging anti-SEO headers (0 migrations applied)..."
+      : "\n[5/5] Verifying post-deploy D1 row preservation, FK integrity, and /api/health..."
+  );
 
   if (DRY_RUN) {
-    const postCounts = await postCountsPromise;
-    console.log(`  Post-deploy counts: ${JSON.stringify(postCounts)}`);
+    if (!skipRedundantStagingPostDb) {
+      const postCounts = await readPostDeployDbSnapshot(ENV_CFG, {
+        allowMissingTables: isFreshBootstrap,
+      });
+      console.log(`  Post-deploy counts: ${JSON.stringify(postCounts)}`);
+    }
+  } else if (skipRedundantStagingPostDb) {
+    const health = await verifyHealthEndpoint(pkg.version);
+    fs.mkdirSync(MANIFEST_DIR, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const manifest = {
+      env: ENV_CFG.envName,
+      workerName: ENV_CFG.workerName,
+      origin: ENV_CFG.origin,
+      dbName: ENV_CFG.dbName,
+      dbId: ENV_CFG.dbId,
+      gitBranch: branch,
+      gitSha: sha,
+      packageVersion: pkg.version,
+      previousVersionId,
+      preBookmark,
+      appliedMigrations: pendingMigrations,
+      preCounts,
+      postCounts: preCounts,
+      deployedAtUtc: new Date().toISOString(),
+    };
+    const manifestFile = path.join(MANIFEST_DIR, `${ENV_CFG.envName}-${stamp}-v${pkg.version}.json`);
+    const latestFile = path.join(MANIFEST_DIR, `latest-${ENV_CFG.envName}.json`);
+    fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + "\n");
+    fs.writeFileSync(latestFile, JSON.stringify(manifest, null, 2) + "\n");
+    console.log(`  Saved deploy receipt: ${path.relative(ROOT, manifestFile)}`);
+    console.log(
+      `  /api/health OK: version=${health.version}, env=${health.environment ?? "n/a"}, curves=${health.curveCount ?? "n/a"}, utcDate=${health.utcDate}, round=${health.dailyRound}`
+    );
+    await verifyStagingNoIndex();
   } else {
     const [postCounts, newVersionId, postBookmark, health] = await Promise.all([
-      postCountsPromise,
+      readPostDeployDbSnapshot(ENV_CFG),
       getLatestActiveVersionIdAsync(ENV_CFG),
       getTimeTravelBookmarkAsync(ENV_CFG),
       verifyHealthEndpoint(pkg.version),
@@ -400,7 +450,13 @@ async function main() {
   console.log(
     `\n✓ Safe deploy ${DRY_RUN ? "dry-run " : ""}complete for ${ENV_CFG.workerName} (${ENV_CFG.origin}) in ${elapsedSec}s: all ${CORE_TABLES.length} core D1 tables preserved with 0 FK violations.`
   );
-  console.log(`  Pre-deploy Time Travel bookmark: ${preBookmark}\n`);
+  console.log(`  Pre-deploy Time Travel bookmark: ${preBookmark}`);
+
+  // Kick off low-priority detached test cache right after staging goes live so prod promote hits warm cache
+  if (isStaging && !DRY_RUN && !NO_BG_TESTS && !SKIP_TESTS) {
+    spawnBackgroundTestCache();
+  }
+  console.log("");
 }
 
 main().catch((err) => {

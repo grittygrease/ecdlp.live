@@ -63,6 +63,21 @@ export function Pow2({
   );
 }
 
+export function FieldStar({ exp }: { exp: ReactNode }) {
+  return (
+    <span className="whitespace-nowrap">
+      𝔽
+      <Sub>
+        p
+        <sup className="text-[0.82em] leading-none relative -top-[0.32em] align-baseline ml-[0.5px]">
+          {exp}
+        </sup>
+      </Sub>
+      <Sup>*</Sup>
+    </span>
+  );
+}
+
 /** Formats Vault key names containing Unicode G₁ with native Archivo `<Sub>1</Sub>`. */
 export function renderVaultKeyName(name: string): ReactNode {
   if (!name.includes("G₁")) return name;

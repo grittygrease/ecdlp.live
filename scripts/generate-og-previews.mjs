@@ -20,6 +20,7 @@ import http from "node:http";
 import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { writeWebBuildStampFile } from "./tree-hash.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -698,6 +699,18 @@ async function main() {
     },
   };
   fs.writeFileSync(MANIFEST_PATH, JSON.stringify(manifest, null, 2) + "\n");
+
+  // Mirror newly generated OG previews + manifest + llms*.txt straight into dist/ so releases never need a second build:web
+  if (fs.existsSync(DIST_DIR)) {
+    for (const fileName of ["og-image.png", "og-pairings.png", "og-manifest.json", "llms.txt", "llms-full.txt"]) {
+      const src = path.join(PUBLIC_DIR, fileName);
+      if (fs.existsSync(src)) {
+        fs.copyFileSync(src, path.join(DIST_DIR, fileName));
+      }
+    }
+    writeWebBuildStampFile({ version: ver.full });
+  }
+
   console.log(`  ✓ Updated ${path.relative(ROOT, MANIFEST_PATH)} & synced ?v=${ver.full}`);
 }
 

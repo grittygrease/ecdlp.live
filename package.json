@@ -6,7 +6,9 @@
   "scripts": {
     "build:wasm": "cargo build --target wasm32-unknown-unknown --profile wasm-release -p ecdlp-wasm && wasm-bindgen target/wasm32-unknown-unknown/wasm-release/ecdlp_wasm.wasm --target web --out-dir web/src/wasm && rm -f web/src/wasm/.gitignore",
     "dev:web": "vite",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc -p tsconfig.build.json --noEmit",
+    "typecheck:all": "tsc --noEmit",
+    "build:web:fast": "vite build",
     "build:web": "tsc -p tsconfig.build.json --noEmit && vite build",
     "build": "npm run build:wasm && npm run build:web",
     "og:generate": "node scripts/generate-og-previews.mjs --force",
@@ -32,7 +34,11 @@
     "rollback:prod": "node scripts/rollback.mjs --env prod",
     "rollback:staging": "node scripts/rollback.mjs --env staging",
     "release:bump": "node scripts/release.mjs",
-    "test:worker": "vitest run"
+    "test:worker": "vitest run",
+    "test:fast": "node scripts/test-cache.mjs --fast",
+    "test:crypto": "node scripts/test-cache.mjs --crypto",
+    "test:cache": "node scripts/test-cache.mjs",
+    "test:status": "node scripts/test-cache.mjs --status"
   },
   "dependencies": {
     "@noble/curves": "^1.9.1",

@@ -26,6 +26,8 @@ import {
 } from "../../web/src/lib/hallOfFameHighlights";
 import { DrandHistoryPage } from "../../web/src/components/DrandHistoryPage";
 import { HallOfFameScalingChart } from "../../web/src/components/HallOfFameScalingChart";
+import { AlgorithmsPage } from "../../web/src/components/AlgorithmsPage";
+import { UNBROKEN_FRONTIER_MATRIX } from "../../web/src/components/UnbrokenFrontierSection";
 import type { HallOfFameCurveRecord, HallOfFameResponse } from "../../web/src/lib/api";
 
 describe("ecdlp.live-v1 self-contained protocol specification & golden vectors", () => {
@@ -374,5 +376,72 @@ describe("History page & scaling chart hook stability", () => {
       expect(chartHtml).toContain("Observed breaks vs. generic scaling");
       expect(chartHtml).toContain("<svg");
     }
+  });
+});
+
+describe("Algorithms unbroken frontier & open-problem matrix", () => {
+  it("renders all 11 unbroken frontier targets, calibrated Model B figures, and obstruction constants with strict public hygiene", () => {
+    expect(UNBROKEN_FRONTIER_MATRIX).toHaveLength(11);
+
+    const html = renderToStaticMarkup(
+      React.createElement(
+        MemoryRouter,
+        { initialEntries: ["/algorithms"] },
+        React.createElement(AlgorithmsPage)
+      )
+    );
+
+    expect(html).toContain('id="frontier"');
+    expect(html).toContain('href="#frontier"');
+    expect(html).toContain("Unbroken frontier: accelerator &amp; open-problem matrix");
+    expect(html).toContain("Open-problem obstruction note:");
+
+    // Every unbroken frontier curve links cleanly to its dossier route
+    for (const entry of UNBROKEN_FRONTIER_MATRIX) {
+      expect(html).toContain(`href="/curve/${entry.curveId}"`);
+      expect(html).toContain(entry.bestBits);
+    }
+
+    // Verified concrete Model B costs and obstruction balancer constants
+    for (const figure of [
+      "49.75b",
+      "50.69b",
+      "54.16b",
+      "55.75b",
+      "57.66b",
+      "60.73b",
+      "61.33b",
+      "62.53b",
+      "64.92b",
+      "65.03b",
+      "68.12b",
+      "1.7472",
+      "1.9230",
+      "2.2013",
+    ]) {
+      expect(html).toContain(figure);
+    }
+
+    // Strict double-blind & monograph typography hygiene
+    for (const pattern of [
+      /ecdlp\.dev/i,
+      /\btches\b/i,
+      /\basiacrypt\b/i,
+      /\bcrypto\s+202\d\b/i,
+      /mac-studio/i,
+      /elliptic-curve/i,
+      /ietf cfrg/i,
+    ]) {
+      expect(html).not.toMatch(pattern);
+    }
+    expect(html).not.toContain("—");
+
+    // Zero raw Unicode superscripts/subscripts in UnbrokenFrontierSection JSX
+    const src = fs.readFileSync(
+      path.resolve(process.cwd(), "web/src/components/UnbrokenFrontierSection.tsx"),
+      "utf8"
+    );
+    expect(src).not.toMatch(/[\u2070-\u2089\u00B2\u00B3\u00B9]/);
+    expect(src).not.toContain("—");
   });
 });

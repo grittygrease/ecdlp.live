@@ -5,7 +5,8 @@ import { CurveGlyph } from "@/components/CurveGlyph";
 import { ProductionUseLineRule } from "@/components/ProductionUseLineRule";
 import { isStagingEnvironment } from "@/components/StagingBanner";
 import { EcdlpTutorial } from "@/components/EcdlpTutorial";
-import { Pow2, Sub, Sup } from "@/components/MathText";
+import { UnbrokenFrontierSection } from "@/components/UnbrokenFrontierSection";
+import { FieldStar, Pow2, Sub, Sup } from "@/components/MathText";
 import { cn } from "@/lib/format";
 import {
   getActiveCurves,
@@ -21,21 +22,6 @@ import { FOURQ_COFACTOR, FOURQ_D, FOURQ_N } from "@worker/fourq";
 import { CURVE_PRESENTATION } from "@/lib/humanCopy";
 
 const REPO_BLOB = "https://github.com/grittygrease/ecdlp.live/blob/main";
-
-function FieldStar({ exp }: { exp: string }) {
-  return (
-    <span className="whitespace-nowrap">
-      𝔽
-      <Sub>
-        p
-        <sup className="text-[0.82em] leading-none relative -top-[0.32em] align-baseline ml-[0.5px]">
-          {exp}
-        </sup>
-      </Sub>
-      <Sup>*</Sup>
-    </span>
-  );
-}
 
 interface AlgoEntry {
   name: string;
@@ -411,8 +397,8 @@ export function AlgorithmsPage() {
             ECDLP algorithms &amp; mathematical notes
           </h1>
           <p className="max-w-[66ch] text-sm leading-relaxed text-ink-body">
-            Interactive group-law plates, classical, pairing, and quantum attack survey, and the{" "}
-            {activeCurves.length}-curve domain parameter ledger.
+            Interactive group-law plates, classical, pairing, and quantum attack survey, unbroken
+            frontier audit, and the {activeCurves.length}-curve domain parameter ledger.
           </p>
         </div>
 
@@ -428,6 +414,9 @@ export function AlgorithmsPage() {
           </a>
           <a href="#pairings" className="hover:text-oxblood transition-colors whitespace-nowrap shrink-0">
             Pairing attacks
+          </a>
+          <a href="#frontier" className="hover:text-oxblood transition-colors whitespace-nowrap shrink-0">
+            Frontier audit
           </a>
           <a href="#parameters" className="hover:text-oxblood transition-colors whitespace-nowrap shrink-0">
             {activeCurves.length}-curve ledger
@@ -909,6 +898,9 @@ export function AlgorithmsPage() {
           </div>
         )}
       </section>
+
+      {/* Permanent Unbroken Frontier & Open-Problem Matrix (920px rail + 1060px booktabs breakout) */}
+      <UnbrokenFrontierSection today={today} includeScheduled={includeScheduled} />
 
       {/* Complete Domain Parameter Ledger (editorial header 920px, wide tables break out to 1060px) */}
       <section id="parameters" className="space-y-6 scroll-mt-20">
