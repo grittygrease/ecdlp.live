@@ -577,6 +577,15 @@ textarea {
   background-color: var(--row-wash-hover);
 }
 
+/* Cold-start (no precomputation) secondary bar inside /192 vernier meters: strictly darker than --bar-accent in both Day and Night */
+.meter-bar-cold {
+  background-color: color-mix(in srgb, var(--bar-accent) 48%, #16100f);
+}
+
+:root[data-theme="night"] .meter-bar-cold {
+  background-color: color-mix(in srgb, var(--bar-accent) 54%, #141110);
+}
+
 /* Archival vernier range slider — replaces plastic browser range chrome */
 .archival-range {
   -webkit-appearance: none;

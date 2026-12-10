@@ -52,19 +52,9 @@ const FamousKeyDetailPage = lazyWithRetry(() =>
   import("@/components/FamousKeyDetailPage").then((m) => ({ default: m.FamousKeyDetailPage }))
 );
 
-type PageWidth = "default" | "wide" | "xl";
-
-const PAGE_WIDTH_CLASS: Record<PageWidth, string> = {
-  default: "max-w-[920px]",
-  wide: "max-w-[1060px]",
-  xl: "max-w-[1280px]",
-};
-
-function RouteLoadingFallback({ width = "default" }: { width?: PageWidth }) {
+function RouteLoadingFallback() {
   return (
-    <main
-      className={`mx-auto w-full ${PAGE_WIDTH_CLASS[width]} flex-1 px-5 pt-10 sm:px-8 space-y-4`}
-    >
+    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-7 sm:px-8 space-y-4">
       <div className="h-7 w-48 bg-linen/70 animate-pulse rounded-[2px]" />
       <div className="h-24 w-full bg-linen/50 animate-pulse rounded-[2px]" />
       <div className="h-32 w-full bg-linen/40 animate-pulse rounded-[2px]" />
@@ -126,12 +116,6 @@ export function App() {
   const isStaging = isStagingEnvironment();
 
   const pathname = location.pathname.replace(/\/+$/, "").toLowerCase() || "/";
-  const pageWidth: PageWidth =
-    pathname === "/hall-of-fame" || pathname === "/hof" || pathname === "/records"
-      ? "xl"
-      : pathname === "/algorithms" || pathname === "/admin"
-        ? "wide"
-        : "default";
 
   // Sync document title & scroll position cleanly on route transitions
   useEffect(() => {
@@ -260,7 +244,7 @@ export function App() {
       <TelemetryHeader />
 
       <RouteErrorBoundary resetKey={location.pathname + location.search}>
-        <Suspense fallback={<RouteLoadingFallback width={pageWidth} />}>
+        <Suspense fallback={<RouteLoadingFallback />}>
           <Routes>
             <Route
               path="/"

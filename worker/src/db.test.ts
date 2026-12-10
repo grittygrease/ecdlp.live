@@ -2707,7 +2707,7 @@ describe("Database preservation & non-destructive migration invariants", () => {
     const meta = await resolveRouteMetaTags(new URL("https://ecdlp.live/solver/hatted_magi"), d1);
     expect(meta?.title).toBe("Hatted_Magi | ecdlp.live");
     expect(meta?.canonicalUrl).toBe("https://ecdlp.live/solver/Hatted_Magi");
-    expect(meta?.description).toContain("3 verified elliptic-curve breaks across 2 curves");
+    expect(meta?.description).toContain("3 verified elliptic curve breaks across 2 curves");
     const solverPkg = JSON.parse(
       fs.readFileSync(path.resolve(__dirname, "../../package.json"), "utf8")
     ) as { version: string };

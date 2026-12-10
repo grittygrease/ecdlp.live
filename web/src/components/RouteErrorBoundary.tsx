@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { attemptStaleChunkReload, isChunkLoadError } from "@/lib/lazyWithRetry";
 
@@ -42,8 +42,8 @@ export class RouteErrorBoundary extends Component<
     const chunkErr = isChunkLoadError(this.state.error);
     return (
       <main className="mx-auto w-full max-w-[920px] flex-1 px-5 py-14 sm:px-8">
-        <div className="border-y border-ink/15 bg-paper-lift px-5 py-6 space-y-4">
-          <h1 className="text-xl font-semibold tracking-[-0.02em] text-ink">
+        <div className="border-y border-ink/12 bg-paper-lift px-5 py-6 space-y-4">
+          <h1 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
             {chunkErr ? "A newer version of ecdlp.live was deployed" : "Could not render this view"}
           </h1>
           <p className="text-sm text-ink-subtle leading-relaxed">

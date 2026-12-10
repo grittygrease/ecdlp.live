@@ -399,7 +399,7 @@ export function hashToCurveBigSvdw(
 }
 
 /**
- * Deterministic IETF RFC 9380 Nothing-Up-My-Sleeve (NUMS) public key derivation across all 18 curves —
+ * Deterministic IETF RFC 9380 Nothing-Up-My-Sleeve (NUMS) public key derivation across all curves,
  * byte-for-byte identical to Rust `ecdlp-core`. Zero try-and-increment loops; no private key is generated or known.
  */
 export function derivePublicKey(

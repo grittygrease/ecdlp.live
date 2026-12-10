@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, RotateCcw } from "lucide-react";
+import { CheckCircle2, RotateCcw } from "@/components/icons";
 import { Sub, Sup } from "@/components/MathText";
 import { cn, formatCompactOps, formatDurationMs } from "@/lib/format";
 import {
@@ -798,7 +798,7 @@ export function MovWalkthroughPlate({
       </div>
 
       {/* Dual-plane archival MOV diagram canvas */}
-      <div className="relative overflow-hidden border-y border-ink/20 bg-paper-lift">
+      <div className="relative overflow-hidden border-y border-ink/18 bg-paper-lift">
         <canvas
           ref={canvasRef}
           role="img"
@@ -807,7 +807,7 @@ export function MovWalkthroughPlate({
         />
       </div>
       {stage === "walk" && (ops > 0 || running) && (
-        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-[10.5px] text-ink-secondary">
+        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-[11px] text-ink-secondary">
           <span className="inline-flex items-center gap-1">
             <span className="h-1.5 w-1.5 rounded-full bg-ink/55" />
             walk

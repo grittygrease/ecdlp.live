@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
-import { Check, ChevronDown, ChevronUp, ShieldCheck, ShieldX, Upload, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, ShieldCheck, ShieldX, Upload, X } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/format";
 import type { OfflineBundleVerificationReport } from "@/lib/offlineBundleVerify";
@@ -108,12 +108,9 @@ export function OfflineBundleVerifier({ defaultOpen = false }: OfflineBundleVeri
           data-testid="offline-bundle-verifier-panel"
           className="animate-reveal pb-4 pt-2 space-y-3.5"
         >
-          <p className="max-w-[68ch] text-xs leading-relaxed text-ink-body">
-            Verifies the <code className="font-mono text-xs text-ink">drand quicknet</code>{" "}
-            BLS12-381 signature, RFC 9380{" "}
-            <code className="font-mono text-xs text-ink">hash_to_curve</code> key derivation,
-            handle-bound message, and strict ECDSA, EdDSA, or SchnorrQ signature in memory. Accepts
-            published, Vault, and minimal bilateral bundles.
+          <p className="max-w-[66ch] text-xs leading-relaxed text-ink-body">
+            Runs every check from Clause 8 locally in memory on published, Vault, or bilateral
+            proof bundles without uploading anything.
           </p>
 
           <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 text-xs">
@@ -191,7 +188,7 @@ export function OfflineBundleVerifier({ defaultOpen = false }: OfflineBundleVeri
               placeholder='Paste an ecdlp.live proof bundle JSON (or drop a .json file here)…'
               aria-label="Offline proof bundle JSON"
               className={cn(
-                "ledger-textarea w-full border-0 border-y border-ink/22 bg-paper-lift/55 px-3 py-2.5 font-mono text-xs leading-relaxed text-ink placeholder:text-ink-muted/75 focus:border-oxblood focus:bg-paper-lift/95 focus:outline-none transition-colors resize-y [overflow-wrap:anywhere]",
+                "ledger-textarea w-full border-0 border-y border-ink/18 bg-paper-lift/55 px-3 py-2.5 font-mono text-xs leading-relaxed text-ink placeholder:text-ink-muted/75 focus:border-oxblood focus:bg-paper-lift/95 focus:outline-none transition-colors resize-y [overflow-wrap:anywhere]",
                 dragActive && "border-oxblood"
               )}
             />
@@ -261,8 +258,8 @@ export function OfflineBundleVerifier({ defaultOpen = false }: OfflineBundleVeri
                       : "Verification failed"}
                   </span>
                 </div>
-                <span className="font-mono text-[11px] text-ink-muted tabular">
-                  {report.elapsedMs}ms · 0 network requests
+                <span className="font-mono text-[11px] text-ink-muted">
+                  0 network requests
                 </span>
               </div>
 
@@ -299,7 +296,7 @@ export function OfflineBundleVerifier({ defaultOpen = false }: OfflineBundleVeri
                     </dd>
                   </div>
                   {report.binding && (
-                    <div className="col-span-2 sm:col-span-4 pt-1.5 border-t border-ink/8 min-w-0">
+                    <div className="col-span-2 sm:col-span-4 pt-1.5 border-t border-ink/12 min-w-0">
                       <dt className="text-[11px] text-ink-muted">
                         Identity binding ({report.binding.length} chars)
                       </dt>
@@ -311,7 +308,7 @@ export function OfflineBundleVerifier({ defaultOpen = false }: OfflineBundleVeri
                 </dl>
               )}
 
-              <ul className="divide-y divide-ink/8 text-xs">
+              <ul className="divide-y divide-ink/12 text-xs">
                 {report.checks.map((step) => (
                   <li key={step.id} className="py-1.5 flex items-start gap-2">
                     {step.ok ? (

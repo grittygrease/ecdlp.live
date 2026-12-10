@@ -1,6 +1,7 @@
 import {
   ALL_CURVES,
   DIFFICULTY_ORDER,
+  DRAND_QUICKNET,
   getActiveCurves,
   getCurveMeta,
   getWeierstrassBigIntParams,
@@ -633,6 +634,20 @@ export async function getHallOfFameData(
          WHERE rn <= 5
          ORDER BY curve_id ASC, rn ASC`
       ),
+      db
+        .prepare(
+          `SELECT
+             winner_handle AS handle,
+             COUNT(*) AS daily_wins,
+             COUNT(DISTINCT curve_id) AS curves_won,
+             MIN(fastest_solve_ms) AS fastest_solve_ms
+           FROM daily_winners
+           WHERE utc_date >= ?
+           GROUP BY winner_handle
+           ORDER BY daily_wins DESC, curves_won DESC, fastest_solve_ms ASC
+           LIMIT 15`
+        )
+        .bind(DRAND_QUICKNET.announcementDate),
     ]);
 
   const [batchRes, breachedSpecialKeys, pendingSummary] = await Promise.all([
@@ -701,6 +716,12 @@ export async function getHallOfFameData(
     client_meta: string | null;
     randomness_hex: string | null;
     rn: number;
+  }>;
+  const contestDailyRows = (batchRes[5]?.results ?? []) as Array<{
+    handle: string;
+    daily_wins: number;
+    curves_won: number;
+    fastest_solve_ms: number;
   }>;
 
   const topByCurve = new Map<string, PublicLeaderboardEntry[]>();
@@ -826,6 +847,13 @@ export async function getHallOfFameData(
     firstSeenUtcDate: s.first_seen_utc_date,
   }));
 
+  const contestDailyLeaders = contestDailyRows.map((row) => ({
+    handle: row.handle,
+    dailyWins: row.daily_wins,
+    curvesWon: row.curves_won,
+    fastestSolveMs: row.fastest_solve_ms,
+  }));
+
   return {
     breachedCanaries,
     breachedSpecialKeys,
@@ -838,6 +866,7 @@ export async function getHallOfFameData(
     curveRecords,
     specialKeyRecords,
     topSolvers,
+    contestDailyLeaders,
   };
 }
 

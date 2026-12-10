@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
-import { ArrowLeft, Calendar, ChevronLeft, ChevronRight, Clock, RefreshCw } from "lucide-react";
+import { ArrowLeft, Calendar, ChevronLeft, ChevronRight, Clock, RefreshCw } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ChallengeBench } from "@/components/ChallengeBench";
 import { CurveGlyph } from "@/components/CurveGlyph";
 import { isStagingEnvironment } from "@/components/StagingBanner";
-import { Pow2 } from "@/components/MathText";
+import { Pow2, renderMathInline } from "@/components/MathText";
 import { ProofLedgerTable } from "@/components/ProofLedgerTable";
 import {
   fetchCurveDetail,
@@ -21,13 +21,16 @@ import {
   formatReadableUtcDate,
   formatSolveCount,
 } from "@/lib/format";
-import { CURVE_PRESENTATION, SHARED_LOG2_SCALE_MAX } from "@/lib/humanCopy";
+import { CURVE_DOSSIER } from "@/lib/curveDossier";
+import { CURVE_PRESENTATION } from "@/lib/humanCopy";
 import {
   DRAND_QUICKNET,
   getCurveMeta,
   getCurveMinDate,
   isCurveActiveOnDate,
   isCurveId,
+  OFFLINE_VALIDATION_MIN_SECURITY_BITS,
+  requiresOfflineValidation,
   todayUtcDate,
   type CurveId,
 } from "@worker/curves";
@@ -226,6 +229,12 @@ export function CurveDetailPage({
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"daily" | "alltime">("daily");
+  const userChoseTabRef = useRef<boolean>(false);
+
+  // Reset user tab override when switching curve or challenge date so smart default applies cleanly
+  useEffect(() => {
+    userChoseTabRef.current = false;
+  }, [curveId, utcDate]);
 
   const loadDetail = useCallback(
     async (signal?: AbortSignal) => {
@@ -236,6 +245,13 @@ export function CurveDetailPage({
         const res = await fetchCurveDetail(curveId, utcDate, signal);
         if (signal?.aborted) return;
         setDetail(res);
+        if (!userChoseTabRef.current) {
+          setTab(
+            res.dailyEntries.length === 0 && res.allTimeEntries.length > 0
+              ? "alltime"
+              : "daily"
+          );
+        }
         onBreachedCanaries?.(res.breachedCanaries ?? []);
         onBreachedSpecialKeys?.(res.breachedSpecialKeys ?? []);
       } catch (err) {
@@ -288,6 +304,7 @@ export function CurveDetailPage({
   const activeEntries =
     tab === "daily" ? (detail?.dailyEntries ?? []) : (detail?.allTimeEntries ?? []);
   const pres = CURVE_PRESENTATION[curveId];
+  const dossier = CURVE_DOSSIER[curveId];
   const staticMeta = getCurveMeta(curveId);
   const isPairingCurve = staticMeta.track === "pairing";
   const isStaleDetail = detail !== null && (detail.curve.id !== curveId || detail.beacon.utcDate !== utcDate);
@@ -326,22 +343,25 @@ export function CurveDetailPage({
       ) : (
         <>
           <div className="flex flex-wrap items-baseline justify-between gap-3 pb-1">
-            <div className="flex items-baseline gap-5">
+            <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2 min-w-0">
               <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
                 Verified proofs
               </h2>
               <div
                 role="tablist"
                 aria-label="Leaderboard scope"
-                className="flex items-center gap-5 border-b border-ink/12 text-xs"
+                className="flex flex-nowrap items-center gap-5 overflow-x-auto max-w-full border-b border-ink/12 text-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               >
                 <button
                   role="tab"
                   type="button"
                   aria-selected={tab === "daily"}
-                  onClick={() => setTab("daily")}
+                  onClick={() => {
+                    userChoseTabRef.current = true;
+                    setTab("daily");
+                  }}
                   className={cn(
-                    "py-1.5 -mb-px border-b-2 cursor-pointer transition-colors whitespace-nowrap",
+                    "py-1.5 -mb-px border-b-2 cursor-pointer transition-colors whitespace-nowrap shrink-0",
                     tab === "daily"
                       ? "border-oxblood text-ink font-semibold"
                       : "border-transparent text-ink-secondary hover:text-ink"
@@ -353,9 +373,12 @@ export function CurveDetailPage({
                   role="tab"
                   type="button"
                   aria-selected={tab === "alltime"}
-                  onClick={() => setTab("alltime")}
+                  onClick={() => {
+                    userChoseTabRef.current = true;
+                    setTab("alltime");
+                  }}
                   className={cn(
-                    "py-1.5 -mb-px border-b-2 cursor-pointer transition-colors whitespace-nowrap",
+                    "py-1.5 -mb-px border-b-2 cursor-pointer transition-colors whitespace-nowrap shrink-0",
                     tab === "alltime"
                       ? "border-oxblood text-ink font-semibold"
                       : "border-transparent text-ink-secondary hover:text-ink"
@@ -395,8 +418,17 @@ export function CurveDetailPage({
     </section>
   ) : null;
 
+  const bestAllTime = detail?.allTimeEntries[0] ?? detail?.curve.allTimeRecord ?? null;
+  const bestDaily = detail?.dailyEntries[0] ?? null;
+  const dailyCount = detail
+    ? Math.max(detail.curve.dailySolveCount ?? 0, detail.dailyEntries.length)
+    : 0;
+  const isScheduledPreview = Boolean(staticMeta.startDate && staticMeta.startDate > todayDate);
+  const isQuarantined = requiresOfflineValidation(curveId);
+  const shortActiveDate = formatReadableUtcDate(utcDate).replace(/,\s*\d{4}$/, "");
+
   return (
-    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-8 sm:px-8 space-y-10">
+    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-7 sm:px-8 space-y-8">
       <div className="space-y-4">
         {/* Quiet Wayfinding & Accessible UTC Date Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -480,12 +512,12 @@ export function CurveDetailPage({
 
         {loading && !detail ? (
           <div className="space-y-4">
-            <div className="h-20 rounded-[3px] bg-linen/40 animate-pulse" />
-            <div className="h-36 rounded-[3px] bg-linen/35 animate-pulse" />
+            <div className="h-20 rounded-[2px] bg-linen/40 animate-pulse" />
+            <div className="h-36 rounded-[2px] bg-linen/35 animate-pulse" />
           </div>
         ) : detail ? (
-          /* Crisp Editorial Masthead */
-          <section className="space-y-1.5">
+          /* Editorial Masthead & 4-Column Vital Spec Strip */
+          <section className="space-y-4">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <CurveGlyph
                 curveId={detail.curve.id}
@@ -502,117 +534,203 @@ export function CurveDetailPage({
                 {pres.bandLabel}
               </span>
               {staticMeta.auxiliary && (
-                <span className="text-[11px] text-ink-muted border border-ink/12 rounded-[2px] px-1.5 py-0.5 translate-y-[1px]">
-                  Auxiliary
+                <span className="text-xs text-ink-muted translate-y-[2px]">
+                  · Auxiliary
                 </span>
               )}
             </div>
 
-            <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-xs text-ink-muted">
-              <span>
-                {curveId === "fourq"
-                  ? "246-bit order (GF(p²))"
-                  : detail.curve.fieldBits &&
-                      detail.curve.fieldBits !== detail.curve.bits
-                    ? `${detail.curve.bits}-bit order`
-                    : `${detail.curve.bits}-bit`}
-              </span>
-              {isPairingCurve && detail.curve.embeddingDegree !== undefined && (
-                <>
-                  <span className="text-ink/35">·</span>
-                  <span>k={detail.curve.embeddingDegree}</span>
-                </>
-              )}
-              <span className="text-ink/35">·</span>
-              <span>{detail.curve.sigScheme}</span>
-              {pres.specAlias && (
-                <>
-                  <span className="text-ink/35">·</span>
-                  <span>{pres.specAlias}</span>
-                </>
-              )}
-              <span className="text-ink/35">·</span>
-              <span className="font-medium text-ink tabular">
-                <Pow2
-                  exp={pres.log2Work}
-                  approx={pres.rhoApprox}
-                  suffix={detail.curve.expectedRhoOps.split(" ").slice(1).join(" ") || "ops"}
-                />
-              </span>
-            </div>
-            {pres.pairingComparison && (() => {
-              const isG1Limited = detail.curve.limitingFront === "G1";
-              const limitingBits = Math.min(
-                pres.pairingComparison.groupBits,
-                pres.pairingComparison.targetBits
-              );
-              const groupText = `${pres.rhoApprox && isG1Limited ? "~" : ""}${pres.pairingComparison.groupBits}-bit G₁ rho`;
-              const targetText = `~${pres.pairingComparison.targetBits}-bit ${pres.pairingComparison.targetLabel}`;
-              return (
-                <div className="pt-1.5 space-y-1">
-                  <div
-                    className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs"
-                    aria-label={`Security comparison: ${isG1Limited ? `${groupText} vs ${targetText}` : `${targetText} vs ${groupText}`} (shared /${SHARED_LOG2_SCALE_MAX} scale)`}
-                  >
-                    <div
-                      className="h-[6px] w-36 rounded-full bg-ink/12 overflow-hidden shrink-0"
-                      aria-hidden="true"
-                    >
-                      <div
-                        className="h-full rounded-full"
-                        style={{
-                          width: `${Math.max(
-                            7,
-                            Math.round((limitingBits / SHARED_LOG2_SCALE_MAX) * 100)
-                          )}%`,
-                          backgroundColor: pres.accent,
-                        }}
-                      />
-                    </div>
-                    <span className="text-ink-muted tabular">
-                      {isG1Limited ? (
-                        <>
-                          <span className="font-medium text-ink">{groupText}</span>
-                          <span className="mx-1.5 text-ink/35">·</span>
-                          <span>{targetText}</span>
-                        </>
-                      ) : (
-                        <>
-                          <span className="font-medium text-ink">{targetText}</span>
-                          <span className="mx-1.5 text-ink/35">·</span>
-                          <span>{groupText}</span>
-                        </>
-                      )}
-                    </span>
-                  </div>
-                  {detail.curve.limitingFront === "GT" && (
-                    <p className="text-xs text-ink-muted">
-                      Fixed-<code className="font-mono text-xs text-ink">p</code> field
-                      precomputation is one-time; daily keys need only individual-log descent.
-                    </p>
+            <dl className="border-y border-ink/12 py-3 grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-3">
+              <div className="min-w-0">
+                <dt className="text-xs text-ink-muted">Group &amp; scheme</dt>
+                <dd className="mt-1 text-sm font-medium text-ink leading-snug">
+                  {curveId === "fourq"
+                    ? renderMathInline("246-bit GF(p^2)")
+                    : detail.curve.fieldBits && detail.curve.fieldBits !== detail.curve.bits
+                      ? `${detail.curve.bits}-bit order`
+                      : `${detail.curve.bits}-bit`}
+                  {isPairingCurve && detail.curve.embeddingDegree !== undefined
+                    ? ` · k = ${detail.curve.embeddingDegree}`
+                    : ""}
+                </dd>
+                <dd className="mt-0.5 text-xs text-ink-muted truncate">
+                  {detail.curve.sigScheme}
+                  {pres.specAlias ? ` · ${pres.specAlias}` : ""}
+                </dd>
+              </div>
+
+              <div className="min-w-0">
+                <dt className="text-xs text-ink-muted">Expected work</dt>
+                <dd
+                  style={{ color: pres.accent }}
+                  className="mt-1 text-sm font-semibold leading-snug tabular"
+                >
+                  <Pow2
+                    exp={pres.log2Work}
+                    suffix={pres.noPrecompLog2 > pres.log2Work ? "online" : "ops"}
+                  />
+                </dd>
+                <dd className="mt-0.5 text-xs text-ink-muted tabular">
+                  {pres.noPrecompLog2 > pres.log2Work ? (
+                    <>
+                      <Pow2 exp={pres.noPrecompLog2} /> cold-start
+                    </>
+                  ) : (
+                    "No precomp speedup"
                   )}
-                </div>
-              );
-            })()}
+                </dd>
+              </div>
+
+              <div className="min-w-0">
+                <dt className="text-xs text-ink-muted">All-time fastest</dt>
+                {bestAllTime ? (
+                  <>
+                    <dd
+                      title={`Exact elapsed: ${formatDurationMs(bestAllTime.solveMs)}`}
+                      className="mt-1 text-sm font-semibold text-ink leading-snug tabular"
+                    >
+                      {formatCompactDurationMs(bestAllTime.solveMs)}
+                    </dd>
+                    <dd className="mt-0.5 text-xs text-ink-muted truncate tabular">
+                      {bestAllTime.handle} ·{" "}
+                      {formatReadableUtcDate(bestAllTime.utcDate).replace(/,\s*\d{4}$/, "")}
+                    </dd>
+                  </>
+                ) : (detail.curve.pendingValidationCount ?? 0) > 0 ? (
+                  <>
+                    <dd className="mt-1 font-editorial italic text-sm text-ochre leading-snug">
+                      Pending audit
+                    </dd>
+                    <dd className="mt-0.5 text-xs text-ink-muted">
+                      {detail.curve.pendingValidationCount} quarantined
+                    </dd>
+                  </>
+                ) : isScheduledPreview && staticMeta.startDate ? (
+                  <>
+                    <dd className="mt-1 font-editorial italic text-sm text-ochre leading-snug">
+                      Starts {formatReadableUtcDate(staticMeta.startDate).replace(/,\s*\d{4}$/, "")}
+                    </dd>
+                    <dd className="mt-0.5 text-xs text-ink-muted">Staging preview</dd>
+                  </>
+                ) : (
+                  <>
+                    <dd className="mt-1 font-editorial italic text-sm text-ink-muted leading-snug">
+                      Unbroken
+                    </dd>
+                    <dd className="mt-0.5 text-xs text-ink-muted">No verified proofs</dd>
+                  </>
+                )}
+              </div>
+
+              <div className="min-w-0">
+                <dt className="text-xs text-ink-muted">
+                  {isHistorical ? `${shortActiveDate} UTC` : "Status"}
+                </dt>
+                {dailyCount > 0 && bestDaily ? (
+                  <>
+                    <dd className="mt-1 text-sm font-semibold text-ink leading-snug tabular">
+                      {formatSolveCount(dailyCount)}
+                    </dd>
+                    <dd className="mt-0.5 text-xs text-ink-muted truncate tabular">
+                      Fastest {formatCompactDurationMs(bestDaily.solveMs)} ({bestDaily.handle})
+                    </dd>
+                  </>
+                ) : detail.curve.belowProductionLine ? (
+                  <>
+                    <dd className="mt-1 text-sm font-medium text-prod-line leading-snug">
+                      Production canary
+                    </dd>
+                    <dd className="mt-0.5 text-xs text-ink-muted">Offline audit required</dd>
+                  </>
+                ) : isQuarantined ? (
+                  <>
+                    <dd className="mt-1 text-sm font-medium text-ink leading-snug">
+                      Offline audit
+                    </dd>
+                    <dd className="mt-0.5 text-xs text-ink-muted tabular">
+                      ≥ <Pow2 exp={OFFLINE_VALIDATION_MIN_SECURITY_BITS} /> quarantine
+                    </dd>
+                  </>
+                ) : (
+                  <>
+                    <dd className="mt-1 text-sm font-medium text-ink leading-snug">
+                      {isScheduledPreview ? "Scheduled" : "Open"}
+                    </dd>
+                    <dd className="mt-0.5 text-xs text-ink-muted">
+                      {isScheduledPreview
+                        ? "Dry-run only"
+                        : `0 solves on ${shortActiveDate}`}
+                    </dd>
+                  </>
+                )}
+              </div>
+            </dl>
           </section>
         ) : null}
       </div>
 
       {detail && (
-        /* Tinted Q Band -> Browser Cracker (36b/52b) -> Verified Proofs -> Shelved Tools */
-        <ChallengeBench
-          curve={detail.curve}
-          round={detail.beacon.round}
-          utcDate={detail.beacon.utcDate}
-          todayDate={todayDate}
-          beaconTimeSec={detail.beacon.beaconTimeSec}
-          randomnessHex={detail.beacon.randomnessHex}
-          dailyEntries={detail.dailyEntries}
-          proofsSlot={proofsBlock}
-          onSubmitted={() => {
-            void loadDetail();
-          }}
-        />
+        <>
+          {/* Unified Challenge Workbench (Q + Solver/CLI/Submit) -> Verified Proofs */}
+          <ChallengeBench
+            curve={detail.curve}
+            round={detail.beacon.round}
+            utcDate={detail.beacon.utcDate}
+            todayDate={todayDate}
+            beaconTimeSec={detail.beacon.beaconTimeSec}
+            randomnessHex={detail.beacon.randomnessHex}
+            dailyEntries={detail.dailyEntries}
+            proofsSlot={proofsBlock}
+            onSubmitted={() => {
+              void loadDetail();
+            }}
+          />
+
+          {/* Readable 14px Editorial Reference Notes */}
+          <section
+            aria-labelledby="curve-notes-heading"
+            className="border-t border-ink/12 pt-6 space-y-4"
+          >
+            <h2
+              id="curve-notes-heading"
+              className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink"
+            >
+              Curve notes
+            </h2>
+
+            <dl className="space-y-4 text-sm">
+              <div className="sm:grid sm:grid-cols-[136px_minmax(0,1fr)] sm:gap-6">
+                <dt className="text-xs font-medium text-ink-muted sm:pt-[3px]">Family</dt>
+                <dd className="mt-1 sm:mt-0 text-ink leading-[1.65] max-w-[66ch]">
+                  {renderMathInline(dossier.category)}
+                </dd>
+              </div>
+
+              {dossier.whereUsed ? (
+                <div className="sm:grid sm:grid-cols-[136px_minmax(0,1fr)] sm:gap-6">
+                  <dt className="text-xs font-medium text-ink-muted sm:pt-[3px]">Where used</dt>
+                  <dd className="mt-1 sm:mt-0 text-ink-body leading-[1.68] max-w-[66ch]">
+                    {renderMathInline(dossier.whereUsed)}
+                  </dd>
+                </div>
+              ) : dossier.origin ? (
+                <div className="sm:grid sm:grid-cols-[136px_minmax(0,1fr)] sm:gap-6">
+                  <dt className="text-xs font-medium text-ink-muted sm:pt-[3px]">Origin</dt>
+                  <dd className="mt-1 sm:mt-0 text-ink-body leading-[1.68] max-w-[66ch]">
+                    {renderMathInline(dossier.origin)}
+                  </dd>
+                </div>
+              ) : null}
+
+              <div className="sm:grid sm:grid-cols-[136px_minmax(0,1fr)] sm:gap-6">
+                <dt className="text-xs font-medium text-ink-muted sm:pt-[3px]">Known attacks</dt>
+                <dd className="mt-1 sm:mt-0 text-ink-body leading-[1.68] max-w-[66ch]">
+                  {renderMathInline(dossier.weaknesses)}
+                </dd>
+              </div>
+            </dl>
+          </section>
+        </>
       )}
     </main>
   );

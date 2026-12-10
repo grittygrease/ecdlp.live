@@ -1,4 +1,4 @@
-import { ArrowUpRight, Download } from "lucide-react";
+import { ArrowUpRight, Download } from "@/components/icons";
 import { formatDurationMs, formatReadableUtcDate } from "@/lib/format";
 import {
   proofBundleUrl,
@@ -50,9 +50,9 @@ export function CanaryBreachedBanner({
         data-breach-source={breachSource}
         className="bg-[#6B1018] text-[#F4EFE6] border-b-2 border-[#3E080D]"
       >
-        <div className="mx-auto flex max-w-[1060px] flex-col gap-4 px-5 py-6 sm:px-8 sm:py-7 lg:flex-row lg:items-center lg:justify-between">
+        <div className="mx-auto flex max-w-[920px] flex-col gap-4 px-5 py-6 sm:px-8 sm:py-7 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1.5 min-w-0">
-            <div className="font-editorial text-2xl sm:text-[30px] font-semibold tracking-[-0.02em] leading-[1.15] text-[#FAF7F1]">
+            <div className="font-editorial text-[22px] sm:text-[28px] font-semibold tracking-[-0.02em] leading-[1.15] text-[#FAF7F1]">
               Famous public key breached: {primarySpecial.name} ({curveMeta.displayName})
               {isStaging ? " (Staging test)" : ""}
             </div>
@@ -109,7 +109,7 @@ export function CanaryBreachedBanner({
             <button
               type="button"
               onClick={() => onOpenSpecial?.(primarySpecial.slug)}
-              className="pressable inline-flex h-9 items-center gap-1.5 rounded-[3px] border border-[#F4EFE6]/45 px-3.5 text-xs font-medium text-[#FAF7F1] hover:bg-[#F4EFE6]/12 cursor-pointer"
+              className="pressable inline-flex h-9 items-center gap-1.5 rounded-[2px] border border-[#F4EFE6]/45 px-3.5 text-xs font-medium text-[#FAF7F1] hover:bg-[#F4EFE6]/12 cursor-pointer"
             >
               <span>Inspect proof</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -118,7 +118,7 @@ export function CanaryBreachedBanner({
             <a
               href={specialProofBundleUrl(primarySpecial.id)}
               download
-              className="pressable inline-flex h-9 items-center gap-1.5 rounded-[3px] bg-[#FAF7F1] px-4 text-xs font-semibold text-[#6B1018] hover:bg-white"
+              className="pressable inline-flex h-9 items-center gap-1.5 rounded-[2px] bg-[#FAF7F1] px-4 text-xs font-semibold text-[#6B1018] hover:bg-white"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Download verification bundle</span>
@@ -139,13 +139,13 @@ export function CanaryBreachedBanner({
       data-breach-source={breachSource}
       className="bg-[#6B1018] text-[#F4EFE6] border-b-2 border-[#3E080D]"
     >
-      <div className="mx-auto flex max-w-[1060px] flex-col gap-3.5 px-5 py-5 sm:px-8 sm:py-6 lg:flex-row lg:items-center lg:justify-between">
+      <div className="mx-auto flex max-w-[920px] flex-col gap-3.5 px-5 py-5 sm:px-8 sm:py-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="space-y-1 min-w-0">
-          <div className="font-editorial text-xl sm:text-[26px] font-semibold tracking-[-0.02em] leading-[1.15] text-[#FAF7F1]">
+          <div className="font-editorial text-[22px] sm:text-[28px] font-semibold tracking-[-0.02em] leading-[1.15] text-[#FAF7F1]">
             Production curve breached: {primary.displayName} validated signature recorded
             {isStaging ? " (Staging test)" : ""}
           </div>
-          <p className="text-xs sm:text-[13px] text-[#F4EFE6]/85 tabular">
+          <p className="text-xs sm:text-sm text-[#F4EFE6]/85 tabular">
             First break below the Production Use Line by {primary.handle} · round #{primary.round} (
             {formatReadableUtcDate(primary.utcDate)}) · {formatDurationMs(primary.solveMs)}
             {others.length > 0 && (
@@ -173,7 +173,7 @@ export function CanaryBreachedBanner({
           <button
             type="button"
             onClick={() => onOpenCurve(primary.curveId, primary.utcDate)}
-            className="pressable inline-flex h-9 items-center gap-1.5 rounded-[3px] border border-[#F4EFE6]/45 px-3.5 text-xs font-medium text-[#FAF7F1] hover:bg-[#F4EFE6]/12 cursor-pointer"
+            className="pressable inline-flex h-9 items-center gap-1.5 rounded-[2px] border border-[#F4EFE6]/45 px-3.5 text-xs font-medium text-[#FAF7F1] hover:bg-[#F4EFE6]/12 cursor-pointer"
           >
             <span>Inspect proof</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
@@ -182,7 +182,7 @@ export function CanaryBreachedBanner({
           <a
             href={proofBundleUrl(primary.id)}
             download
-            className="pressable inline-flex h-9 items-center gap-1.5 rounded-[3px] bg-[#FAF7F1] px-4 text-xs font-semibold text-[#6B1018] hover:bg-white"
+            className="pressable inline-flex h-9 items-center gap-1.5 rounded-[2px] bg-[#FAF7F1] px-4 text-xs font-semibold text-[#6B1018] hover:bg-white"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Download verification bundle</span>

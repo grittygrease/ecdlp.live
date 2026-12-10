@@ -1,7 +1,7 @@
 import { getCurveMeta, isBelowProductionLine, type CurveId } from "../curves";
 import { getSpecialKeySpec, isSpecialKeySlug, type SpecialKeySlug } from "../specialKeys";
 import { extractNonceCommitmentHex } from "./submissions";
-import { curveBit, type DbClient, type SubmitterTelemetry } from "./types";
+import { curveBit, isUniqueConstraintError, type DbClient, type SubmitterTelemetry } from "./types";
 
 export type PendingKind = "curve" | "special";
 export type PendingStatus = "pending_validation" | "approved" | "rejected";
@@ -82,15 +82,6 @@ export async function computePendingSignatureFingerprint(params: {
 function isMissingPendingTableError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
   return msg.includes("no such table: pending_validations");
-}
-
-function isUniqueConstraintError(err: unknown): boolean {
-  const msg = err instanceof Error ? err.message : String(err);
-  return (
-    msg.includes("UNIQUE constraint failed") ||
-    msg.includes("SQLITE_CONSTRAINT_UNIQUE") ||
-    msg.includes("SQLITE_CONSTRAINT")
-  );
 }
 
 export interface RecordPendingCurveInput {

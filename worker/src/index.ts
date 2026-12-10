@@ -37,6 +37,7 @@ import {
   FOURQ_P,
 } from "./fourq";
 import { resolveRouteMetaTags, rewriteHtmlWithMeta } from "./ogMeta";
+import { escapeXml } from "./xml";
 import { resolveSolarThemeFromRequest } from "./solar";
 import {
   sendPendingValidationEmail,
@@ -290,17 +291,6 @@ function resolveValidatedDateAnchor(
     };
   }
   return { ok: true, anchor };
-}
-
-function escapeXml(value: string): string {
-  return value
-    // Strip XML 1.0 illegal control characters so legacy/untrusted strings can never break feed parsing
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
 }
 
 function formatFeedDurationMs(ms: number): string {
@@ -1300,9 +1290,8 @@ export function createApp(options: AppOptions = {}) {
       },
       offlineVerifyCommands: {
         fetchDrandBeacon: `curl -sS https://api.drand.sh/${DRAND_QUICKNET.chainHash}/public/${params.beacon.round}`,
-        downloadPrebuiltBinaries: "https://github.com/grittygrease/ecdlp.live/releases/latest",
-        installRustCli:
-          "cargo install --git https://github.com/grittygrease/ecdlp.live.git --locked ecdlp-solver",
+        downloadPrebuiltBinaries: `https://github.com/grittygrease/ecdlp.live/releases/tag/v${SERVICE_VERSION}`,
+        installRustCli: `cargo install --git https://github.com/grittygrease/ecdlp.live.git --tag v${SERVICE_VERSION} --locked ecdlp-solver`,
         verifyBundleWithRustCli: `ecdlp-solver verify --bundle ${bundleFile}`,
         verifyWithRustCli: `ecdlp-solver verify --curve ${params.curveId} --round ${params.round} --randomness ${params.beacon.randomnessHex} --beacon-signature ${params.beacon.signatureHex} --handle ${params.handle}${normalizedBinding ? ` --binding ${normalizedBinding}` : ""} --signature ${params.signatureHex}`,
       },

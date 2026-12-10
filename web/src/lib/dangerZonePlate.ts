@@ -7,6 +7,29 @@
  * Vite 6, TypeScript 5.8, and Vitest can all import this module directly.
  */
 
+import {
+  computeTextBox,
+  pointToRectDist,
+  rectInsideBounds,
+  rectIntersectsCircle,
+  rectOverlapArea,
+  rectsOverlap,
+  segmentIntersectsRect,
+  spreadLightBubbles,
+  type PointObstacle,
+  type Rect,
+} from "./chartLabelLayout.ts";
+import {
+  BULB_ORIGIN_X,
+  BULB_R,
+  LIVE_BULBS,
+  SIGN_H,
+  SIGN_W,
+  SIGN_X,
+  SIGN_Y,
+} from "./wordmarkBulbs.ts";
+import { escapeXml } from "../../../worker/src/xml.ts";
+
 export type DangerZoneTrack = "prime" | "pairing";
 export type DangerZoneThemeId = "day" | "night";
 export type DangerZoneArchetype =
@@ -102,19 +125,6 @@ interface CurveCatalogItem {
   bits: number;
   tone: string;
   seg: "A" | "B" | "C";
-}
-
-interface Rect {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-}
-
-interface PointObstacle {
-  x: number;
-  y: number;
-  r: number;
 }
 
 interface LabelInput {
@@ -487,52 +497,6 @@ const PAIRING_CURVES: readonly CurveCatalogItem[] = [
   { id: "bls24-509", label: "BLS24-509", compact: "BLS24-509", bits: 185, tone: "indigo", seg: "C" },
 ];
 
-// Authentic 36-bulb incandescent LIVE sign coordinates (synced with TelemetryHeader.tsx)
-const SIGN_X = 676;
-const SIGN_Y = 33;
-const SIGN_W = 444;
-const SIGN_H = 162;
-const BULB_ORIGIN_X = 704;
-const BULB_R = 11.3;
-const LIVE_BULBS = [
-  { x: 0, y: 58, b: 0.99, w: 0 },
-  { x: 0, y: 86, b: 0.91, w: 1 },
-  { x: 0, y: 114, b: 1.0, w: 0 },
-  { x: 0, y: 142, b: 0.95, w: 0 },
-  { x: 0, y: 170, b: 0.98, w: 0 },
-  { x: 26, y: 170, b: 0.88, w: 1 },
-  { x: 52, y: 170, b: 0.95, w: 0 },
-  { x: 104, y: 58, b: 0.93, w: 1 },
-  { x: 130, y: 58, b: 1.0, w: 0 },
-  { x: 156, y: 58, b: 0.96, w: 0 },
-  { x: 130, y: 86, b: 0.97, w: 0 },
-  { x: 130, y: 114, b: 0.9, w: 1 },
-  { x: 130, y: 142, b: 0.99, w: 0 },
-  { x: 104, y: 170, b: 0.95, w: 0 },
-  { x: 130, y: 170, b: 0.98, w: 0 },
-  { x: 156, y: 170, b: 0.89, w: 1 },
-  { x: 208, y: 58, b: 0.97, w: 0 },
-  { x: 208, y: 86, b: 0.92, w: 1 },
-  { x: 221, y: 114, b: 0.99, w: 0 },
-  { x: 233, y: 142, b: 0.94, w: 0 },
-  { x: 246, y: 170, b: 1.0, w: 0 },
-  { x: 259, y: 142, b: 0.9, w: 1 },
-  { x: 271, y: 114, b: 0.97, w: 0 },
-  { x: 284, y: 86, b: 0.86, w: 1 },
-  { x: 284, y: 58, b: 0.96, w: 0 },
-  { x: 336, y: 58, b: 0.98, w: 0 },
-  { x: 362, y: 58, b: 0.92, w: 1 },
-  { x: 388, y: 58, b: 0.99, w: 0 },
-  { x: 336, y: 86, b: 0.95, w: 0 },
-  { x: 336, y: 114, b: 1.0, w: 0 },
-  { x: 362, y: 114, b: 0.94, w: 0 },
-  { x: 384, y: 114, b: 0.88, w: 1 },
-  { x: 336, y: 142, b: 0.96, w: 0 },
-  { x: 336, y: 170, b: 0.99, w: 0 },
-  { x: 362, y: 170, b: 0.91, w: 1 },
-  { x: 388, y: 170, b: 0.97, w: 0 },
-];
-
 export function inferDangerZoneArchetype(width: number, height: number): DangerZoneArchetype {
   const ratio = width / height;
   if (width <= 540) {
@@ -549,14 +513,6 @@ export function inferDangerZoneArchetype(width: number, height: number): DangerZ
   if (ratio >= 0.92) return "square";
   if (ratio >= 0.72) return "portrait";
   return "vertical";
-}
-
-function escapeXml(str: string): string {
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }
 
 function expectedLogSec(bits: number, rate = RATE_REF): number {
@@ -591,107 +547,6 @@ function wrapTextLines(text: string, maxWidth: number, fontSize: number, serif =
   }
   if (current) lines.push(current);
   return lines;
-}
-
-function computeTextBox(
-  x: number,
-  y: number,
-  textAnchor: "start" | "middle" | "end",
-  width: number,
-  fontSize: number
-): Rect {
-  const left =
-    textAnchor === "start" ? x : textAnchor === "end" ? x - width : x - width / 2;
-  return {
-    left,
-    right: left + width,
-    top: y - fontSize * 0.82,
-    bottom: y + fontSize * 0.24,
-  };
-}
-
-function rectsOverlap(a: Rect, b: Rect, gapX = 0, gapY = 0): boolean {
-  return (
-    a.left < b.right + gapX &&
-    a.right + gapX > b.left &&
-    a.top < b.bottom + gapY &&
-    a.bottom + gapY > b.top
-  );
-}
-
-function rectOverlapArea(a: Rect, b: Rect, gapX = 0, gapY = 0): number {
-  const ox =
-    Math.min(a.right + gapX / 2, b.right + gapX / 2) -
-    Math.max(a.left - gapX / 2, b.left - gapX / 2);
-  const oy =
-    Math.min(a.bottom + gapY / 2, b.bottom + gapY / 2) -
-    Math.max(a.top - gapY / 2, b.top - gapY / 2);
-  return ox > 0 && oy > 0 ? ox * oy : 0;
-}
-
-function rectIntersectsCircle(r: Rect, c: PointObstacle, pad = 0): boolean {
-  const rad = c.r + pad;
-  const closestX = Math.max(r.left, Math.min(c.x, r.right));
-  const closestY = Math.max(r.top, Math.min(c.y, r.bottom));
-  const dx = c.x - closestX;
-  const dy = c.y - closestY;
-  return dx * dx + dy * dy < rad * rad;
-}
-
-function rectInsideBounds(r: Rect, bounds: Rect): boolean {
-  return (
-    r.left >= bounds.left &&
-    r.right <= bounds.right &&
-    r.top >= bounds.top &&
-    r.bottom <= bounds.bottom
-  );
-}
-
-function pointToRectDist(px: number, py: number, r: Rect) {
-  const nx = Math.max(r.left, Math.min(px, r.right));
-  const ny = Math.max(r.top, Math.min(py, r.bottom));
-  return { dist: Math.hypot(px - nx, py - ny), nx, ny };
-}
-
-function segmentsIntersect(
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number,
-  cx: number,
-  cy: number,
-  dx: number,
-  dy: number
-): boolean {
-  const ccw = (p1x: number, p1y: number, p2x: number, p2y: number, p3x: number, p3y: number) =>
-    (p3y - p1y) * (p2x - p1x) > (p2y - p1y) * (p3x - p1x);
-  return (
-    ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy) &&
-    ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy)
-  );
-}
-
-function segmentIntersectsRect(ax: number, ay: number, bx: number, by: number, r: Rect): boolean {
-  if (
-    Math.max(ax, bx) < r.left ||
-    Math.min(ax, bx) > r.right ||
-    Math.max(ay, by) < r.top ||
-    Math.min(ay, by) > r.bottom
-  ) {
-    return false;
-  }
-  if (
-    (ax >= r.left && ax <= r.right && ay >= r.top && ay <= r.bottom) ||
-    (bx >= r.left && bx <= r.right && by >= r.top && by <= r.bottom)
-  ) {
-    return true;
-  }
-  return (
-    segmentsIntersect(ax, ay, bx, by, r.left, r.top, r.right, r.top) ||
-    segmentsIntersect(ax, ay, bx, by, r.right, r.top, r.right, r.bottom) ||
-    segmentsIntersect(ax, ay, bx, by, r.right, r.bottom, r.left, r.bottom) ||
-    segmentsIntersect(ax, ay, bx, by, r.left, r.bottom, r.left, r.top)
-  );
 }
 
 function buildCandidates(input: LabelInput, compact: boolean, scaleFactor: number) {
@@ -917,24 +772,6 @@ function selectNonOverlappingTicks<T extends { x: number; isSolved: boolean; isA
       kept[kept.length - 1] = t;
     }
   }
-  return kept;
-}
-
-function spreadLightBubbles(
-  bestY: number,
-  otherSecs: number[],
-  yOfSec: (sec: number) => number,
-  minPx = 3.8
-) {
-  const kept: Array<{ sec: number; y: number; rankIdx: number }> = [];
-  const ys = [bestY];
-  otherSecs.forEach((sec, idx) => {
-    const y = yOfSec(sec);
-    if (ys.every((prevY) => Math.abs(prevY - y) >= minPx)) {
-      kept.push({ sec, y, rankIdx: idx });
-      ys.push(y);
-    }
-  });
   return kept;
 }
 

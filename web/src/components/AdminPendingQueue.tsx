@@ -13,7 +13,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import { CurveGlyph } from "@/components/CurveGlyph";
 import { Button } from "@/components/ui/button";
 import {
@@ -246,16 +246,16 @@ export function AdminPendingQueue({
                   id={`pending-${item.id}`}
                   data-pending-card={key}
                   className={cn(
-                    "border border-ink/14 border-l-[3px] bg-paper-lift p-4 sm:p-5 space-y-4",
+                    "border border-ink/12 border-l-[3px] bg-paper-lift p-4 sm:p-5 space-y-4",
                     item.isCanaryImpact ? "border-l-crimson" : "border-l-ochre"
                   )}
                 >
                   {/* Card header */}
-                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ink/10 pb-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ink/12 pb-3">
                     <div className="space-y-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <CurveGlyph curveId={item.curveId} color={pres.accent} size={15} />
-                        <span className="text-[15px] font-semibold text-ink">
+                        <span className="text-base font-semibold text-ink">
                           {item.kind === "special"
                             ? `The Vault: ${item.specialName ?? item.specialSlug}`
                             : item.curveDisplayName}
@@ -269,7 +269,7 @@ export function AdminPendingQueue({
                       <div className="flex flex-wrap items-center gap-2">
                         <span
                           className={cn(
-                            "inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 font-mono text-[10.5px] font-medium",
+                            "inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 font-mono text-[11px] font-medium",
                             item.isCanaryImpact
                               ? "border-crimson/40 bg-crimson/10 text-crimson"
                               : "border-ochre/40 bg-ochre/10 text-ochre"
@@ -359,7 +359,7 @@ export function AdminPendingQueue({
                       </div>
                     </dl>
 
-                    <dl className="space-y-1.5 md:border-l md:border-ink/10 md:pl-4">
+                    <dl className="space-y-1.5 md:border-l md:border-ink/12 md:pl-4">
                       <div className="flex items-baseline justify-between gap-2">
                         <dt className="text-ink-muted">Client IP</dt>
                         <dd className="inline-flex items-center gap-1.5 font-mono text-ink">
@@ -409,7 +409,7 @@ export function AdminPendingQueue({
                   </div>
 
                   {/* Step 1: Offline verification bar */}
-                  <div className="border-t border-ink/10 pt-3 space-y-2">
+                  <div className="border-t border-ink/12 pt-3 space-y-2">
                     <div className="text-[11px] font-medium text-ink-muted">
                       Step 1: Verify offline (independent Python verifier, zero token in shell history)
                     </div>
@@ -458,7 +458,7 @@ export function AdminPendingQueue({
                   </div>
 
                   {/* Step 2: Decision bar */}
-                  <div className="border-t border-ink/10 pt-3 space-y-3">
+                  <div className="border-t border-ink/12 pt-3 space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
                       <input
                         type="text"
@@ -602,7 +602,7 @@ export function AdminPendingQueue({
           </button>
 
           {rejectedOpen && (
-            <div className="pb-3 divide-y divide-ink/10 text-xs">
+            <div className="pb-3 divide-y divide-ink/12 text-xs">
               {rejectedItems.map((item) => (
                 <div
                   key={pendingKey(item)}
@@ -645,7 +645,7 @@ export function AdminPendingQueue({
                 <div>
                   <h3
                     id="canary-approve-modal-title"
-                    className="font-editorial text-[20px] font-medium text-crimson leading-snug"
+                    className="font-editorial text-[22px] font-medium text-crimson leading-snug"
                   >
                     Publish global canary breach?
                   </h3>
@@ -709,7 +709,7 @@ export function AdminPendingQueue({
                   placeholder={expectedModalPhrase}
                   autoComplete="off"
                   spellCheck={false}
-                  className="w-full h-9 rounded-[3px] border border-ink/22 bg-paper px-3 font-mono text-xs text-ink placeholder:text-ink-faint focus:border-crimson outline-none"
+                  className="w-full h-9 rounded-[3px] border border-ink/18 bg-paper px-3 font-mono text-xs text-ink placeholder:text-ink-faint focus:border-crimson outline-none"
                 />
               </div>
             </div>

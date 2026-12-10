@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import packageJson from "../../../package.json";
 import { Link, useParams } from "react-router";
 import {
   AlertCircle,
@@ -13,7 +14,8 @@ import {
   RefreshCw,
   Share2,
   ShieldCheck,
-} from "lucide-react";
+} from "@/components/icons";
+import { CopyButton } from "@/components/CopyButton";
 import { CurveGlyph } from "@/components/CurveGlyph";
 import { Pow2 } from "@/components/MathText";
 import { Button } from "@/components/ui/button";
@@ -191,7 +193,7 @@ export function ProofDetailPage() {
   const canonicalUrl = validId ? `${siteOrigin}/proof/${proofId}` : `${siteOrigin}/`;
 
   return (
-    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-8 sm:px-8 space-y-10">
+    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-7 sm:px-8 space-y-10">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
           <Link
@@ -258,7 +260,7 @@ export function ProofDetailPage() {
                   </span>
                   <span>·</span>
                   <span className="font-medium text-ink">
-                    <Pow2 exp={pres.log2Work} approx={pres.rhoApprox} suffix={workUnit} />
+                    <Pow2 exp={pres.log2Work} suffix={workUnit} />
                   </span>
                   {bundle.isProductionCanaryBreach && (
                     <>
@@ -270,7 +272,7 @@ export function ProofDetailPage() {
 
                 <h1
                   id="proof-cert-heading"
-                  className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-[1.1]"
+                  className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-[1.08]"
                 >
                   <Link
                     to={`/solver/${encodeURIComponent(bundle.proof.handle)}`}
@@ -380,12 +382,7 @@ export function ProofDetailPage() {
                       className="inline-flex items-center gap-1.5 text-moss"
                     >
                       <CheckCircle2 className="h-4 w-4 shrink-0" />
-                      <span>
-                        Signature verified{" "}
-                        <span className="font-normal text-ink-muted tabular">
-                          ({sigAudit.checkMs}ms)
-                        </span>
-                      </span>
+                      <span>Signature verified</span>
                     </span>
                   ) : (
                     <>
@@ -407,12 +404,7 @@ export function ProofDetailPage() {
                       className="inline-flex items-center gap-1.5 text-moss"
                     >
                       <CheckCircle2 className="h-4 w-4 shrink-0" />
-                      <span>
-                        drand BLS12-381 verified{" "}
-                        <span className="font-normal text-ink-muted tabular">
-                          ({beaconAudit.verifyMs}ms)
-                        </span>
-                      </span>
+                      <span>drand BLS12-381 verified</span>
                     </span>
                   ) : (
                     <>
@@ -477,39 +469,30 @@ export function ProofDetailPage() {
 
           {/* Full Cryptographic Evidence & Offline Verification Ledger (Booktabs) */}
           <section className="space-y-4 text-xs">
-            <div className="space-y-2">
-              <div aria-hidden="true" className="h-px w-12 bg-ink/24" />
-              <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
-                Cryptographic evidence
-              </h2>
-            </div>
+            <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
+              Cryptographic evidence
+            </h2>
 
-            <dl className="divide-y divide-ink/12 border-t border-ink/24 border-b border-ink/12">
+            <dl className="divide-y divide-ink/12 border-t border-t-ink/24 border-b border-b-ink/12">
               {/* Signed payload */}
               <div className="py-3 grid grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)] gap-x-6 gap-y-1">
                 <dt className="flex items-center justify-between md:block font-sans text-ink-muted">
                   <span>Signed payload (UTF-8)</span>
-                  <button
-                    type="button"
+                  <CopyButton
+                    copied={copiedKey === "msg"}
                     onClick={() => copy("msg", bundle.proof.canonicalMessage)}
-                    className="md:hidden inline-flex items-center gap-1 py-1 px-1 -my-1 text-ink-secondary hover:text-oxblood cursor-pointer"
-                  >
-                    {copiedKey === "msg" ? <Check className="h-3 w-3 text-moss" /> : <Copy className="h-3 w-3" />}
-                    <span>{copiedKey === "msg" ? "Copied" : "Copy"}</span>
-                  </button>
+                    className="md:hidden"
+                  />
                 </dt>
                 <dd className="flex items-start justify-between gap-3 min-w-0">
                   <span className="font-mono text-xs text-oxblood [overflow-wrap:anywhere] select-all">
                     {bundle.proof.canonicalMessage}
                   </span>
-                  <button
-                    type="button"
+                  <CopyButton
+                    copied={copiedKey === "msg"}
                     onClick={() => copy("msg", bundle.proof.canonicalMessage)}
-                    className="hidden md:inline-flex items-center gap-1 text-ink-secondary hover:text-oxblood shrink-0 cursor-pointer"
-                  >
-                    {copiedKey === "msg" ? <Check className="h-3 w-3 text-moss" /> : <Copy className="h-3 w-3" />}
-                    <span>{copiedKey === "msg" ? "Copied" : "Copy"}</span>
-                  </button>
+                    className="hidden md:inline-flex"
+                  />
                 </dd>
               </div>
 
@@ -519,14 +502,11 @@ export function ProofDetailPage() {
                   <dt className="space-y-0.5 font-sans">
                     <div className="flex items-center justify-between md:block text-ink-muted">
                       <span>Identity binding</span>
-                      <button
-                        type="button"
+                      <CopyButton
+                        copied={copiedKey === "binding"}
                         onClick={() => copy("binding", bundle.proof.binding!)}
-                        className="md:hidden inline-flex items-center gap-1 py-1 px-1 -my-1 text-ink-secondary hover:text-oxblood cursor-pointer"
-                      >
-                        {copiedKey === "binding" ? <Check className="h-3 w-3 text-moss" /> : <Copy className="h-3 w-3" />}
-                        <span>{copiedKey === "binding" ? "Copied" : "Copy"}</span>
-                      </button>
+                        className="md:hidden"
+                      />
                     </div>
                     <div className="font-mono text-[11px] text-ink-faint tabular">
                       {bundle.proof.binding.length} chars · case-preserving
@@ -536,14 +516,11 @@ export function ProofDetailPage() {
                     <span className="font-mono text-xs text-ink [overflow-wrap:anywhere] select-all">
                       {bundle.proof.binding}
                     </span>
-                    <button
-                      type="button"
+                    <CopyButton
+                      copied={copiedKey === "binding"}
                       onClick={() => copy("binding", bundle.proof.binding!)}
-                      className="hidden md:inline-flex items-center gap-1 text-ink-secondary hover:text-oxblood shrink-0 cursor-pointer"
-                    >
-                      {copiedKey === "binding" ? <Check className="h-3 w-3 text-moss" /> : <Copy className="h-3 w-3" />}
-                      <span>{copiedKey === "binding" ? "Copied" : "Copy"}</span>
-                    </button>
+                      className="hidden md:inline-flex"
+                    />
                   </dd>
                 </div>
               )}
@@ -553,14 +530,12 @@ export function ProofDetailPage() {
                 <dt className="space-y-0.5 font-sans">
                   <div className="flex items-center justify-between md:block text-ink-muted">
                     <span>Derived public key Q</span>
-                    <button
-                      type="button"
+                    <CopyButton
+                      copied={copiedKey === "q"}
                       onClick={() => copy("q", bundle.curve.derivedPublicKey.compressedHex)}
-                      className="md:hidden inline-flex items-center gap-1 py-1 px-1 -my-1 text-ink-secondary hover:text-oxblood cursor-pointer"
-                    >
-                      {copiedKey === "q" ? <Check className="h-3 w-3 text-moss" /> : <Copy className="h-3 w-3" />}
-                      <span>{copiedKey === "q" ? "Copied" : "Copy Q"}</span>
-                    </button>
+                      label="Copy Q"
+                      className="md:hidden"
+                    />
                   </div>
                   <div className="font-mono text-[11px] text-ink-faint">
                     {enc.standard} · {enc.formatFormula}
@@ -571,28 +546,23 @@ export function ProofDetailPage() {
                     <span className="font-mono text-xs text-ink [overflow-wrap:anywhere] select-all">
                       {bundle.curve.derivedPublicKey.compressedHex}
                     </span>
-                    <button
-                      type="button"
+                    <CopyButton
+                      copied={copiedKey === "q"}
                       onClick={() => copy("q", bundle.curve.derivedPublicKey.compressedHex)}
-                      className="hidden md:inline-flex items-center gap-1 text-ink-secondary hover:text-oxblood shrink-0 cursor-pointer"
-                    >
-                      {copiedKey === "q" ? <Check className="h-3 w-3 text-moss" /> : <Copy className="h-3 w-3" />}
-                      <span>{copiedKey === "q" ? "Copied" : "Copy Q"}</span>
-                    </button>
+                      label="Copy Q"
+                      className="hidden md:inline-flex"
+                    />
                   </div>
 
                   {bundle.curve.derivedPublicKey.x25519UHex && (
                     <div className="pt-1 border-t border-ink/12 space-y-0.5">
                       <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
                         <span>{secondaryCoordLabel(bundle.curve.id)}</span>
-                        <button
-                          type="button"
+                        <CopyButton
+                          copied={copiedKey === "u"}
                           onClick={() => copy("u", bundle.curve.derivedPublicKey.x25519UHex!)}
-                          className="inline-flex items-center gap-1 py-1 px-1 -my-1 text-ink-secondary hover:text-oxblood shrink-0 cursor-pointer"
-                        >
-                          {copiedKey === "u" ? <Check className="h-3 w-3 text-moss" /> : <Copy className="h-3 w-3" />}
-                          <span>{copiedKey === "u" ? "Copied" : "Copy u"}</span>
-                        </button>
+                          label="Copy u"
+                        />
                       </div>
                       <div className="font-mono text-[11px] text-ink-secondary [overflow-wrap:anywhere] select-all">
                         {bundle.curve.derivedPublicKey.x25519UHex}
@@ -607,14 +577,12 @@ export function ProofDetailPage() {
                 <dt className="space-y-0.5 font-sans">
                   <div className="flex items-center justify-between md:block text-ink-muted">
                     <span>Canonical signature</span>
-                    <button
-                      type="button"
+                    <CopyButton
+                      copied={copiedKey === "sig"}
                       onClick={() => copy("sig", bundle.proof.signatureHex)}
-                      className="md:hidden inline-flex items-center gap-1 py-1 px-1 -my-1 text-ink-secondary hover:text-oxblood cursor-pointer"
-                    >
-                      {copiedKey === "sig" ? <Check className="h-3 w-3 text-moss" /> : <Copy className="h-3 w-3" />}
-                      <span>{copiedKey === "sig" ? "Copied" : "Copy sig"}</span>
-                    </button>
+                      label="Copy sig"
+                      className="md:hidden"
+                    />
                   </div>
                   <div className="font-mono text-[11px] text-ink-faint">
                     {bundle.curve.sigScheme}
@@ -624,14 +592,12 @@ export function ProofDetailPage() {
                   <span className="font-mono text-xs text-ink [overflow-wrap:anywhere] select-all">
                     {bundle.proof.signatureHex}
                   </span>
-                  <button
-                    type="button"
+                  <CopyButton
+                    copied={copiedKey === "sig"}
                     onClick={() => copy("sig", bundle.proof.signatureHex)}
-                    className="hidden md:inline-flex items-center gap-1 text-ink-secondary hover:text-oxblood shrink-0 cursor-pointer"
-                  >
-                    {copiedKey === "sig" ? <Check className="h-3 w-3 text-moss" /> : <Copy className="h-3 w-3" />}
-                    <span>{copiedKey === "sig" ? "Copied" : "Copy sig"}</span>
-                  </button>
+                    label="Copy sig"
+                    className="hidden md:inline-flex"
+                  />
                 </dd>
               </div>
 
@@ -658,14 +624,10 @@ export function ProofDetailPage() {
                   <div className="space-y-0.5">
                     <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
                       <span>Randomness seed (32B)</span>
-                      <button
-                        type="button"
+                      <CopyButton
+                        copied={copiedKey === "rand"}
                         onClick={() => copy("rand", bundle.drand.randomnessHex)}
-                        className="inline-flex items-center gap-1 py-1 px-1 -my-1 text-ink-secondary hover:text-oxblood shrink-0 cursor-pointer"
-                      >
-                        {copiedKey === "rand" ? <Check className="h-3 w-3 text-moss" /> : <Copy className="h-3 w-3" />}
-                        <span>{copiedKey === "rand" ? "Copied" : "Copy"}</span>
-                      </button>
+                      />
                     </div>
                     <div className="font-mono text-[11px] text-ink [overflow-wrap:anywhere] select-all">
                       {bundle.drand.randomnessHex}
@@ -674,14 +636,10 @@ export function ProofDetailPage() {
                   <div className="space-y-0.5 pt-1 border-t border-ink/12">
                     <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
                       <span>BLS12-381 signature (48B G1)</span>
-                      <button
-                        type="button"
+                      <CopyButton
+                        copied={copiedKey === "bls"}
                         onClick={() => copy("bls", bundle.drand.signatureHex)}
-                        className="inline-flex items-center gap-1 py-1 px-1 -my-1 text-ink-secondary hover:text-oxblood shrink-0 cursor-pointer"
-                      >
-                        {copiedKey === "bls" ? <Check className="h-3 w-3 text-moss" /> : <Copy className="h-3 w-3" />}
-                        <span>{copiedKey === "bls" ? "Copied" : "Copy"}</span>
-                      </button>
+                      />
                     </div>
                     <div className="font-mono text-[11px] text-ink-secondary [overflow-wrap:anywhere] select-all">
                       {bundle.drand.signatureHex}
@@ -704,14 +662,12 @@ export function ProofDetailPage() {
                   </div>
                   <div className="flex items-start justify-between gap-3 text-[11px] text-ink-muted">
                     <span className="[overflow-wrap:anywhere] select-all">DST: {h2c.dst}</span>
-                    <button
-                      type="button"
+                    <CopyButton
+                      copied={copiedKey === "dst"}
                       onClick={() => copy("dst", h2c.dst)}
-                      className="inline-flex items-center gap-1 py-1 px-1 -my-1 font-sans text-ink-secondary hover:text-oxblood shrink-0 cursor-pointer"
-                    >
-                      {copiedKey === "dst" ? <Check className="h-3 w-3 text-moss" /> : <Copy className="h-3 w-3" />}
-                      <span>{copiedKey === "dst" ? "Copied" : "Copy DST"}</span>
-                    </button>
+                      label="Copy DST"
+                      className="font-sans"
+                    />
                   </div>
                 </dd>
               </div>
@@ -722,30 +678,19 @@ export function ProofDetailPage() {
               <div className="flex flex-wrap items-baseline justify-between gap-2 font-sans text-ink-muted">
                 <span>Offline verification (ecdlp-solver CLI)</span>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <button
-                    type="button"
+                  <CopyButton
+                    copied={copiedKey === "cli"}
                     onClick={() => copy("cli", bundle.offlineVerifyCommands.verifyWithRustCli)}
-                    className="inline-flex items-center gap-1 py-1 -my-1 text-ink-secondary hover:text-oxblood cursor-pointer"
-                  >
-                    {copiedKey === "cli" ? (
-                      <>
-                        <Check className="h-3 w-3 text-moss" />
-                        <span className="text-moss">Copied command</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3 w-3" />
-                        <span>Copy command</span>
-                      </>
-                    )}
-                  </button>
+                    label="Copy command"
+                    copiedLabel="Copied command"
+                  />
                   <a
-                    href="https://github.com/grittygrease/ecdlp.live/releases/latest"
+                    href={`https://github.com/grittygrease/ecdlp.live/releases/tag/v${packageJson.version}`}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 py-1 -my-1 editorial-link text-oxblood"
                   >
-                    <span>Prebuilt binary</span>
+                    <span>Prebuilt binary (v{packageJson.version})</span>
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>

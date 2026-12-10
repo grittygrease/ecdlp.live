@@ -10,8 +10,9 @@ import {
   Clock,
   Send,
   ShieldCheck,
-} from "lucide-react";
+} from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/CopyButton";
 import { DailyPubKeyCard } from "@/components/DailyPubKeyCard";
 import { Pow2, Sup } from "@/components/MathText";
 import {
@@ -704,78 +705,132 @@ export function ChallengeBench({
   }
 
   return (
-    <div className="space-y-6 sm:space-y-7">
-      {/* Main Artifact: Signature Curve-Tinted Daily Public Key Q Band */}
-      <DailyPubKeyCard
-        pk={pk}
-        round={round}
-        utcDate={utcDate}
-        isHistorical={isHistorical}
-        isScheduledPreview={isScheduledPreview}
-        startDate={curve.startDate}
-        beaconTimeSec={beaconTimeSec}
-        randomnessHex={randomnessHex}
-        keyMatchVerified={keyMatchVerified}
-      />
-
-      {/* In-Browser Cracker promoted above the proof ledger on all browser-solvable curves (36b & 52b) */}
-      {isBrowserSolvableCurve && (
-        <section className="space-y-3 pt-1">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
-              Solve in your browser
-            </h2>
-            {isFiftyTwoBrowserCurve && (
-              <span className="text-xs text-ink-muted tabular">
-                ~5–15s in local Rust/WASM
-              </span>
-            )}
-          </div>
-          {renderBrowserSolverControls(curve.id as BrowserSolvableCurveId)}
-        </section>
-      )}
-
-      {/* Verified Proofs & Multi-Day Trend: promoted above the shelves */}
-      {proofsSlot}
-
-      {/* Shelved Tools: tucked cleanly out of the way until needed */}
-      <section
-        aria-label="Solver tools and manual submission"
-        className="border-y border-ink/12 divide-y divide-ink/10"
-      >
-        {isNativeCliCurve && (
-          <RustCliQuickstart
-            curveId={curve.id}
-            displayName={curve.displayName}
+    <div className="space-y-8">
+      {/* Unified Challenge Workbench: Public Key Q + Solve/CLI/Submit actions grouped together */}
+      <div className="space-y-5">
+        <div className="space-y-0">
+          <DailyPubKeyCard
+            pk={pk}
             round={round}
-            handle={handle}
-            onHandleChange={updateUserHandle}
-            showHandleInput={!isBrowserSolvableCurve}
+            utcDate={utcDate}
+            isHistorical={isHistorical}
+            isScheduledPreview={isScheduledPreview}
+            startDate={curve.startDate}
+            beaconTimeSec={beaconTimeSec}
+            randomnessHex={randomnessHex}
+            keyMatchVerified={keyMatchVerified}
           />
+
+          {/* For non-browser curves, attach CLI + Manual Submit directly beneath Q so the workbench stays cohesive */}
+          {!isBrowserSolvableCurve && (
+            <section
+              aria-label="Solver tools and manual submission"
+              className="border-b border-ink/12 divide-y divide-ink/12"
+            >
+              {isNativeCliCurve && (
+                <RustCliQuickstart
+                  curveId={curve.id}
+                  displayName={curve.displayName}
+                  round={round}
+                  handle={handle}
+                  onHandleChange={updateUserHandle}
+                  showHandleInput={true}
+                />
+              )}
+
+              <div>
+                <button
+                  type="button"
+                  aria-expanded={submitDrawerOpen}
+                  onClick={() => setSubmitDrawerOpen((v) => !v)}
+                  className="w-full flex items-center justify-between gap-3 py-3.5 text-left hover:text-oxblood transition-colors cursor-pointer"
+                >
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 min-w-0">
+                    <ShieldCheck className="h-3.5 w-3.5 text-oxblood shrink-0" />
+                    <span className="text-sm font-medium text-ink">
+                      Submit a signature manually
+                    </span>
+                  </div>
+                  {submitDrawerOpen ? (
+                    <ChevronUp className="h-4 w-4 text-ink-faint shrink-0" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4 text-ink-faint shrink-0" />
+                  )}
+                </button>
+
+                {submitDrawerOpen && renderManualSubmitDrawer()}
+              </div>
+            </section>
+          )}
+        </div>
+
+        {/* In-Browser Cracker directly below Q on browser-solvable curves (36b & 52b), followed by CLI/manual tools */}
+        {isBrowserSolvableCurve && (
+          <>
+            <section className="space-y-3 pt-1">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
+                  Solve in your browser
+                </h2>
+                {isFiftyTwoBrowserCurve && (
+                  <span className="text-xs text-ink-muted tabular">
+                    ~5–15s in local Rust/WASM
+                  </span>
+                )}
+              </div>
+              {renderBrowserSolverControls(curve.id as BrowserSolvableCurveId)}
+            </section>
+
+            <section
+              aria-label="Solver tools and manual submission"
+              className="border-y border-ink/12 divide-y divide-ink/12"
+            >
+              {isNativeCliCurve && (
+                <RustCliQuickstart
+                  curveId={curve.id}
+                  displayName={curve.displayName}
+                  round={round}
+                  handle={handle}
+                  onHandleChange={updateUserHandle}
+                  showHandleInput={false}
+                />
+              )}
+
+              <div>
+                <button
+                  type="button"
+                  aria-expanded={submitDrawerOpen}
+                  onClick={() => setSubmitDrawerOpen((v) => !v)}
+                  className="w-full flex items-center justify-between gap-3 py-3.5 text-left hover:text-oxblood transition-colors cursor-pointer"
+                >
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 min-w-0">
+                    <ShieldCheck className="h-3.5 w-3.5 text-oxblood shrink-0" />
+                    <span className="text-sm font-medium text-ink">
+                      Submit a signature manually
+                    </span>
+                  </div>
+                  {submitDrawerOpen ? (
+                    <ChevronUp className="h-4 w-4 text-ink-faint shrink-0" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4 text-ink-faint shrink-0" />
+                  )}
+                </button>
+
+                {submitDrawerOpen && renderManualSubmitDrawer()}
+              </div>
+            </section>
+          </>
         )}
+      </div>
 
-        <div>
-          <button
-            type="button"
-            aria-expanded={submitDrawerOpen}
-            onClick={() => setSubmitDrawerOpen((v) => !v)}
-            className="w-full flex items-center justify-between gap-3 py-3.5 text-left hover:text-oxblood transition-colors cursor-pointer"
-          >
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 min-w-0">
-              <ShieldCheck className="h-3.5 w-3.5 text-oxblood shrink-0" />
-              <span className="text-sm font-medium text-ink">
-                Submit a signature manually
-              </span>
-            </div>
-            {submitDrawerOpen ? (
-              <ChevronUp className="h-4 w-4 text-ink-faint shrink-0" />
-            ) : (
-              <ChevronDown className="h-4 w-4 text-ink-faint shrink-0" />
-            )}
-          </button>
+      {/* Verified Proofs & Multi-Day Trend */}
+      {proofsSlot}
+    </div>
+  );
 
-          {submitDrawerOpen && (
-            <div className="animate-reveal pb-5 pt-1">
+  function renderManualSubmitDrawer() {
+    return (
+      <div className="animate-reveal pb-5 pt-1">
               <div className="border-l-2 border-ink/18 pl-4 space-y-4">
                 {isScheduledPreview && curve.startDate && (
                   <div className="ledger-status border-l-2 border-ochre/70 bg-ochre/[0.06] px-3.5 py-2 text-xs text-ink-body leading-relaxed">
@@ -894,13 +949,10 @@ export function ChallengeBench({
                       {messagePreview}
                     </span>
                   </div>
-                  <button
-                    type="button"
+                  <CopyButton
+                    copied={copiedKey === "msg"}
                     onClick={() => copy("msg", messagePreview)}
-                    className="editorial-link text-xs text-ink-secondary shrink-0 cursor-pointer"
-                  >
-                    {copiedKey === "msg" ? "Copied" : "Copy"}
-                  </button>
+                  />
                 </div>
 
                 {curve.id === "fourq" && (
@@ -958,7 +1010,7 @@ export function ChallengeBench({
                     placeholder={`Paste ${curve.sigBytes * 2}-char hex signature…`}
                     autoComplete="off"
                     spellCheck={false}
-                    className="ledger-textarea w-full border-0 border-y border-ink/22 bg-paper-lift/55 px-3 py-2.5 font-mono text-xs leading-relaxed text-ink placeholder:text-ink-muted/75 focus:border-oxblood focus:bg-paper-lift/95 focus:outline-none transition-colors resize-y [overflow-wrap:anywhere]"
+                    className="ledger-textarea w-full border-0 border-y border-ink/18 bg-paper-lift/55 px-3 py-2.5 font-mono text-xs leading-relaxed text-ink placeholder:text-ink-muted/75 focus:border-oxblood focus:bg-paper-lift/95 focus:outline-none transition-colors resize-y [overflow-wrap:anywhere]"
                   />
                   {!sigHexCharsValid && (
                     <p className="px-2.5 text-xs text-crimson">
@@ -1100,7 +1152,7 @@ export function ChallengeBench({
                     <div className="min-w-0 space-y-1">
                       <div className="font-medium">
                         {checkResult.valid
-                          ? `Valid signature (${checkResult.engineLabel}, ${checkResult.checkMs}ms)`
+                          ? `Valid signature (${checkResult.engineLabel})`
                           : `Invalid signature (${checkResult.engineLabel})`}
                       </div>
                       <div className="font-mono text-[11px] text-ink-muted [overflow-wrap:anywhere]">
@@ -1243,9 +1295,6 @@ export function ChallengeBench({
                 )}
               </div>
             </div>
-          )}
-        </div>
-      </section>
-    </div>
-  );
+    );
+  }
 }

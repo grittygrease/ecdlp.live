@@ -9,7 +9,7 @@ import {
   ChevronDown,
   ChevronUp,
   RefreshCw,
-} from "lucide-react";
+} from "@/components/icons";
 import { CurveGlyph } from "@/components/CurveGlyph";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,7 +20,7 @@ import {
   type LeaderboardEntry,
   type SolverHistoryResponse,
 } from "@/lib/api";
-import { cn, formatDurationMs, formatReadableUtcDate } from "@/lib/format";
+import { cn, formatDurationMs, formatReadableUtcDate, formatSolverMetaCaption } from "@/lib/format";
 import { CURVE_PRESENTATION } from "@/lib/humanCopy";
 import { useProofAudit } from "@/lib/useProofAudit";
 import { validateHandle, type CurveId } from "@worker/curves";
@@ -28,15 +28,6 @@ import { validateHandle, type CurveId } from "@worker/curves";
 interface SolverProfilePageProps {
   onBreachedCanaries?: (breaches: BreachedCanaryAlert[]) => void;
   onBreachedSpecialKeys?: (breaches: BreachedSpecialKeyAlert[]) => void;
-}
-
-function formatSolverMetaCaption(clientMeta: string | null): string | null {
-  if (!clientMeta) return null;
-  const trimmed = clientMeta.trim();
-  if (!trimmed) return null;
-  if (trimmed.startsWith("browser-wasm-mov")) return "browser MOV (WASM)";
-  if (trimmed.startsWith("browser-wasm-rho")) return "browser rho (WASM)";
-  return trimmed;
 }
 
 const PAGE_SIZE = 100;
@@ -182,7 +173,7 @@ export function SolverProfilePage({
         : null;
 
   return (
-    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-8 sm:px-8 space-y-10">
+    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-7 sm:px-8 space-y-10">
       <section className="space-y-4">
         <div>
           <Link
@@ -206,7 +197,7 @@ export function SolverProfilePage({
           </div>
         ) : notFound ? (
           <div className="space-y-2 py-2">
-            <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-tight">
+            <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-[1.08]">
               {rawHandle}
             </h1>
             <p className="text-sm text-ink-muted">
@@ -326,7 +317,6 @@ export function SolverProfilePage({
           {/* Chronological Proof History */}
           <section aria-labelledby="solver-history-heading" className="space-y-4">
             <div className="space-y-3">
-              <div aria-hidden="true" className="h-px w-12 bg-ink/24" />
               <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
                 <h2
                   id="solver-history-heading"
@@ -349,7 +339,7 @@ export function SolverProfilePage({
                           onChange={(e) =>
                             setCurveFilter(e.target.value as CurveId | "all")
                           }
-                          className="h-8 appearance-none rounded-[3px] border border-ink/24 bg-paper-lift pl-2.5 pr-7 text-xs font-medium text-ink hover:border-ink/40 focus-visible:outline-2 focus-visible:outline-oxblood cursor-pointer"
+                          className="h-8 appearance-none rounded-[2px] border border-ink/18 bg-paper-lift pl-2.5 pr-7 text-xs font-medium text-ink transition-colors hover:border-ink/35 focus-visible:outline-2 focus-visible:outline-oxblood cursor-pointer"
                         >
                           <option value="all">All ({data.totalSolves})</option>
                           {data.curveBests.map((item) => (
@@ -413,7 +403,7 @@ export function SolverProfilePage({
             ) : (
               <>
                 {/* Mobile list (< sm) */}
-                <ul className="sm:hidden divide-y divide-ink/12 border-t border-ink/24 border-b border-ink/12">
+                <ul className="sm:hidden divide-y divide-ink/12 border-t border-t-ink/24 border-b border-b-ink/12">
                   {shownEntries.map((entry) => {
                     const pres = CURVE_PRESENTATION[entry.curveId];
                     const audit = auditState[entry.id];
@@ -491,7 +481,7 @@ export function SolverProfilePage({
 
                 {/* Desktop booktabs table (>= sm) */}
                 <div className="hidden sm:block overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs border-t border-ink/24 border-b border-ink/12">
+                  <table className="w-full text-left border-collapse text-xs border-t border-t-ink/24 border-b border-b-ink/12">
                     <thead>
                       <tr className="border-b border-ink/12 text-[11px] text-ink-muted">
                         <th className="py-2 pr-3 font-normal w-[144px]">Date (UTC)</th>

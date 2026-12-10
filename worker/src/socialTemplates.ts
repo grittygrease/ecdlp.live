@@ -1,4 +1,4 @@
-import { ALL_CURVES, getCurveMeta, type CurveId } from "./curves";
+import { ALL_CURVES, formatWorkAscii, getCurveMeta, type CurveId } from "./curves";
 import { formatNotifyDurationMs } from "./notify";
 
 export interface HistoricalBenchmarkContext {
@@ -236,7 +236,7 @@ export function isMilestoneChallengeNumber(num: number | null): boolean {
  */
 export const DAILY_DROP_STANDARD_TEMPLATES: readonly TweetCandidateBuilder<DailyDropTemplateVars>[] = [
   (v) => [
-    `${v.label} is live (drand #${v.round}). ${v.curveCount} fresh elliptic-curve public keys, zero private keys generated or known.\n\n${v.u6}\n\n${v.origin}`,
+    `${v.label} is live (drand #${v.round}). ${v.curveCount} fresh elliptic curve public keys, zero private keys generated or known.\n\n${v.u6}\n\n${v.origin}`,
     `${v.label} is live (drand #${v.round}).\n\n${v.u4}\n\n${v.origin}`,
     `${v.label} is live (drand #${v.round}). ${v.uShort}\n\n${v.origin}`,
   ],
@@ -291,7 +291,7 @@ export const DAILY_DROP_STANDARD_TEMPLATES: readonly TweetCandidateBuilder<Daily
     `${v.label} dealt from drand #${v.round}. ${v.uShort}\n\n${v.origin}`,
   ],
   (v) => [
-    `Another orbit around the UTC clock, another ${v.curveCount} elliptic-curve puzzles. ${v.label} is open (drand #${v.round}).\n\n${v.u6}\n\n${v.origin}`,
+    `Another orbit around the UTC clock, another ${v.curveCount} elliptic curve puzzles. ${v.label} is open (drand #${v.round}).\n\n${v.u6}\n\n${v.origin}`,
     `${v.label} is open with ${v.curveCount} fresh curves (drand #${v.round}).\n\n${v.u4}\n\n${v.origin}`,
     `${v.label} (drand #${v.round}) is open. ${v.uShort}\n\n${v.origin}`,
   ],
@@ -346,7 +346,7 @@ export const DAILY_DROP_STANDARD_TEMPLATES: readonly TweetCandidateBuilder<Daily
     `${v.label} is live (drand #${v.round}). ${v.uShort}\n\n${v.origin}`,
   ],
   (v) => [
-    `Your daily dose of elliptic-curve discrete logarithms has arrived. ${v.label} is live from drand #${v.round}.\n\n${v.u6}\n\n${v.origin}`,
+    `Your daily dose of elliptic curve discrete logarithms has arrived. ${v.label} is live from drand #${v.round}.\n\n${v.u6}\n\n${v.origin}`,
     `${v.label} has arrived (drand #${v.round}).\n\n${v.u4}\n\n${v.origin}`,
     `${v.label} (drand #${v.round}): ${v.uShort}\n\n${v.origin}`,
   ],
@@ -740,7 +740,7 @@ export const RECORD_SPRINT_TEMPLATES: readonly TweetCandidateBuilder<SubmissionT
     `${v.curveName} record: ${v.solveStr} by ${v.handle}.\n\nProof: ${v.proofUrl}`,
   ],
   (v) => [
-    `An elliptic-curve discrete log in ${v.solveStr}. ${v.handle} just took the ${v.curveName} record${v.prevPhrase}${v.prevStr ? ` from ${v.prevStr}` : ""}${v.computeNote}.\n\nProof: ${v.proofUrl}`,
+    `An elliptic curve discrete log in ${v.solveStr}. ${v.handle} just took the ${v.curveName} record${v.prevPhrase}${v.prevStr ? ` from ${v.prevStr}` : ""}${v.computeNote}.\n\nProof: ${v.proofUrl}`,
     `${v.curveName} discrete log in ${v.solveStr} by ${v.handle}.\n\nProof: ${v.proofUrl}`,
   ],
   (v) => [
@@ -982,10 +982,7 @@ export function countSocialTemplates(): number {
 
 /** Convenience helper used by social.ts to format curve work concisely. */
 export function formatWorkAsciiForCurve(curveId: CurveId): string {
-  const meta = getCurveMeta(curveId);
-  const approx = meta.expectedRhoOps.startsWith("~") ? "~" : "";
-  const unit = meta.expectedRhoOps.split(" ").slice(1).join(" ") || "ops";
-  return `${approx}2^${meta.effectiveSecurityBits} ${unit}`;
+  return formatWorkAscii(getCurveMeta(curveId));
 }
 
 export function buildSubmissionTemplateVars(opts: {

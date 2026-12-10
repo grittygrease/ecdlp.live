@@ -119,13 +119,13 @@ export function rectsOverlap(a: Rect, b: Rect, gapX = 0, gapY = 0): boolean {
   );
 }
 
-function rectOverlapArea(a: Rect, b: Rect, gapX = 0, gapY = 0): number {
+export function rectOverlapArea(a: Rect, b: Rect, gapX = 0, gapY = 0): number {
   const ox = Math.min(a.right + gapX / 2, b.right + gapX / 2) - Math.max(a.left - gapX / 2, b.left - gapX / 2);
   const oy = Math.min(a.bottom + gapY / 2, b.bottom + gapY / 2) - Math.max(a.top - gapY / 2, b.top - gapY / 2);
   return ox > 0 && oy > 0 ? ox * oy : 0;
 }
 
-function rectIntersectsCircle(r: Rect, c: PointObstacle, pad = 0): boolean {
+export function rectIntersectsCircle(r: Rect, c: PointObstacle, pad = 0): boolean {
   const rad = c.r + pad;
   const closestX = Math.max(r.left, Math.min(c.x, r.right));
   const closestY = Math.max(r.top, Math.min(c.y, r.bottom));
@@ -134,7 +134,7 @@ function rectIntersectsCircle(r: Rect, c: PointObstacle, pad = 0): boolean {
   return dx * dx + dy * dy < rad * rad;
 }
 
-function rectInsideBounds(r: Rect, bounds: Rect): boolean {
+export function rectInsideBounds(r: Rect, bounds: Rect): boolean {
   return (
     r.left >= bounds.left &&
     r.right <= bounds.right &&
@@ -143,13 +143,13 @@ function rectInsideBounds(r: Rect, bounds: Rect): boolean {
   );
 }
 
-function pointToRectDist(px: number, py: number, r: Rect): { dist: number; nx: number; ny: number } {
+export function pointToRectDist(px: number, py: number, r: Rect): { dist: number; nx: number; ny: number } {
   const nx = Math.max(r.left, Math.min(px, r.right));
   const ny = Math.max(r.top, Math.min(py, r.bottom));
   return { dist: Math.hypot(px - nx, py - ny), nx, ny };
 }
 
-function segmentsIntersect(
+export function segmentsIntersect(
   ax: number,
   ay: number,
   bx: number,
@@ -167,13 +167,21 @@ function segmentsIntersect(
   );
 }
 
-function segmentIntersectsRect(
+export function segmentIntersectsRect(
   x1: number,
   y1: number,
   x2: number,
   y2: number,
   r: Rect
 ): boolean {
+  if (
+    Math.max(x1, x2) < r.left ||
+    Math.min(x1, x2) > r.right ||
+    Math.max(y1, y2) < r.top ||
+    Math.min(y1, y2) > r.bottom
+  ) {
+    return false;
+  }
   if (
     (x1 >= r.left && x1 <= r.right && y1 >= r.top && y1 <= r.bottom) ||
     (x2 >= r.left && x2 <= r.right && y2 >= r.top && y2 <= r.bottom)
@@ -569,5 +577,27 @@ export function selectNonOverlappingTicks<T>(
     }
   }
   return picked.map((p) => p.item);
+}
+
+/**
+ * Deduplicate slower rank #2-#5 bubbles that sit within minPx of a faster dot or each other
+ * so stacked identical timestamps do not alpha-blend into an opaque dark dot.
+ */
+export function spreadLightBubbles(
+  bestY: number,
+  otherSecs: number[],
+  yOfSec: (sec: number) => number,
+  minPx = 3.2
+): Array<{ sec: number; y: number; rankIdx: number }> {
+  const kept: Array<{ sec: number; y: number; rankIdx: number }> = [];
+  const ys = [bestY];
+  otherSecs.forEach((sec, idx) => {
+    const y = yOfSec(sec);
+    if (ys.every((prevY) => Math.abs(prevY - y) >= minPx)) {
+      kept.push({ sec, y, rankIdx: idx });
+      ys.push(y);
+    }
+  });
+  return kept;
 }
 

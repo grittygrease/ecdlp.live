@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { Check, ChevronDown, ChevronUp, Copy, Download, ExternalLink, Terminal } from "lucide-react";
+import packageJson from "../../../package.json";
+import { ChevronDown, ChevronUp, Download, ExternalLink, Terminal } from "@/components/icons";
+import { CopyButton } from "@/components/CopyButton";
 import { cn } from "@/lib/format";
 import { useCopyFeedback } from "@/lib/useCopyFeedback";
 import { validateHandle, type CurveId } from "@worker/curves";
@@ -31,11 +33,12 @@ interface PlatformSpec {
 
 const REPO_URL = "https://github.com/grittygrease/ecdlp.live";
 const REPO_GIT_URL = `${REPO_URL}.git`;
-const RELEASES_LATEST_URL = `${REPO_URL}/releases/latest`;
-const RELEASES_DOWNLOAD_BASE = `${RELEASES_LATEST_URL}/download`;
+const RELEASE_TAG = `v${packageJson.version}`;
+const RELEASE_TAG_URL = `${REPO_URL}/releases/tag/${RELEASE_TAG}`;
+const RELEASES_DOWNLOAD_BASE = `${REPO_URL}/releases/download/${RELEASE_TAG}`;
 const CHECKSUMS_URL = `${RELEASES_DOWNLOAD_BASE}/SHA256SUMS.txt`;
-const SOLVER_SOURCE_URL = `${REPO_URL}/tree/main/crates/ecdlp-solver`;
-const INSTALL_CLI_CMD = `cargo install --git ${REPO_GIT_URL} --locked ecdlp-solver`;
+const SOLVER_SOURCE_URL = `${REPO_URL}/tree/${RELEASE_TAG}/crates/ecdlp-solver`;
+const INSTALL_CLI_CMD = `cargo install --git ${REPO_GIT_URL} --tag ${RELEASE_TAG} --locked ecdlp-solver`;
 
 const PLATFORMS: readonly PlatformSpec[] = [
   {
@@ -156,9 +159,9 @@ export function RustCliQuickstart({
         <div className="animate-reveal pb-5 pt-1">
           <div className="border-l-2 border-ink/18 pl-4 space-y-4">
             {/* Platform underline switcher + optional inline handle */}
-            <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5 border-b border-ink/10 pb-2">
+            <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-2.5">
               <div
-                className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs"
+                className="flex flex-nowrap items-center gap-x-4 overflow-x-auto max-w-full border-b border-ink/12 text-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 role="tablist"
                 aria-label="Target platform"
               >
@@ -172,7 +175,7 @@ export function RustCliQuickstart({
                       aria-selected={active}
                       onClick={() => setPlatformKey(p.key)}
                       className={cn(
-                        "pb-1.5 -mb-[9px] border-b-2 transition-colors cursor-pointer whitespace-nowrap",
+                        "pb-2 -mb-px border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0",
                         active
                           ? "border-oxblood text-ink font-semibold"
                           : "border-transparent text-ink-muted hover:text-ink"
@@ -196,7 +199,7 @@ export function RustCliQuickstart({
                     placeholder="your_handle"
                     autoComplete="off"
                     spellCheck={false}
-                    className="h-7 w-36 rounded-[2px] border border-ink/20 bg-paper-lift px-2 font-mono text-[11.5px] text-ink focus:border-oxblood outline-none"
+                    className="ledger-input h-8 w-40 font-mono text-xs"
                   />
                 </label>
               )}
@@ -214,23 +217,11 @@ export function RustCliQuickstart({
                 <span className="text-ink-secondary">
                   Run in your terminal ({platform.label}) to download and solve {displayName}
                 </span>
-                <button
-                  type="button"
+                <CopyButton
+                  copied={copiedKey === "oneline-cli"}
                   onClick={() => copy("oneline-cli", twoLineCmd)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-oxblood hover:underline underline-offset-2 cursor-pointer"
-                >
-                  {copiedKey === "oneline-cli" ? (
-                    <>
-                      <Check className="h-3 w-3 text-moss" />
-                      <span className="text-moss">Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3 w-3" />
-                      <span>Copy command</span>
-                    </>
-                  )}
-                </button>
+                  label="Copy command"
+                />
               </div>
 
               <div className="overflow-x-auto border-y border-ink/12 bg-paper-lift/65 px-3 py-2.5">
@@ -265,12 +256,12 @@ export function RustCliQuickstart({
                 SHA256SUMS.txt
               </a>
               <a
-                href={RELEASES_LATEST_URL}
+                href={RELEASE_TAG_URL}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-ink-secondary hover:text-oxblood hover:underline"
               >
-                <span>All releases</span>
+                <span>Release {RELEASE_TAG}</span>
                 <ExternalLink className="h-3 w-3" />
               </a>
               <button
@@ -294,7 +285,7 @@ export function RustCliQuickstart({
 
             {/* Single compact Cargo snippet (replaces 4 nested code blocks) */}
             {sourceOpen && (
-              <div className="animate-reveal space-y-1.5 pt-2 border-t border-ink/10">
+              <div className="animate-reveal space-y-1.5 pt-2 border-t border-ink/12">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
                   <span className="text-ink-secondary">
                     Compile with Cargo (requires{" "}
@@ -317,23 +308,10 @@ export function RustCliQuickstart({
                       <ExternalLink className="h-2.5 w-2.5" />
                     </a>
                   </span>
-                  <button
-                    type="button"
+                  <CopyButton
+                    copied={copiedKey === "cargo-cli"}
                     onClick={() => copy("cargo-cli", cargoBuildCmd)}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-oxblood hover:underline underline-offset-2 cursor-pointer"
-                  >
-                    {copiedKey === "cargo-cli" ? (
-                      <>
-                        <Check className="h-3 w-3 text-moss" />
-                        <span className="text-moss">Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3 w-3" />
-                        <span>Copy</span>
-                      </>
-                    )}
-                  </button>
+                  />
                 </div>
                 <div className="overflow-x-auto border-y border-ink/12 bg-paper-lift/65 px-3 py-2.5">
                   <pre className="font-mono text-[11px] leading-[1.7] text-ink whitespace-pre select-all">

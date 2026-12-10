@@ -84,31 +84,31 @@ if (updatedCargoToml === cargoToml && !cargoToml.includes(`version = "${nextVers
 fs.writeFileSync(CARGO_TOML_PATH, updatedCargoToml, "utf8");
 console.log("  ✓ Updated Cargo.toml ([workspace.package])");
 
-// 4. Sync Cargo.lock for workspace crates so `cargo build --release --locked` succeeds
-let cargoSynced = false;
-try {
-  execFileSync("cargo", ["metadata", "--format-version", "1"], {
-    cwd: ROOT,
-    stdio: "ignore",
-  });
-  cargoSynced = true;
-} catch {
-  // Fallback: update workspace package versions directly in Cargo.lock
-  if (fs.existsSync(CARGO_LOCK_PATH)) {
-    let cargoLock = fs.readFileSync(CARGO_LOCK_PATH, "utf8");
-    for (const crateName of ["ecdlp-core", "ecdlp-wasm", "ecdlp-solver"]) {
-      const re = new RegExp(
-        `(name = "${crateName}"\\nversion = ")([^"]+)(")`,
-        "g"
-      );
-      cargoLock = cargoLock.replace(re, `$1${nextVersion}$3`);
-    }
-    fs.writeFileSync(CARGO_LOCK_PATH, cargoLock, "utf8");
-    cargoSynced = true;
+// 4. Sync Cargo.lock workspace crate versions directly (instant, no Cargo cold start)
+if (fs.existsSync(CARGO_LOCK_PATH)) {
+  let cargoLock = fs.readFileSync(CARGO_LOCK_PATH, "utf8");
+  for (const crateName of ["ecdlp-core", "ecdlp-wasm", "ecdlp-solver"]) {
+    const re = new RegExp(`(name = "${crateName}"\\nversion = ")([^"]+)(")`, "g");
+    cargoLock = cargoLock.replace(re, `$1${nextVersion}$3`);
   }
-}
-if (cargoSynced) {
+  fs.writeFileSync(CARGO_LOCK_PATH, cargoLock, "utf8");
   console.log("  ✓ Synced Cargo.lock");
+}
+
+// 4b. Sync pinned vX.Y.Z GitHub Release URLs & Cargo tags in static docs
+for (const relDoc of ["README.md", "web/public/llms.txt", "web/public/llms-full.txt"]) {
+  const docPath = path.join(ROOT, relDoc);
+  if (!fs.existsSync(docPath)) continue;
+  const before = fs.readFileSync(docPath, "utf8");
+  const after = before
+    .replace(/\/releases\/tag\/v\d+\.\d+\.\d+/g, `/releases/tag/v${nextVersion}`)
+    .replace(/\/releases\/download\/v\d+\.\d+\.\d+\//g, `/releases/download/v${nextVersion}/`)
+    .replace(/\[GitHub Releases \(v\d+\.\d+\.\d+\)\]/g, `[GitHub Releases (v${nextVersion})]`)
+    .replace(/--tag v\d+\.\d+\.\d+ --locked ecdlp-solver/g, `--tag v${nextVersion} --locked ecdlp-solver`);
+  if (after !== before) {
+    fs.writeFileSync(docPath, after, "utf8");
+    console.log(`  ✓ Pinned ${relDoc} to v${nextVersion}`);
+  }
 }
 
 // 5. Regenerate 1200x630 OG previews on every release (patch, minor, or major, unless --skip-og)

@@ -839,7 +839,7 @@ export const ALL_CURVES: readonly CurveMetadata[] = [
   {
     id: "bls12-381",
     displayName: "BLS12-381",
-    alias: "IETF CFRG (381b p, 255b r)",
+    alias: "IRTF CFRG (381b p, 255b r)",
     track: "pairing",
     tier: "canary",
     belowProductionLine: true,
@@ -906,6 +906,13 @@ export const AUXILIARY_CURVES: readonly CurveMetadata[] = ALL_CURVES.filter(
 
 export function isAuxiliaryCurve(id: CurveId): boolean {
   return Boolean(getCurveMeta(id).auxiliary);
+}
+
+/** Formats a curve's expected attack cost in plain ASCII (e.g. `2^54 ops`, `~2^100 NFS`). */
+export function formatWorkAscii(meta: CurveMetadata): string {
+  const approx = meta.expectedRhoOps.startsWith("~") ? "~" : "";
+  const unit = meta.expectedRhoOps.split(" ").slice(1).join(" ") || "ops";
+  return `${approx}2^${meta.effectiveSecurityBits} ${unit}`;
 }
 
 /** Returns true if a curve is active on the given UTC date (YYYY-MM-DD), respecting optional `startDate` unless `includeScheduled` is true (staging preview). */
@@ -1567,7 +1574,7 @@ export function getPublicKeyEncodingSpec(curveId: CurveId): PublicKeyEncodingSpe
   }
   if (curveId === "ed25519") {
     return {
-      standard: "IETF RFC 8032 §5.1.2",
+      standard: "RFC 8032 §5.1.2",
       shortLabel: "RFC 8032 compressed (32B)",
       formatFormula: "LE(y) with sign(x) in bit 255",
       explanation:
@@ -1578,7 +1585,7 @@ export function getPublicKeyEncodingSpec(curveId: CurveId): PublicKeyEncodingSpe
   }
   if (curveId === "ed448") {
     return {
-      standard: "IETF RFC 8032 §5.2.2",
+      standard: "RFC 8032 §5.2.2",
       shortLabel: "RFC 8032 compressed (57B)",
       formatFormula: "LE(y) with sign(x) in bit 455",
       explanation:

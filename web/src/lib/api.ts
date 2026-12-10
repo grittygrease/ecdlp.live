@@ -157,6 +157,13 @@ export interface HallOfFameSpecialKeyRecord {
   topRecords: Array<{ id: number; handle: string; verifiedAtMs: number }>;
 }
 
+export interface HallOfFameDailyLeader {
+  handle: string;
+  dailyWins: number;
+  curvesWon: number;
+  fastestSolveMs: number;
+}
+
 export interface HallOfFameResponse {
   utcDate?: string;
   serverNowMs?: number;
@@ -171,6 +178,7 @@ export interface HallOfFameResponse {
   curveRecords: HallOfFameCurveRecord[];
   specialKeyRecords?: HallOfFameSpecialKeyRecord[];
   topSolvers: HallOfFameSolver[];
+  contestDailyLeaders?: HallOfFameDailyLeader[];
 }
 
 export interface HistoryPublicKeySummary {

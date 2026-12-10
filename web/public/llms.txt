@@ -1,81 +1,89 @@
 # ecdlp.live
 
-> Daily elliptic-curve discrete logarithm (ECDLP) speedrun leaderboard and live production-curve cryptographic canary, built by cryptography.consulting. ecdlp.live establishes verifiable empirical upper bounds on how long it takes to break elliptic-curve cryptography across security levels (not lower bounds or asymptotic complexity; the absence of a submitted solution does not mean no solution exists). Every day at 00:00:00 UTC, public drand quicknet BLS12-381 randomness derives thirty-four fresh elliptic-curve public keys via IETF RFC 9380 hash-to-curve (`rfc9380-v1`) across two curated main ladders (18 prime-field curves + 11 pairing-friendly curves) plus 5 auxiliary challenges (including FourQ over GF((2^127 - 1)^2)) with no private key ever generated or known.
+> Daily elliptic curve discrete logarithm (ECDLP) speedrun leaderboard and live production-curve cryptographic canary, built by cryptography.consulting. ecdlp.live establishes verifiable empirical upper bounds on how long it takes to break elliptic curve cryptography across security levels (not lower bounds or asymptotic complexity; the absence of a submitted solution does not mean no solution exists). Every day at 00:00:00 UTC, public drand quicknet BLS12-381 randomness derives 40 fresh elliptic curve public keys via RFC 9380 hash-to-curve (`rfc9380-v1`) across two curated main ladders (18 prime-field curves + 16 pairing-friendly curves) plus 6 auxiliary challenges (including FourQ over GF((2^127 - 1)^2)) with no private key ever generated or known.
 
 ## Core Pages
 
-- [Prime Curves Leaderboard](https://ecdlp.live/): Curated main ladder of 18 prime-field curves ordered incrementally across diverse curve families (`ECDLP-36` through `ECDLP-96`, `ECCp-109`, `secp112r1`, `Curve125`, `ECCp-131`, `secp144k1`, `P-160`, `P-192`, down to the Production Use Line: `Ed25519`, `secp256k1`, `P-256`, `P-384`, `Ed448`, `P-521`).
-- [Pairing-Friendly Curves Ladder](https://ecdlp.live/pairings): Curated main ladder of 11 pairing-friendly curves (`SS-36`, `SS-52`, `SS-128`, `SS-192`, `BN-96`, `MNT4-126`, `CP3-240`, `MNT6-159`, `BN-128`, `BN254`, `BLS12-381`) calibrated on the same log2 scale as Prime curves.
-- Auxiliary Challenges (5 curves, expandable below The Vault on the home page): `SS-256` (49b), `SS-320` (55b), `SS-384` (60b), `FourQ` (~122b, GF(p^2) twisted Edwards Q-curve, production canary), and `BrainpoolP256r1` (128b, RFC 5639, production canary).
-- [How It Works & Protocol Specification](https://ecdlp.live/how-it-works): Empirical upper-bounds goal, challenge lifecycle, drand quicknet BLS12-381 anchor formula, RFC 9380 suites & Z constants, SEC 1 v2.0 / RFC 8032 / RFC 7748 / FourQlib public key encodings, verifier rules, and REST API reference.
+- [Prime Curves Leaderboard](https://ecdlp.live/): Curated main ladder of 18 prime-field curves ordered incrementally across diverse curve families (`ECDLP-36`, `ECDLP-52`, `ECDLP-64`, `ECDLP-80`, `ECDLP-96`, `ECCp-109`, `secp112r1`, `Curve125`, `ECCp-131`, `secp144k1`, `P-160`, `P-192`, down to the Production Use Line: `Ed25519 / X25519`, `secp256k1`, `P-256`, `P-384`, `Ed448 / X448`, `P-521`).
+- [Pairing-Friendly Curves Ladder](https://ecdlp.live/pairings): Curated main ladder of 16 pairing-friendly curves (`SS-36`, `SS-52`, `SS-128`, `SS-192`, `BN-96`, `MNT4-126`, `MNT6-124`, `CP3-240`, `MNT6-159`, `BLS12-184`, `BN-128`, `MNT4-298`, `BLS12-256`, `BN254`, `BLS12-381`, `BLS24-509`) calibrated on the same log2 scale as Prime curves.
+- Auxiliary Challenges (6 curves, expandable below The Vault on the home page): `SS-256` (49b), `SS-320` (55b), `SS-384` (60b), `SS-512` (70b), `FourQ` (122b, production canary), `BrainpoolP256r1` (128b, production canary).
+- [How It Works & Explanation](https://ecdlp.live/how-it-works): Empirical upper-bounds goal, daily challenge lifecycle, fairness, and offline validation rules.
+- [ecdlp.live-v1 Protocol Specification](https://ecdlp.live/protocol): Normative cryptographic spec (drand quicknet BLS12-381 anchor, RFC 9380 suites & Z constants, SEC 1 v2.0 / RFC 8032 / RFC 7748 / FourQlib wire formats, strict anti-malleability & nonce-reuse rules, quarantine lifecycle, zero-network in-browser bundle verifier at `/protocol#verify-bundle`, and Clause 9 Private Bilateral Proofs under NDA).
+- [Public REST API Reference](https://ecdlp.live/how-it-works?tab=api): Public read, stateless verify, submission, Vault, and pending-receipt endpoints, rate limits, HTTP status codes, and curl quickstart.
 - [ECDLP Algorithms & Interactive Pollard's Rho](https://ecdlp.live/algorithms): Generic ECDLP algorithms (Brute force, Baby-Step Giant-Step, Pollard's rho, Pollard's Kangaroo, Shor's quantum algorithm), GLV / 4D GLV-GLS automorphisms, and two-front pairing attacks (MOV / Frey-Rück and exTNFS).
-- [drand Beacon History](https://ecdlp.live/history): Historical UTC days with verifiable League of Entropy drand quicknet BLS12-381 beacons and derived daily public keys across all 34 curves.
+- [drand Beacon History](https://ecdlp.live/history): Historical UTC days with verifiable League of Entropy drand quicknet BLS12-381 beacons and derived daily public keys across all 40 curves.
 - [Hall of Fame](https://ecdlp.live/hall-of-fame): Fastest verified breaks across every curve (Prime and Pairing-friendly tracks), ranked by elapsed time since challenge published.
-- [The Vault: Famous Public Keys](https://ecdlp.live/vault): 12 famous real-world elliptic-curve public keys tracked below the Production Use Line (ordered from easiest to hardest), held for independent offline validation before publishing.
-- [Full Technical Reference (Markdown)](https://ecdlp.live/llms-full.txt): Complete self-contained specification of all 34 curves, The Vault, RFC 9380 suites, wire formats, API endpoints, and offline verification commands.
+- [The Vault: Famous Public Keys](https://ecdlp.live/vault): 12 famous real-world elliptic curve public keys tracked below the Production Use Line (ordered from easiest to hardest), held for independent offline validation before publishing.
+- [Full Technical Reference (Markdown)](https://ecdlp.live/llms-full.txt): Complete self-contained specification of all 40 curves, The Vault, RFC 9380 suites, wire formats, API endpoints, and offline verification commands.
 
 ## Prime & Extension-Field Track (20 Curves: 18 Main Ladder + 2 Auxiliary)
 
-- [ECDLP-36](https://ecdlp.live/curve/ecdlp-36): 36-bit warm-up (~2^18 ops, in-browser WASM warm-up).
-- [ECDLP-52](https://ecdlp.live/curve/ecdlp-52): 52-bit sprint (~2^26 ops, in-browser WASM or native CPU solver).
-- [ECDLP-64](https://ecdlp.live/curve/ecdlp-64): 64-bit sprint (~2^32 ops, multi-core CPU or GPU solver).
-- [ECDLP-80](https://ecdlp.live/curve/ecdlp-80): 80-bit marathon (~2^40 ops, single GPU / Metal / FPGA arena).
-- [ECDLP-96](https://ecdlp.live/curve/ecdlp-96): 96-bit marathon (~2^48 ops, multi-GPU / cluster arena).
-- [ECCp-109](https://ecdlp.live/curve/eccp-109): 109-bit Certicom 1997 Level I Challenge (~2^54 ops, broken in 2002 on ~10,000 PCs in 549 days).
-- [secp112r1](https://ecdlp.live/curve/secp112r1): 112-bit legacy curve (~2^56 ops, broken historically in 2009).
-- [Curve125](https://ecdlp.live/curve/curve125): 125-bit NUMS Montgomery/Twisted Edwards curve over 2^125 - 9 (~2^61 ops, cofactor h=4, 123-bit prime subgroup).
-- [ECCp-131](https://ecdlp.live/curve/eccp-131): 131-bit Certicom 1997 Level I Challenge (~2^65 ops, still unsolved).
-- [secp144k1](https://ecdlp.live/curve/secp144k1): 144-bit prime-field Koblitz curve y^2 = x^3 + 7 with GLV endomorphism (~2^71 ops, arXiv:2508.14011).
-- [P-160](https://ecdlp.live/curve/p160): 160-bit legacy curve (~2^80 ops, beyond public academic records).
-- [P-192](https://ecdlp.live/curve/p192): 192-bit legacy curve (~2^96 ops, NIST SP 800-186 legacy).
-- [FourQ](https://ecdlp.live/curve/fourq): Auxiliary production canary below Production Use Line (~2^122 ops; Costello & Longa twisted Edwards Q-curve over GF((2^127 - 1)^2), 246-bit prime subgroup N, cofactor 392, 4D GLV-GLS endomorphisms, strict SchnorrQ proofs).
-- [Ed25519](https://ecdlp.live/curve/ed25519): Production canary below Production Use Line (~2^126 ops; SSH, Signal, TLS, X25519).
-- [secp256k1](https://ecdlp.live/curve/secp256k1): Production canary below Production Use Line (~2^128 ops; Bitcoin, Ethereum).
-- [P-256](https://ecdlp.live/curve/p256): Production canary below Production Use Line (~2^128 ops; TLS, WebAuthn/Passkeys, Apple Secure Enclave).
-- [BrainpoolP256r1](https://ecdlp.live/curve/brainpoolp256r1): Auxiliary production canary below Production Use Line (~2^128 ops; RFC 5639 verifiable random prime, European eID, German BSI).
-- [P-384](https://ecdlp.live/curve/p384): Production canary below Production Use Line (~2^192 ops; CNSA 1.0, TLS).
-- [Ed448 / X448](https://ecdlp.live/curve/ed448): Production canary below Production Use Line (~2^223 ops; Curve448 Goldilocks, RFC 8032 PureEd448, RFC 7748 X448).
-- [P-521](https://ecdlp.live/curve/p521): Production canary below Production Use Line (~2^261 ops; NIST secp521r1 over Mersenne prime 2^521 - 1, ECDSA-SHA512).
+- [ECDLP-36](https://ecdlp.live/curve/ecdlp-36): 36-bit curve (2^18 ops; One-click in-browser WASM Pollard's rho warm-up).
+- [ECDLP-52](https://ecdlp.live/curve/ecdlp-52): 52-bit curve (2^26 ops; Daily CPU sprint (Rust / C++ / Go solver arena)).
+- [ECDLP-64](https://ecdlp.live/curve/ecdlp-64): 64-bit curve (2^32 ops; Multi-core CPU / GPU daily sprint).
+- [ECDLP-80](https://ecdlp.live/curve/ecdlp-80): 80-bit curve (2^40 ops; Single-GPU / Metal / FPGA marathon (p = 2⁸⁰ - 65)).
+- [ECDLP-96](https://ecdlp.live/curve/ecdlp-96): 96-bit curve (2^48 ops; Multi-GPU / cluster marathon (p = 2⁹⁶ - 17)).
+- [ECCp-109](https://ecdlp.live/curve/eccp-109): 109-bit curve (2^54 ops; Certicom 1997 Level I Challenge (broken 2002 on ~10,000 PCs in 549 days)).
+- [secp112r1](https://ecdlp.live/curve/secp112r1): 112-bit curve (2^56 ops; Standardized cluster stepping stone (broken 2009 on 200 PS3s)).
+- [Curve125](https://ecdlp.live/curve/curve125): 123-bit curve (~2^61 ops; CFRG NUMS Montgomery/Edwards stepping stone (p = 2¹²⁵ - 9, A = 163634, cofactor 4)).
+- [ECCp-131](https://ecdlp.live/curve/eccp-131): 131-bit curve (2^65 ops; Certicom 1997 Level I Challenge (still unsolved in public literature)).
+- [secp144k1](https://ecdlp.live/curve/secp144k1): 144-bit curve (~2^71 ops; Prime-field Koblitz stepping stone (p = 2¹⁴⁴ - 1869, order-3 GLV endomorphism)).
+- [P-160](https://ecdlp.live/curve/p160): 160-bit curve (2^80 ops; Historic SEC 2 160-bit stepping stone (161-bit order n, 42-byte P1363 r||s)).
+- [P-192](https://ecdlp.live/curve/p192): 192-bit curve (2^96 ops; Legacy NIST 192-bit stepping stone (FIPS 186-4 / deprecated from TLS)).
+- [FourQ](https://ecdlp.live/curve/fourq): Auxiliary production canary below Production Use Line (~2^122 ops; Microsoft Research GF(p²) twisted Edwards Q-curve (4D GLV-GLS, SchnorrQ, cofactor 392)).
+- [Ed25519 / X25519](https://ecdlp.live/curve/ed25519): Production canary below Production Use Line (2^126 ops; SSH, Signal, WireGuard, TLS key exchange (birational X25519)).
+- [secp256k1](https://ecdlp.live/curve/secp256k1): Production canary below Production Use Line (2^128 ops; Bitcoin, Ethereum).
+- [P-256](https://ecdlp.live/curve/p256): Production canary below Production Use Line (2^128 ops; TLS certificates, WebAuthn, Passkeys).
+- [BrainpoolP256r1](https://ecdlp.live/curve/brainpoolp256r1): Auxiliary production canary below Production Use Line (2^128 ops; European eID, German BSI, TLS 1.3 (RFC 8734) verifiable random prime).
+- [P-384](https://ecdlp.live/curve/p384): Production canary below Production Use Line (2^192 ops; TLS, CNSA 1.0, high-assurance systems).
+- [Ed448 / X448](https://ecdlp.live/curve/ed448): Production canary below Production Use Line (2^223 ops; TLS 1.3, high-margin EdDSA & X448 key exchange (446-bit prime subgroup)).
+- [P-521](https://ecdlp.live/curve/p521): Production canary below Production Use Line (2^261 ops; Maximum-margin NIST Mersenne prime (p = 2⁵²¹ - 1), high-assurance PKI).
 
-## Pairing-Friendly Track (14 Curves: 11 Main Ladder + 3 Auxiliary)
+## Pairing-Friendly Track (20 Curves: 16 Main Ladder + 4 Auxiliary)
 
-- [SS-36](https://ecdlp.live/curve/ss-36): Supersingular k=2 warm-up (36b r, 38b p, 76b GF(p^2), live in-browser Tate pairing MOV transfer + Pollard's rho).
-- [SS-52](https://ecdlp.live/curve/ss-52): Supersingular k=2 sprint (52b r, 54b p, 108b GF(p^2), native Rust CLI + browser MOV).
-- [SS-128](https://ecdlp.live/curve/ss-128): Supersingular k=2 MOV marathon (126b r, 128b p, 256b GF(p^2); 63-bit curve rho collapses to ~2^34 NFS precomp).
-- [SS-192](https://ecdlp.live/curve/ss-192): Supersingular k=2 MOV marathon (190b r, 192b p, 384b GF(p^2); 95-bit curve rho collapses to ~2^42 NFS precomp).
-- [BN-96](https://ecdlp.live/curve/bn-96): Barreto-Naehrig k=12 stepping stone (96b p/r, 1,141b GF(p^12); G1-limited ~2^47 GLV+neg curve rho vs. ~2^62 NFS).
-- [SS-256](https://ecdlp.live/curve/ss-256): Auxiliary; 256-bit supersingular k=2 legacy curve (254b r, 256b p, 512b GF(p^2); 127-bit curve rho collapses to ~2^49 NFS precomp).
-- [MNT4-126](https://ecdlp.live/curve/mnt4-126): Ordinary prime-order k=4 MNT4 legacy curve (126b p/r, 503b GF(p^4); 63-bit curve rho vs. ~2^52 NFS precomp).
-- [SS-320](https://ecdlp.live/curve/ss-320): Auxiliary; 320-bit supersingular k=2 legacy curve (318b r, 320b p, 640b GF(p^2); 159-bit curve rho collapses to ~2^55 NFS precomp).
-- [CP3-240](https://ecdlp.live/curve/cp3-240): Ordinary k=3 Cocks-Pinch curve (SHA-256 NUMS, D=7, 240b random prime p, 118b r, 720b GF(p^3); 59-bit curve rho vs. ~2^57 general NFS).
-- [MNT6-159](https://ecdlp.live/curve/mnt6-159): Ordinary k=6 MNT6 curve (CM D=62003, h=3, 159b p, 158b r, 954b GF(p^6); 79-bit curve rho vs. ~2^58 Special exTNFS).
-- [SS-384](https://ecdlp.live/curve/ss-384): Auxiliary; 384-bit supersingular k=2 legacy curve (382b r, 384b p, 768b GF(p^2); 191-bit curve rho collapses to ~2^60 NFS precomp).
-- [BN-128](https://ecdlp.live/curve/bn-128): Barreto-Naehrig k=12 stepping stone (128b p/r, 1,536b GF(p^12); k=12 restores 2^64 curve rho as the bottleneck).
-- [BN254](https://ecdlp.live/curve/bn254): Production pairing canary (`alt_bn128`, Ethereum EIP-196/197, Groth16; 127-bit curve rho vs. ~2^100 exTNFS).
-- [BLS12-381](https://ecdlp.live/curve/bls12-381): Production pairing canary (381b p, 255b r, 4,569b GF(p^12); ~2^124 Special exTNFS; anchors drand quicknet).
+- [SS-36](https://ecdlp.live/curve/ss-36): k=2 pairing curve (36b r, 76b GF(p^2), 2^18 ops; Supersingular k=2 · in-browser warm-up).
+- [SS-52](https://ecdlp.live/curve/ss-52): k=2 pairing curve (52b r, 108b GF(p^2), 2^26 ops; Supersingular k=2 · browser or native CPU).
+- [SS-128](https://ecdlp.live/curve/ss-128): k=2 pairing curve (126b r, 256b GF(p^2), ~2^34 NFS; Supersingular k=2 · 256-bit target field).
+- [SS-192](https://ecdlp.live/curve/ss-192): k=2 pairing curve (190b r, 384b GF(p^2), ~2^42 NFS; Supersingular k=2 · 384-bit target field).
+- [BN-96](https://ecdlp.live/curve/bn-96): k=12 pairing curve (96b r, 1141b GF(p^12), ~2^47 ops; Barreto-Naehrig k=12 · G1-limited (1,141-bit target field)).
+- [SS-256](https://ecdlp.live/curve/ss-256): Auxiliary; k=2 pairing curve (254b r, 512b GF(p^2), ~2^49 NFS; Supersingular k=2 · 512-bit target field).
+- [MNT4-126](https://ecdlp.live/curve/mnt4-126): k=4 pairing curve (126b r, 503b GF(p^4), ~2^52 NFS; Ordinary k=4 · 503-bit target field).
+- [MNT6-124](https://ecdlp.live/curve/mnt6-124): k=6 pairing curve (124b r, 744b GF(p^6), ~2^54 exTNFS; Ordinary k=6 · 744-bit target field (K_{3,7} + Phi_8 exTNFS)).
+- [SS-320](https://ecdlp.live/curve/ss-320): Auxiliary; k=2 pairing curve (318b r, 640b GF(p^2), ~2^55 NFS; Supersingular k=2 · 640-bit target field).
+- [CP3-240](https://ecdlp.live/curve/cp3-240): k=3 pairing curve (118b r, 720b GF(p^3), ~2^57 NFS; Cocks-Pinch k=3 · 720-bit target field (random prime)).
+- [MNT6-159](https://ecdlp.live/curve/mnt6-159): k=6 pairing curve (158b r, 954b GF(p^6), ~2^58 exTNFS; Ordinary k=6 · 954-bit target field (composite exTNFS)).
+- [SS-384](https://ecdlp.live/curve/ss-384): Auxiliary; k=2 pairing curve (382b r, 768b GF(p^2), ~2^60 NFS; Supersingular k=2 · 768-bit target field).
+- [BLS12-184](https://ecdlp.live/curve/bls12-184): k=12 pairing curve (124b r, 2208b GF(p^12), ~2^61 ops; Mini-BLS12 k=12 · 2,208-bit field).
+- [BN-128](https://ecdlp.live/curve/bn-128): k=12 pairing curve (128b r, 1536b GF(p^12), 2^64 ops; Barreto-Naehrig k=12 · 1,536-bit target field).
+- [SS-512](https://ecdlp.live/curve/ss-512): Auxiliary; k=2 pairing curve (510b r, 1024b GF(p^2), ~2^70 NFS; Supersingular k=2 · 1,024-bit field).
+- [MNT4-298](https://ecdlp.live/curve/mnt4-298): k=4 pairing curve (298b r, 1192b GF(p^4), ~2^75 NFS; Retired libsnark recursive-SNARK curve (BCTV14) · 1,192-bit GF(p⁴)).
+- [BLS12-256](https://ecdlp.live/curve/bls12-256): k=12 pairing curve (172b r, 3070b GF(p^12), ~2^85 ops; Barreto-Lynn-Scott k=12 · 3,070-bit target field).
+- [BN254](https://ecdlp.live/curve/bn254): Production pairing canary (254b r, 3044b GF(p^12), ~2^100 NFS; Ethereum ecPairing (EIP-196/197), Groth16 zk-SNARKs).
+- [BLS12-381](https://ecdlp.live/curve/bls12-381): Production pairing canary (255b r, 4569b GF(p^12), ~2^124 NFS; drand quicknet, Ethereum Consensus, Zcash, Filecoin).
+- [BLS24-509](https://ecdlp.live/curve/bls24-509): Production pairing canary (409b r, 12205b GF(p^24), ~2^185 NFS; High-margin k=24 zk-SNARK pairing curve (~185-bit exTNFS, 12,205-bit GF(p²⁴))).
 
 ## The Vault: Famous Public Keys (12 Real-World Keys)
 
-- [Perpetual Powers of Tau [tau]G1](https://ecdlp.live/vault/ppot-bn254-tau): BN254 (~2^100 NFS), 80-contribution Groth16 trusted setup.
-- [drand League of Entropy Key](https://ecdlp.live/vault/drand-loe-default): BLS12-381 (~2^124 NFS), default drand threshold beacon group key.
-- [Ethereum KZG Ceremony [tau]G1](https://ecdlp.live/vault/ethereum-kzg-tau): BLS12-381 (~2^124 NFS), EIP-4844 trusted setup (141,416 contributors).
-- [GitHub SSH Host Key](https://ecdlp.live/vault/github-ssh-ed25519): Ed25519 (2^126 ops), github.com SSH host identity.
-- [Satoshi Genesis Block #0](https://ecdlp.live/vault/satoshi-genesis): secp256k1 (2^128 ops), Bitcoin Block #0 coinbase pubkey.
-- [31,000 BTC Dormant Whale](https://ecdlp.live/vault/bitcoin-dormant-whale-31k): secp256k1 (2^128 ops), largest unmoved whale with exposed pubkey (`12ib7...N1dr`).
-- [Robinhood Cold Wallet](https://ecdlp.live/vault/robinhood-cold-wallet): secp256k1 (2^128 ops), single-key ~140,850 BTC cold wallet with exposed pubkey (`bc1ql49...59v2`).
+- [Perpetual Powers of Tau [τ]G₁](https://ecdlp.live/vault/ppot-bn254-tau): BN254 (~2^100 NFS), BN254 Groth16 ceremony toxic-waste commitment (80 rounds).
+- [drand League of Entropy Key](https://ecdlp.live/vault/drand-loe-default): BLS12-381 (~2^124 NFS), Threshold randomness beacon group key (BLS12-381 G1).
+- [Ethereum KZG Ceremony [τ]G₁](https://ecdlp.live/vault/ethereum-kzg-tau): BLS12-381 (~2^124 NFS), EIP-4844 proto-danksharding trusted setup (141,416 contributors).
+- [GitHub SSH Host Key](https://ecdlp.live/vault/github-ssh-ed25519): Ed25519 / X25519 (2^126 ops), github.com Ed25519 host identity (rotated March 2023).
+- [Satoshi Genesis Block #0](https://ecdlp.live/vault/satoshi-genesis): secp256k1 (2^128 ops), Bitcoin Block #0 coinbase (50 BTC, unspendable).
+- [31,000 BTC Dormant Whale](https://ecdlp.live/vault/bitcoin-dormant-whale-31k): secp256k1 (2^128 ops), Largest unmoved whale with an exposed pubkey (12ib7…N1dr).
+- [Robinhood Cold Wallet](https://ecdlp.live/vault/robinhood-cold-wallet): secp256k1 (2^128 ops), Single-key ~140,850 BTC wallet with exposed pubkey (bc1ql49…59v2).
 - [Dual_EC_DRBG point Q](https://ecdlp.live/vault/dual-ec-p256): P-256 (2^128 ops), NIST SP 800-90A suspected kleptographic backdoor point.
-- [.com DNSSEC KSK](https://ecdlp.live/vault/com-dnssec-ksk): P-256 (2^128 ops), Verisign active .com Key Signing Key (tag 19718).
-- [Cloudflare Nimbus2027 CT Log](https://ecdlp.live/vault/cloudflare-nimbus2027): P-256 (2^128 ops), browser-trusted Certificate Transparency log.
-- [DigiCert Global Root G3](https://ecdlp.live/vault/digicert-root-g3): P-384 (2^192 ops), Web PKI ECC root CA.
-- [ISRG Root X2](https://ecdlp.live/vault/isrg-root-x2): P-384 (2^192 ops), Let's Encrypt ECC root CA.
+- [.com DNSSEC KSK](https://ecdlp.live/vault/com-dnssec-ksk): P-256 (2^128 ops), Highest ECDSA key in the DNSSEC hierarchy (tag 19718).
+- [Cloudflare Nimbus2027 CT Log](https://ecdlp.live/vault/cloudflare-nimbus2027): P-256 (2^128 ops), Browser-trusted Certificate Transparency log (2027 shard).
+- [DigiCert Global Root G3](https://ecdlp.live/vault/digicert-root-g3): P-384 (2^192 ops), Web PKI ECC root CA (valid through 2038).
+- [ISRG Root X2](https://ecdlp.live/vault/isrg-root-x2): P-384 (2^192 ops), Let's Encrypt ECC root certificate authority.
 
 ## Public Read/Verify API & Open Source
 
 - Open-source repository & Rust CLI (`ecdlp-solver`): https://github.com/grittygrease/ecdlp.live
-- Prebuilt executables (macOS arm64/x64, static Linux x64/arm64, Windows x64 + SHA-256 & SLSA provenance): https://github.com/grittygrease/ecdlp.live/releases/latest
-- Live challenge & record tracker on X: https://x.com/ecdlplive
-- Build from source via Cargo: `cargo install --git https://github.com/grittygrease/ecdlp.live.git --locked ecdlp-solver`
-- Atom feed (records, first solves, >=64-bit breaks & canary alerts): `GET https://ecdlp.live/feed.xml`
+- Prebuilt executables (macOS arm64/x64, static Linux x64/arm64, Windows x64 + SHA-256 & SLSA provenance): https://github.com/grittygrease/ecdlp.live/releases/tag/v5.0.0
+- Live challenge & first-solve tracker on X: https://x.com/ecdlplive
+- Build from source via Cargo: `cargo install --git https://github.com/grittygrease/ecdlp.live.git --tag v5.0.0 --locked ecdlp-solver`
+- Atom feed (records, daily first solves, >=64-bit breaks & canary alerts): `GET https://ecdlp.live/feed.xml`
 - Daily overview JSON: `GET https://ecdlp.live/api/overview?date=YYYY-MM-DD`
 - Tiered proof ledger JSON: `GET https://ecdlp.live/api/leaderboard?scope=daily&curve=all&track=prime|pairing&date=YYYY-MM-DD`
 - Curve detail JSON: `GET https://ecdlp.live/api/curve/<curve_id>?date=YYYY-MM-DD`

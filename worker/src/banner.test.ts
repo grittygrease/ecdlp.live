@@ -765,7 +765,9 @@ describe("Difficulty sorting & Production Use Line invariants", () => {
     expect(pairingHtml).not.toContain('data-curve-id="ss-320"');
     expect(pairingHtml).not.toContain('data-curve-id="ss-384"');
     expect(pairingHtml).toContain("drand quicknet");
-    expect(pairingHtml).toContain(">100</sup>");
+    expect(pairingHtml).toContain(">73</sup>");
+    expect(pairingHtml).toContain('data-meter-layer="precomp"');
+    expect(pairingHtml).toContain('data-meter-layer="no-precomp"');
     expect(pairingHtml).not.toContain("anchors ecdlp.live drand");
     expect(pairingHtml).not.toContain("exTNFS limit");
     const posSs36 = pairingHtml.indexOf('data-curve-id="ss-36"');
@@ -773,8 +775,9 @@ describe("Difficulty sorting & Production Use Line invariants", () => {
     const posSs192 = pairingHtml.indexOf('data-curve-id="ss-192"');
     const posBn96 = pairingHtml.indexOf('data-curve-id="bn-96"');
     const posMnt4 = pairingHtml.indexOf('data-curve-id="mnt4-126"');
-    const posCp3 = pairingHtml.indexOf('data-curve-id="cp3-240"');
     const posMnt6 = pairingHtml.indexOf('data-curve-id="mnt6-159"');
+    const posBls12184 = pairingHtml.indexOf('data-curve-id="bls12-184"');
+    const posCp3 = pairingHtml.indexOf('data-curve-id="cp3-240"');
     const posBn128 = pairingHtml.indexOf('data-curve-id="bn-128"');
     const posMnt4298 = pairingHtml.indexOf('data-curve-id="mnt4-298"');
     const posBls12256 = pairingHtml.indexOf('data-curve-id="bls12-256"');
@@ -787,9 +790,10 @@ describe("Difficulty sorting & Production Use Line invariants", () => {
     expect(posSs128).toBeLessThan(posSs192);
     expect(posSs192).toBeLessThan(posBn96);
     expect(posBn96).toBeLessThan(posMnt4);
-    expect(posMnt4).toBeLessThan(posCp3);
-    expect(posCp3).toBeLessThan(posMnt6);
-    expect(posMnt6).toBeLessThan(posBn128);
+    expect(posMnt4).toBeLessThan(posMnt6);
+    expect(posMnt6).toBeLessThan(posBls12184);
+    expect(posBls12184).toBeLessThan(posCp3);
+    expect(posCp3).toBeLessThan(posBn128);
     expect(posBn128).toBeLessThan(posMnt4298);
     expect(posMnt4298).toBeLessThan(posBls12256);
     expect(posBls12256).toBeLessThan(posPairLine);
@@ -1276,7 +1280,8 @@ describe("HowItWorksPage 3-tab archival layout & formal ecdlp.live-v1 protocol s
     expect(expHtml).not.toContain("—");
     expect(expHtml).toContain("The daily challenge");
     expect(expHtml).toContain("Fairness and independent verification");
-    expect(expHtml).toContain("Read the formal ecdlp.live-v1 Protocol Specification");
+    expect(expHtml).toContain('href="/protocol"');
+    expect(expHtml).toContain('href="/protocol#spec-9"');
     expect(expHtml).not.toContain("1. Scope, notation, and identifiers");
 
     // Tab 2: Protocol (formal ecdlp.live-v1 specification) via /protocol and /spec

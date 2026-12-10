@@ -17,7 +17,7 @@ import {
   Send,
   ShieldCheck,
   Trash2,
-} from "lucide-react";
+} from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { AdminPendingQueue } from "@/components/AdminPendingQueue";
 import {
@@ -235,10 +235,10 @@ export function AdminPage() {
   if (!activeToken || (!data && !loading)) {
     return (
       <main className="mx-auto flex w-full max-w-[1060px] flex-1 flex-col items-center justify-center px-5 py-16 sm:px-8">
-        <div className="w-full max-w-md border-t border-b border-ink/15 py-8 space-y-6">
+        <div className="w-full max-w-md border-t border-b border-ink/12 py-8 space-y-6">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h1 className="font-editorial text-[28px] font-medium tracking-[-0.02em] text-ink">
+              <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-[1.08]">
                 Submissions admin
               </h1>
               <p className="mt-1 text-xs text-ink-subtle">
@@ -265,7 +265,7 @@ export function AdminPage() {
                 onChange={(e) => setTokenInput(e.target.value)}
                 placeholder="Enter ADMIN_TOKEN…"
                 autoComplete="current-password"
-                className="w-full h-10 rounded-[3px] border border-ink/20 bg-paper-lift px-3 font-mono text-sm text-ink placeholder:text-ink-faint focus:border-oxblood outline-none"
+                className="w-full h-10 rounded-[3px] border border-ink/18 bg-paper-lift px-3 font-mono text-sm text-ink placeholder:text-ink-faint focus:border-oxblood outline-none"
               />
             </div>
 
@@ -301,7 +301,7 @@ export function AdminPage() {
 
   return (
     <main className="mx-auto w-full max-w-[1060px] flex-1 px-5 pt-8 sm:px-8 space-y-8">
-      <section className="flex flex-wrap items-end justify-between gap-4 border-b border-ink/15 pb-5">
+      <section className="flex flex-wrap items-end justify-between gap-4 border-b border-ink/12 pb-5">
         <div className="space-y-1">
           <Link
             to="/"
@@ -310,7 +310,7 @@ export function AdminPage() {
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to leaderboard</span>
           </Link>
-          <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-tight">
+          <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-[1.08]">
             Submissions admin
           </h1>
           <p className="text-xs text-ink-subtle">
@@ -394,7 +394,7 @@ export function AdminPage() {
 
       {/* Filter & Table */}
       <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/15 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/12 pb-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs">
             <button
               type="button"
@@ -446,7 +446,7 @@ export function AdminPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search handle, IP, country, ASN…"
-                className="h-8 w-56 rounded-[3px] border border-ink/20 bg-paper-lift pl-8 pr-2.5 font-mono text-xs text-ink placeholder:text-ink-faint focus:border-oxblood outline-none"
+                className="h-8 w-56 rounded-[3px] border border-ink/18 bg-paper-lift pl-8 pr-2.5 font-mono text-xs text-ink placeholder:text-ink-faint focus:border-oxblood outline-none"
               />
             </div>
             <Button type="submit" variant="secondary" size="sm">
@@ -475,7 +475,7 @@ export function AdminPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-ink/15 text-[11px] text-ink-faint">
+                <tr className="border-b border-ink/12 text-[11px] text-ink-faint">
                   <th className="py-2 pr-2 font-normal">ID</th>
                   <th className="py-2 px-3 font-normal">Handle / Curve</th>
                   <th className="py-2 px-3 font-normal">Submitted (UTC)</th>
@@ -484,7 +484,7 @@ export function AdminPage() {
                   <th className="py-2 pl-3 text-right font-normal">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-ink/10">
+              <tbody className="divide-y divide-ink/12">
                 {rows.map((row) => {
                   const isExpanded = expandedId === row.id;
                   const audit = auditState[row.id];
@@ -593,7 +593,7 @@ export function AdminPage() {
 
                       {isExpanded && (
                         <tr className="bg-paper-lift">
-                          <td colSpan={6} className="px-4 py-4 border-t border-ink/10">
+                          <td colSpan={6} className="px-4 py-4 border-t border-ink/12">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
                               <dl className="grid grid-cols-[115px_minmax(0,1fr)] gap-y-1.5 gap-x-3 font-mono text-[11px]">
                                 <dt className="text-ink-faint">Client IP</dt>
@@ -682,11 +682,11 @@ export function AdminPage() {
 
       {/* X (Twitter) automation outbox & upcoming challenge composer */}
       {xData && (
-        <section className="space-y-5 border-t border-ink/15 pt-7 pb-10">
+        <section className="space-y-5 border-t border-ink/12 pt-7 pb-10">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="font-editorial text-[20px] font-medium tracking-[-0.015em] text-ink">
+                <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
                   X automation &amp; upcoming announcements
                 </h2>
                 <span
@@ -730,7 +730,7 @@ export function AdminPage() {
                 <button
                   type="button"
                   onClick={() => setXDraft(xData.upcomingDraft)}
-                  className="editorial-link text-[11.5px] text-oxblood cursor-pointer"
+                  className="editorial-link text-xs text-oxblood cursor-pointer"
                 >
                   Load next 00:00 UTC drop draft
                 </button>
@@ -751,7 +751,7 @@ export function AdminPage() {
               value={xDraft}
               onChange={(e) => setXDraft(e.target.value)}
               placeholder="Write an upcoming challenge teaser or launch announcement…"
-              className="w-full rounded-[3px] border border-ink/20 bg-paper/60 p-3 font-mono text-xs text-ink placeholder:text-ink-faint focus:border-oxblood outline-none"
+              className="w-full rounded-[3px] border border-ink/18 bg-paper/60 p-3 font-mono text-xs text-ink placeholder:text-ink-faint focus:border-oxblood outline-none"
             />
 
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -798,7 +798,7 @@ export function AdminPage() {
                 No X events recorded yet. Verified first solves, records, and daily drops will appear here.
               </div>
             ) : (
-              <div className="overflow-x-auto border-y border-ink/14">
+              <div className="overflow-x-auto border-y border-ink/12">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-ink/12 text-[11px] text-ink-faint">
@@ -808,7 +808,7 @@ export function AdminPage() {
                       <th className="py-2 pl-3 text-right font-normal">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-ink/10">
+                  <tbody className="divide-y divide-ink/12">
                     {xData.posts.map((post) => {
                       const tweetUrl = post.tweetId
                         ? xData.config.handle
@@ -838,12 +838,12 @@ export function AdminPage() {
                               {post.status}
                             </span>
                             {post.errorMessage && (
-                              <div className="mt-0.5 max-w-[200px] whitespace-normal text-[10.5px] text-ink-faint">
+                              <div className="mt-0.5 max-w-[200px] whitespace-normal text-[11px] text-ink-faint">
                                 {post.errorMessage}
                               </div>
                             )}
                           </td>
-                          <td className="py-2.5 px-3 text-[11.5px] text-ink whitespace-pre-wrap max-w-[460px]">
+                          <td className="py-2.5 px-3 text-xs text-ink whitespace-pre-wrap max-w-[460px]">
                             {post.text}
                           </td>
                           <td className="py-2.5 pl-3 text-right whitespace-nowrap">

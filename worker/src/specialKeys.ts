@@ -210,7 +210,7 @@ export const SPECIAL_KEYS: readonly SpecialKeySpec[] = [
     keyNature: "operational_key",
     shortContext: "Highest ECDSA key in the DNSSEC hierarchy (tag 19718)",
     provenanceSummary:
-      "Verisign's active ECDSAP256SHA256 Key Signing Key for .com (the DNS root still signs with RSA, making .com the highest elliptic-curve anchor in DNSSEC). A valid signature proves a P-256 break or HSM key compromise.",
+      "Verisign's active ECDSAP256SHA256 Key Signing Key for .com (the DNS root still signs with RSA, making .com the highest elliptic curve anchor in DNSSEC). A valid signature proves a P-256 break or HSM key compromise.",
     breachInterpretation:
       "Proves either a P-256 discrete-log break or compromise of the active .com DNSSEC KSK.",
     sourceLabel: "DNSKEY com · flags 257 · alg 13 · key tag 19718",

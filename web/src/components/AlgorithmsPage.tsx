@@ -1,7 +1,8 @@
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ArrowLeft, ExternalLink } from "@/components/icons";
 import { CurveGlyph } from "@/components/CurveGlyph";
+import { ProductionUseLineRule } from "@/components/ProductionUseLineRule";
 import { isStagingEnvironment } from "@/components/StagingBanner";
 import { EcdlpTutorial } from "@/components/EcdlpTutorial";
 import { Pow2, Sub, Sup } from "@/components/MathText";
@@ -134,7 +135,14 @@ function buildAlgorithms(today: string, includeScheduled: boolean): AlgoEntry[] 
           {hasFourQ && (
             <>
               {" "}
-              FourQ over 𝔽<Sub>p²</Sub> adds 4D GLV-GLS (ψ, φ) for fast scalar multiplication, but
+              FourQ over 𝔽
+              <Sub>
+                p
+                <sup className="text-[0.82em] leading-none relative -top-[0.32em] align-baseline ml-[0.5px]">
+                  2
+                </sup>
+              </Sub>{" "}
+              adds 4D GLV-GLS (ψ, φ) for fast scalar multiplication, but
               since N ≡ 3 (mod 4) and Aut(E) = {"{"}±1{"}"}, generic rho collapses only ±P orbits
               (~2<Sup>122.5</Sup> ops in its 246-bit subgroup).
             </>
@@ -240,7 +248,8 @@ export function AlgorithmsPage() {
           </div>
           {c.id === "curve125" && (
             <div className="font-mono text-[11px] text-ink-secondary">
-              Montgomery: v² = u³ + 163634u² + u over 2¹²⁵ − 9 (X = u + A/3)
+              Montgomery: v<Sup>2</Sup> = u<Sup>3</Sup> + 163634u<Sup>2</Sup> + u over 2
+              <Sup>125</Sup> − 9 (X = u + A/3)
             </div>
           )}
           <div className="font-mono text-[11px] text-ink-muted [overflow-wrap:anywhere]">
@@ -254,7 +263,8 @@ export function AlgorithmsPage() {
       return (
         <div className="space-y-0.5">
           <div className="font-mono text-[11px] text-ink break-words [overflow-wrap:anywhere]">
-            −x² + y² = 1 + d·x²y² over GF((2¹²⁷ − 1)²), d = 0x{FOURQ_D[0].toString(16)} + 0x
+            −x<Sup>2</Sup> + y<Sup>2</Sup> = 1 + d·x<Sup>2</Sup>y<Sup>2</Sup> over GF((2
+            <Sup>127</Sup> − 1)<Sup>2</Sup>), d = 0x{FOURQ_D[0].toString(16)} + 0x
             {FOURQ_D[1].toString(16)}·i, N = 0x{FOURQ_N.toString(16)}, h ={" "}
             {FOURQ_COFACTOR.toString()}
           </div>
@@ -292,13 +302,8 @@ export function AlgorithmsPage() {
       return (
         <Fragment key={c.id}>
           {isFirstProduction && (
-            <li role="separator" aria-label="Production use line" className="py-2.5 px-1">
-              <div className="flex items-center gap-3">
-                <span className="font-editorial italic text-xs font-medium text-prod-line shrink-0">
-                  Production use line
-                </span>
-                <div className="flex-1 border-t border-dashed border-prod-line/70" />
-              </div>
+            <li className="py-2.5 px-1">
+              <ProductionUseLineRule />
             </li>
           )}
           <li style={washStyle} className="ledger-specimen-row px-3 py-2.5 space-y-1.5 text-xs">
@@ -316,7 +321,6 @@ export function AlgorithmsPage() {
               <span className="font-medium text-oxblood tabular whitespace-nowrap shrink-0">
                 <Pow2
                   exp={pres.log2Work}
-                  approx={pres.rhoApprox}
                   suffix={c.expectedRhoOps.split(" ").slice(1).join(" ") || "ops"}
                 />
               </span>
@@ -345,12 +349,7 @@ export function AlgorithmsPage() {
           {isFirstProduction && (
             <tr className="bg-transparent">
               <td colSpan={5} className="pt-3 pb-2.5 px-3">
-                <div className="flex items-center gap-3">
-                  <span className="font-editorial italic text-xs font-medium text-prod-line shrink-0">
-                    Production use line
-                  </span>
-                  <div className="flex-1 border-t border-dashed border-prod-line/70" />
-                </div>
+                <ProductionUseLineRule />
               </td>
             </tr>
           )}
@@ -379,7 +378,6 @@ export function AlgorithmsPage() {
             <td className="py-3 px-3 font-medium text-oxblood tabular whitespace-nowrap align-top">
               <Pow2
                 exp={pres.log2Work}
-                approx={pres.rhoApprox}
                 suffix={c.expectedRhoOps.split(" ").slice(1).join(" ") || "ops"}
               />
             </td>
@@ -395,7 +393,7 @@ export function AlgorithmsPage() {
     });
 
   return (
-    <main className="w-full flex-1 pt-8 space-y-12">
+    <main className="w-full flex-1 pt-7 space-y-12">
       {/* Editorial Header aligned to 920px masthead/footer rail */}
       <section className="mx-auto w-full max-w-[920px] px-5 sm:px-8 grid grid-cols-1 sm:grid-cols-[auto_1fr] items-center gap-y-3 sm:gap-x-6">
         <div className="order-1 text-xs">
@@ -449,7 +447,6 @@ export function AlgorithmsPage() {
       <section id="algorithms" className="space-y-6 scroll-mt-20">
         <div className="mx-auto w-full max-w-[920px] px-5 sm:px-8">
           <div className="max-w-[66ch] space-y-2.5">
-            <div aria-hidden="true" className="h-px w-12 bg-ink/24 mb-3" />
             <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
               Classical, pairing &amp; quantum algorithms
             </h2>
@@ -478,7 +475,7 @@ export function AlgorithmsPage() {
         {/* Wide Breakout Algorithm Comparison Table (1060px) */}
         <div className="mx-auto w-full max-w-[1060px] px-5 sm:px-8">
           {/* Mobile (< md): stacked monograph algorithm entries */}
-          <ul className="md:hidden divide-y divide-ink/12 border-t border-ink/24 border-b border-ink/12 text-xs">
+          <ul className="md:hidden divide-y divide-ink/12 border-t border-t-ink/24 border-b border-b-ink/12 text-xs">
             {algorithms.map((a) => (
               <li key={a.name} className="py-3.5 space-y-1.5">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
@@ -498,7 +495,7 @@ export function AlgorithmsPage() {
           </ul>
 
           <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs border-t border-ink/24 border-b border-ink/12">
+            <table className="w-full text-left border-collapse text-xs border-t border-t-ink/24 border-b border-b-ink/12">
               <thead>
                 <tr className="border-b border-ink/12 text-[11px] text-ink-muted">
                   <th className="py-2.5 pr-4 font-medium w-[170px]">Algorithm</th>
@@ -619,7 +616,6 @@ export function AlgorithmsPage() {
       {/* Two-Front Pairing Security Summary aligned to 920px rail */}
       <section id="pairings" className="mx-auto w-full max-w-[920px] px-5 sm:px-8 space-y-6 scroll-mt-20">
         <div className="max-w-[66ch] space-y-2.5">
-          <div aria-hidden="true" className="h-px w-12 bg-ink/24 mb-3" />
           <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
             Why pairing-friendly curves face two attack fronts
           </h2>
@@ -742,127 +738,175 @@ export function AlgorithmsPage() {
           </div>
         </div>
 
-        {(hasMnt6124 || hasMnt4298 || hasBls12256 || hasBls24509) && (
-          <p className="max-w-[66ch] text-xs leading-relaxed text-ink-body border-t border-ink/12 pt-3.5">
-            <span className="font-editorial italic text-xs text-ink">
-              Extended pairing stepping stones &amp; high-margin canaries:
-            </span>{" "}
-            {hasMnt6124 && (
-              <>
-                <Link to="/curve/mnt6-124" className="editorial-link text-ink">
-                  MNT6-124
-                </Link>{" "}
-                (prime-order <code className="font-mono text-[11px]">h = 1</code>,{" "}
-                <code className="font-mono text-[11px]">k = 6</code>, 744-bit{" "}
-                <code className="font-mono text-[11px]">
-                  <FieldStar exp="6" />
-                </code>
-                ) satisfies the <code className="font-mono text-[11px]">K₃,₇ + Φ₈</code> Special
-                exTNFS tower conditions (~54-bit target field vs. 62-bit{" "}
-                <code className="font-mono text-[11px]">
-                  G<Sub>1</Sub>
-                </code>{" "}
-                rho).
-              </>
-            )}
-            {hasMnt6124 && (hasMnt4298 || hasBls12256 || hasBls24509) ? " " : ""}
-            {hasMnt4298 && (
-              <>
-                <Link to="/curve/mnt4-298" className="editorial-link text-ink">
-                  MNT4-298
-                </Link>{" "}
-                (retired libsnark BCTV14,{" "}
-                <code className="font-mono text-[11px]">k = 4</code>) drops from 149-bit{" "}
-                <code className="font-mono text-[11px]">
-                  G<Sub>1</Sub>
-                </code>{" "}
-                to ~75–77 bits under 4D Tower-NFS/STNFS in 1,192-bit{" "}
-                <code className="font-mono text-[11px]">
-                  <FieldStar exp="4" />
-                </code>{" "}
-                (Guillevic–Singh,{" "}
-                <a
-                  href="https://eprint.iacr.org/2020/1159"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-ink-secondary hover:text-oxblood hover:underline"
-                >
-                  ePrint 2020/1159
-                </a>
-                ).
-              </>
-            )}
-            {hasMnt4298 && (hasBls12184 || hasBls12256 || hasBls24509) ? " " : ""}
-            {hasBls12184 && (
-              <>
-                <Link to="/curve/bls12-184" className="editorial-link text-ink">
-                  BLS12-184
-                </Link>{" "}
-                (<code className="font-mono text-[11px]">k = 12</code>, 2,208-bit{" "}
-                <code className="font-mono text-[11px]">
-                  <FieldStar exp="12" />
-                </code>
-                ) bridges MNT6-159 and BN-128 at ~61-bit GLV rho in its 124-bit{" "}
-                <code className="font-mono text-[11px]">
-                  G<Sub>1</Sub>
-                </code>{" "}
-                subgroup.
-              </>
-            )}
-            {hasBls12184 && (hasBls12256 || hasBls24509) ? " " : ""}
-            {hasBls12256 && (
-              <>
-                <Link to="/curve/bls12-256" className="editorial-link text-ink">
-                  BLS12-256
-                </Link>{" "}
-                (<code className="font-mono text-[11px]">k = 12</code>, 3,070-bit{" "}
-                <code className="font-mono text-[11px]">
-                  <FieldStar exp="12" />
-                </code>
-                ) stays curve-limited: ~85-bit GLV-6 rho in its 172-bit{" "}
-                <code className="font-mono text-[11px]">
-                  G<Sub>1</Sub>
-                </code>{" "}
-                subgroup vs. ~100-bit Special exTNFS (Guillevic,{" "}
-                <a
-                  href="https://eprint.iacr.org/2019/1371"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-ink-secondary hover:text-oxblood hover:underline"
-                >
-                  ePrint 2019/1371
-                </a>
-                ).
-              </>
-            )}
-            {hasBls12256 && hasBls24509 ? " " : ""}
-            {hasBls24509 && (
-              <>
-                <Link to="/curve/bls24-509" className="editorial-link text-ink">
-                  BLS24-509
-                </Link>{" "}
-                (El Housni–Guillevic{" "}
-                <code className="font-mono text-[11px]">k = 24</code>, 12,205-bit{" "}
-                <code className="font-mono text-[11px]">
-                  <FieldStar exp="24" />
-                </code>
-                ,{" "}
-                <a
-                  href="https://eprint.iacr.org/2022/586"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-ink-secondary hover:text-oxblood hover:underline"
-                >
-                  ePrint 2022/586
-                </a>
-                ) pushes the pairing production canary to ~185-bit Special exTNFS (204-bit{" "}
-                <code className="font-mono text-[11px]">
-                  G<Sub>1</Sub>
-                </code>{" "}
-                subgroup).
-              </>
-            )}
-          </p>
+        {(hasMnt6124 || hasMnt4298 || hasBls12184 || hasBls12256 || hasBls24509) && (
+          <div className="space-y-3 border-t border-ink/12 pt-4">
+            <h3 className="font-editorial italic text-sm font-medium text-ink">
+              Extended pairing stepping stones &amp; high-margin canaries
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-x-8 gap-y-6 text-xs">
+              {hasMnt6124 && (
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                    <CurveGlyph
+                      curveId="mnt6-124"
+                      color={CURVE_PRESENTATION["mnt6-124"].accent}
+                      size={14}
+                    />
+                    <Link to="/curve/mnt6-124" className="hover:text-oxblood transition-colors">
+                      MNT6-124 (<Pow2 exp={54} />)
+                    </Link>
+                  </div>
+                  <p className="text-ink-body leading-[1.6]">
+                    Prime-order <code className="font-mono text-[11px]">k = 6</code> curve (744-bit{" "}
+                    <code className="font-mono text-[11px]">
+                      <FieldStar exp="6" />
+                    </code>
+                    ) matching the{" "}
+                    <code className="font-mono text-[11px]">
+                      K<Sub>3,7</Sub> + Φ<Sub>8</Sub>
+                    </code>{" "}
+                    Special exTNFS tower (54-bit cold target field, 36-bit online descent vs. 62-bit{" "}
+                    <code className="font-mono text-[11px]">
+                      G<Sub>1</Sub>
+                    </code>{" "}
+                    rho).
+                  </p>
+                </div>
+              )}
+
+              {hasBls12184 && (
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                    <CurveGlyph
+                      curveId="bls12-184"
+                      color={CURVE_PRESENTATION["bls12-184"].accent}
+                      size={14}
+                    />
+                    <Link to="/curve/bls12-184" className="hover:text-oxblood transition-colors">
+                      BLS12-184 (<Pow2 exp={61} />)
+                    </Link>
+                  </div>
+                  <p className="text-ink-body leading-[1.6]">
+                    Mini-BLS12 <code className="font-mono text-[11px]">k = 12</code> bridge (2,208-bit{" "}
+                    <code className="font-mono text-[11px]">
+                      <FieldStar exp="12" />
+                    </code>
+                    ) limited by 61-bit cold GLV rho (41-bit precomputed) in its 124-bit{" "}
+                    <code className="font-mono text-[11px]">
+                      G<Sub>1</Sub>
+                    </code>{" "}
+                    subgroup.
+                  </p>
+                </div>
+              )}
+
+              {hasMnt4298 && (
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                    <CurveGlyph
+                      curveId="mnt4-298"
+                      color={CURVE_PRESENTATION["mnt4-298"].accent}
+                      size={14}
+                    />
+                    <Link to="/curve/mnt4-298" className="hover:text-oxblood transition-colors">
+                      MNT4-298 (<Pow2 exp={75} />)
+                    </Link>
+                  </div>
+                  <p className="text-ink-body leading-[1.6]">
+                    Retired libsnark BCTV14 (<code className="font-mono text-[11px]">k = 4</code>):
+                    4D Tower-NFS in 1,192-bit{" "}
+                    <code className="font-mono text-[11px]">
+                      <FieldStar exp="4" />
+                    </code>{" "}
+                    cuts 149-bit{" "}
+                    <code className="font-mono text-[11px]">
+                      G<Sub>1</Sub>
+                    </code>{" "}
+                    to 75 bits cold / 51 bits online (
+                    <a
+                      href="https://eprint.iacr.org/2020/1159"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="editorial-link inline-flex items-center gap-0.5 text-ink-secondary hover:text-oxblood"
+                    >
+                      <span>ePrint 2020/1159</span>
+                      <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+                    </a>
+                    ).
+                  </p>
+                </div>
+              )}
+
+              {hasBls12256 && (
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                    <CurveGlyph
+                      curveId="bls12-256"
+                      color={CURVE_PRESENTATION["bls12-256"].accent}
+                      size={14}
+                    />
+                    <Link to="/curve/bls12-256" className="hover:text-oxblood transition-colors">
+                      BLS12-256 (<Pow2 exp={85} />)
+                    </Link>
+                  </div>
+                  <p className="text-ink-body leading-[1.6]">
+                    Compact <code className="font-mono text-[11px]">k = 12</code> curve (3,070-bit{" "}
+                    <code className="font-mono text-[11px]">
+                      <FieldStar exp="12" />
+                    </code>
+                    ) limited cold by 85-bit GLV-6 rho in its 172-bit{" "}
+                    <code className="font-mono text-[11px]">
+                      G<Sub>1</Sub>
+                    </code>{" "}
+                    subgroup, 73-bit online descent after STNFS precomp (
+                    <a
+                      href="https://eprint.iacr.org/2019/1371"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="editorial-link inline-flex items-center gap-0.5 text-ink-secondary hover:text-oxblood"
+                    >
+                      <span>ePrint 2019/1371</span>
+                      <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+                    </a>
+                    ).
+                  </p>
+                </div>
+              )}
+
+              {hasBls24509 && (
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                    <CurveGlyph
+                      curveId="bls24-509"
+                      color={CURVE_PRESENTATION["bls24-509"].accent}
+                      size={14}
+                    />
+                    <Link to="/curve/bls24-509" className="hover:text-oxblood transition-colors">
+                      BLS24-509 (<Pow2 exp={185} />)
+                    </Link>
+                  </div>
+                  <p className="text-ink-body leading-[1.6]">
+                    High-margin <code className="font-mono text-[11px]">k = 24</code> canary
+                    (12,205-bit{" "}
+                    <code className="font-mono text-[11px]">
+                      <FieldStar exp="24" />
+                    </code>
+                    ) reaching 185-bit cold / 137-bit online Special exTNFS (
+                    <a
+                      href="https://eprint.iacr.org/2022/586"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="editorial-link inline-flex items-center gap-0.5 text-ink-secondary hover:text-oxblood"
+                    >
+                      <span>ePrint 2022/586</span>
+                      <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+                    </a>
+                    ).
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
         )}
       </section>
 
@@ -870,7 +914,6 @@ export function AlgorithmsPage() {
       <section id="parameters" className="space-y-6 scroll-mt-20">
         <div className="mx-auto w-full max-w-[920px] px-5 sm:px-8">
           <div className="max-w-[66ch] space-y-2">
-            <div aria-hidden="true" className="h-px w-12 bg-ink/24 mb-3" />
             <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
               {activeCurves.length}-curve domain parameters &amp; RFC 9380 suites
             </h2>

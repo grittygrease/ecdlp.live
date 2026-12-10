@@ -1,9 +1,11 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, useNavigate } from "react-router";
-import { ArrowRight, ChevronDown, ChevronUp, RefreshCw } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronUp, RefreshCw } from "@/components/icons";
 import { CanaryMatrix } from "@/components/CanaryMatrix";
+import { ComplexityMeter } from "@/components/ComplexityMeter";
 import { CountdownWhisper } from "@/components/CountdownWhisper";
 import { CurveGlyph } from "@/components/CurveGlyph";
+import { ProductionUseLineRule } from "@/components/ProductionUseLineRule";
 import { isStagingEnvironment } from "@/components/StagingBanner";
 import { Pow2 } from "@/components/MathText";
 import { Button } from "@/components/ui/button";
@@ -23,7 +25,7 @@ import {
   formatDurationMs,
   formatReadableUtcDate,
 } from "@/lib/format";
-import { CURVE_PRESENTATION, SHARED_LOG2_SCALE_MAX } from "@/lib/humanCopy";
+import { CURVE_PRESENTATION, sortCurvesByOnlineLadder } from "@/lib/humanCopy";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { selectHomeHighlights, type RankedHomeHighlight } from "@/lib/predictedZone";
 import {
@@ -182,15 +184,10 @@ export function HomePage({
   return (
     <main className="mx-auto w-full max-w-[920px] flex-1 px-5 sm:px-8">
       <section className="pt-6 pb-4 space-y-1.5">
-        <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] leading-[1.12] text-ink">
+        <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] leading-[1.08] text-ink">
           <em className="italic font-medium text-oxblood">Daily</em>{" "}
           elliptic curve key recovery challenges
         </h1>
-
-        <p className="text-xs leading-relaxed text-ink-secondary max-w-[74ch]">
-          Empirical wall-clock upper bounds since 00:00 UTC (online phase; reusable per-curve
-          precomputation permitted). Absence of a proof is not a lower bound.
-        </p>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs leading-[1.35] text-ink-muted">
           <span
@@ -362,7 +359,7 @@ export function HomePage({
                     ? "border-crimson/35 bg-crimson/[0.06] hover:bg-crimson/[0.1]"
                     : pendingCount > 0
                       ? "border-ochre/35 bg-ochre/[0.05] hover:bg-ochre/[0.09]"
-                      : "border-ink/10 hover:bg-linen/40"
+                      : "border-ink/12 hover:bg-linen/40"
                 )}
               >
                 <span className="flex flex-wrap items-baseline gap-x-1.5 min-w-0">
@@ -399,8 +396,10 @@ export function HomePage({
             const byId = new Map<CurveId, CurveOverviewItem>(
               overview.curves.map((c) => [c.id, c])
             );
-            const auxItems = activeAuxiliary.map((m) => byId.get(m.id)).filter(
-              (c): c is CurveOverviewItem => Boolean(c)
+            const auxItems = sortCurvesByOnlineLadder(
+              activeAuxiliary
+                .map((m) => byId.get(m.id))
+                .filter((c): c is CurveOverviewItem => Boolean(c))
             );
             if (auxItems.length === 0) return null;
 
@@ -433,11 +432,11 @@ export function HomePage({
               const p = CURVE_PRESENTATION[curve.id];
               const best = curve.allTimeRecord;
               const isBreachedProd = curve.belowProductionLine && best !== null;
-              const logWidthPct = Math.min(
-                100,
-                Math.max(7, Math.round((p.log2Work / SHARED_LOG2_SCALE_MAX) * 100))
-              );
               const workUnit = curve.expectedRhoOps.split(" ").slice(1).join(" ") || "ops";
+              const auxTooltip =
+                p.noPrecompLog2 > p.log2Work
+                  ? `Online with standard precomputation: 2^${p.log2Work} ops (top bar). Cold-start without precomputation: 2^${p.noPrecompLog2} ops (darker bar).`
+                  : `Online and cold-start classical work: 2^${p.log2Work} ops.`;
               const washStyle = {
                 "--row-wash": p.rowWash,
                 "--row-wash-hover": p.rowWashHover,
@@ -482,7 +481,7 @@ export function HomePage({
                           className="sm:hidden text-xs font-semibold tabular shrink-0"
                           style={{ color: p.accent }}
                         >
-                          <Pow2 exp={p.log2Work} approx={p.rhoApprox} suffix={workUnit} />
+                          <Pow2 exp={p.log2Work} suffix={workUnit} />
                         </span>
                       </div>
                       <p className="hidden sm:block mt-0.5 pl-[21px] text-xs leading-[1.25] text-ink-body truncate">
@@ -493,17 +492,13 @@ export function HomePage({
                       </p>
                     </div>
 
-                    <div className="hidden sm:flex items-center gap-2.5">
-                      <div className="relative flex-1 h-[4px] rounded-[1px] bg-ink/12 overflow-hidden">
-                        <div
-                          className="h-full rounded-[1px]"
-                          style={{ width: `${logWidthPct}%`, backgroundColor: p.accent }}
-                        />
-                      </div>
-                      <span className="text-[11px] font-medium text-ink-secondary tabular w-[52px] text-right shrink-0 whitespace-nowrap">
-                        <Pow2 exp={p.log2Work} approx={p.rhoApprox} />
-                      </span>
-                    </div>
+                    <ComplexityMeter
+                      onlineLog2={p.log2Work}
+                      noPrecompLog2={p.noPrecompLog2}
+                      accent={p.accent}
+                      tooltip={auxTooltip}
+                      ariaLabel={`Online precomputed work 2^${p.log2Work}, cold-start 2^${p.noPrecompLog2}`}
+                    />
 
                     <div className="mt-1 pt-0.5 pl-[21px] sm:mt-0 sm:pt-0 sm:pl-0 flex items-center justify-between sm:justify-end gap-2.5 shrink-0 sm:text-right">
                       <div className="min-w-0">
@@ -556,7 +551,7 @@ export function HomePage({
               <section
                 aria-label="Auxiliary challenges"
                 data-testid="auxiliary-challenges-section"
-                className="border-b border-ink/10"
+                className="border-b border-ink/12"
               >
                 <button
                   type="button"
@@ -621,15 +616,11 @@ export function HomePage({
                     </ul>
                     {auxCanaries.length > 0 && (
                       <>
-                        <div className="flex items-center gap-2.5 px-3 sm:px-3.5 pt-1">
-                          <span className="font-editorial italic text-[11px] text-prod-line/85 whitespace-nowrap">
-                            Production canaries
-                          </span>
-                          <span
-                            aria-hidden="true"
-                            className="h-px flex-1 border-b border-dashed border-prod-line/35"
-                          />
-                        </div>
+                        <ProductionUseLineRule
+                          label="Production canaries"
+                          breached={auxBreachedCanaryCount > 0}
+                          className="px-3 sm:px-3.5 pt-1"
+                        />
                         <ul className="space-y-[2px]">
                           {auxCanaries.map((curve) => renderAuxRow(curve))}
                         </ul>
@@ -681,7 +672,7 @@ export function HomePage({
                   ? "border-crimson/35 bg-crimson/[0.05] hover:bg-crimson/[0.09]"
                   : isImpressive || showOutsideNote
                     ? "border-crimson/25 bg-crimson/[0.035] hover:bg-crimson/[0.07]"
-                    : "border-ink/10 hover:bg-linen/45"
+                    : "border-ink/12 hover:bg-linen/45"
               )}
             >
               <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-x-4 gap-y-1">
@@ -723,7 +714,6 @@ export function HomePage({
                     ·{" "}
                     <Pow2
                       exp={pres.log2Work}
-                      approx={pres.rhoApprox}
                       suffix={workSuffix}
                     />
                     {showOutsideNote && (

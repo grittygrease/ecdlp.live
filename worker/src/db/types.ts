@@ -201,6 +201,15 @@ export function decodeCurveBitmask(mask: number): CurveId[] {
   return result;
 }
 
+export function isUniqueConstraintError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    msg.includes("UNIQUE constraint failed") ||
+    msg.includes("SQLITE_CONSTRAINT_UNIQUE") ||
+    msg.includes("SQLITE_CONSTRAINT")
+  );
+}
+
 export function mapPublicSubmissionRow(
   row: PublicSubmissionRow,
   rank: number

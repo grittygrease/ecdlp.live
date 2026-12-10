@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/components/icons";
+import { ComplexityMeter } from "@/components/ComplexityMeter";
 import { CurveGlyph } from "@/components/CurveGlyph";
-import { Pow2, Sup } from "@/components/MathText";
+import { Pow2 } from "@/components/MathText";
 import { WatchfulCanary } from "@/components/WatchfulCanary";
 import {
   cn,
@@ -9,7 +10,11 @@ import {
   formatDurationMs,
   formatReadableUtcDate,
 } from "@/lib/format";
-import { CURVE_PRESENTATION, SHARED_LOG2_SCALE_MAX } from "@/lib/humanCopy";
+import {
+  CURVE_PRESENTATION,
+  SHARED_LOG2_SCALE_MAX,
+  sortCurvesByOnlineLadder,
+} from "@/lib/humanCopy";
 import type { CurveOverviewItem } from "@/lib/api";
 import {
   PAIRING_LADDER_CURVES,
@@ -36,7 +41,7 @@ export function CanaryMatrix({
 }: CanaryMatrixProps) {
   const refDate = effectiveDate ?? todayUtcDate();
   const isPairingTrack = track === "pairing";
-  const trackOrder: readonly CurveId[] = (
+  const trackOrder: readonly CurveId[] = sortCurvesByOnlineLadder(
     isPairingTrack ? PAIRING_LADDER_CURVES : PRIME_LADDER_CURVES
   ).map((c) => c.id);
 
@@ -53,21 +58,21 @@ export function CanaryMatrix({
   );
   const anyCanaryBreached = anyProductionBreached || anySpecialBreached;
 
-  const renderRow = (curve: CurveOverviewItem, idx: number) => {
+  const renderRow = (curve: CurveOverviewItem, idx: number, isPreProductionRow = false) => {
     const p = CURVE_PRESENTATION[curve.id];
     const best = curve.allTimeRecord;
     const isBreachedProduction = curve.belowProductionLine && best !== null;
     const isScheduledPreview = Boolean(curve.startDate && curve.startDate > refDate);
-    const logWidthPct = Math.min(100, Math.max(7, Math.round((p.log2Work / SHARED_LOG2_SCALE_MAX) * 100)));
     const workUnit = curve.expectedRhoOps.split(" ").slice(1).join(" ") || "ops";
     // Open-paper tier breath between Sprint -> Marathon and Marathon -> Legacy
     const isTierBoundary = isPairingTrack
       ? curve.id === "ss-128" || curve.id === "mnt4-126"
       : curve.id === "ecdlp-80" || curve.id === "eccp-109";
 
-    const meterTooltip = p.secondaryFrontLabel
-      ? `Effective classical security: ${p.log2Work}-bit on shared /${SHARED_LOG2_SCALE_MAX} log2 scale (${p.secondaryFrontLabel}).`
-      : `Estimated Pollard's rho work: ${p.log2Work}-bit on shared /${SHARED_LOG2_SCALE_MAX} log2 scale.`;
+    const meterTooltip =
+      p.noPrecompLog2 > p.log2Work
+        ? `Online with standard precomputation: 2^${p.log2Work} ops (top bar). Cold-start without precomputation: 2^${p.noPrecompLog2} ops (darker bar).${p.secondaryFrontLabel ? ` ${p.secondaryFrontLabel}.` : ""}`
+        : `Online and cold-start classical work: 2^${p.log2Work} ops on /${SHARED_LOG2_SCALE_MAX} log2 scale (curves >= 2^${SHARED_LOG2_SCALE_MAX} fill the bar).`;
 
     const bestTooltip = best
       ? `Wall-clock since 00:00 UTC: ${formatDurationMs(best.solveMs)}${best.computeMs !== null ? ` · self-reported compute: ${formatDurationMs(best.computeMs)}` : ""}`
@@ -96,7 +101,12 @@ export function CanaryMatrix({
           className="ledger-specimen-row group block sm:grid sm:grid-cols-[minmax(0,1fr)_144px_148px] lg:grid-cols-[minmax(0,1fr)_176px_200px] sm:items-center gap-x-4 py-2.5 sm:py-[9px] px-3 sm:px-3.5"
         >
           {/* Mobile + Desktop Col 1: Real E(R) curve glyph, curve identity & context */}
-          <div className="min-w-0">
+          <div
+            className={cn(
+              "min-w-0",
+              isPreProductionRow && "sm:pr-[74px] lg:pr-[92px]"
+            )}
+          >
             <div className="flex items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
                 <CurveGlyph curveId={curve.id} color={p.accent} size={14} />
@@ -122,75 +132,39 @@ export function CanaryMatrix({
                 style={{ color: p.accent }}
                 title={meterTooltip}
               >
-                <Pow2 exp={p.log2Work} approx={p.rhoApprox} suffix={workUnit} />
+                <Pow2 exp={p.log2Work} suffix={workUnit} />
               </span>
             </div>
 
             <p className="hidden sm:block mt-0.5 pl-[22px] text-xs leading-[1.25] text-ink-body truncate">
               {p.useCase}
             </p>
-            <p className="sm:hidden mt-0.5 pl-[22px] text-xs text-ink-body leading-snug">
+            <p
+              className={cn(
+                "sm:hidden mt-0.5 pl-[22px] text-xs text-ink-body leading-snug",
+                isPreProductionRow && "pr-[68px]"
+              )}
+            >
               {p.mobileSummary}
             </p>
           </div>
 
-          {/* Desktop Col 2: Vernier drafting log2 work scale (shared /264 scale across both tracks) */}
-          <div className="hidden sm:flex items-center gap-2.5" title={meterTooltip}>
-            <div
-              role="meter"
-              aria-label={
-                isPairingTrack
-                  ? `Effective classical security: ${p.log2Work}-bit (shared /${SHARED_LOG2_SCALE_MAX} log2 scale)`
-                  : `Estimated Pollard's rho work: ${p.log2Work}-bit (shared /${SHARED_LOG2_SCALE_MAX} log2 scale)`
-              }
-              aria-valuemin={0}
-              aria-valuemax={SHARED_LOG2_SCALE_MAX}
-              aria-valuenow={p.log2Work}
-              className="relative flex-1 h-[5px] rounded-[1px] bg-ink/12 overflow-visible"
-            >
-              {/* Delicate vernier calibration hairlines at 2^64 (24.2%), 2^128 (48.5%), and 2^192 (72.7%) */}
-              <span
-                aria-hidden="true"
-                style={{ left: `${(64 / SHARED_LOG2_SCALE_MAX) * 100}%` }}
-                className="pointer-events-none absolute -top-[2px] h-[9px] w-px bg-ink/16"
-              />
-              <span
-                aria-hidden="true"
-                style={{ left: `${(128 / SHARED_LOG2_SCALE_MAX) * 100}%` }}
-                className="pointer-events-none absolute -top-[2px] h-[9px] w-px bg-ink/16"
-              />
-              <span
-                aria-hidden="true"
-                style={{ left: `${(192 / SHARED_LOG2_SCALE_MAX) * 100}%` }}
-                className="pointer-events-none absolute -top-[2px] h-[9px] w-px bg-ink/16"
-              />
-              <div
-                className="relative h-full rounded-[1px] transition-all duration-300"
-                style={{
-                  width: `${logWidthPct}%`,
-                  backgroundColor: p.accent,
-                }}
-              />
-              {/* Subtle 16-bit (~65,000x) etched graduations aligned to the shared /264 track */}
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  backgroundImage:
-                    "repeating-linear-gradient(to right, transparent 0, transparent calc(100% - 1px), var(--bg-paper) calc(100% - 1px), var(--bg-paper) 100%)",
-                  backgroundSize: `${(16 / SHARED_LOG2_SCALE_MAX) * 100}% 100%`,
-                  opacity: 0.45,
-                }}
-              />
-            </div>
-            <span className="text-[11px] font-medium text-ink-secondary tabular w-[52px] text-right shrink-0 whitespace-nowrap">
-              <Pow2 exp={p.log2Work} approx={p.rhoApprox} />
-            </span>
-          </div>
+          {/* Desktop Col 2: Dual-layer /192 vernier meter (top = online w/ precomp, bottom darker = cold-start) */}
+          <ComplexityMeter
+            onlineLog2={p.log2Work}
+            noPrecompLog2={p.noPrecompLog2}
+            accent={p.accent}
+            tooltip={meterTooltip}
+            ariaLabel={
+              isPairingTrack
+                ? `Online precomputed work 2^${p.log2Work}, cold-start 2^${p.noPrecompLog2} (/${SHARED_LOG2_SCALE_MAX} log2 scale)`
+                : `Online precomputed rho work 2^${p.log2Work}, cold-start 2^${p.noPrecompLog2} (/${SHARED_LOG2_SCALE_MAX} log2 scale)`
+            }
+          />
 
           {/* Mobile + Desktop Col 3: All-time fastest verified proof */}
           <div className="mt-1.5 pt-0.5 pl-[22px] sm:mt-0 sm:pt-0 sm:pl-0 flex items-center justify-between sm:justify-end gap-2.5 shrink-0 sm:text-right">
-            <div className="min-w-0">
+            <div className={cn("min-w-0", isPreProductionRow && "pr-[74px] sm:pr-0 overflow-hidden")}>
               {isBreachedProduction && best ? (
                 <>
                   <div
@@ -255,11 +229,7 @@ export function CanaryMatrix({
         </h2>
         <span
           className="justify-self-stretch flex items-baseline gap-2.5"
-          title={
-            isPairingTrack
-              ? `Effective classical work on the shared /${SHARED_LOG2_SCALE_MAX} log2 scale (ticks every 16 bits, ~65,000x harder per notch; major marks at 2^64, 2^128, 2^192).`
-              : `Expected Pollard's rho operations (√n) on the shared /${SHARED_LOG2_SCALE_MAX} log2 scale (ticks every 16 bits, ~65,000x harder per notch; major marks at 2^64, 2^128, 2^192).`
-          }
+          title={`Top bar and log2 column: online work with standard reusable per-curve precomputation (rounded down). Darker lower bar: cold-start work without precomputation. Shared /${SHARED_LOG2_SCALE_MAX} log2 scale (ticks every 16 bits; major marks at 2^64 and 2^128; >= 2^${SHARED_LOG2_SCALE_MAX} fills the bar).`}
         >
           <span className="relative flex-1 min-w-0 flex items-baseline">
             <span className="metric-dotted">
@@ -268,7 +238,7 @@ export function CanaryMatrix({
           </span>
           <span
             aria-hidden="true"
-            className="hidden lg:inline text-[11px] font-mono text-ink-muted tabular w-[52px] text-right shrink-0 whitespace-nowrap"
+            className="hidden lg:inline text-[11px] font-mono text-ink-muted tabular w-[48px] text-right shrink-0 whitespace-nowrap"
           >
             log₂
           </span>
@@ -289,10 +259,12 @@ export function CanaryMatrix({
 
       {/* Above Production Use Line: open-paper mineral washes separated by crisp 2px cotton-rag seams */}
       <ul className="space-y-[2px]">
-        {aboveLine.map((curve, idx) => renderRow(curve, idx))}
+        {aboveLine.map((curve, idx) =>
+          renderRow(curve, idx, idx === aboveLine.length - 1)
+        )}
       </ul>
 
-      {/* Production Use Line: Concept 5 Tapered Gallery Wire with clear rag-paper perch for the finch */}
+      {/* Production Use Line: Concept 5 Tapered Gallery Wire with silent overhanging finch */}
       <div
         role="separator"
         aria-label={
@@ -301,7 +273,7 @@ export function CanaryMatrix({
             : "Production use line: curves below protect live internet infrastructure; first verified signature triggers a global breach alert"
         }
         data-testid="production-use-line"
-        className="relative z-10 pointer-events-none pt-[54px] pb-3 sm:pt-[58px] sm:pb-3.5"
+        className="relative z-10 pointer-events-none pt-4 pb-3.5 sm:pt-5 sm:pb-4"
       >
         <div data-testid="production-line-canary" className="w-full">
           <WatchfulCanary
@@ -322,15 +294,6 @@ export function CanaryMatrix({
 
       {/* Below Production Use Line: guarded load-bearing curves */}
       <ul className="space-y-[2px]">{belowLine.map((curve, idx) => renderRow(curve, idx))}</ul>
-
-      {isPairingTrack && (
-        <p className="pt-2.5 px-3 sm:px-3.5 text-xs leading-relaxed text-ink-muted">
-          Target-field NFS / exTNFS estimates (<span className="font-mono text-[11px]">~2<Sup>k</Sup></span>,
-          following Kim-Barbulescu / Barbulescu-Duquesne / Guillevic models) reflect one-time
-          precomputation for a fixed prime <span className="font-mono text-[11px]">p</span> on a
-          curve-op-equivalent scale; daily keys then require only the shorter online descent.
-        </p>
-      )}
     </section>
   );
 }

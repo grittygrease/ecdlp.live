@@ -7,24 +7,12 @@
  * Usage:
  *   node scripts/clone-prod-to-staging.mjs [--dry-run]
  */
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { BACKUP_DIR, CONFIG_PATH, PROD_DB_ID, ROOT, resolveEnvConfig } from "./env-config.mjs";
+import { d1Query, runWranglerInherit } from "./wrangler-utils.mjs";
 
 const DRY_RUN = process.argv.includes("--dry-run");
-
-function runCapture(cmd, args) {
-  return execFileSync(cmd, args, {
-    cwd: ROOT,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-}
-
-function runInherit(cmd, args) {
-  execFileSync(cmd, args, { cwd: ROOT, stdio: "inherit" });
-}
 
 function sanitizeSqlDump(rawSql) {
   // Strip any INSERT statements targeting PII tables (`submission_forensics`, `admin_audit_log`)
@@ -70,8 +58,7 @@ function main() {
   const sanitizedFile = path.join(BACKUP_DIR, `prod-clone-${stamp}.sanitized.sql`);
 
   console.log("[1/4] Exporting read-only logical SQL dump from production D1...");
-  runInherit("npx", [
-    "wrangler",
+  runWranglerInherit([
     "d1",
     "export",
     prod.dbName,
@@ -98,21 +85,10 @@ function main() {
   }
 
   console.log(`[3/4] Resetting existing schema on ${staging.dbName} (staging ONLY)...`);
-  const objOut = runCapture("npx", [
-    "wrangler",
-    "d1",
-    "execute",
-    staging.dbName,
-    "--remote",
-    "--json",
-    "--config",
-    CONFIG_PATH,
-    "--env",
-    "staging",
-    "--command",
-    "SELECT type, name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%';",
-  ]);
-  const [objRes] = JSON.parse(objOut);
+  const [objRes] = d1Query(
+    staging,
+    "SELECT type, name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%';"
+  );
   const objects = objRes?.results ?? [];
   const dropStmts = ["PRAGMA foreign_keys = OFF;"];
   for (const o of objects) {
@@ -128,8 +104,7 @@ function main() {
 
   const resetFile = path.join(BACKUP_DIR, `staging-reset-${stamp}.sql`);
   fs.writeFileSync(resetFile, dropStmts.join("\n") + "\n");
-  runInherit("npx", [
-    "wrangler",
+  runWranglerInherit([
     "d1",
     "execute",
     staging.dbName,
@@ -144,8 +119,7 @@ function main() {
   ]);
 
   console.log(`[4/4] Importing sanitized prod snapshot into ${staging.dbName}...`);
-  runInherit("npx", [
-    "wrangler",
+  runWranglerInherit([
     "d1",
     "execute",
     staging.dbName,

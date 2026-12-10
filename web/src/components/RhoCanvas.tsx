@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { RotateCcw } from "lucide-react";
+import { RotateCcw } from "@/components/icons";
 import { MovWalkthroughPlate } from "@/components/MovWalkthroughPlate";
 import { cn, formatCompactOps, formatDurationMs } from "@/lib/format";
 import { getCanvasThemePalette, subscribeThemeChange } from "@/lib/solarTheme";
@@ -519,7 +519,7 @@ export function RhoCanvas({
         <div
           role="tablist"
           aria-label="In-browser attack front"
-          className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-ink/12 pb-2 text-xs"
+          className="flex flex-nowrap items-center gap-x-5 overflow-x-auto max-w-full border-b border-ink/12 text-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           <button
             type="button"
@@ -528,7 +528,7 @@ export function RhoCanvas({
             aria-selected={mode === "mov"}
             onClick={() => switchMode("mov")}
             className={cn(
-              "pb-1 -mb-[9px] border-b-2 transition-colors cursor-pointer",
+              "pb-2 -mb-px border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0",
               mode === "mov"
                 ? "border-oxblood text-ink font-semibold"
                 : "border-transparent text-ink-muted hover:text-ink"
@@ -543,7 +543,7 @@ export function RhoCanvas({
             aria-selected={mode === "rho"}
             onClick={() => switchMode("rho")}
             className={cn(
-              "pb-1 -mb-[9px] border-b-2 transition-colors cursor-pointer",
+              "pb-2 -mb-px border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0",
               mode === "rho"
                 ? "border-oxblood text-ink font-semibold"
                 : "border-transparent text-ink-muted hover:text-ink"
@@ -671,7 +671,7 @@ export function RhoCanvas({
                 </div>
               </div>
 
-              <div className="border-y border-ink/14">
+              <div className="border-y border-ink/12">
                 <canvas
                   ref={canvasRef}
                   role="img"
@@ -680,7 +680,7 @@ export function RhoCanvas({
                 />
               </div>
 
-              <p className="text-[11.5px] text-ink-muted">
+              <p className="text-xs text-ink-muted">
                 Normalized coordinates (x/p, y/p) sampled from 128 parallel Pollard&apos;s rho
                 trails running locally in WebAssembly.
               </p>

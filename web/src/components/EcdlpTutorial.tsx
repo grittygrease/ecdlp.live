@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Play, RotateCcw, Shuffle, Square, StepForward } from "lucide-react";
+import { Play, RotateCcw, Shuffle, Square, StepForward } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Pow2, Sub, Sup } from "@/components/MathText";
 import { cn } from "@/lib/format";
@@ -990,23 +990,23 @@ export function EcdlpTutorial() {
     <section id="ecdlp-tutorial" className="space-y-6 scroll-mt-20">
       <div className="space-y-4">
         <div className="max-w-[70ch] space-y-1.5">
-          <h2 className="font-editorial text-[24px] sm:text-[27px] font-medium tracking-[-0.015em] text-ink leading-tight">
-            The elliptic-curve group law &amp; discrete logarithm
+          <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
+            The elliptic curve group law &amp; discrete logarithm
           </h2>
-          <p className="text-[13.5px] leading-relaxed text-ink-body">
-            In a prime-order elliptic-curve subgroup, scalar multiplication{" "}
-            <code className="font-mono text-[12.5px] text-ink">d ↦ [d]G</code> acts as a candidate
+          <p className="text-sm leading-relaxed text-ink-body">
+            In a prime-order elliptic curve subgroup, scalar multiplication{" "}
+            <code className="font-mono text-xs text-ink">d ↦ [d]G</code> acts as a candidate
             one-way function: computing{" "}
-            <code className="font-mono text-[12.5px] text-ink">Q = [d]G</code> takes at most{" "}
-            <code className="font-mono text-[12.5px] text-ink">
+            <code className="font-mono text-xs text-ink">Q = [d]G</code> takes at most{" "}
+            <code className="font-mono text-xs text-ink">
               2⌊log<Sub>2</Sub> n⌋
             </code>{" "}
             group operations by double-and-add, while going backward to recover the discrete
-            logarithm <code className="font-mono text-[12.5px] text-ink">d</code> from{" "}
-            <code className="font-mono text-[12.5px] text-ink">G</code> and{" "}
-            <code className="font-mono text-[12.5px] text-ink">Q</code> has no known classical
+            logarithm <code className="font-mono text-xs text-ink">d</code> from{" "}
+            <code className="font-mono text-xs text-ink">G</code> and{" "}
+            <code className="font-mono text-xs text-ink">Q</code> has no known classical
             algorithm faster than{" "}
-            <code className="font-mono text-[12.5px] text-oxblood">O(√n)</code> collision search in
+            <code className="font-mono text-xs text-oxblood">O(√n)</code> collision search in
             generic groups.
           </p>
         </div>
@@ -1015,7 +1015,7 @@ export function EcdlpTutorial() {
         <div
           role="tablist"
           aria-label="ECDLP visual plates"
-          className="flex flex-nowrap items-center gap-x-5 sm:gap-x-6 overflow-x-auto max-w-full border-b border-ink/10 text-xs sm:text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex flex-nowrap items-center gap-x-5 sm:gap-x-6 overflow-x-auto max-w-full border-b border-ink/12 text-xs sm:text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {(
             [
@@ -1064,7 +1064,7 @@ export function EcdlpTutorial() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-baseline gap-x-2 text-xs">
                   <span className="font-editorial italic text-ink-muted">Plate I</span>
-                  <span className="font-mono text-[11.5px] text-ink-secondary">
+                  <span className="font-mono text-xs text-ink-secondary">
                     E(ℝ): y<Sup>2</Sup> = x<Sup>3</Sup> − 3x + 4 · G = (−1.50, 2.26)
                   </span>
                 </div>
@@ -1083,7 +1083,7 @@ export function EcdlpTutorial() {
                 </div>
               </div>
 
-              <div className="overflow-hidden border-y border-ink/22 bg-paper-lift">
+              <div className="overflow-hidden border-y border-ink/18 bg-paper-lift">
                 <canvas
                   ref={realCanvasRef}
                   className="block h-[296px] w-full"
@@ -1113,7 +1113,7 @@ export function EcdlpTutorial() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-baseline gap-x-2 text-xs">
                   <span className="font-editorial italic text-ink-muted">Plate II</span>
-                  <span className="font-mono text-[11.5px] text-ink-secondary">
+                  <span className="font-mono text-xs text-ink-secondary">
                     E(𝔽<Sub>97</Sub>): y<Sup>2</Sup> ≡ x<Sup>3</Sup> − 3x + 6 · n = 107
                   </span>
                 </div>
@@ -1163,7 +1163,7 @@ export function EcdlpTutorial() {
                 </div>
               </div>
 
-              <div className="overflow-hidden border-y border-ink/22 bg-paper-lift">
+              <div className="overflow-hidden border-y border-ink/18 bg-paper-lift">
                 <canvas
                   ref={fieldCanvasRef}
                   className="block h-[296px] w-full"
@@ -1196,7 +1196,7 @@ export function EcdlpTutorial() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-baseline gap-x-2 text-xs">
                   <span className="font-editorial italic text-ink-muted">Plate III</span>
-                  <span className="font-mono text-[11.5px] text-ink-secondary">
+                  <span className="font-mono text-xs text-ink-secondary">
                     Q = [{rhoTargetD}]G on E(𝔽<Sub>97</Sub>) · √(πn/2) ≈ 13 steps
                   </span>
                 </div>
@@ -1239,7 +1239,7 @@ export function EcdlpTutorial() {
                 </div>
               </div>
 
-              <div className="overflow-hidden border-y border-ink/22 bg-paper-lift">
+              <div className="overflow-hidden border-y border-ink/18 bg-paper-lift">
                 <canvas
                   ref={rhoCanvasRef}
                   className="block h-[296px] w-full"
@@ -1273,7 +1273,7 @@ export function EcdlpTutorial() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-baseline gap-x-2 text-xs">
                   <span className="font-editorial italic text-ink-muted">Plate IV</span>
-                  <span className="font-mono text-[11.5px] text-ink-secondary">
+                  <span className="font-mono text-xs text-ink-secondary">
                     Q = [{movSecretD}]G<Sub>1</Sub> on E(𝔽<Sub>283</Sub>) · r = 71
                   </span>
                 </div>
@@ -1316,7 +1316,7 @@ export function EcdlpTutorial() {
                 </div>
               </div>
 
-              <div className="overflow-hidden border-y border-ink/22 bg-paper-lift">
+              <div className="overflow-hidden border-y border-ink/18 bg-paper-lift">
                 <canvas
                   ref={movCanvasRef}
                   className="block h-[296px] w-full"
@@ -1333,9 +1333,17 @@ export function EcdlpTutorial() {
                       : movCursor <= 6
                         ? `Miller bit ${movCursor}/6`
                         : movCursor === 7
-                          ? "f^(p−1)"
+                          ? (
+                              <>
+                                f<Sup>p−1</Sup>
+                              </>
+                            )
                           : movCursor === 8
-                            ? "μ₇₁ transfer"
+                            ? (
+                                <>
+                                  μ<Sub>71</Sub> transfer
+                                </>
+                              )
                             : "d recovered"}
                   </span>
                 </label>
@@ -1360,29 +1368,29 @@ export function EcdlpTutorial() {
         <div className="lg:col-span-5 flex flex-col justify-between gap-6 lg:pt-7">
           {stage === "real" && (
             <div className="space-y-4">
-              <h3 className="font-editorial text-[20px] font-medium tracking-[-0.01em] text-ink leading-snug">
+              <h3 className="font-editorial italic text-base font-medium tracking-[-0.01em] text-ink leading-snug">
                 The chord-and-tangent group law
               </h3>
-              <p className="text-[13.5px] leading-[1.68] text-ink-body">
+              <p className="text-sm leading-[1.68] text-ink-body">
                 Over the reals, the points of a smooth Weierstrass curve{" "}
-                <code className="font-mono text-[12px] text-ink">
+                <code className="font-mono text-xs text-ink">
                   E: y<Sup>2</Sup> = x<Sup>3</Sup> + ax + b
                 </code>{" "}
-                together with the point at infinity <code className="font-mono text-[12px] text-ink">𝒪</code> form an
+                together with the point at infinity <code className="font-mono text-xs text-ink">𝒪</code> form an
                 abelian group. For non-inverse points, the secant through{" "}
-                <code className="font-mono text-[12px] text-ink">P</code> and{" "}
-                <code className="font-mono text-[12px] text-ink">Q</code> (or the tangent when{" "}
-                <code className="font-mono text-[12px] text-ink">P = Q</code>) meets{" "}
-                <code className="font-mono text-[12px] text-ink">E</code> at a unique third point{" "}
-                <code className="font-mono text-[12px] text-ink">R</code>; reflecting{" "}
-                <code className="font-mono text-[12px] text-ink">R</code> across the{" "}
+                <code className="font-mono text-xs text-ink">P</code> and{" "}
+                <code className="font-mono text-xs text-ink">Q</code> (or the tangent when{" "}
+                <code className="font-mono text-xs text-ink">P = Q</code>) meets{" "}
+                <code className="font-mono text-xs text-ink">E</code> at a unique third point{" "}
+                <code className="font-mono text-xs text-ink">R</code>; reflecting{" "}
+                <code className="font-mono text-xs text-ink">R</code> across the{" "}
                 <em className="font-editorial italic">x</em>-axis defines{" "}
-                <code className="font-mono text-[12px] text-oxblood">P + Q = −R</code> (while a
-                vertical line through <code className="font-mono text-[12px] text-ink">P</code> and{" "}
-                <code className="font-mono text-[12px] text-ink">−P</code> meets{" "}
-                <code className="font-mono text-[12px] text-ink">E</code> at{" "}
-                <code className="font-mono text-[12px] text-ink">𝒪</code>, giving{" "}
-                <code className="font-mono text-[12px] text-ink">P + (−P) = 𝒪</code>).
+                <code className="font-mono text-xs text-oxblood">P + Q = −R</code> (while a
+                vertical line through <code className="font-mono text-xs text-ink">P</code> and{" "}
+                <code className="font-mono text-xs text-ink">−P</code> meets{" "}
+                <code className="font-mono text-xs text-ink">E</code> at{" "}
+                <code className="font-mono text-xs text-ink">𝒪</code>, giving{" "}
+                <code className="font-mono text-xs text-ink">P + (−P) = 𝒪</code>).
               </p>
 
               <dl className="border-l-2 border-oxblood/45 pl-3.5 py-0.5 font-mono text-xs space-y-1.5 tabular">
@@ -1427,27 +1435,27 @@ export function EcdlpTutorial() {
 
           {stage === "field" && (
             <div className="space-y-4">
-              <h3 className="font-editorial text-[20px] font-medium tracking-[-0.01em] text-ink leading-snug">
-                Reduction modulo a prime <em className="italic">p</em>
+              <h3 className="font-editorial italic text-base font-medium tracking-[-0.01em] text-ink leading-snug">
+                Reduction modulo a prime p
               </h3>
-              <p className="text-[13.5px] leading-[1.68] text-ink-body">
+              <p className="text-sm leading-[1.68] text-ink-body">
                 Cryptographic curves evaluate the same rational chord-and-tangent formulas over a
                 finite prime field{" "}
-                <code className="font-mono text-[12px] text-ink">
+                <code className="font-mono text-xs text-ink">
                   𝔽<Sub>p</Sub>
                 </code>
                 , replacing real division with modular inversion modulo{" "}
-                <code className="font-mono text-[12px] text-ink">p</code>. The algebra remains an
-                abelian group of finite order <code className="font-mono text-[12px] text-ink">n</code>,
+                <code className="font-mono text-xs text-ink">p</code>. The algebra remains an
+                abelian group of finite order <code className="font-mono text-xs text-ink">n</code>,
                 yet modular reduction destroys real-valued ordering and metric proximity: adjacent
-                multiples <code className="font-mono text-[12px] text-ink">[k]G</code> and{" "}
-                <code className="font-mono text-[12px] text-ink">[k + 1]G</code> appear
+                multiples <code className="font-mono text-xs text-ink">[k]G</code> and{" "}
+                <code className="font-mono text-xs text-ink">[k + 1]G</code> appear
                 pseudorandomly scattered across the{" "}
-                <code className="font-mono text-[12px] text-ink">
+                <code className="font-mono text-xs text-ink">
                   𝔽<Sub>p</Sub> × 𝔽<Sub>p</Sub>
                 </code>{" "}
                 grid, offering no geometric gradient toward{" "}
-                <code className="font-mono text-[12px] text-ink">k</code>.
+                <code className="font-mono text-xs text-ink">k</code>.
               </p>
 
               <dl className="border-l-2 border-oxblood/45 pl-3.5 py-0.5 font-mono text-xs space-y-1.5 tabular">
@@ -1487,27 +1495,27 @@ export function EcdlpTutorial() {
 
           {stage === "rho" && (
             <div className="space-y-4">
-              <h3 className="font-editorial text-[20px] font-medium tracking-[-0.01em] text-ink leading-snug">
-                Pollard’s <em className="italic">ρ</em> collision search
+              <h3 className="font-editorial italic text-base font-medium tracking-[-0.01em] text-ink leading-snug">
+                Pollard’s ρ collision search
               </h3>
-              <p className="text-[13.5px] leading-[1.68] text-ink-body">
+              <p className="text-sm leading-[1.68] text-ink-body">
                 Pollard’s rho iterates a deterministic partition map{" "}
-                <code className="font-mono text-[12px] text-ink">
+                <code className="font-mono text-xs text-ink">
                   P<Sub>i+1</Sub> = f(P<Sub>i</Sub>)
                 </code>{" "}
                 while tracking each state as{" "}
-                <code className="font-mono text-[12px] text-ink">
+                <code className="font-mono text-xs text-ink">
                   P<Sub>i</Sub> = [a<Sub>i</Sub>]G + [b<Sub>i</Sub>]Q
                 </code>
                 . By the birthday bound in a group of order{" "}
-                <code className="font-mono text-[12px] text-ink">n</code>, the walk collides after an
-                expected <code className="font-mono text-[12px] text-oxblood">√(πn / 2)</code> steps,
+                <code className="font-mono text-xs text-ink">n</code>, the walk collides after an
+                expected <code className="font-mono text-xs text-oxblood">√(πn / 2)</code> steps,
                 giving{" "}
-                <code className="font-mono text-[12px] text-ink">
+                <code className="font-mono text-xs text-ink">
                   a<Sub>i</Sub> + b<Sub>i</Sub>d ≡ a<Sub>j</Sub> + b<Sub>j</Sub>d (mod n)
                 </code>{" "}
-                and recovering <code className="font-mono text-[12px] text-ink">d</code> whenever{" "}
-                <code className="font-mono text-[12px] text-ink">
+                and recovering <code className="font-mono text-xs text-ink">d</code> whenever{" "}
+                <code className="font-mono text-xs text-ink">
                   b<Sub>i</Sub> ≢ b<Sub>j</Sub> (mod n)
                 </code>
                 .
@@ -1550,25 +1558,25 @@ export function EcdlpTutorial() {
 
           {stage === "mov" && (
             <div className="space-y-4">
-              <h3 className="font-editorial text-[20px] font-medium tracking-[-0.01em] text-ink leading-snug">
+              <h3 className="font-editorial italic text-base font-medium tracking-[-0.01em] text-ink leading-snug">
                 The Tate pairing &amp; MOV reduction
               </h3>
-              <p className="text-[13.5px] leading-[1.68] text-ink-body">
-                When embedding degree <code className="font-mono text-[12px] text-ink">k</code> is
+              <p className="text-sm leading-[1.68] text-ink-body">
+                When embedding degree <code className="font-mono text-xs text-ink">k</code> is
                 small (here supersingular{" "}
-                <code className="font-mono text-[12px] text-ink">
+                <code className="font-mono text-xs text-ink">
                   y<Sup>2</Sup> = x<Sup>3</Sup> + x
                 </code>{" "}
-                over <code className="font-mono text-[12px] text-ink">p = 283</code> with{" "}
-                <code className="font-mono text-[12px] text-ink">k = 2</code>), the distortion map{" "}
-                <code className="font-mono text-[12px] text-ochre">ψ(x, y) = (−x, iy)</code> and
+                over <code className="font-mono text-xs text-ink">p = 283</code> with{" "}
+                <code className="font-mono text-xs text-ink">k = 2</code>), the distortion map{" "}
+                <code className="font-mono text-xs text-ochre">ψ(x, y) = (−x, iy)</code> and
                 Miller’s algorithm evaluate a bilinear pairing{" "}
-                <code className="font-mono text-[12px] text-oxblood">
+                <code className="font-mono text-xs text-oxblood">
                   e(Q, G<Sub>1</Sub>) = e(G<Sub>1</Sub>, G<Sub>1</Sub>)<Sup>d</Sup>
                 </code>{" "}
-                into the order-<code className="font-mono text-[12px] text-ink">71</code> subgroup{" "}
-                <code className="font-mono text-[12px] text-ink">
-                  μ<Sub>71</Sub> ⊂ 𝔽<Sub>283²</Sub><Sup>*</Sup>
+                into the order-<code className="font-mono text-xs text-ink">71</code> subgroup{" "}
+                <code className="font-mono text-xs text-ink">
+                  μ<Sub>71</Sub> ⊂ 𝔽<Sub>283<sup className="text-[0.82em] leading-none relative -top-[0.32em] align-baseline ml-[0.5px]">2</sup></Sub><Sup>*</Sup>
                 </code>
                 .
               </p>
@@ -1581,7 +1589,14 @@ export function EcdlpTutorial() {
                     </div>
                     <div className="text-ochre">
                       ψ(G<Sub>1</Sub>) = ({movData.hTrace.distortedQx.toString()},{" "}
-                      {movData.hTrace.distortedQy.toString()}·i) ∈ E(𝔽<Sub>283²</Sub>)
+                      {movData.hTrace.distortedQy.toString()}·i) ∈ E(𝔽
+                      <Sub>
+                        283
+                        <sup className="text-[0.82em] leading-none relative -top-[0.32em] align-baseline ml-[0.5px]">
+                          2
+                        </sup>
+                      </Sub>
+                      )
                     </div>
                   </>
                 )}
@@ -1643,10 +1658,21 @@ export function EcdlpTutorial() {
                   μ<Sub>r</Sub>
                 </code>{" "}
                 has norm <code className="font-mono text-ink">1</code>, so inversion is free
-                conjugation (<code className="font-mono text-ink">z⁻¹ = z̄</code>). More critically,
+                conjugation (
+                <code className="font-mono text-ink">
+                  z<Sup>−1</Sup> = z̄
+                </code>
+                ). More critically,
                 once inside{" "}
                 <code className="font-mono text-ink">
-                  𝔽<Sub>p²</Sub><Sup>*</Sup>
+                  𝔽
+                  <Sub>
+                    p
+                    <sup className="text-[0.82em] leading-none relative -top-[0.32em] align-baseline ml-[0.5px]">
+                      2
+                    </sup>
+                  </Sub>
+                  <Sup>*</Sup>
                 </code>
                 , sub-exponential finite-field index calculus (NFS) replaces{" "}
                 <code className="font-mono text-ink">O(√r)</code> curve search, collapsing{" "}

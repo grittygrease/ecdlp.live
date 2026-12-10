@@ -1,18 +1,35 @@
 import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { ArrowLeft, ArrowRight, Check, Copy, ExternalLink } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, ExternalLink } from "@/components/icons";
+import { CopyButton } from "@/components/CopyButton";
 import { CurveGlyph } from "@/components/CurveGlyph";
 import { OfflineBundleVerifier } from "@/components/OfflineBundleVerifier";
+import { ProductionUseLineRule } from "@/components/ProductionUseLineRule";
 import { isStagingEnvironment } from "@/components/StagingBanner";
-import { Pow2, Sub } from "@/components/MathText";
+import { Pow2, Sub, Sup } from "@/components/MathText";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/format";
 import { CURVE_PRESENTATION } from "@/lib/humanCopy";
-import { buildPlainTextProtocolSpec } from "@/lib/protocolSpec";
+import {
+  buildActiveCurveRegistryJson,
+  buildPlainTextProtocolSpec,
+  getFullCurveDomainSpec,
+  PROTOCOL_GOLDEN_VECTORS,
+  SPEC_BEACON_ALGO,
+  SPEC_BUNDLE_SCHEMA,
+  SPEC_H2C_FOURQ_ALGO,
+  SPEC_H2C_PIPELINE,
+  SPEC_H2C_SSWU_ALGO,
+  SPEC_H2C_SVDW_ALGO,
+  SPEC_VERIFY_ECDSA_ALGO,
+  SPEC_VERIFY_EDDSA_ALGO,
+  SPEC_VERIFY_FOURQ_ALGO,
+} from "@/lib/protocolSpec";
 import { useCopyFeedback } from "@/lib/useCopyFeedback";
 import {
   BINDING_MAX_LEN,
   CLIENT_META_MAX_LEN,
+  dailyAnchorForDate,
   DRAND_QUICKNET,
   getActiveAuxiliaryCurves,
   getActiveCurves,
@@ -20,17 +37,13 @@ import {
   getActivePairingLadderCurves,
   getActivePrimeCurves,
   getActivePrimeLadderCurves,
-  getCurveMeta,
   H2C_DERIVATION_VERSION,
   isBelowProductionLine,
   isCurveActiveOnDate,
   OFFLINE_VALIDATION_MIN_SECURITY_BITS,
   RFC9380_SPECS,
-  SMALL_AND_112_PARAMS,
   todayUtcDate,
-  type BigIntWeierstrassCurveId,
 } from "@worker/curves";
-import { FOURQ_COFACTOR, FOURQ_D, FOURQ_G, FOURQ_N, FOURQ_P } from "@worker/fourq";
 import { SPECIAL_KEYS } from "@worker/specialKeys";
 
 export type HowItWorksTab = "explanation" | "protocol" | "api";
@@ -89,34 +102,19 @@ function CopyTextButton({
   label?: string;
   className?: string;
 }) {
-  const isCopied = copiedKey === copyKey;
   return (
-    <button
-      type="button"
+    <CopyButton
+      copied={copiedKey === copyKey}
       onClick={onCopy}
-      className={cn(
-        "inline-flex items-center gap-1 py-1 px-2 -my-1 text-xs text-ink-secondary hover:text-oxblood transition-colors cursor-pointer",
-        className
-      )}
-    >
-      {isCopied ? (
-        <>
-          <Check className="h-3 w-3 text-moss shrink-0" />
-          <span className="text-moss">Copied</span>
-        </>
-      ) : (
-        <>
-          <Copy className="h-3 w-3 shrink-0" />
-          <span>{label}</span>
-        </>
-      )}
-    </button>
+      label={label}
+      className={cn("px-2", className)}
+    />
   );
 }
 
 function EndpointList({ endpoints }: { endpoints: readonly ApiEndpointDoc[] }) {
   return (
-    <ul className="divide-y divide-ink/12 border-t border-ink/24 border-b border-ink/12 bg-paper-lift/65">
+    <ul className="divide-y divide-ink/12 border-t border-t-ink/24 border-b border-b-ink/12 bg-paper-lift/65">
       {endpoints.map((ep) => (
         <li key={`${ep.method}:${ep.path}`} className="px-3.5 sm:px-4 py-3 space-y-1">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 font-mono text-xs">
@@ -176,11 +174,6 @@ export function HowItWorksPage({ initialTab }: HowItWorksPageProps) {
   const hasCurve125 = isCurveActiveOnDate("curve125", today, includeScheduled);
   const hasEd448 = isCurveActiveOnDate("ed448", today, includeScheduled);
   const hasP521 = isCurveActiveOnDate("p521", today, includeScheduled);
-  const hasBp256 = isCurveActiveOnDate("brainpoolp256r1", today, includeScheduled);
-  const hasCp3 = isCurveActiveOnDate("cp3-240", today, includeScheduled);
-  const hasMnt6 = isCurveActiveOnDate("mnt6-159", today, includeScheduled);
-  const hasMnt6124 = isCurveActiveOnDate("mnt6-124", today, includeScheduled);
-  const hasMnt4298 = isCurveActiveOnDate("mnt4-298", today, includeScheduled);
   const hasBls24509 = isCurveActiveOnDate("bls24-509", today, includeScheduled);
   const hasSs512 = isCurveActiveOnDate("ss-512", today, includeScheduled);
   const sha512EcdsaList = [
@@ -188,83 +181,61 @@ export function HowItWorksPage({ initialTab }: HowItWorksPageProps) {
     ...(hasBls24509 ? ["BLS24-509"] : []),
     ...(hasSs512 ? ["SS-512"] : []),
   ];
-  const hasSecp144k1 = isCurveActiveOnDate("secp144k1", today, includeScheduled);
 
   const hardestPrimeName =
-    activePrimeLadder[activePrimeLadder.length - 1]?.displayName ?? "P-384";
+    activePrimeLadder[activePrimeLadder.length - 1]?.displayName ?? "P-521";
+  const hardestPairingName =
+    activePairingLadder[activePairingLadder.length - 1]?.displayName ?? "BLS24-509";
   const weierstrassCount = activeCurves.filter(
     (c) => c.id !== "ed25519" && c.id !== "ed448" && c.id !== "fourq"
   ).length;
-  const activeCustomParamIds = (
-    Object.keys(SMALL_AND_112_PARAMS) as BigIntWeierstrassCurveId[]
-  ).filter((id) => isCurveActiveOnDate(id, today, includeScheduled));
-  const activeCustomPrimeIds = activeCustomParamIds.filter(
-    (id) => getCurveMeta(id).track === "prime"
+  const todayRound = dailyAnchorForDate(today).round;
+
+  const auxListNodes = activeAuxiliary.map((c, idx) => (
+    <Fragment key={c.id}>
+      {idx > 0 ? ", " : null}
+      {c.id === "fourq" ? (
+        <>
+          FourQ over GF((2<Sup>127</Sup> − 1)<Sup>2</Sup>)
+        </>
+      ) : (
+        c.displayName
+      )}
+    </Fragment>
+  ));
+
+  const activeDerivationVectors = PROTOCOL_GOLDEN_VECTORS.derivationRound.curves.filter((v) =>
+    isCurveActiveOnDate(v.curveId, today, includeScheduled)
   );
-  const activeCustomPairingIds = activeCustomParamIds.filter(
-    (id) => getCurveMeta(id).track === "pairing"
+  const activeSigningVectors = PROTOCOL_GOLDEN_VECTORS.signing.filter((v) =>
+    isCurveActiveOnDate(v.curveId, today, includeScheduled)
   );
-
-  const auxListText = activeAuxiliary
-    .map((c) => (c.id === "fourq" ? "FourQ over GF((2¹²⁷ − 1)²)" : c.displayName))
-    .join(", ");
-
-  const sswuExtras = [
-    hasBp256 ? "BrainpoolP256r1" : null,
-    "MNT4-126",
-    hasMnt6124 ? "MNT6-124" : null,
-    hasCp3 ? "CP3-240" : null,
-    hasMnt6 ? "MNT6-159" : null,
-    hasMnt4298 ? "MNT4-298" : null,
-  ].filter((x): x is string => Boolean(x));
-  const sswuListText =
-    sswuExtras.length <= 1
-      ? `other prime curves and ${sswuExtras[0]}`
-      : `other prime curves, ${sswuExtras.slice(0, -1).join(", ")}, and ${sswuExtras[sswuExtras.length - 1]}`;
-
-  const beaconAnchorFormula = `midnight_utc_sec = floor(Date.UTC(YYYY, MM - 1, DD) / 1000)
-round            = ceil((midnight_utc_sec - ${DRAND_QUICKNET.genesisTimeSec}) / ${DRAND_QUICKNET.periodSec}) + 1
-beacon_time_sec  = ${DRAND_QUICKNET.genesisTimeSec} + (round - 1) * ${DRAND_QUICKNET.periodSec}
-
-randomness_32B   == SHA-256(sig_48B)
-msg_32B          =  SHA-256(u64_be(round))
-e(sig_G1, G2)    == e(H_G1(msg_32B), group_public_key_G2)
-drand_dst        =  "BLS_SIG_BLS12381G1_XMD:SHA-256_SSWU_RO_NUL_"`;
-
-  const derivationFormula = `map_ver  = ${H2C_DERIVATION_VERSION}
-h2c_msg  = ASCII("ecdlp.live:v1:round:") || ASCII(decimal(round)) || ASCII(":") || randomness_32B
-DST      = ASCII("ECDLP.LIVE-V1-with-") || SUITE_ID
-u0, u1   = hash_to_field(h2c_msg, DST, count = 2, L = suite.L)
-P        = map_to_curve(u0) + map_to_curve(u1)
-Q        = clear_cofactor(P)            # [h]P where h > 1; no-op when h = 1
-assert     Q != O and Q != G            # counter is always 0
-pubkey   = SEC1_v2_compressed(Q) | RFC8032_compressed(Q)${hasFourQ ? " | FourQ_32B_compressed(Q)" : ""}`;
 
   const wireFormatRows: ReadonlyArray<{ label: string; spec: string }> = [
     {
       label: `Weierstrass public keys (${weierstrassCount} curves)`,
-      spec: `SEC 1 v2.0 compressed 02/03 || X (1 + coordBytes, BE); uncompressed 04 || X || Y accepted on input.${hasCurve125 ? " Curve125 also exposes Montgomery u." : ""}`,
+      spec: `SEC 1 v2.0 compressed 02/03 || I2OSP(x, coordBytes) (length 1 + coordBytes, BE); uncompressed 04 || X || Y accepted on input. bls12-381 additionally accepts 48B IETF/Zcash compressed G1 points on input and normalizes to 49B SEC 1.${hasCurve125 ? " Curve125 also publishes Montgomery u = X - 163634/3 mod p (16B BE)." : ""}`,
     },
     {
       label: hasFourQ
         ? "Edwards & Q-curve public keys"
         : "Edwards public keys",
       spec: hasFourQ
-        ? "32B Ed25519 or 57B Ed448 LE compressed y + sign bit (RFC 8032; RFC 7748 X25519/X448 u shown); FourQ 32B FourQlib y0 || y1 (y0, y1 < 2^127 - 1, bit 127 clear, bit 255 = sign)."
+        ? "32B Ed25519 or 57B Ed448 LE compressed y + sign bit (RFC 8032; birational X25519/X448 u also published); FourQ 32B FourQlib LE16(y0) || LE16(y1) (y0, y1 < 2^127 - 1, bit 127 = 0, bit 255 = bit 126 of x0 else x1)."
         : hasEd448
-          ? "32B Ed25519 or 57B Ed448 LE compressed y + sign bit (RFC 8032; RFC 7748 X25519/X448 u shown)."
-          : "32B Ed25519 LE compressed y + sign bit (RFC 8032; RFC 7748 X25519 u shown).",
+          ? "32B Ed25519 or 57B Ed448 LE compressed y + sign bit (RFC 8032; birational X25519/X448 u also published)."
+          : "32B Ed25519 LE compressed y + sign bit (RFC 8032; birational X25519 u also published).",
     },
     {
       label: `ECDSA signatures (${weierstrassCount} curves)`,
-      spec: "IEEE P1363 r || s (2 * scalarBytes, BE). ASN.1 DER MUST be rejected. Low-s 1 <= s <= floor(n / 2). Random or RFC 6979 nonces accepted.",
+      spec: "Fixed-width IEEE P1363 I2OSP(r, scalarBytes) || I2OSP(s, scalarBytes) (2 * scalarBytes, BE). Note scalarBytes != coordBytes on p160 (21 vs 20), cp3-240 (15 vs 30), bls12-184 (16 vs 23), bls12-256 (22 vs 32), bls12-381 (32 vs 48), and bls24-509 (52 vs 64). ASN.1 DER MUST be rejected. Low-s 1 <= s <= floor(n / 2). Random or RFC 6979 nonces accepted.",
     },
     {
       label: hasFourQ ? "EdDSA & SchnorrQ signatures" : "EdDSA signatures",
       spec: hasFourQ
-        ? "64B Ed25519 or 114B Ed448 strict RFC 8032 (R || S, LE); 64B FourQ SchnorrQ (32B canonical R || 32B LE S)."
+        ? "64B Ed25519 or 114B PureEd448 strict RFC 8032 (R || S, LE); 64B FourQ SchnorrQ (32B canonical R || 32B LE S, 0 <= S < N)."
         : hasEd448
-          ? "64B Ed25519 or 114B Ed448 strict RFC 8032 (R || S, LE)."
+          ? "64B Ed25519 or 114B PureEd448 strict RFC 8032 (R || S, LE)."
           : "64B Ed25519 strict RFC 8032 (R || S, LE).",
     },
     {
@@ -454,7 +425,7 @@ curl -sS -X POST https://ecdlp.live/api/verify \\
   -H 'content-type: application/json' \\
   -d '{
     "curve_id": "ecdlp-36",
-    "round": 34657012,
+    "round": ${todayRound},
     "handle": "example_solver",
     "signature_hex": "<20-hex-char IEEE P1363 low-s r||s>"
   }'
@@ -464,7 +435,7 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
   -H 'content-type: application/json' \\
   -d '{
     "curve_id": "ecdlp-36",
-    "round": 34657012,
+    "round": ${todayRound},
     "handle": "example_solver",
     "signature_hex": "<20-hex-char IEEE P1363 low-s r||s>",
     "compute_ms": 42,
@@ -478,7 +449,7 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
   ];
 
   return (
-    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-8 sm:px-8 space-y-10">
+    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-7 sm:px-8 space-y-10">
       {/* Page header & tasteful 3-tab archival switcher */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -492,7 +463,7 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
         </div>
 
         <div className="space-y-1.5">
-          <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-[1.12]">
+          <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-[1.08]">
             How it works
           </h1>
           <p className="text-sm text-ink-secondary max-w-[66ch]">
@@ -599,16 +570,14 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                 <Link to="/pairings" className="editorial-link text-oxblood">
                   pairing-friendly curves
                 </Link>{" "}
-                (SS-36 to BLS12-381)
+                (SS-36 to {hardestPairingName})
                 {activeAuxiliary.length > 0 && (
                   <>
                     , and {activeAuxiliary.length} auxiliary{" "}
-                    {activeAuxiliary.length === 1 ? "challenge" : "challenges"} ({auxListText})
+                    {activeAuxiliary.length === 1 ? "challenge" : "challenges"} ({auxListNodes})
                   </>
                 )}
-                . In total, {activePrimeCurves.length} test{" "}
-                {hasFourQ ? "prime/extension" : "prime-field"} ECDLP and{" "}
-                {activePairingCurves.length} test two-front pairing security.
+                .
               </p>
 
               <p>
@@ -669,7 +638,6 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
 
           {/* Fairness & independent verification */}
           <section id="fairness" className="space-y-4 scroll-mt-20">
-            <div aria-hidden="true" className="h-px w-12 bg-ink/24" />
             <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
               Fairness and independent verification
             </h2>
@@ -677,7 +645,7 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
             <div className="max-w-[66ch] space-y-4 text-sm leading-[1.7] text-ink-body">
               <p>
                 Daily targets derive from the League of Entropy&apos;s 00:00 UTC drand quicknet
-                beacon via IETF RFC 9380{" "}
+                beacon via RFC 9380{" "}
                 <code className="font-mono text-xs text-ink">hash_to_curve</code>. Because beacon
                 output is unpredictable before midnight and Q is hashed directly onto each
                 prime-order subgroup, nobody (including the operator) can precompute solutions.
@@ -707,47 +675,6 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                 </Link>
                 .
               </p>
-
-              <p>
-                Companion scholarly monograph, frontier tables, and solver archive:{" "}
-                <a
-                  href="https://ecdlp.dev"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="editorial-link inline-flex items-center gap-1 text-ink hover:text-oxblood"
-                >
-                  <span>ecdlp.dev</span>
-                  <ExternalLink className="h-3 w-3 shrink-0" />
-                </a>
-                .
-              </p>
-            </div>
-          </section>
-
-          {/* Calm bridge into formal Protocol & API tabs */}
-          <section className="border-t border-ink/12 pt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 text-xs">
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              <Link
-                to="/protocol"
-                className="editorial-link inline-flex items-center gap-1.5 text-oxblood font-medium"
-              >
-                <span>Read the formal ecdlp.live-v1 Protocol Specification</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-              <Link
-                to="/protocol#verify-bundle"
-                className="editorial-link inline-flex items-center gap-1.5 text-ink-secondary hover:text-oxblood"
-              >
-                <span>Verify an offline bundle</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-              <Link
-                to="/how-it-works?tab=api"
-                className="editorial-link inline-flex items-center gap-1.5 text-ink-secondary hover:text-oxblood"
-              >
-                <span>REST API reference</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
             </div>
           </section>
         </div>
@@ -765,7 +692,7 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                 ecdlp.live Protocol Specification{" "}
                 <span className="italic font-normal text-oxblood">v1</span>
               </h2>
-              <div className="sm:hidden">
+              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 sm:hidden text-xs text-ink-muted">
                 <CopyTextButton
                   copyKey="full-spec-mobile"
                   copiedKey={copiedKey}
@@ -773,14 +700,31 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                   label="Copy Markdown"
                   className="px-0"
                 />
+                <CopyTextButton
+                  copyKey="registry-json-mobile"
+                  copiedKey={copiedKey}
+                  onCopy={() => copy("registry-json-mobile", buildActiveCurveRegistryJson(today, includeScheduled))}
+                  label="Copy JSON"
+                  className="px-0"
+                />
+                <a
+                  href="/llms-full.txt"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="editorial-link inline-flex items-center gap-1 hover:text-ink"
+                >
+                  <span>llms-full.txt</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
               </div>
             </div>
 
             <p className="max-w-[66ch] text-sm leading-[1.68] text-ink-body">
-              Normative specification for{" "}
-              <span className="font-medium text-ink">ecdlp.live</span>: drand anchoring, NUMS key
-              derivation, signing payloads, strict verification, quarantine, and offline bundles.
-              Sufficient to implement an independent solver or verifier.
+              Self-contained normative specification for{" "}
+              <span className="font-medium text-ink">ecdlp.live-v1</span>: drand quicknet
+              verification, RFC 9380 key derivation across all {activeCurves.length} curves,
+              complete domain parameters (including generators), canonical signing payloads, strict
+              verification algorithms, quarantine, offline bundles, and golden test vectors.
             </p>
 
             {/* Open-paper archival spec metadata strip */}
@@ -817,7 +761,7 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                 2. Beacon
               </a>
               <a href="#spec-3" className="editorial-link hover:text-oxblood">
-                3. Key derivation
+                3. Key derivation &amp; parameters
               </a>
               <a href="#spec-4" className="editorial-link hover:text-oxblood">
                 4. Messages
@@ -835,84 +779,124 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                 8. Proof bundle
               </a>
               <a href="#spec-9" className="editorial-link hover:text-oxblood">
-                9. Private bilateral proofs
+                9. Coordinated disclosure
+              </a>
+              <a href="#spec-10" className="editorial-link hover:text-oxblood">
+                10. Test vectors
               </a>
             </nav>
           </header>
 
           {/* Clause 1: Scope, Notation, and Identifiers */}
-          <section id="spec-1" className="space-y-3 scroll-mt-20">
+          <section id="spec-1" className="border-t border-ink/12 pt-6 space-y-3.5 scroll-mt-20">
             <h3 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
               1. Scope, notation, and identifiers
             </h3>
-            <div className="max-w-[66ch] space-y-2.5 text-sm leading-[1.65] text-ink-body">
-              <p>
-                Key words <span className="font-medium text-ink">MUST</span>,{" "}
-                <span className="font-medium text-ink">MUST NOT</span>,{" "}
-                <span className="font-medium text-ink">SHOULD</span>, and{" "}
-                <span className="font-medium text-ink">MAY</span> follow RFC 2119. Byte
-                concatenation is written <code className="font-mono text-xs text-ink">||</code>.
-              </p>
-              <ul className="space-y-1.5 list-disc pl-5">
-                <li>
-                  <span className="font-medium text-ink">Byte order:</span> Big-endian (I2OSP) for
-                  SEC 1 Weierstrass points, IEEE P1363{" "}
-                  <code className="font-mono text-xs text-ink">r || s</code>, and{" "}
-                  <code className="font-mono text-xs text-ink">u64_be(round)</code>; little-endian
-                  for RFC 8032 Ed25519
-                  {hasEd448 ? "/Ed448" : ""}
-                  {hasFourQ ? " and FourQlib" : ""} encodings and scalars.
-                </li>
-                <li>
-                  <span className="font-medium text-ink">Solver handles:</span> MUST match{" "}
-                  <code className="font-mono text-xs text-ink">^[A-Za-z0-9_]{"{1,15}"}$</code>{" "}
-                  after ASCII trim; case-preserving with exact-match deduplication.
-                </li>
-                <li>
-                  <span className="font-medium text-ink">Optional identity binding:</span>{" "}
-                  <code className="font-mono text-xs text-ink">binding</code> MAY carry a
-                  case-preserving commitment matching{" "}
-                  <code className="font-mono text-xs text-ink">
-                    ^[A-Za-z0-9_-]{"{"}1,{BINDING_MAX_LEN}{"}"}$
-                  </code>{" "}
-                  (up to 1,024 bits in hex or 1,536 bits in base64url). When omitted or empty,
-                  canonical messages stay 5-field and 100% backwards-compatible.
-                </li>
-                <li>
-                  <span className="font-medium text-ink">Client metadata:</span>{" "}
-                  <code className="font-mono text-xs text-ink">client_meta</code> MAY carry up to{" "}
-                  {CLIENT_META_MAX_LEN} printable ASCII chars; control, BiDi, and HTML/shell
-                  metacharacters MUST be stripped.
-                </li>
-                <li>
-                  <span className="font-medium text-ink">Activation gate:</span> Curves with an
-                  inclusive UTC <code className="font-mono text-xs text-ink">startDate</code> MUST
-                  reject rounds whose UTC anchor precedes{" "}
-                  <code className="font-mono text-xs text-ink">startDate</code>.
-                </li>
-              </ul>
+            <p className="max-w-[66ch] text-sm leading-[1.68] text-ink-body">
+              The key words <span className="font-medium text-ink">MUST</span>,{" "}
+              <span className="font-medium text-ink">MUST NOT</span>,{" "}
+              <span className="font-medium text-ink">SHOULD</span>, and{" "}
+              <span className="font-medium text-ink">MAY</span> are interpreted as described in RFC
+              2119. This specification defines every primitive, domain parameter, byte layout, and
+              rejection rule required to implement an independent solver, verifier, or offline
+              auditor across all {activeCurves.length} curves and {SPECIAL_KEYS.length} Vault keys.
+            </p>
+            <div className="sm:overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs border-t border-t-ink/24 border-b border-b-ink/12">
+                <tbody className="divide-y divide-ink/12">
+                  <tr className="block sm:table-row align-top py-2 sm:py-0">
+                    <th scope="row" className="block sm:table-cell sm:py-2 sm:pr-4 font-mono font-medium text-ink sm:w-[210px]">
+                      Primitives &amp; endianness
+                    </th>
+                    <td className="block sm:table-cell pt-0.5 sm:py-2 text-ink-body leading-relaxed">
+                      <code className="font-mono text-ink">||</code> is byte concatenation.{" "}
+                      <code className="font-mono text-ink">I2OSP(x, k)</code> /{" "}
+                      <code className="font-mono text-ink">OS2IP(B)</code> are big-endian unsigned
+                      encodings (RFC 8017); <code className="font-mono text-ink">LE(x, k)</code> /{" "}
+                      <code className="font-mono text-ink">LE_int(B)</code> are little-endian.{" "}
+                      <code className="font-mono text-ink">u32_be</code> and{" "}
+                      <code className="font-mono text-ink">u64_be</code> are fixed-width big-endian
+                      integers. <code className="font-mono text-ink">bitlen(n)</code> is{" "}
+                      <code className="font-mono text-ink">floor(log2(n)) + 1</code>. Short-Weierstrass
+                      SEC 1 points and IEEE P1363 ECDSA signatures use big-endian; RFC 8032 Ed25519
+                      {hasEd448 ? "/Ed448" : ""}
+                      {hasFourQ ? " and FourQlib" : ""} use little-endian.
+                    </td>
+                  </tr>
+                  <tr className="block sm:table-row align-top py-2 sm:py-0">
+                    <th scope="row" className="block sm:table-cell sm:py-2 sm:pr-4 font-mono font-medium text-ink">
+                      handle
+                    </th>
+                    <td className="block sm:table-cell pt-0.5 sm:py-2 text-ink-body leading-relaxed">
+                      MUST match{" "}
+                      <code className="font-mono text-ink">^[A-Za-z0-9_]{"{1,15}"}$</code> after
+                      ASCII trim. Case-preserving with exact-match deduplication. Public write
+                      endpoints reject severe slurs with HTTP 400.
+                    </td>
+                  </tr>
+                  <tr className="block sm:table-row align-top py-2 sm:py-0">
+                    <th scope="row" className="block sm:table-cell sm:py-2 sm:pr-4 font-mono font-medium text-ink">
+                      binding (optional)
+                    </th>
+                    <td className="block sm:table-cell pt-0.5 sm:py-2 text-ink-body leading-relaxed">
+                      When supplied and non-empty, MUST match{" "}
+                      <code className="font-mono text-ink">
+                        ^[A-Za-z0-9_-]{"{"}1,{BINDING_MAX_LEN}{"}"}$
+                      </code>{" "}
+                      after ASCII trim (case-preserving; up to 1,024 bits in hex or 1,536 bits in
+                      base64url). Omitting <code className="font-mono text-ink">binding</code> keeps
+                      the 5-field canonical message.
+                    </td>
+                  </tr>
+                  <tr className="block sm:table-row align-top py-2 sm:py-0">
+                    <th scope="row" className="block sm:table-cell sm:py-2 sm:pr-4 font-mono font-medium text-ink">
+                      client_meta (optional)
+                    </th>
+                    <td className="block sm:table-cell pt-0.5 sm:py-2 text-ink-body leading-relaxed">
+                      Printable ASCII allowlist{" "}
+                      <code className="font-mono text-ink">[A-Za-z0-9 ._/+()\-:,;@]</code>,
+                      truncated to {CLIENT_META_MAX_LEN} chars after control/BiDi stripping.
+                    </td>
+                  </tr>
+                  <tr className="block sm:table-row align-top py-2 sm:py-0">
+                    <th scope="row" className="block sm:table-cell sm:py-2 sm:pr-4 font-mono font-medium text-ink">
+                      Hex &amp; startDate gate
+                    </th>
+                    <td className="block sm:table-cell pt-0.5 sm:py-2 text-ink-body leading-relaxed">
+                      Hex inputs MUST match{" "}
+                      <code className="font-mono text-ink">^(?:0x)?[0-9a-fA-F\s:]+$</code> (max 512
+                      chars, even digit count after stripping whitespace, colons, and{" "}
+                      <code className="font-mono text-ink">0x</code>). Curves with an inclusive UTC{" "}
+                      <code className="font-mono text-ink">startDate</code> MUST reject any round
+                      whose anchor date precedes <code className="font-mono text-ink">startDate</code>{" "}
+                      (HTTP 400).
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </section>
 
           {/* Clause 2: Daily drand Beacon Schedule & Verification */}
-          <section id="spec-2" className="space-y-3.5 scroll-mt-20">
+          <section id="spec-2" className="border-t border-ink/12 pt-6 space-y-3.5 scroll-mt-20">
             <h3 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
               2. Daily drand beacon schedule and verification
             </h3>
-            <p className="max-w-[66ch] text-sm leading-[1.65] text-ink-body">
-              Each UTC day <code className="font-mono text-xs text-ink">YYYY-MM-DD</code> (from{" "}
+            <p className="max-w-[66ch] text-sm leading-[1.68] text-ink-body">
+              Each UTC calendar day <code className="font-mono text-xs text-ink">YYYY-MM-DD</code>{" "}
+              (starting{" "}
               <code className="font-mono text-xs text-ink">{DRAND_QUICKNET.minContestDate}</code>;
               Challenge #1 launched{" "}
               <code className="font-mono text-xs text-ink">{DRAND_QUICKNET.announcementDate}</code>)
               anchors to the first League of Entropy{" "}
               <code className="font-mono text-xs text-ink">drand quicknet</code> (
               <code className="font-mono text-xs text-ink">bls-unchained-g1-rfc9380</code>) beacon
-              at or after <code className="font-mono text-xs text-ink">00:00:00 UTC</code>.
-              Non-anchor or future rounds MUST be rejected.
+              published at or after <code className="font-mono text-xs text-ink">00:00:00 UTC</code>.
+              Non-anchor rounds and future rounds MUST be rejected.
             </p>
 
             <div className="sm:overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs border-t border-ink/24 border-b border-ink/12">
+              <table className="w-full text-left border-collapse text-xs border-t border-t-ink/24 border-b border-b-ink/12">
                 <tbody className="divide-y divide-ink/12">
                   <tr className="block sm:table-row align-top py-2 sm:py-0">
                     <th scope="row" className="block sm:table-cell sm:py-2 sm:pr-4 font-medium text-ink sm:w-[210px]">
@@ -953,92 +937,221 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
             <div className="space-y-2">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="font-editorial italic text-sm text-ink-secondary">
-                  Round schedule and BLS12-381 verification equations
+                  Anchor calculation and BLS12-381 verification procedure
                 </span>
                 <CopyTextButton
                   copyKey="beacon-formula"
                   copiedKey={copiedKey}
-                  onCopy={() => copy("beacon-formula", beaconAnchorFormula)}
+                  onCopy={() => copy("beacon-formula", SPEC_BEACON_ALGO)}
                 />
               </div>
               <div className="overflow-x-auto border-y border-ink/12 bg-paper-lift/65">
                 <pre className="px-3.5 py-3 font-mono text-xs leading-[1.65] text-ink whitespace-pre">
-                  {beaconAnchorFormula}
+                  {SPEC_BEACON_ALGO}
                 </pre>
               </div>
             </div>
           </section>
 
           {/* Clause 3: Deterministic NUMS Public Key Derivation */}
-          <section id="spec-3" className="space-y-4 scroll-mt-20">
+          <section id="spec-3" className="border-t border-ink/12 pt-6 space-y-5 scroll-mt-20">
             <h3 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
               3. Deterministic NUMS public key derivation ({H2C_DERIVATION_VERSION})
             </h3>
-            <p className="max-w-[66ch] text-sm leading-[1.65] text-ink-body">
-              From verified 32-byte{" "}
-              <code className="font-mono text-xs text-ink">randomness_32B</code> for anchor{" "}
-              <code className="font-mono text-xs text-ink">round</code>, derive each curve&apos;s{" "}
-              <code className="font-mono text-xs text-ink">Q</code> via IETF RFC 9380 random-oracle{" "}
-              <code className="font-mono text-xs text-ink">hash_to_curve</code> with{" "}
-              <code className="font-mono text-xs text-ink">counter = 0</code> (no
-              try-and-increment). Reject if <code className="font-mono text-xs text-ink">Q == O</code>{" "}
-              (point at infinity) or <code className="font-mono text-xs text-ink">Q == G</code>.
-              Note that <code className="font-mono text-xs text-ink">DST</code> carries the custom{" "}
-              <code className="font-mono text-xs text-ink">ECDLP.LIVE-V1-with-</code> prefix
-              (library default RFC 9380 DSTs derive a different point), and on cofactor curves (
-              <code className="font-mono text-xs text-ink">h &gt; 1</code>, including BLS12-381) do
-              not multiply by <code className="font-mono text-xs text-ink">[h]</code> a second time
-              if your library routine already clears the cofactor. Every curve&apos;s exact{" "}
-              <code className="font-mono text-xs text-ink">parametersHex</code> and{" "}
-              <code className="font-mono text-xs text-ink">rfc9380</code> suite are also returned by{" "}
-              <code className="font-mono text-xs text-ink">GET /api/curve/&lt;id&gt;</code>.
+            <p className="max-w-[66ch] text-sm leading-[1.68] text-ink-body">
+              Given verified raw 32-byte{" "}
+              <code className="font-mono text-xs text-ink">randomness_32B</code> and anchor integer{" "}
+              <code className="font-mono text-xs text-ink">round</code>, each curve derives its
+              daily challenge public key <code className="font-mono text-xs text-ink">Q</code> via
+              RFC 9380 random-oracle{" "}
+              <code className="font-mono text-xs text-ink">hash_to_curve</code> (
+              <code className="font-mono text-xs text-ink">counter = 0</code>, zero try-and-increment
+              loops). Every curve follows the common pipeline in §3.1 and selects its concrete
+              curve-mapping path (Path A, B, C, or D) from §3.6.
             </p>
 
+            {/* 3.1 Common Pipeline */}
             <div className="space-y-2">
               <div className="flex items-baseline justify-between gap-3">
-                <span className="font-editorial italic text-sm text-ink-secondary">
-                  RFC 9380 derivation procedure
-                </span>
+                <h4 className="font-editorial italic text-base font-medium text-ink">
+                  3.1 Common derivation pipeline
+                </h4>
                 <CopyTextButton
-                  copyKey="derivation"
+                  copyKey="derivation-pipeline"
                   copiedKey={copiedKey}
-                  onCopy={() => copy("derivation", derivationFormula)}
+                  onCopy={() => copy("derivation-pipeline", SPEC_H2C_PIPELINE)}
                 />
               </div>
               <div className="overflow-x-auto border-y border-ink/12 bg-paper-lift/65">
                 <pre className="px-3.5 py-3 font-mono text-xs leading-[1.65] text-ink whitespace-pre">
-                  {derivationFormula}
+                  {SPEC_H2C_PIPELINE}
                 </pre>
               </div>
             </div>
 
-            {/* Expandable normative curve registries */}
+            {/* 3.2-3.5 Concrete Mapping Paths */}
+            <div className="space-y-3">
+              <h4 className="font-editorial italic text-base font-medium text-ink">
+                3.2–3.{hasFourQ ? "5" : "4"} Curve-mapping algorithms (Paths A–{hasFourQ ? "D" : "C"})
+              </h4>
+              <div className="divide-y divide-ink/12 border-y border-ink/12">
+                <details className="group py-3 text-xs">
+                  <summary className="list-none [&::-webkit-details-marker]:hidden flex items-center justify-between gap-3 cursor-pointer font-medium text-ink hover:text-oxblood transition-colors select-none">
+                    <span>Path A: Straight-line Simplified SWU (RFC 9380 §6.6.2, non-zero a and b)</span>
+                    <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 text-ink-muted shrink-0 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <div className="mt-2.5 space-y-2">
+                    <div className="flex justify-end">
+                      <CopyTextButton
+                        copyKey="algo-sswu"
+                        copiedKey={copiedKey}
+                        onCopy={() => copy("algo-sswu", SPEC_H2C_SSWU_ALGO)}
+                      />
+                    </div>
+                    <div className="overflow-x-auto border-y border-ink/12 bg-paper-lift/65">
+                      <pre className="px-3.5 py-3 font-mono text-xs leading-[1.65] text-ink whitespace-pre">
+                        {SPEC_H2C_SSWU_ALGO}
+                      </pre>
+                    </div>
+                  </div>
+                </details>
+
+                <details className="group py-3 text-xs">
+                  <summary className="list-none [&::-webkit-details-marker]:hidden flex items-center justify-between gap-3 cursor-pointer font-medium text-ink hover:text-oxblood transition-colors select-none">
+                    <span>Path B: Shallue-van de Woestijne SVDW (RFC 9380 §6.6.1, a = 0 or b = 0)</span>
+                    <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 text-ink-muted shrink-0 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <div className="mt-2.5 space-y-2">
+                    <div className="flex justify-end">
+                      <CopyTextButton
+                        copyKey="algo-svdw"
+                        copiedKey={copiedKey}
+                        onCopy={() => copy("algo-svdw", SPEC_H2C_SVDW_ALGO)}
+                      />
+                    </div>
+                    <div className="overflow-x-auto border-y border-ink/12 bg-paper-lift/65">
+                      <pre className="px-3.5 py-3 font-mono text-xs leading-[1.65] text-ink whitespace-pre">
+                        {SPEC_H2C_SVDW_ALGO}
+                      </pre>
+                    </div>
+                  </div>
+                </details>
+
+                <details className="group py-3 text-xs">
+                  <summary className="list-none [&::-webkit-details-marker]:hidden flex items-center justify-between gap-3 cursor-pointer font-medium text-ink hover:text-oxblood transition-colors select-none">
+                    <span>Path C: Standard RFC 9380 §8 suites (P-256/384{hasP521 ? "/521" : ""}, secp256k1, Ed25519{hasEd448 ? "/Ed448" : ""}, BLS12-381)</span>
+                    <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 text-ink-muted shrink-0 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <div className="mt-2.5 max-w-[66ch] space-y-2 text-xs leading-[1.65] text-ink-body">
+                    <p>
+                      Pass the exact custom domain separation tag{" "}
+                      <code className="font-mono text-ink">ECDLP.LIVE-V1-with-&lt;SUITE_ID&gt;</code>{" "}
+                      into a conforming RFC 9380 §8 implementation (default RFC DSTs produce a
+                      different point):
+                    </p>
+                    <ul className="list-disc pl-5 space-y-1">
+                      <li>
+                        <code className="font-mono text-ink">p256</code> (§8.2),{" "}
+                        <code className="font-mono text-ink">p384</code> (§8.3)
+                        {hasP521 && (
+                          <>
+                            , <code className="font-mono text-ink">p521</code> (§8.4)
+                          </>
+                        )}
+                        : SSWU over F<Sub>p</Sub>, <code className="font-mono text-ink">h = 1</code>.
+                      </li>
+                      <li>
+                        <code className="font-mono text-ink">secp256k1</code> (§8.7): SSWU on the
+                        isogenous curve followed by the RFC 9380 Appendix E.1 3-isogeny map.
+                      </li>
+                      <li>
+                        <code className="font-mono text-ink">ed25519</code> (§8.5): Elligator 2 on
+                        Curve25519, birational map to Edwards25519, and{" "}
+                        <code className="font-mono text-ink">[8]P</code> cofactor clearing.
+                      </li>
+                      {hasEd448 && (
+                        <li>
+                          <code className="font-mono text-ink">ed448</code> (§8.6):{" "}
+                          <code className="font-mono text-ink">expand_message_xof</code> with
+                          SHAKE256 (168 bytes), Elligator 2 on Curve448, 4-isogeny to Edwards448,
+                          and <code className="font-mono text-ink">[4]P</code> cofactor clearing.
+                        </li>
+                      )}
+                      <li>
+                        <code className="font-mono text-ink">bls12-381</code> (§8.8.1): SSWU on the
+                        11-isogenous curve, RFC 9380 Appendix E.2 11-isogeny map, and cofactor
+                        clearing by{" "}
+                        <code className="font-mono text-ink">0x396c8c005555e1568c00aaab0000aaab</code>.
+                        Do not clear the cofactor twice if your library already clears it.
+                      </li>
+                    </ul>
+                  </div>
+                </details>
+
+                {hasFourQ && (
+                  <details className="group py-3 text-xs">
+                    <summary className="list-none [&::-webkit-details-marker]:hidden flex items-center justify-between gap-3 cursor-pointer font-medium text-ink hover:text-oxblood transition-colors select-none">
+                      <span>Path D: FourQ Elligator 2 over GF(p<Sup>2</Sup>) (RFC 9380 §6.7.1, Z = 2 + i, [392]P)</span>
+                      <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 text-ink-muted shrink-0 transition-transform group-open:rotate-180" />
+                    </summary>
+                    <div className="mt-2.5 space-y-2">
+                      <div className="flex justify-end">
+                        <CopyTextButton
+                          copyKey="algo-fourq"
+                          copiedKey={copiedKey}
+                          onCopy={() => copy("algo-fourq", SPEC_H2C_FOURQ_ALGO)}
+                        />
+                      </div>
+                      <div className="overflow-x-auto border-y border-ink/12 bg-paper-lift/65">
+                        <pre className="px-3.5 py-3 font-mono text-xs leading-[1.65] text-ink whitespace-pre">
+                          {SPEC_H2C_FOURQ_ALGO}
+                        </pre>
+                      </div>
+                    </div>
+                  </details>
+                )}
+              </div>
+            </div>
+
+            {/* 3.6 & 3.7 Complete Normative Curve Registries (ALL 40 Curves + Generators G) */}
             <div className="space-y-2">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="font-editorial italic text-sm text-ink-secondary">
-                  Normative curve suite &amp; domain parameter tables
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = !allTablesOpen;
-                    setSuitesOpen(next);
-                    setCustomParamsOpen(next);
-                  }}
-                  className="text-xs text-ink-secondary hover:text-oxblood transition-colors cursor-pointer py-1"
-                >
-                  {allTablesOpen ? "Collapse tables" : "Expand all tables"}
-                </button>
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <h4 className="font-editorial italic text-base font-medium text-ink">
+                  3.{hasFourQ ? "6" : "5"}–3.{hasFourQ ? "7" : "6"} Complete {activeCurves.length}-curve suite, wire-size &amp; domain-parameter registries
+                </h4>
+                <div className="flex items-center gap-4 text-xs">
+                  <CopyTextButton
+                    copyKey="registry-json"
+                    copiedKey={copiedKey}
+                    onCopy={() =>
+                      copy("registry-json", buildActiveCurveRegistryJson(today, includeScheduled))
+                    }
+                    label={`Copy all ${activeCurves.length} curves (JSON)`}
+                    className="px-0"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !allTablesOpen;
+                      setSuitesOpen(next);
+                      setCustomParamsOpen(next);
+                    }}
+                    className="text-xs text-ink-secondary hover:text-oxblood transition-colors cursor-pointer py-1"
+                  >
+                    {allTablesOpen ? "Collapse tables" : "Expand all tables"}
+                  </button>
+                </div>
               </div>
 
               <div className="divide-y divide-ink/12 border-y border-ink/12">
                 <details
                   open={suitesOpen}
                   onToggle={(e) => setSuitesOpen(e.currentTarget.open)}
-                  className="py-3 text-xs"
+                  className="group py-3 text-xs"
                 >
-                  <summary className="cursor-pointer font-medium text-ink select-none">
-                    RFC 9380 hash-to-curve suites, DSTs &amp; Z constants (all {activeCurves.length} active curves)
+                  <summary className="list-none [&::-webkit-details-marker]:hidden flex items-center justify-between gap-3 cursor-pointer font-medium text-ink hover:text-oxblood transition-colors select-none">
+                    <span>Table 3.A: Wire dimensions, signature schemes, RFC 9380 suites, L &amp; Z (all {activeCurves.length} active curves)</span>
+                    <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 text-ink-muted shrink-0 transition-transform group-open:rotate-180" />
                   </summary>
                   <div className="mt-3 space-y-5">
                     {(
@@ -1066,8 +1179,9 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                             <thead>
                               <tr className="text-ink-muted">
                                 <th className="py-1 pr-3 pl-2 font-normal">Curve</th>
+                                <th className="py-1 px-2 font-normal">Scheme</th>
+                                <th className="py-1 px-2 font-normal text-right">PK / Scal / Sig</th>
                                 <th className="py-1 px-3 font-normal">Suite ID</th>
-                                <th className="py-1 px-3 font-normal">Spec</th>
                                 <th className="py-1 px-2 font-normal text-right">L</th>
                                 <th className="py-1 pl-2 pr-2 font-normal text-right">Z</th>
                               </tr>
@@ -1075,6 +1189,7 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                             <tbody className="text-ink">
                               {group.list.map((c, idx) => {
                                 const s = RFC9380_SPECS[c.id];
+                                const dom = getFullCurveDomainSpec(c.id);
                                 const pres = CURVE_PRESENTATION[c.id];
                                 const isFirstProd =
                                   isBelowProductionLine(c.id) &&
@@ -1087,20 +1202,8 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                                   <Fragment key={c.id}>
                                     {isFirstProd && (
                                       <tr>
-                                        <td colSpan={5} className="py-1.5 px-1">
-                                          <div className="flex items-center gap-2.5">
-                                            <span className="font-editorial italic text-xs font-medium text-prod-line shrink-0">
-                                              Production use line
-                                            </span>
-                                            <span
-                                              aria-hidden="true"
-                                              className="flex-1 h-[1.25px]"
-                                              style={{
-                                                background:
-                                                  "linear-gradient(90deg, var(--accent-prod-line) 0%, var(--accent-prod-line) 74%, transparent 100%)",
-                                              }}
-                                            />
-                                          </div>
+                                        <td colSpan={6} className="py-1.5 px-1">
+                                          <ProductionUseLineRule />
                                         </td>
                                       </tr>
                                     )}
@@ -1117,11 +1220,14 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                                           </span>
                                         </Link>
                                       </td>
-                                      <td className="py-1.5 px-3 whitespace-nowrap" title={`DST: ${s.dst}`}>
-                                        {s.suiteId}
+                                      <td className="py-1.5 px-2 whitespace-nowrap text-ink-secondary">
+                                        {c.sigScheme}
                                       </td>
-                                      <td className="py-1.5 px-3 text-ink-subtle whitespace-nowrap">
-                                        {s.rfcSection}
+                                      <td className="py-1.5 px-2 text-right tabular whitespace-nowrap text-ink-secondary">
+                                        {dom.pubKeyCompressedBytes}B / {dom.scalarBytes}B / {dom.sigBytes}B
+                                      </td>
+                                      <td className="py-1.5 px-3 whitespace-nowrap" title={`DST: ${s.dst} (${s.rfcSection})`}>
+                                        {s.suiteId}
                                       </td>
                                       <td className="py-1.5 px-2 text-right tabular whitespace-nowrap">
                                         {s.L}B
@@ -1139,34 +1245,12 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                       </div>
                     ))}
                     <p className="font-sans text-[11px] text-ink-muted leading-relaxed">
-                      DST per RFC 9380 §3.1:{" "}
+                      Full DST for every curve:{" "}
                       <code className="font-mono text-ink">
                         ECDLP.LIVE-V1-with-&lt;SUITE_ID&gt;
                       </code>
-                      . Standard curves (Ed25519, secp256k1, P-256, P-384
-                      {hasEd448 ? ", Ed448" : ""}
-                      {hasP521 ? ", P-521" : ""}, BLS12-381 G<Sub>1</Sub>) use §8 suites;{" "}
-                      {sswuListText} use §6.6.2 SSWU (cofactor clearing{" "}
-                      <code className="font-mono">[h]P</code> when <code className="font-mono">h &gt; 1</code>),
-                      {hasFourQ && (
-                        <>
-                          {" "}
-                          <code className="font-mono">FourQ</code> uses §6.7.1 Elligator 2 over{" "}
-                          <code className="font-mono">GF(p²)</code> (<code className="font-mono">Z = 2+i</code>,{" "}
-                          <code className="font-mono">[392]P</code>),
-                        </>
-                      )}{" "}
-                      and{" "}
-                      {hasSecp144k1 ? (
-                        <>
-                          <code className="font-mono">secp144k1</code> (
-                          <code className="font-mono">a = 0, b = 7</code>), supersingular, BN
-                          {hasBls24509 ? ", and BLS12-256 / BLS24-509" : ""} curves
-                        </>
-                      ) : (
-                        <>supersingular and BN curves</>
-                      )}{" "}
-                      use §6.6.1 SVDW with <code className="font-mono">[h]P</code>.
+                      . Every curve&apos;s exact parameters and suite are also returned by{" "}
+                      <code className="font-mono text-ink">GET /api/curve/&lt;id&gt;</code>.
                     </p>
                   </div>
                 </details>
@@ -1174,125 +1258,118 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                 <details
                   open={customParamsOpen}
                   onToggle={(e) => setCustomParamsOpen(e.currentTarget.open)}
-                  className="py-3 text-xs"
+                  className="group py-3 text-xs"
                 >
-                  <summary className="cursor-pointer font-medium text-ink select-none">
-                    Custom &amp; non-NIST curve domain parameters (prime, pairing
-                    {hasFourQ ? " & extension" : ""})
+                  <summary className="list-none [&::-webkit-details-marker]:hidden flex items-center justify-between gap-3 cursor-pointer font-medium text-ink hover:text-oxblood transition-colors select-none">
+                    <span>Table 3.B: Complete domain parameters p, a/d, b, n, h, and generator G = (Gx, Gy) (all {activeCurves.length} curves)</span>
+                    <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 text-ink-muted shrink-0 transition-transform group-open:rotate-180" />
                   </summary>
                   <div className="mt-3 space-y-5">
                     {(
                       [
                         {
                           key: "prime",
-                          heading: `Prime curves (${activeCustomPrimeIds.length})`,
-                          ids: activeCustomPrimeIds,
+                          heading: hasFourQ
+                            ? `Prime & extension curves (${activePrimeCurves.length})`
+                            : `Prime curves (${activePrimeCurves.length})`,
+                          list: activePrimeCurves,
                         },
                         {
                           key: "pairing",
-                          heading: `Pairing-friendly curves (${activeCustomPairingIds.length})`,
-                          ids: activeCustomPairingIds,
+                          heading: `Pairing-friendly curves (${activePairingCurves.length})`,
+                          list: activePairingCurves,
                         },
                       ] as const
-                    )
-                      .filter((g) => g.ids.length > 0)
-                      .map((group) => (
-                        <div key={group.key} className="space-y-1.5">
-                          <div className="font-editorial italic text-sm text-ink-secondary">
-                            {group.heading}
-                          </div>
-                          <div className="overflow-x-auto">
-                            <table className="w-full text-left font-mono text-[11px] border-separate border-spacing-y-[2px]">
-                              <thead>
-                                <tr className="text-ink-muted">
-                                  <th className="py-1 pr-3 pl-2 font-normal">Curve</th>
-                                  <th className="py-1 px-3 font-normal">Prime p</th>
-                                  <th className="py-1 px-3 font-normal">a, b</th>
-                                  <th className="py-1 pl-3 pr-2 font-normal">Order n (h)</th>
-                                </tr>
-                              </thead>
-                              <tbody className="text-ink">
-                                {group.ids.map((id, idx) => {
-                                  const c = SMALL_AND_112_PARAMS[id];
-                                  const pres = CURVE_PRESENTATION[id];
-                                  const aLabel =
-                                    c.a === c.p - 3n ? "p−3" : `0x${c.a.toString(16)}`;
-                                  const isFirstProd =
-                                    isBelowProductionLine(id) &&
-                                    (idx === 0 || !isBelowProductionLine(group.ids[idx - 1]));
-                                  const washStyle = {
-                                    "--row-wash": pres.rowWash,
-                                    "--row-wash-hover": pres.rowWashHover,
-                                  } as CSSProperties;
-                                  return (
-                                    <Fragment key={id}>
-                                      {isFirstProd && (
-                                        <tr>
-                                          <td colSpan={4} className="py-1.5 px-1">
-                                            <div className="flex items-center gap-2.5">
-                                              <span className="font-editorial italic text-xs font-medium text-prod-line shrink-0">
-                                                Production use line
-                                              </span>
-                                              <span
-                                                aria-hidden="true"
-                                                className="flex-1 h-[1.25px]"
-                                                style={{
-                                                  background:
-                                                    "linear-gradient(90deg, var(--accent-prod-line) 0%, var(--accent-prod-line) 74%, transparent 100%)",
-                                                }}
-                                              />
-                                            </div>
-                                          </td>
-                                        </tr>
-                                      )}
-                                      <tr style={washStyle} className="ledger-specimen-row">
-                                        <td className="py-1.5 pr-3 pl-2 font-sans font-medium whitespace-nowrap">
-                                          <Link
-                                            to={`/curve/${id}`}
-                                            className="inline-flex items-center gap-1.5 text-ink hover:text-oxblood transition-colors"
-                                          >
-                                            <CurveGlyph curveId={id} color={pres.accent} size={13} />
-                                            <span>{pres.curveName}</span>
-                                          </Link>
-                                        </td>
-                                        <td className="py-1.5 px-3 whitespace-nowrap">
-                                          0x{c.p.toString(16)}
-                                        </td>
-                                        <td className="py-1.5 px-3 whitespace-nowrap">
-                                          a={aLabel}, b=0x{c.b.toString(16)}
-                                        </td>
-                                        <td className="py-1.5 pl-3 pr-2 whitespace-nowrap">
-                                          0x{c.n.toString(16)}
-                                          {c.h > 1n ? ` (h=0x${c.h.toString(16)})` : ""}
-                                        </td>
-                                      </tr>
-                                    </Fragment>
-                                  );
-                                })}
-                              </tbody>
-                            </table>
-                          </div>
-                        </div>
-                      ))}
-
-                    {hasFourQ && (
-                      <div className="space-y-1.5">
+                    ).map((group) => (
+                      <div key={group.key} className="space-y-1.5">
                         <div className="font-editorial italic text-sm text-ink-secondary">
-                          Extension-field twisted Edwards curve (FourQ over GF(p²))
+                          {group.heading}
                         </div>
-                        <div className="overflow-x-auto border-y border-ink/12 bg-paper-lift/65 px-3 py-2.5 font-mono text-[11px] leading-[1.65] text-ink-body space-y-0.5">
-                          <div>
-                            equation: -x² + y² = 1 + d·x²·y² over GF(p²), i² = -1, p = 0x{FOURQ_P.toString(16)} (2¹²⁷ - 1)
-                          </div>
-                          <div>
-                            d = (0x{FOURQ_D[0].toString(16)}, 0x{FOURQ_D[1].toString(16)}) · N = 0x{FOURQ_N.toString(16)} (h = {FOURQ_COFACTOR.toString(10)})
-                          </div>
-                          <div>
-                            G = ((0x{FOURQ_G.x[0].toString(16)}, 0x{FOURQ_G.x[1].toString(16)}), (0x{FOURQ_G.y[0].toString(16)}, 0x{FOURQ_G.y[1].toString(16)}))
-                          </div>
+                        <div className="space-y-[2px]">
+                          {group.list.map((meta, idx) => {
+                            const dom = getFullCurveDomainSpec(meta.id);
+                            const pres = CURVE_PRESENTATION[meta.id];
+                            const isFirstProd =
+                              isBelowProductionLine(meta.id) &&
+                              (idx === 0 || !isBelowProductionLine(group.list[idx - 1].id));
+                            const washStyle = {
+                              "--row-wash": pres.rowWash,
+                              "--row-wash-hover": pres.rowWashHover,
+                            } as CSSProperties;
+                            return (
+                              <Fragment key={meta.id}>
+                                {isFirstProd && (
+                                  <ProductionUseLineRule className="py-2 px-1" />
+                                )}
+                                <div
+                                  style={washStyle}
+                                  className="ledger-specimen-row px-3 py-2.5 space-y-1.5"
+                                >
+                                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                    <Link
+                                      to={`/curve/${meta.id}`}
+                                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink hover:text-oxblood transition-colors"
+                                    >
+                                      <CurveGlyph curveId={meta.id} color={pres.accent} size={13} />
+                                      <span>{pres.curveName}</span>
+                                      <span className="font-mono text-[11px] font-normal text-ink-muted">
+                                        ({meta.id})
+                                      </span>
+                                    </Link>
+                                    <span className="font-mono text-[11px] text-ink-muted">
+                                      {dom.equation} · h = {dom.h}
+                                    </span>
+                                  </div>
+                                  <dl className="grid grid-cols-1 gap-y-0.5 font-mono text-[11px] leading-[1.5] text-ink-body [overflow-wrap:anywhere] select-all">
+                                    <div>
+                                      <span className="text-ink-muted select-none">p = </span>
+                                      {dom.p}
+                                    </div>
+                                    {dom.d !== undefined ? (
+                                      <div>
+                                        {dom.a !== undefined && (
+                                          <>
+                                            <span className="text-ink-muted select-none">a = </span>
+                                            {dom.a}
+                                            <span className="text-ink-muted select-none"> · </span>
+                                          </>
+                                        )}
+                                        <span className="text-ink-muted select-none">d = </span>
+                                        {dom.d}
+                                      </div>
+                                    ) : (
+                                      <div>
+                                        <span className="text-ink-muted select-none">a = </span>
+                                        {dom.a}
+                                        <span className="text-ink-muted select-none"> · b = </span>
+                                        {dom.b}
+                                      </div>
+                                    )}
+                                    <div>
+                                      <span className="text-ink-muted select-none">n = </span>
+                                      {dom.n}
+                                    </div>
+                                    <div>
+                                      <span className="text-ink-muted select-none">Gx = </span>
+                                      {dom.gx}
+                                    </div>
+                                    <div>
+                                      <span className="text-ink-muted select-none">Gy = </span>
+                                      {dom.gy}
+                                    </div>
+                                  </dl>
+                                  {dom.extraNotes && (
+                                    <p className="font-sans text-[11px] text-ink-muted">
+                                      {dom.extraNotes}
+                                    </p>
+                                  )}
+                                </div>
+                              </Fragment>
+                            );
+                          })}
                         </div>
                       </div>
-                    )}
+                    ))}
                   </div>
                 </details>
               </div>
@@ -1300,24 +1377,23 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
           </section>
 
           {/* Clause 4: Canonical Signing Messages */}
-          <section id="spec-4" className="space-y-3 scroll-mt-20">
+          <section id="spec-4" className="border-t border-ink/12 pt-6 space-y-3.5 scroll-mt-20">
             <h3 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
               4. Canonical signing messages
             </h3>
-            <p className="max-w-[66ch] text-sm leading-[1.65] text-ink-body">
+            <p className="max-w-[66ch] text-sm leading-[1.68] text-ink-body">
               Solvers prove knowledge of <code className="font-mono text-xs text-ink">d</code> by
-              signing a handle-bound ASCII string with{" "}
+              signing an exact UTF-8 ASCII string with{" "}
               <code className="font-mono text-xs text-ink">|</code> delimiters and decimal round,
-              preventing front-running. Because neither{" "}
-              <code className="font-mono text-xs text-ink">handle</code> nor{" "}
+              binding the proof to their handle so a signature cannot be front-run in transit.
+              Because neither <code className="font-mono text-xs text-ink">handle</code> nor{" "}
               <code className="font-mono text-xs text-ink">binding</code> may contain{" "}
-              <code className="font-mono text-xs text-ink">|</code>, the optional trailing{" "}
-              <code className="font-mono text-xs text-ink">|&lt;binding&gt;</code> field is strictly
-              injective and lets anonymous solvers bind a 512-bit digest (such as SHA-512) or wider
-              commitment (up to 1,024 bits hex / 1,536 bits base64url) for later reveal.
+              <code className="font-mono text-xs text-ink">|</code>, the optional sixth field{" "}
+              <code className="font-mono text-xs text-ink">|&lt;binding&gt;</code> is strictly
+              injective and 100% backwards-compatible with 5-field proofs.
             </p>
             <div className="sm:overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs border-t border-ink/24 border-b border-ink/12">
+              <table className="w-full text-left border-collapse text-xs border-t border-t-ink/24 border-b border-b-ink/12">
                 <tbody className="divide-y divide-ink/12">
                   {digestRows.map((row) => (
                     <tr key={row.scope} className="block sm:table-row align-top py-2.5 sm:py-0">
@@ -1338,12 +1414,12 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
           </section>
 
           {/* Clause 5: Public Key & Signature Wire Encodings */}
-          <section id="spec-5" className="space-y-3 scroll-mt-20">
+          <section id="spec-5" className="border-t border-ink/12 pt-6 space-y-3.5 scroll-mt-20">
             <h3 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
               5. Public key and signature wire encodings
             </h3>
             <div className="sm:overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs border-t border-ink/24 border-b border-ink/12">
+              <table className="w-full text-left border-collapse text-xs border-t border-t-ink/24 border-b border-b-ink/12">
                 <tbody className="divide-y divide-ink/12">
                   {wireFormatRows.map((row) => (
                     <tr key={row.label} className="block sm:table-row align-top py-2.5 sm:py-0">
@@ -1364,72 +1440,99 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
           </section>
 
           {/* Clause 6: Verification, Anti-Malleability, and Nonce-Reuse Rules */}
-          <section id="spec-6" className="space-y-3 scroll-mt-20">
+          <section id="spec-6" className="border-t border-ink/12 pt-6 space-y-5 scroll-mt-20">
             <h3 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
               6. Verification, anti-malleability, and nonce-reuse rules
             </h3>
-            <div className="max-w-[66ch] space-y-2.5 text-sm leading-[1.65] text-ink-body">
-              <ul className="space-y-2 list-disc pl-5">
-                <li>
-                  <span className="font-medium text-ink">ECDSA:</span> Confirm{" "}
-                  <code className="font-mono text-xs text-ink">Q</code> is on-curve and{" "}
-                  <code className="font-mono text-xs text-ink">[n]Q == O</code> when{" "}
-                  <code className="font-mono text-xs text-ink">h &gt; 1</code>; enforce{" "}
-                  <code className="font-mono text-xs text-ink">1 &lt;= r &lt; n</code> and strict
-                  low-s <code className="font-mono text-xs text-ink">1 &lt;= s &lt;= floor(n / 2)</code>{" "}
-                  (reject high-s <code className="font-mono text-xs text-ink">n - s</code>); check{" "}
-                  <code className="font-mono text-xs text-ink">z = bits2int(H(msg), bitlen(n)) mod n</code>,{" "}
-                  <code className="font-mono text-xs text-ink">u1 = z·s⁻¹ mod n</code>,{" "}
-                  <code className="font-mono text-xs text-ink">u2 = r·s⁻¹ mod n</code>,{" "}
-                  <code className="font-mono text-xs text-ink">R = [u1]G + [u2]Q != O</code>,{" "}
-                  <code className="font-mono text-xs text-ink">R.x mod n == r</code>.
-                </li>
-                <li>
-                  <span className="font-medium text-ink">
-                    Ed25519{hasEd448 ? " / Ed448" : ""} (RFC 8032 §5.1.7):
-                  </span>{" "}
-                  Reject <code className="font-mono text-xs text-ink">S &gt;= L</code>,
-                  non-canonical <code className="font-mono text-xs text-ink">R</code> or{" "}
-                  <code className="font-mono text-xs text-ink">A</code>, and small/mixed-order
-                  points (<code className="font-mono text-xs text-ink">isTorsionFree &amp;&amp; !isSmallOrder</code>);
-                  verify cofactorless{" "}
-                  <code className="font-mono text-xs text-ink">[S]B == R + [k]A</code>.
-                </li>
-                {hasFourQ && (
-                  <li>
-                    <span className="font-medium text-ink">FourQ (SchnorrQ):</span> Reject{" "}
-                    <code className="font-mono text-xs text-ink">S &gt;= N</code>; enforce
-                    canonical 32-byte FourQlib encodings and subgroup membership for{" "}
-                    <code className="font-mono text-xs text-ink">R</code> and{" "}
-                    <code className="font-mono text-xs text-ink">Q</code>; verify{" "}
-                    <code className="font-mono text-xs text-ink">
-                      h = LE(SHA-512(R || Q || msg)[0..32]) mod N
-                    </code>{" "}
-                    and cofactorless{" "}
-                    <code className="font-mono text-xs text-ink">[S]G + [h]Q == R</code>.
-                  </li>
-                )}
-                <li>
-                  <span className="font-medium text-ink">Nonce-reuse guard (HTTP 409):</span>{" "}
-                  <code className="font-mono text-xs text-ink">nonce_r_hex</code> (first half of
-                  normalized hex: <code className="font-mono text-xs text-ink">r</code> for ECDSA,{" "}
-                  <code className="font-mono text-xs text-ink">R</code> for EdDSA
-                  {hasFourQ ? "/SchnorrQ" : ""}) MUST be unique per{" "}
-                  <code className="font-mono text-xs text-ink">(curve_id, round)</code> or Vault{" "}
-                  <code className="font-mono text-xs text-ink">slug</code> across published and
-                  pending proofs (else <code className="font-mono text-xs text-ink">code: &quot;reused_nonce&quot;</code>),
-                  preventing private-key recovery from repeated nonces.
-                </li>
-              </ul>
+            <p className="max-w-[66ch] text-sm leading-[1.68] text-ink-body">
+              Verifiers MUST execute the exact scheme-specific procedure below. Any non-canonical
+              encoding, high-s scalar, torsion component, or out-of-range scalar MUST be rejected
+              with HTTP 422.
+            </p>
+
+            <div className="space-y-2">
+              <div className="flex items-baseline justify-between gap-3">
+                <h4 className="font-editorial italic text-base font-medium text-ink">
+                  6.1 ECDSA ({weierstrassCount} Short-Weierstrass curves)
+                </h4>
+                <CopyTextButton
+                  copyKey="verify-ecdsa"
+                  copiedKey={copiedKey}
+                  onCopy={() => copy("verify-ecdsa", SPEC_VERIFY_ECDSA_ALGO)}
+                />
+              </div>
+              <div className="overflow-x-auto border-y border-ink/12 bg-paper-lift/65">
+                <pre className="px-3.5 py-3 font-mono text-xs leading-[1.65] text-ink whitespace-pre">
+                  {SPEC_VERIFY_ECDSA_ALGO}
+                </pre>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-baseline justify-between gap-3">
+                <h4 className="font-editorial italic text-base font-medium text-ink">
+                  6.2 Ed25519{hasEd448 ? " and PureEd448" : ""} (strict RFC 8032 cofactorless)
+                </h4>
+                <CopyTextButton
+                  copyKey="verify-eddsa"
+                  copiedKey={copiedKey}
+                  onCopy={() => copy("verify-eddsa", SPEC_VERIFY_EDDSA_ALGO)}
+                />
+              </div>
+              <div className="overflow-x-auto border-y border-ink/12 bg-paper-lift/65">
+                <pre className="px-3.5 py-3 font-mono text-xs leading-[1.65] text-ink whitespace-pre">
+                  {SPEC_VERIFY_EDDSA_ALGO}
+                </pre>
+              </div>
+            </div>
+
+            {hasFourQ && (
+              <div className="space-y-2">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h4 className="font-editorial italic text-base font-medium text-ink">
+                    6.3 FourQ SchnorrQ over GF(p<Sup>2</Sup>)
+                  </h4>
+                  <CopyTextButton
+                    copyKey="verify-fourq"
+                    copiedKey={copiedKey}
+                    onCopy={() => copy("verify-fourq", SPEC_VERIFY_FOURQ_ALGO)}
+                  />
+                </div>
+                <div className="overflow-x-auto border-y border-ink/12 bg-paper-lift/65">
+                  <pre className="px-3.5 py-3 font-mono text-xs leading-[1.65] text-ink whitespace-pre">
+                    {SPEC_VERIFY_FOURQ_ALGO}
+                  </pre>
+                </div>
+              </div>
+            )}
+
+            <div className="max-w-[66ch] space-y-2 text-sm leading-[1.68] text-ink-body">
+              <h4 className="font-editorial italic text-base font-medium text-ink">
+                6.{hasFourQ ? "4" : "3"} Nonce-reuse rejection (HTTP 409)
+              </h4>
+              <p>
+                <code className="font-mono text-xs text-ink">nonce_r_hex</code> (the first half of
+                the normalized lowercase signature hex:{" "}
+                <code className="font-mono text-xs text-ink">r</code> for ECDSA,{" "}
+                <code className="font-mono text-xs text-ink">R</code> for EdDSA
+                {hasFourQ ? "/SchnorrQ" : ""}) MUST be unique per{" "}
+                <code className="font-mono text-xs text-ink">(curve_id, round)</code> or Vault{" "}
+                <code className="font-mono text-xs text-ink">slug</code> across all published and
+                pending proofs. A duplicate nonce returns HTTP 409 with{" "}
+                <code className="font-mono text-xs text-ink">code: &quot;reused_nonce&quot;</code>,
+                preventing a buggy signer from accidentally leaking the recovered scalar{" "}
+                <code className="font-mono text-xs text-ink">d</code> across two distinct
+                handles.
+              </p>
             </div>
           </section>
 
           {/* Clause 7: Scoring, Deduplication, Quarantine & Breach Alerting */}
-          <section id="spec-7" className="space-y-3 scroll-mt-20">
+          <section id="spec-7" className="border-t border-ink/12 pt-6 space-y-3.5 scroll-mt-20">
             <h3 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
               7. Scoring, deduplication, quarantine, and breach alerting
             </h3>
-            <div className="max-w-[66ch] space-y-2.5 text-sm leading-[1.65] text-ink-body">
+            <div className="max-w-[66ch] space-y-2.5 text-sm leading-[1.68] text-ink-body">
               <ul className="space-y-2 list-disc pl-5">
                 <li>
                   <span className="font-medium text-ink">Authoritative clock:</span>{" "}
@@ -1438,22 +1541,23 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                   </code>
                   , where{" "}
                   <code className="font-mono text-xs text-ink">received_at_ms</code> is stamped as
-                  soon as the full request body (including{" "}
+                  soon as the complete request body (including{" "}
                   <code className="font-mono text-xs text-ink">signature_hex</code>) arrives, prior
-                  to D1 lookups, parallel hedged drand beacon fetch, and signature verification.
-                  Stamping at body completion prevents open-early streaming backdating; arrivals
-                  before <code className="font-mono text-xs text-ink">beacon_time_sec * 1000</code>{" "}
-                  are rejected with HTTP 422 (
+                  to D1 reads, parallel hedged drand beacon fetch, key derivation, and signature
+                  verification. Stamping at body completion prevents open-early streaming
+                  backdating; arrivals before{" "}
+                  <code className="font-mono text-xs text-ink">beacon_time_sec * 1000</code> are
+                  rejected with HTTP 422 (
                   <code className="font-mono text-xs text-ink">pre_beacon_arrival</code>), never
                   clamped to 0. Ranked ascending, with ties broken by earliest truthful{" "}
                   <code className="font-mono text-xs text-ink">verified_at_ms</code>. Optional{" "}
-                  <code className="font-mono text-xs text-ink">compute_ms</code> (
+                  <code className="font-mono text-xs text-ink">compute_ms</code> (integer{" "}
                   <code className="font-mono text-xs text-ink">0 &lt;= compute_ms &lt;= 31,536,000,000</code>)
-                  is self-reported and never overrides rank.
+                  is self-reported and never overrides ranking.
                 </li>
                 <li>
-                  <span className="font-medium text-ink">Deduplication:</span> At most one proof
-                  per <code className="font-mono text-xs text-ink">(curve_id, round, handle)</code>,{" "}
+                  <span className="font-medium text-ink">Deduplication:</span> At most one accepted
+                  proof per <code className="font-mono text-xs text-ink">(curve_id, round, handle)</code>,{" "}
                   <code className="font-mono text-xs text-ink">(curve_id, round, signature_hex)</code>,
                   and <code className="font-mono text-xs text-ink">(curve_id, round, nonce_r_hex)</code>{" "}
                   (plus matching <code className="font-mono text-xs text-ink">slug</code> tuples in
@@ -1463,43 +1567,70 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                   <span className="font-medium text-ink">Ledger retention:</span> Curves at{" "}
                   <code className="font-mono text-xs text-ink">&lt;=</code> <Pow2 exp={32} /> work
                   (ECDLP-36, ECDLP-52, ECDLP-64, SS-36, SS-52) surface only the daily fastest in
-                  default views; larger curves retain all proofs.
+                  cross-curve default views; larger curves retain all proofs.
                 </li>
                 <li>
                   <span className="font-medium text-ink">Quarantine (HTTP 202):</span> Mandatory for{" "}
                   <code className="font-mono text-xs text-ink">
                     effectiveSecurityBits &gt;= {OFFLINE_VALIDATION_MIN_SECURITY_BITS}
                   </code>
-                  , curves below the Production Use Line, and all {SPECIAL_KEYS.length} Vault keys.
-                  Locks <code className="font-mono text-xs text-ink">verifiedAtMs</code> and{" "}
+                  , all curves below the Production Use Line, and all {SPECIAL_KEYS.length} Vault
+                  keys. Locks <code className="font-mono text-xs text-ink">verifiedAtMs</code> and{" "}
                   <code className="font-mono text-xs text-ink">solveMs</code>, issues an opaque{" "}
                   <code className="font-mono text-xs text-ink">receiptToken</code>, withholds
-                  handle/signature/bundle, and keeps the canary upright until offline audit.
+                  handle/signature/bundle, and keeps the global canary upright until independent
+                  offline audit approves publication.
                 </li>
               </ul>
             </div>
           </section>
 
           {/* Clause 8: Offline Proof Bundle Format */}
-          <section id="spec-8" className="space-y-3 scroll-mt-20">
+          <section id="spec-8" className="border-t border-ink/12 pt-6 space-y-4 scroll-mt-20">
             <h3 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
               8. Offline verification bundle
             </h3>
-            <p className="max-w-[66ch] text-sm leading-[1.65] text-ink-body">
+            <p className="max-w-[66ch] text-sm leading-[1.68] text-ink-body">
               Published proofs serve JSON schema{" "}
               <code className="font-mono text-xs text-ink">
                 ecdlp.live/offline-verification-bundle/v1
               </code>{" "}
-              with top-level <code className="font-mono text-xs text-ink">derivation</code>,{" "}
-              <code className="font-mono text-xs text-ink">publicKeyEncoding</code>,{" "}
-              <code className="font-mono text-xs text-ink">drand</code>,{" "}
-              <code className="font-mono text-xs text-ink">curve</code> (including custom hex
-              parameters), and <code className="font-mono text-xs text-ink">proof</code> for
-              offline audit. Zero-network verification pins the drand quicknet G<Sub>2</Sub> group
-              key in verifier code and assumes it has not been compromised; optional live relay
-              cross-checking in the verifier below additionally witnesses the round against drand
-              relays:
+              at <code className="font-mono text-xs text-ink">GET /api/proof/&lt;id&gt;/bundle</code>{" "}
+              (and{" "}
+              <code className="font-mono text-xs text-ink">
+                GET /api/special/proof/&lt;id&gt;/bundle
+              </code>{" "}
+              for Vault proofs). A standalone auditor verifies a bundle in six steps: (1) check the
+              round anchor formula, (2) verify the drand BLS12-381 signature against the pinned G
+              <Sub>2</Sub> group key, (3) re-derive Q under §3 and compare to{" "}
+              <code className="font-mono text-xs text-ink">publicKeyCompressedHex</code>, (4)
+              rebuild <code className="font-mono text-xs text-ink">canonicalMessage</code> under §4,
+              (5) verify <code className="font-mono text-xs text-ink">signatureHex</code> under §6,
+              and (6) optionally cross-check the round against live drand relays to confirm public
+              witnessing.
             </p>
+
+            <details className="group border-y border-ink/12 py-3 text-xs">
+              <summary className="list-none [&::-webkit-details-marker]:hidden flex items-center justify-between gap-3 cursor-pointer font-medium text-ink hover:text-oxblood transition-colors select-none">
+                <span>Canonical bundle JSON schema (ecdlp.live/offline-verification-bundle/v1)</span>
+                <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 text-ink-muted shrink-0 transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="mt-2.5 space-y-2">
+                <div className="flex justify-end">
+                  <CopyTextButton
+                    copyKey="bundle-schema"
+                    copiedKey={copiedKey}
+                    onCopy={() => copy("bundle-schema", SPEC_BUNDLE_SCHEMA)}
+                  />
+                </div>
+                <div className="overflow-x-auto border-y border-ink/12 bg-paper-lift/65">
+                  <pre className="px-3.5 py-3 font-mono text-xs leading-[1.6] text-ink whitespace-pre">
+                    {SPEC_BUNDLE_SCHEMA}
+                  </pre>
+                </div>
+              </div>
+            </details>
+
             <div className="space-y-2">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="font-editorial italic text-sm text-ink-secondary">
@@ -1521,150 +1652,282 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
             <OfflineBundleVerifier defaultOpen={location.hash === "#verify-bundle"} />
           </section>
 
-          {/* Clause 9: Private Bilateral Proofs & Coordinated Disclosure */}
-          <section id="spec-9" className="space-y-3.5 scroll-mt-20">
+          {/* Clause 9: Disclosure and Privacy Properties */}
+          <section id="spec-9" className="border-t border-ink/12 pt-6 space-y-6 scroll-mt-20">
             <h3 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
-              9. Private bilateral proofs and coordinated disclosure
+              9. Disclosure and privacy properties
             </h3>
-            <p className="max-w-[66ch] text-sm leading-[1.65] text-ink-body">
-              Because every daily <code className="font-mono text-xs text-ink">Q</code> derives
-              solely from public <code className="font-mono text-xs text-ink">drand quicknet</code>{" "}
-              randomness and RFC 9380,{" "}
-              <code className="font-mono text-xs text-ink">ecdlp.live-v1</code> supports three
-              method-private disclosure modes that prove capability and freshness without exposing{" "}
-              <code className="font-mono text-xs text-ink">d</code>, algorithm, or hardware:
+            <p className="max-w-[66ch] text-sm leading-[1.7] text-ink-body">
+              The protocol provides four independent mechanisms controlling what a proof reveals,
+              whether it publishes on receipt, and whether verification touches{" "}
+              <span className="font-medium text-ink">ecdlp.live</span> at all.
             </p>
 
-            <div className="max-w-[66ch] space-y-2.5 text-sm leading-[1.65] text-ink-body">
-              <ul className="space-y-2 list-disc pl-5">
-                <li>
-                  <span className="font-medium text-ink">Method-private scaling ladders:</span>{" "}
-                  Submitting handle-bound signatures across stepping-stone curves establishes
-                  empirical wall-clock upper bounds while keeping implementation and technique
-                  private. Curves below <Pow2 exp={OFFLINE_VALIDATION_MIN_SECURITY_BITS} />{" "}
-                  effective work (ECDLP-96, ECCp-109, secp112r1, MNT4-126, MNT6-124, CP3-240,
-                  MNT6-159) publish immediately; curves at or above{" "}
-                  <Pow2 exp={OFFLINE_VALIDATION_MIN_SECURITY_BITS} /> (such as Curve125 through
-                  P-192, MNT4-298, BLS12-256) and production curves enter Clause 7 quarantine before
-                  publication.
-                </li>
-                <li>
-                  <span className="font-medium text-ink">
-                    Server-timestamped quarantine (HTTP 202 receipt):
-                  </span>{" "}
-                  Submissions at or above <Pow2 exp={OFFLINE_VALIDATION_MIN_SECURITY_BITS} />{" "}
-                  effective work, below the Production Use Line, or targeting The Vault record a
-                  server-side receipt timestamp (
-                  <code className="font-mono text-xs text-ink">verifiedAtMs</code>,{" "}
-                  <code className="font-mono text-xs text-ink">solveMs</code>), surface an anonymous
-                  pending indicator, and return an opaque{" "}
-                  <code className="font-mono text-xs text-ink">receiptToken</code>. Handle,
-                  signature, and bundle stay private until offline audit and coordinated publication.
-                </li>
-                <li>
-                  <span className="font-medium text-ink">
-                    Zero-server Private Bilateral Proof (under NDA):
-                  </span>{" "}
-                  A researcher breaking a stepping-stone or production curve (P-160, MNT4-298,
-                  BN254, P-256, BLS12-381) need not contact{" "}
-                  <span className="font-medium text-ink">ecdlp.live</span>. Signing{" "}
+            <div className="max-w-[66ch] space-y-2.5 text-sm leading-[1.7] text-ink-body">
+              <h4 className="font-editorial italic text-base font-medium text-ink">
+                9.1 Proof without method disclosure
+              </h4>
+              <p>
+                Every proof is a standard digital signature over the canonical message under a
+                derived public key <code className="font-mono text-xs text-ink">Q</code>.
+                Submissions never include the recovered private scalar{" "}
+                <code className="font-mono text-xs text-ink">d</code>, source code, precomputation
+                tables, or hardware details. Curves below{" "}
+                <Pow2 exp={OFFLINE_VALIDATION_MIN_SECURITY_BITS} /> effective work publish
+                immediately on receipt (HTTP 201); curves at or above{" "}
+                <Pow2 exp={OFFLINE_VALIDATION_MIN_SECURITY_BITS} />, production curves, and Vault
+                keys do not.
+              </p>
+            </div>
+
+            <div className="max-w-[66ch] space-y-2.5 text-sm leading-[1.7] text-ink-body">
+              <h4 className="font-editorial italic text-base font-medium text-ink">
+                9.2 Server-side quarantine (HTTP 202)
+              </h4>
+              <p>
+                Submitting a curve at or above{" "}
+                <Pow2 exp={OFFLINE_VALIDATION_MIN_SECURITY_BITS} /> effective work, any curve below
+                the Production Use Line, or any of the {SPECIAL_KEYS.length} Vault keys through{" "}
+                <code className="font-mono text-xs text-ink">POST /api/submissions</code> (or{" "}
+                <code className="font-mono text-xs text-ink">
+                  POST /api/special/&lt;slug&gt;/submissions
+                </code>
+                ) places the proof in offline-validation quarantine (HTTP 202,{" "}
+                <code className="font-mono text-xs text-ink">status: &quot;pending_validation&quot;</code>
+                ). The server locks <code className="font-mono text-xs text-ink">verifiedAtMs</code>{" "}
+                and <code className="font-mono text-xs text-ink">solveMs</code>, returns an opaque{" "}
+                <code className="font-mono text-xs text-ink">receiptToken</code> for private status
+                polling, and exposes only an anonymous pending count publicly. Handle, signature,
+                and proof bundle remain withheld until independent offline verification completes.
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              <div className="max-w-[66ch] space-y-2.5 text-sm leading-[1.7] text-ink-body">
+                <h4 className="font-editorial italic text-base font-medium text-ink">
+                  9.3 Direct offline verification (zero server contact)
+                </h4>
+                <p>
+                  Because every daily challenge key{" "}
+                  <code className="font-mono text-xs text-ink">Q</code> is determined purely by the
+                  public <code className="font-mono text-xs text-ink">drand quicknet</code> beacon
+                  and §3 of this specification, no request to{" "}
+                  <span className="font-medium text-ink">ecdlp.live</span> is required. A signer
+                  can sign{" "}
                   <code className="font-mono text-xs text-ink">
                     ecdlp.live|v1|&lt;curve_id&gt;|&lt;round&gt;|&lt;handle&gt;
                   </code>{" "}
                   (with optional{" "}
-                  <code className="font-mono text-xs text-ink">|&lt;binding&gt;</code> for an
-                  anonymous identity commitment) offline against a fresh{" "}
-                  <code className="font-mono text-xs text-ink">drand</code> round yields a minimal
-                  JSON bundle deliverable under NDA to a standards body (NIST, IETF CFRG, Ethereum
-                  Foundation) or journal referee for air-gapped audit via the{" "}
+                  <code className="font-mono text-xs text-ink">|&lt;binding&gt;</code>) offline
+                  against any <code className="font-mono text-xs text-ink">drand</code> round and
+                  pass the minimal JSON bundle below directly to any verifier. That verifier checks
+                  the drand BLS12-381 signature, re-derives Q, and verifies the curve signature
+                  locally via the{" "}
                   <a href="#verify-bundle" className="editorial-link text-oxblood">
                     in-browser offline verifier
                   </a>
-                  , Rust CLI, or zero-dependency Python script.
+                  , the Rust CLI, or the standalone Python script with zero network traffic.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="font-editorial italic text-sm text-ink-secondary">
+                    Minimal offline proof bundle (zero server metadata)
+                  </span>
+                  <CopyTextButton
+                    copyKey="bilateral-bundle"
+                    copiedKey={copiedKey}
+                    onCopy={() => copy("bilateral-bundle", bilateralBundleSnippet)}
+                  />
+                </div>
+                <div className="overflow-x-auto border-y border-ink/12 bg-paper-lift/65">
+                  <pre className="px-3.5 py-3 font-mono text-xs leading-[1.65] text-ink whitespace-pre">
+                    {bilateralBundleSnippet}
+                  </pre>
+                </div>
+              </div>
+            </div>
+
+            <div className="max-w-[66ch] space-y-3 text-sm leading-[1.7] text-ink-body">
+              <h4 className="font-editorial italic text-base font-medium text-ink">
+                9.4 Optional{" "}
+                <code className="font-mono text-xs not-italic text-ink">binding</code> field
+              </h4>
+              <p>
+                Any submission MAY include an optional{" "}
+                <code className="font-mono text-xs text-ink">binding</code> token (1 to{" "}
+                {BINDING_MAX_LEN} URL-safe ASCII chars{" "}
+                <code className="font-mono text-xs text-ink">[A-Za-z0-9_-]</code>), appended as a
+                sixth <code className="font-mono text-xs text-ink">|</code> field inside the signed
+                message. This allows a pseudonymous submission to commit to external authorship data
+                that remains verifiable even if elliptic curve signatures are later forgeable.
+              </p>
+              <p>
+                A domain-separated, length-prefixed commitment format is{" "}
+                <code className="font-mono text-xs text-ink">
+                  binding = SHA-512(&quot;ecdlp.live:binding:v1:&quot; || u32_be(len(x)) || x || salt)
+                </code>{" "}
+                (128 hex chars = 512 bits):
+              </p>
+              <ul className="space-y-2 list-disc pl-5">
+                <li>
+                  <span className="font-medium text-ink">Post-quantum public-key commitment:</span>{" "}
+                  Set <code className="font-mono text-xs text-ink">x = pq_pk</code> (for example, an
+                  ML-DSA or SLH-DSA public key) with a 512-bit random salt. Revealing{" "}
+                  <code className="font-mono text-xs text-ink">(pq_pk, salt)</code> and signing a
+                  statement or challenge nonce with{" "}
+                  <code className="font-mono text-xs text-ink">pq_sk</code> ties the claim back to
+                  the original signed proof.
+                </li>
+                <li>
+                  <span className="font-medium text-ink">Salted identity commitment:</span> Set{" "}
+                  <code className="font-mono text-xs text-ink">x = identity</code> with a 512-bit
+                  random salt (256-bit quantum preimage bound under Grover&apos;s algorithm; a
+                  256-bit salt gives <Pow2 exp={128} approx /> quantum queries), opening{" "}
+                  <code className="font-mono text-xs text-ink">(identity, salt)</code> later.
+                </li>
+                <li>
+                  <span className="font-medium text-ink">Pre-computed PQ signature hash:</span> Set{" "}
+                  <code className="font-mono text-xs text-ink">x = pq_sig</code> with a random salt
+                  over a fixed claim statement signed prior to submission.
                 </li>
               </ul>
             </div>
+          </section>
 
+          {/* Clause 10: Golden Test Vectors */}
+          <section id="spec-10" className="border-t border-ink/12 pt-6 space-y-5 scroll-mt-20">
+            <h3 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
+              10. Golden test vectors
+            </h3>
+            <p className="max-w-[66ch] text-sm leading-[1.68] text-ink-body">
+              Independent implementations MUST match every output below byte for byte. Every vector
+              is checked continuously against both the TypeScript verifier and the Rust{" "}
+              <code className="font-mono text-xs text-ink">ecdlp-core</code> crate.
+            </p>
+
+            {/* 10.1 Beacon vector */}
             <div className="space-y-2">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="font-editorial italic text-sm text-ink-secondary">
-                  Minimal bilateral offline proof bundle (zero server metadata)
-                </span>
-                <CopyTextButton
-                  copyKey="bilateral-bundle"
-                  copiedKey={copiedKey}
-                  onCopy={() => copy("bilateral-bundle", bilateralBundleSnippet)}
-                />
-              </div>
-              <div className="overflow-x-auto border-y border-ink/12 bg-paper-lift/65">
-                <pre className="px-3.5 py-3 font-mono text-xs leading-[1.65] text-ink whitespace-pre">
-                  {bilateralBundleSnippet}
-                </pre>
+              <h4 className="font-editorial italic text-base font-medium text-ink">
+                10.1 drand quicknet beacon ({PROTOCOL_GOLDEN_VECTORS.beacon.utcDate}, round{" "}
+                {PROTOCOL_GOLDEN_VECTORS.beacon.round})
+              </h4>
+              <div className="overflow-x-auto border-y border-ink/12 bg-paper-lift/65 px-3.5 py-3 font-mono text-[11px] leading-[1.65] text-ink-body space-y-1 [overflow-wrap:anywhere] select-all">
+                <div>
+                  <span className="text-ink-muted select-none">utcDate / round / beacon_time_sec: </span>
+                  {PROTOCOL_GOLDEN_VECTORS.beacon.utcDate} / {PROTOCOL_GOLDEN_VECTORS.beacon.round} /{" "}
+                  {PROTOCOL_GOLDEN_VECTORS.beacon.beaconTimeSec}
+                </div>
+                <div>
+                  <span className="text-ink-muted select-none">randomness_32B: </span>
+                  {PROTOCOL_GOLDEN_VECTORS.beacon.randomnessHex}
+                </div>
+                <div>
+                  <span className="text-ink-muted select-none">sig_48B: </span>
+                  {PROTOCOL_GOLDEN_VECTORS.beacon.signatureHex}
+                </div>
               </div>
             </div>
 
-            <details className="border-y border-ink/12 py-3 text-xs">
-              <summary className="cursor-pointer font-medium text-ink select-none">
-                Anonymous authorship commitments (optional{" "}
-                <code className="font-mono text-xs text-ink">binding</code> &amp; post-quantum key
-                reveal)
-              </summary>
-              <div className="mt-3 max-w-[66ch] space-y-2.5 text-xs leading-[1.65] text-ink-body">
-                <p>
-                  Solvers who want to stay anonymous at submission time and prove authorship later
-                  can submit under a short pseudonym (e.g.{" "}
-                  <code className="font-mono text-ink">anon_7f3a</code>) with the optional{" "}
-                  <code className="font-mono text-ink">binding</code> field (1 to{" "}
-                  {BINDING_MAX_LEN} URL-safe ASCII chars; up to 1,024 bits hex or 1,536 bits
-                  base64url):
-                </p>
-                <ul className="space-y-1.5 list-disc pl-5">
-                  <li>
-                    <span className="font-medium text-ink">
-                      Post-quantum public-key commitment (recommended for reusable or selective
-                      disclosure):
-                    </span>{" "}
-                    Generate a fresh PQ keypair (e.g. ML-DSA or SLH-DSA) and set{" "}
-                    <code className="font-mono text-ink">
-                      binding = SHA-512(&quot;ecdlp.live:binding:v1:&quot; || u32_be(len(pq_pk)) || pq_pk || salt)
-                    </code>{" "}
-                    (128 hex chars = 512-bit digest; length-prefixing ensures unique openings, and a
-                    512-bit random salt targets 256-bit quantum preimage resistance under
-                    Grover&apos;s algorithm). Later, reveal{" "}
-                    <code className="font-mono text-ink">(pq_pk, salt)</code> and sign a claim
-                    statement or a referee&apos;s interactive challenge nonce with{" "}
-                    <code className="font-mono text-ink">pq_sk</code> elsewhere. Signing a published
-                    bundle with an uncommitted PQ key proves nothing; committing{" "}
-                    <code className="font-mono text-ink">pq_pk</code> in{" "}
-                    <code className="font-mono text-ink">binding</code> ties authorship to the
-                    original ECC proof.
-                  </li>
-                  <li>
-                    <span className="font-medium text-ink">
-                      Hash-only commit-and-reveal (one-time public reveal):
-                    </span>{" "}
-                    Set{" "}
-                    <code className="font-mono text-ink">
-                      binding = SHA-512(&quot;ecdlp.live:binding:v1:&quot; || u32_be(len(identity)) || identity || salt)
-                    </code>{" "}
-                    with a high-entropy random salt (512 bits for 256-bit quantum preimage security
-                    when <code className="font-mono text-ink">identity</code> is guessable; 256 bits
-                    gives ~2<sup className="text-[0.72em]">128</sup> quantum Grover queries) and
-                    publish the preimage when ready to claim credit. No PQ signature is needed for a
-                    single public reveal.
-                  </li>
-                  <li>
-                    <span className="font-medium text-ink">Pre-computed PQ signature hash:</span>{" "}
-                    Putting{" "}
-                    <code className="font-mono text-ink">
-                      SHA-512(&quot;ecdlp.live:binding:v1:&quot; || u32_be(len(pq_sig)) || pq_sig || salt)
-                    </code>{" "}
-                    over a pre-fixed claim also works, but locks the claim text before submission
-                    and still requires a random salt for deterministic PQ schemes.
-                  </li>
-                </ul>
+            {/* 10.2 Derivation vectors */}
+            <div className="space-y-2">
+              <h4 className="font-editorial italic text-base font-medium text-ink">
+                10.2 RFC 9380 key derivation ({PROTOCOL_GOLDEN_VECTORS.derivationRound.utcDate},
+                round {PROTOCOL_GOLDEN_VECTORS.derivationRound.round})
+              </h4>
+              <div className="text-xs font-mono text-ink-secondary [overflow-wrap:anywhere] select-all">
+                <span className="text-ink-muted select-none">randomness_32B = </span>
+                {PROTOCOL_GOLDEN_VECTORS.derivationRound.randomnessHex}
               </div>
-            </details>
+              <div className="sm:overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs border-t border-t-ink/24 border-b border-b-ink/12">
+                  <tbody className="divide-y divide-ink/12">
+                    {activeDerivationVectors.map((v) => (
+                      <tr key={v.curveId} className="block sm:table-row align-top py-2 sm:py-0">
+                        <th
+                          scope="row"
+                          className="block sm:table-cell sm:py-2 sm:pr-4 font-mono font-medium text-ink sm:w-[190px]"
+                        >
+                          <div>{v.curveId}</div>
+                          <div className="font-sans text-[11px] font-normal text-ink-muted">
+                            {v.pathLabel}
+                          </div>
+                        </th>
+                        <td className="block sm:table-cell pt-1 sm:py-2 font-mono text-[11px] text-ink-body [overflow-wrap:anywhere] select-all space-y-0.5">
+                          <div>
+                            <span className="text-ink-muted select-none">Q = </span>
+                            {v.compressedHex}
+                          </div>
+                          {v.secondaryHex && (
+                            <div>
+                              <span className="text-ink-muted select-none">
+                                {v.secondaryLabel} ={" "}
+                              </span>
+                              {v.secondaryHex}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* 10.3 Signing & binding vectors */}
+            <div className="space-y-2">
+              <h4 className="font-editorial italic text-base font-medium text-ink">
+                10.3 Signature verification &amp; binding commitment vectors (known test scalars)
+              </h4>
+              <div className="divide-y divide-ink/12 border-y border-ink/12">
+                {activeSigningVectors.map((v) => (
+                  <div
+                    key={v.curveId}
+                    className="py-2.5 space-y-1 font-mono text-[11px] leading-[1.6] text-ink-body [overflow-wrap:anywhere] select-all"
+                  >
+                    <div className="font-sans text-xs font-medium text-ink select-none">
+                      <code className="font-mono">{v.curveId}</code>{" "}
+                      <span className="font-normal text-ink-muted">({v.schemeNote})</span>
+                    </div>
+                    <div>
+                      <span className="text-ink-muted select-none">d = </span>
+                      {v.scalarHex}
+                    </div>
+                    <div>
+                      <span className="text-ink-muted select-none">Q = </span>
+                      {v.publicKeyCompressedHex}
+                    </div>
+                    <div>
+                      <span className="text-ink-muted select-none">msg = </span>
+                      {v.canonicalMessage}
+                    </div>
+                    <div>
+                      <span className="text-ink-muted select-none">sig = </span>
+                      {v.signatureHex}
+                    </div>
+                  </div>
+                ))}
+                <div className="py-2.5 space-y-1 font-mono text-[11px] leading-[1.6] text-ink-body [overflow-wrap:anywhere] select-all">
+                  <div className="font-sans text-xs font-medium text-ink select-none">
+                    Length-prefixed <code className="font-mono">binding</code> commitment (SHA-512)
+                  </div>
+                  <div>
+                    <span className="text-ink-muted select-none">x = </span>
+                    &quot;{PROTOCOL_GOLDEN_VECTORS.binding.xAscii}&quot; (u32_be(len) ={" "}
+                    {PROTOCOL_GOLDEN_VECTORS.binding.xLenU32BeHex})
+                  </div>
+                  <div>
+                    <span className="text-ink-muted select-none">salt (64B) = </span>
+                    {PROTOCOL_GOLDEN_VECTORS.binding.saltHex}
+                  </div>
+                  <div>
+                    <span className="text-ink-muted select-none">binding = </span>
+                    {PROTOCOL_GOLDEN_VECTORS.binding.bindingHex}
+                  </div>
+                </div>
+              </div>
+            </div>
           </section>
         </article>
       )}
@@ -1744,7 +2007,7 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
               HTTP status codes
             </h3>
             <div className="sm:overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs border-t border-ink/24 border-b border-ink/12">
+              <table className="w-full text-left border-collapse text-xs border-t border-t-ink/24 border-b border-b-ink/12">
                 <tbody className="divide-y divide-ink/12">
                   {statusRows.map((row) => (
                     <tr key={row.code} className="block sm:table-row align-top py-2 sm:py-0">

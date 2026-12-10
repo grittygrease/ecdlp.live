@@ -106,3 +106,12 @@ export function formatCompactOps(ops: number): string {
   if (ops >= 1_000) return `${(ops / 1_000).toFixed(1)}k`;
   return String(ops);
 }
+
+export function formatSolverMetaCaption(clientMeta: string | null): string | null {
+  if (!clientMeta) return null;
+  const trimmed = clientMeta.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("browser-wasm-mov")) return "browser MOV (WASM)";
+  if (trimmed.startsWith("browser-wasm-rho")) return "browser rho (WASM)";
+  return trimmed;
+}

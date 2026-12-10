@@ -23,6 +23,7 @@ import {
   FALLBACK_LIVE_RECORDS,
   inferDangerZoneArchetype,
 } from "../web/src/lib/dangerZonePlate.ts";
+import { escapeXml } from "../worker/src/xml.ts";
 
 const CHROME_CANDIDATES = [
   process.env.CHROME_PATH,
@@ -33,14 +34,6 @@ const CHROME_CANDIDATES = [
 ].filter(Boolean);
 
 const CHROME = CHROME_CANDIDATES.find((p) => fs.existsSync(p));
-
-function escapeXml(str) {
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
 
 function wrapSvgInHtml(svg, width, height) {
   return `<!doctype html>

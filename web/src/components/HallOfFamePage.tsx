@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { Link, useSearchParams } from "react-router";
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, RefreshCw } from "@/components/icons";
+import { ComplexityMeter } from "@/components/ComplexityMeter";
 import { CurveGlyph } from "@/components/CurveGlyph";
+import { ProductionUseLineRule } from "@/components/ProductionUseLineRule";
 import { isStagingEnvironment } from "@/components/StagingBanner";
-import { HallOfFameScalingChart } from "@/components/HallOfFameScalingChart";
-import { Pow2, Sup } from "@/components/MathText";
+import { Pow2, renderVaultKeyName, Sup } from "@/components/MathText";
 import { Button } from "@/components/ui/button";
 import {
   fetchHallOfFame,
@@ -21,7 +22,15 @@ import {
   formatDurationMs,
   formatReadableUtcDate,
 } from "@/lib/format";
-import { CURVE_PRESENTATION, SHARED_LOG2_SCALE_MAX } from "@/lib/humanCopy";
+import {
+  isHallOfFameExcludedCurve,
+  selectHallOfFameHighlights,
+} from "@/lib/hallOfFameHighlights";
+import {
+  CURVE_PRESENTATION,
+  SHARED_LOG2_SCALE_MAX,
+  sortCurvesByOnlineLadder,
+} from "@/lib/humanCopy";
 import {
   getActiveAuxiliaryCurves,
   getActivePairingLadderCurves,
@@ -87,7 +96,6 @@ export function HallOfFamePage({
   onBreachedCanaries,
   onBreachedSpecialKeys,
 }: HallOfFamePageProps) {
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab: HallOfFameTab = parseTab(searchParams.get("track"));
 
@@ -95,6 +103,7 @@ export function HallOfFamePage({
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [expandedMobile, setExpandedMobile] = useState<Record<string, boolean>>({});
+  const [unbrokenExpanded, setUnbrokenExpanded] = useState<boolean>(false);
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -123,6 +132,7 @@ export function HallOfFamePage({
   }, [load]);
 
   function selectTab(next: HallOfFameTab) {
+    setUnbrokenExpanded(false);
     const nextParams = new URLSearchParams(searchParams);
     if (next === "prime") {
       nextParams.delete("track");
@@ -141,6 +151,16 @@ export function HallOfFamePage({
   const byId = new Map<CurveId, HallOfFameCurveRecord>(
     (data?.curveRecords ?? []).map((r) => [r.curveId, r])
   );
+  const keepInHallOfFame = (meta: CurveMetadata) =>
+    !isHallOfFameExcludedCurve(meta.id, byId.get(meta.id)?.fastestRecord?.solveMs);
+  const hofPrimeLadder = activePrimeLadder.filter(keepInHallOfFame);
+  const hofPairingLadder = activePairingLadder.filter(keepInHallOfFame);
+  const hofAuxiliary = activeAuxiliary.filter(keepInHallOfFame);
+
+  const statheadHighlights = useMemo(
+    () => (data ? selectHallOfFameHighlights(data) : []),
+    [data]
+  );
 
   const specialRecords: HallOfFameSpecialKeyRecord[] =
     data?.specialKeyRecords && data.specialKeyRecords.length > 0
@@ -158,12 +178,13 @@ export function HallOfFamePage({
           topRecords: [],
         }));
 
-  const tabCurves: readonly CurveMetadata[] =
+  const tabCurves: readonly CurveMetadata[] = sortCurvesByOnlineLadder(
     activeTab === "pairing"
-      ? activePairingLadder
+      ? hofPairingLadder
       : activeTab === "auxiliary"
-        ? activeAuxiliary
-        : activePrimeLadder;
+        ? hofAuxiliary
+        : hofPrimeLadder
+  );
 
   const columns = tabCurves.map((meta) => {
     const rec = byId.get(meta.id);
@@ -190,6 +211,32 @@ export function HallOfFamePage({
   const aboveColumns = columns.filter((c) => !c.isProduction);
   const prodColumns = columns.filter((c) => c.isProduction);
   const solvedColumns = columns.filter((c) => c.totalSolves > 0);
+
+  // Collapsed rightward fold: show every solved/pending curve plus one next unbroken frontier curve,
+  // folding the remaining unbroken tail rightward into an expandable stacked-pages skirt.
+  let lastActiveColIdx = -1;
+  for (let i = 0; i < columns.length; i++) {
+    if (columns[i].totalSolves > 0 || columns[i].pendingValidationCount > 0) {
+      lastActiveColIdx = i;
+    }
+  }
+  const collapsedVisibleCount =
+    lastActiveColIdx >= 0
+      ? Math.min(columns.length, lastActiveColIdx + 2)
+      : Math.min(columns.length, 2);
+  const hiddenUnbrokenColumns = columns.slice(collapsedVisibleCount);
+  const canFoldUnbroken = hiddenUnbrokenColumns.length > 0;
+  const visibleColumns =
+    canFoldUnbroken && !unbrokenExpanded ? columns.slice(0, collapsedVisibleCount) : columns;
+  const visibleAboveColumns = visibleColumns.filter((c) => !c.isProduction);
+  const visibleProdColumns = visibleColumns.filter((c) => c.isProduction);
+  const firstHiddenUnbroken = hiddenUnbrokenColumns[0] ?? null;
+  const lastHiddenUnbroken = hiddenUnbrokenColumns[hiddenUnbrokenColumns.length - 1] ?? null;
+  const hiddenProdCount = hiddenUnbrokenColumns.filter((c) => c.isProduction).length;
+  const rightwardSkirtPx = Math.min(72, 24 + hiddenUnbrokenColumns.length * 4);
+  const rightwardMaskGrad =
+    "linear-gradient(to right, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.52) 52%, rgba(0,0,0,0) 100%)";
+
   const allMobileExpanded =
     solvedColumns.length > 0 && solvedColumns.every((c) => Boolean(expandedMobile[c.curveId]));
   const anyProdBreached = prodColumns.some((c) => c.totalSolves > 0);
@@ -204,8 +251,8 @@ export function HallOfFamePage({
   const isVaultTab = activeTab === "vault";
   const hasMixedAuxTracks =
     isAuxTab &&
-    activeAuxiliary.some((c) => c.track === "prime") &&
-    activeAuxiliary.some((c) => c.track === "pairing");
+    hofAuxiliary.some((c) => c.track === "prime") &&
+    hofAuxiliary.some((c) => c.track === "pairing");
 
   function toggleMobileCurve(curveId: CurveId) {
     setExpandedMobile((prev) => ({ ...prev, [curveId]: !prev[curveId] }));
@@ -231,31 +278,31 @@ export function HallOfFamePage({
 
   function renderDesktopColumn(col: (typeof columns)[number]) {
     const isSolvedCurve = col.totalSolves > 0;
-    const scalePct = Math.min(
-      100,
-      Math.max(8, Math.round((col.pres.log2Work / SHARED_LOG2_SCALE_MAX) * 100))
-    );
     const decExp = decimalOrderExp(col.pres.log2Work);
     const hPx = skirtHeightPx(col.remaining);
     const maskGrad =
       "linear-gradient(to bottom, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.52) 52%, rgba(0,0,0,0) 100%)";
+    const headerWashStyle = {
+      "--row-wash": isSolvedCurve
+        ? `linear-gradient(180deg, color-mix(in srgb, ${col.pres.accent} 22%, var(--bg-paper-lift)) 0%, color-mix(in srgb, ${col.pres.accent} 18%, var(--bg-paper-lift)) 100%)`
+        : `linear-gradient(180deg, color-mix(in srgb, ${col.pres.accent} 6%, var(--bg-paper-lift)) 0%, color-mix(in srgb, ${col.pres.accent} 4%, var(--bg-paper-lift)) 100%)`,
+      "--row-wash-hover": isSolvedCurve
+        ? `color-mix(in srgb, ${col.pres.accent} 28%, var(--bg-paper-lift))`
+        : `color-mix(in srgb, ${col.pres.accent} 12%, var(--bg-paper-lift))`,
+    } as CSSProperties;
 
     return (
       <div
         key={col.curveId}
         data-hof-curve={col.curveId}
         data-hof-solved={isSolvedCurve ? "true" : "false"}
-        className="min-w-0 flex flex-col"
+        className="w-[140px] shrink-0 min-w-0 flex flex-col"
       >
         {/* Open-paper mineral column header: zero top accent bar or spreadsheet box chrome */}
         <Link
           to={`/curve/${col.curveId}`}
-          style={{
-            backgroundColor: isSolvedCurve
-              ? `color-mix(in srgb, ${col.pres.accent} 22%, var(--bg-paper-lift))`
-              : `color-mix(in srgb, ${col.pres.accent} 5.5%, var(--bg-paper-lift))`,
-          }}
-          className="group block px-1.5 py-2.5 transition-colors hover:brightness-[0.98]"
+          style={headerWashStyle}
+          className="ledger-specimen-row group block px-1.5 py-2.5"
         >
           <div
             className={cn(
@@ -281,45 +328,28 @@ export function HallOfFamePage({
               style={{ color: col.pres.accent }}
               className="text-[11px] font-semibold leading-none"
             >
-              <Pow2 exp={col.pres.log2Work} approx={col.pres.rhoApprox} />
+              <Pow2 exp={col.pres.log2Work} />
             </span>
             <span
               className={cn(
-                "text-[10.5px] leading-none tracking-[-0.02em] whitespace-nowrap",
+                "text-[11px] leading-none tracking-[-0.02em] whitespace-nowrap",
                 isSolvedCurve ? "text-ink-secondary" : "text-ink-muted"
               )}
-              title={`~10^${decExp} expected operations`}
+              title={`~10^${decExp} online operations`}
             >
               ~10<Sup>{decExp}</Sup> ops
             </span>
           </div>
 
-          {/* Vernier log2 scale micro-bar (shared /264 scale) */}
-          <div
-            aria-hidden="true"
-            className="relative mt-1.5 h-[3px] w-full rounded-[1px] bg-ink/10 overflow-visible"
-          >
-            <span
-              style={{ left: `${(64 / SHARED_LOG2_SCALE_MAX) * 100}%` }}
-              className="pointer-events-none absolute -top-[1px] h-[5px] w-px bg-ink/16"
-            />
-            <span
-              style={{ left: `${(128 / SHARED_LOG2_SCALE_MAX) * 100}%` }}
-              className="pointer-events-none absolute -top-[1px] h-[5px] w-px bg-ink/16"
-            />
-            <span
-              style={{ left: `${(192 / SHARED_LOG2_SCALE_MAX) * 100}%` }}
-              className="pointer-events-none absolute -top-[1px] h-[5px] w-px bg-ink/16"
-            />
-            <div
-              className="h-full rounded-[1px]"
-              style={{
-                width: `${scalePct}%`,
-                backgroundColor: col.pres.accent,
-                opacity: isSolvedCurve ? 0.92 : 0.42,
-              }}
-            />
-          </div>
+          {/* Dual-layer /192 vernier micro-bar (top = precomp, bottom darker = cold-start) */}
+          <ComplexityMeter
+            variant="compact"
+            onlineLog2={col.pres.log2Work}
+            noPrecompLog2={col.pres.noPrecompLog2}
+            accent={col.pres.accent}
+            muted={!isSolvedCurve}
+            tooltip={`Online w/ precomp: 2^${col.pres.log2Work} · Cold-start: 2^${col.pres.noPrecompLog2}`}
+          />
         </Link>
 
         {/* Floating vibrant specimen tiles ONLY where verified breaks exist */}
@@ -418,10 +448,10 @@ export function HallOfFamePage({
   }
 
   return (
-    <main className="w-full flex-1 pt-5 space-y-6">
+    <main className="w-full flex-1 pt-7 space-y-6">
       {/* Editorial masthead & track rail locked to 920px matching TelemetryHeader & Footer */}
       <div className="mx-auto w-full max-w-[920px] px-5 sm:px-8 space-y-6">
-        <section className="relative space-y-1.5 pt-1">
+        <section className="relative space-y-1.5">
           <Link
             to={
               activeTab === "pairing"
@@ -437,7 +467,7 @@ export function HallOfFamePage({
               {activeTab === "vault"
                 ? "Back to The Vault"
                 : activeTab === "pairing"
-                  ? "Back to pairing-friendly ladder"
+                  ? "Back to pairing ladder"
                   : "Back to leaderboard"}
             </span>
           </Link>
@@ -502,12 +532,117 @@ export function HallOfFamePage({
           </div>
         </section>
 
+        {/* Archival Stathead Highlights (4 max: historic breakthroughs & leading solvers) */}
+        {statheadHighlights.length > 0 && (
+          <section
+            aria-label="Hall of Fame highlights"
+            data-testid="hof-stathead-highlights"
+            className="border-t border-t-ink/24 border-b border-b-ink/12 py-[2px]"
+          >
+            <div
+              className={cn(
+                "grid grid-cols-2 gap-[2px]",
+                statheadHighlights.length === 3
+                  ? "lg:grid-cols-3"
+                  : statheadHighlights.length >= 4
+                    ? "lg:grid-cols-4"
+                    : "lg:grid-cols-2"
+              )}
+            >
+              {statheadHighlights.map((item) => {
+                const washStyle =
+                  item.kind === "breakthrough"
+                    ? ({
+                        "--row-wash": `linear-gradient(180deg, color-mix(in srgb, ${item.accent} ${item.isBreach ? 18 : 13}%, var(--bg-paper-lift)) 0%, color-mix(in srgb, ${item.accent} ${item.isBreach ? 8 : 5}%, var(--bg-paper-lift)) 100%)`,
+                        "--row-wash-hover": `color-mix(in srgb, ${item.accent} ${item.isBreach ? 24 : 18}%, var(--bg-paper-lift))`,
+                      } as CSSProperties)
+                    : ({
+                        "--row-wash":
+                          "linear-gradient(180deg, var(--bg-paper-lift) 0%, color-mix(in srgb, var(--bg-linen) 42%, var(--bg-paper-lift)) 100%)",
+                        "--row-wash-hover":
+                          "color-mix(in srgb, var(--bg-linen) 75%, var(--bg-paper-lift))",
+                      } as CSSProperties);
+
+                return (
+                  <Link
+                    key={item.key}
+                    to={item.to}
+                    title={item.title}
+                    data-hof-highlight={item.key}
+                    style={washStyle}
+                    className="ledger-specimen-row group flex flex-col justify-between gap-2 px-3.5 py-3 min-w-0"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={cn(
+                            "text-[11px] font-medium truncate",
+                            item.kind === "breakthrough" && item.isBreach
+                              ? "text-crimson"
+                              : "text-ink-muted"
+                          )}
+                        >
+                          {item.kicker}
+                        </span>
+                        <ArrowRight
+                          aria-hidden="true"
+                          className="h-3 w-3 text-ink-muted opacity-70 group-hover:opacity-100 group-hover:text-oxblood group-hover:translate-x-0.5 transition-[color,transform,opacity] duration-150 shrink-0"
+                        />
+                      </div>
+
+                      <div className="font-editorial text-base font-medium tracking-[-0.015em] leading-[1.2] text-ink group-hover:text-oxblood transition-colors flex items-center gap-1.5 min-w-0">
+                        {item.kind === "breakthrough" && (
+                          <CurveGlyph
+                            curveId={item.curveId}
+                            color={item.accent}
+                            size={13}
+                          />
+                        )}
+                        <span className="truncate">
+                          {item.kind === "breakthrough" ? item.curveLabel : item.handle}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex items-baseline gap-1.5 tabular min-w-0">
+                        <span
+                          style={
+                            item.kind === "breakthrough"
+                              ? { color: item.accent }
+                              : undefined
+                          }
+                          className={cn(
+                            "text-sm font-semibold leading-tight whitespace-nowrap",
+                            item.kind === "player" && "text-oxblood"
+                          )}
+                        >
+                          {item.metricText}
+                        </span>
+                        {item.kind === "breakthrough" && (
+                          <span className="text-xs text-ink-muted whitespace-nowrap truncate">
+                            · <Pow2 exp={item.log2Work} />{" "}
+                            {item.workUnit}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-ink-secondary truncate tabular">
+                        {item.footnote}
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         {/* Track & Challenge Switcher: full parity across Prime, Pairing, Auxiliary, and The Vault */}
         <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2.5 sm:gap-3">
           <div
             role="tablist"
             aria-label="Hall of Fame category"
-            className="flex flex-nowrap items-center gap-x-4 sm:gap-x-5 overflow-x-auto max-w-full border-b border-ink/10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex flex-nowrap items-center gap-x-4 sm:gap-x-5 overflow-x-auto max-w-full border-b border-ink/12 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             <button
               type="button"
@@ -523,7 +658,7 @@ export function HallOfFamePage({
               )}
             >
               <span>Prime curves</span>
-              <span className="text-xs text-ink-muted tabular">({activePrimeLadder.length})</span>
+              <span className="text-xs text-ink-muted tabular">({hofPrimeLadder.length})</span>
             </button>
 
             <button
@@ -540,10 +675,10 @@ export function HallOfFamePage({
               )}
             >
               <span>Pairing-friendly</span>
-              <span className="text-xs text-ink-muted tabular">({activePairingLadder.length})</span>
+              <span className="text-xs text-ink-muted tabular">({hofPairingLadder.length})</span>
             </button>
 
-            {activeAuxiliary.length > 0 && (
+            {hofAuxiliary.length > 0 && (
               <button
                 type="button"
                 role="tab"
@@ -558,7 +693,7 @@ export function HallOfFamePage({
                 )}
               >
                 <span>Auxiliary</span>
-                <span className="text-xs text-ink-muted tabular">({activeAuxiliary.length})</span>
+                <span className="text-xs text-ink-muted tabular">({hofAuxiliary.length})</span>
               </button>
             )}
 
@@ -584,7 +719,7 @@ export function HallOfFamePage({
             <button
               type="button"
               onClick={toggleAllMobileCurves}
-              className="lg:hidden self-start text-xs text-oxblood hover:underline underline-offset-2 cursor-pointer whitespace-nowrap"
+              className="sm:hidden self-start text-xs text-oxblood hover:underline underline-offset-2 cursor-pointer whitespace-nowrap"
             >
               {allMobileExpanded ? "Collapse top 5" : "Expand all top 5"}
             </button>
@@ -603,10 +738,10 @@ export function HallOfFamePage({
       </div>
 
       {loading && !data ? (
-        <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8">
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1">
+        <div className="mx-auto w-full max-w-[920px] px-5 sm:px-8">
+          <div className="flex flex-wrap gap-[3px]">
             {Array.from({ length: 6 }, (_, i) => (
-              <div key={i} className="h-56 bg-linen/30 animate-pulse" />
+              <div key={i} className="w-[140px] h-56 bg-linen/30 animate-pulse" />
             ))}
           </div>
         </div>
@@ -617,8 +752,8 @@ export function HallOfFamePage({
           data-testid="hof-vault-section"
           className="mx-auto w-full max-w-[920px] px-5 sm:px-8 space-y-4"
         >
-          <p className="text-xs text-ink-secondary max-w-[74ch]">
-            Historical and production elliptic-curve keys tracked as permanent special challenges.
+          <p className="text-xs text-ink-secondary max-w-[66ch]">
+            Historical and production elliptic curve keys tracked as permanent special challenges.
             Valid signatures enter offline validation before publishing or flipping the global canary.
           </p>
 
@@ -633,10 +768,10 @@ export function HallOfFamePage({
               {specialRecords.map((item) => {
                 const pres = CURVE_PRESENTATION[item.curveId];
                 const meta = getCurveMeta(item.curveId);
-                const decExp = decimalOrderExp(pres.log2Work);
+                const decExp = decimalOrderExp(pres.noPrecompLog2);
                 const scalePct = Math.min(
                   100,
-                  Math.max(8, Math.round((pres.log2Work / SHARED_LOG2_SCALE_MAX) * 100))
+                  Math.max(8, Math.round((pres.noPrecompLog2 / SHARED_LOG2_SCALE_MAX) * 100))
                 );
                 const isBreached = item.totalSolves > 0 && item.firstBreak !== null;
                 const firstDate = item.firstBreak
@@ -662,7 +797,7 @@ export function HallOfFamePage({
                         <div className="flex items-baseline gap-2 min-w-0">
                           <CurveGlyph curveId={item.curveId} color={pres.accent} size={13} />
                           <span className="text-sm font-semibold tracking-[-0.015em] text-ink group-hover:text-oxblood transition-colors truncate">
-                            {item.name}
+                            {renderVaultKeyName(item.name)}
                           </span>
                           <span className="text-[11px] text-ink-muted tabular shrink-0">
                             {item.year}
@@ -683,7 +818,7 @@ export function HallOfFamePage({
                               {shortColumnName(item.curveId)}
                             </span>
                             <span className="text-ink-muted whitespace-nowrap">
-                              <Pow2 exp={pres.log2Work} approx={pres.rhoApprox} />{" "}
+                              <Pow2 exp={pres.noPrecompLog2} />{" "}
                               <span className="text-[11px] text-ink-muted">
                                 (~10<Sup>{decExp}</Sup>)
                               </span>
@@ -753,154 +888,117 @@ export function HallOfFamePage({
         <div className="space-y-8 sm:space-y-10">
           {isAuxTab && (
             <div className="mx-auto w-full max-w-[920px] px-5 sm:px-8">
-              <p className="text-xs text-ink-secondary max-w-[74ch]">
+              <p className="text-xs text-ink-secondary max-w-[66ch]">
                 Historical, specialized, and secondary curves tracked alongside the main Prime and
-                Pairing ladders. Every active auxiliary curve also appears on its track&apos;s
-                scaling chart.
+                Pairing ladders. Every active auxiliary curve also appears on its track&apos;s{" "}
+                <Link to="/history#scaling" className="editorial-link text-oxblood">
+                  scaling chart
+                </Link>
+                .
               </p>
             </div>
           )}
 
-          {/* Breakout 1280px gallery rail */}
-          <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8">
-            {/* Desktop (>= lg): Open-paper mineral stalactite gallery */}
+          {/* Gallery locked to the 920px editorial spine with uniform fixed-width (140px) curve columns */}
+          <div className="mx-auto w-full max-w-[920px] px-5 sm:px-8">
+            {/* Multi-column stalactite shelf (>= sm / 640px) with uniform 140px curve columns and rightward fold */}
             <section
               aria-label="Fastest verified breaks gallery"
               data-testid="hof-desktop-gallery"
-              className="hidden lg:block"
+              className="hidden sm:block space-y-3"
             >
-            {isAuxTab ? (
-              <div className="space-y-4">
-                {aboveColumns.length > 0 && (
+            {canFoldUnbroken && unbrokenExpanded && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  data-testid="hof-collapse-unbroken"
+                  onClick={() => setUnbrokenExpanded(false)}
+                  className="inline-flex items-center gap-1 text-xs text-ink-secondary hover:text-oxblood transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  <span>Fold {hiddenUnbrokenColumns.length} unbroken</span>
+                </button>
+              </div>
+            )}
+
+            {canFoldUnbroken && !unbrokenExpanded && firstHiddenUnbroken ? (
+              <div className="flex flex-wrap items-start gap-x-[3px] gap-y-4">
+                {visibleAboveColumns.map(renderDesktopColumn)}
+
+                {visibleProdColumns.length > 0 && (
+                  <>
+                    <div
+                      aria-label="Production use line"
+                      className="relative flex flex-col items-center self-stretch px-1.5 shrink-0 select-none"
+                      title="Production use line: curves to the right protect live infrastructure"
+                    >
+                      <span aria-hidden="true" style={prodWireStyle} className="w-[1.5px] flex-1" />
+                    </div>
+                    {visibleProdColumns.map(renderDesktopColumn)}
+                  </>
+                )}
+
+                {/* Rightward stacked-archive-pages skirt mirroring the downward +N fold */}
+                <button
+                  type="button"
+                  data-testid="hof-expand-unbroken"
+                  aria-expanded={false}
+                  onClick={() => setUnbrokenExpanded(true)}
+                  title={`Expand ${hiddenUnbrokenColumns.length} unbroken ${hiddenUnbrokenColumns.length === 1 ? "curve" : "curves"} (${shortColumnName(firstHiddenUnbroken.curveId)}${lastHiddenUnbroken && lastHiddenUnbroken.curveId !== firstHiddenUnbroken.curveId ? ` to ${shortColumnName(lastHiddenUnbroken.curveId)}` : ""}${hiddenProdCount > 0 ? `, including ${hiddenProdCount} production` : ""})`}
+                  className="group flex items-stretch shrink-0 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-oxblood"
+                >
                   <div
-                    className="grid gap-[3px]"
+                    className="flex flex-col justify-between border-l border-ink/12 px-2.5 py-2.5 min-h-[70px] transition-colors"
                     style={{
-                      gridTemplateColumns: `repeat(${aboveColumns.length}, minmax(150px, 210px))`,
+                      backgroundColor: `color-mix(in srgb, ${firstHiddenUnbroken.pres.accent} 13%, var(--bg-paper))`,
                     }}
                   >
+                    <div
+                      className="inline-flex items-center gap-0.5 text-xs font-semibold tabular whitespace-nowrap transition-colors group-hover:text-oxblood"
+                      style={{ color: firstHiddenUnbroken.pres.accent }}
+                    >
+                      <span>+{hiddenUnbrokenColumns.length}</span>
+                      <ChevronRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                    </div>
+                    <div className="mt-1 space-y-0.5">
+                      <div className="font-editorial italic text-[11px] leading-tight text-ink-secondary group-hover:text-oxblood transition-colors whitespace-nowrap">
+                        unbroken
+                      </div>
+                      <div className="text-[11px] leading-tight text-ink-muted whitespace-nowrap">
+                        {hiddenProdCount > 0
+                          ? `incl. ${hiddenProdCount} prod`
+                          : shortColumnName(firstHiddenUnbroken.curveId)}
+                      </div>
+                    </div>
+                  </div>
+                  <div
+                    aria-hidden="true"
+                    className="self-stretch"
+                    style={{
+                      width: `${rightwardSkirtPx}px`,
+                      backgroundImage: `repeating-linear-gradient(to right, color-mix(in srgb, ${firstHiddenUnbroken.pres.accent} 30%, var(--bg-paper)) 0px, color-mix(in srgb, ${firstHiddenUnbroken.pres.accent} 30%, var(--bg-paper)) 2px, transparent 2px, transparent 5px)`,
+                      WebkitMaskImage: rightwardMaskGrad,
+                      maskImage: rightwardMaskGrad,
+                    }}
+                  />
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {aboveColumns.length > 0 && (
+                  <div className="flex flex-wrap items-start gap-x-[3px] gap-y-4">
                     {aboveColumns.map(renderDesktopColumn)}
                   </div>
                 )}
 
                 {prodColumns.length > 0 && (
                   <>
-                    <div
-                      aria-label="Production use line"
-                      className="flex items-center gap-3 pt-1 select-none"
-                      title="Production use line: auxiliary curves below carry production-level security margins"
-                    >
-                      <span
-                        className={cn(
-                          "font-editorial italic text-sm font-medium shrink-0",
-                          anyProdBreached ? "text-crimson" : "text-prod-line"
-                        )}
-                      >
-                        Production use line
-                      </span>
-                      <div
-                        aria-hidden="true"
-                        className="flex-1 h-[1.5px]"
-                        style={{
-                          background: `linear-gradient(90deg, ${
-                            anyProdBreached ? "var(--accent-crimson)" : "var(--accent-prod-line)"
-                          } 0%, ${
-                            anyProdBreached ? "var(--accent-crimson)" : "var(--accent-prod-line)"
-                          } 82%, transparent 100%)`,
-                        }}
-                      />
-                    </div>
-
-                    <div
-                      className="grid gap-[3px]"
-                      style={{
-                        gridTemplateColumns: `repeat(${prodColumns.length}, minmax(150px, 210px))`,
-                      }}
-                    >
-                      {prodColumns.map(renderDesktopColumn)}
-                    </div>
-                  </>
-                )}
-              </div>
-            ) : columns.length > 12 ? (
-              <div className="space-y-4">
-                {/* Pre-production curves across full width, zero truncation */}
-                <div
-                  className="grid gap-[3px]"
-                  style={{
-                    gridTemplateColumns: `repeat(${aboveColumns.length}, minmax(0, 1fr))`,
-                  }}
-                >
-                  {aboveColumns.map(renderDesktopColumn)}
-                </div>
-
-                {/* Horizontal Production Use Line separating pre-production stepping stones from production canaries */}
-                <div
-                  aria-label="Production use line"
-                  className="flex items-center gap-3 pt-1 select-none"
-                  title="Production use line: curves below protect live internet infrastructure"
-                >
-                  <span
-                    className={cn(
-                      "font-editorial italic text-[13px] font-medium shrink-0",
-                      anyProdBreached ? "text-crimson" : "text-prod-line"
-                    )}
-                  >
-                    Production use line
-                  </span>
-                  <div
-                    aria-hidden="true"
-                    className="flex-1 h-[1.5px]"
-                    style={{
-                      background: `linear-gradient(90deg, ${
-                        anyProdBreached ? "var(--accent-crimson)" : "var(--accent-prod-line)"
-                      } 0%, ${
-                        anyProdBreached ? "var(--accent-crimson)" : "var(--accent-prod-line)"
-                      } 82%, transparent 100%)`,
-                    }}
-                  />
-                </div>
-
-                {/* Guarded production curves across full width */}
-                <div
-                  className="grid gap-[3px]"
-                  style={{
-                    gridTemplateColumns: `repeat(${prodColumns.length}, minmax(0, 1fr))`,
-                  }}
-                >
-                  {prodColumns.map(renderDesktopColumn)}
-                </div>
-              </div>
-            ) : (
-              <div className="flex items-stretch gap-[3px]">
-                {/* Pre-production curves */}
-                <div
-                  className="grid gap-[3px] flex-1 min-w-0"
-                  style={{
-                    gridTemplateColumns: `repeat(${aboveColumns.length}, minmax(0, 1fr))`,
-                  }}
-                >
-                  {aboveColumns.map(renderDesktopColumn)}
-                </div>
-
-                {/* Tapered vertical Production Use Line */}
-                {prodColumns.length > 0 && (
-                  <>
-                    <div
-                      aria-label="Production use line"
-                      className="relative flex flex-col items-center px-1.5 shrink-0 select-none"
-                      title="Production use line: curves to the right protect live infrastructure"
-                    >
-                      <span aria-hidden="true" style={prodWireStyle} className="w-[1.5px] flex-1" />
-                    </div>
-
-                    {/* Guarded production curves */}
-                    <div
-                      className="grid gap-[3px] shrink-0"
-                      style={{
-                        width: `${Math.round((prodColumns.length / columns.length) * 100)}%`,
-                        gridTemplateColumns: `repeat(${prodColumns.length}, minmax(0, 1fr))`,
-                      }}
-                    >
+                    <ProductionUseLineRule
+                      breached={anyProdBreached}
+                      title="Production use line: curves below protect live internet infrastructure"
+                      className="pt-1"
+                    />
+                    <div className="flex flex-wrap items-start gap-x-[3px] gap-y-4">
                       {prodColumns.map(renderDesktopColumn)}
                     </div>
                   </>
@@ -909,40 +1007,24 @@ export function HallOfFamePage({
             )}
           </section>
 
-          {/* Mobile & Tablet (< lg): Open-paper scannable specimen ledger with tap-to-expand Top 5 */}
+          {/* Phone (< sm / 640px): Open-paper scannable specimen ledger with clear tap-to-expand Top 5 */}
           <section
             aria-label="Fastest verified breaks list"
             data-testid="hof-mobile-ledger"
-            className="lg:hidden space-y-[2px]"
+            className="sm:hidden space-y-[2px]"
           >
             {[
-              { key: "above", items: aboveColumns },
-              { key: "prod", items: prodColumns },
+              { key: "above", items: visibleAboveColumns },
+              { key: "prod", items: visibleProdColumns },
             ]
               .filter((g) => g.items.length > 0)
               .map((group) => (
                 <div key={group.key} className="space-y-[2px]">
                   {group.key === "prod" && (
-                    <div
-                      role="separator"
-                      aria-label="Production use line"
-                      className="flex items-center gap-3 py-2.5 px-0.5"
-                    >
-                      <span
-                        className={cn(
-                          "font-editorial italic text-xs font-medium shrink-0",
-                          anyProdBreached ? "text-crimson" : "text-prod-line"
-                        )}
-                      >
-                        Production use line
-                      </span>
-                      <div
-                        className={cn(
-                          "flex-1 border-t-[1.5px] border-dashed",
-                          anyProdBreached ? "border-crimson/70" : "border-prod-line/70"
-                        )}
-                      />
-                    </div>
+                    <ProductionUseLineRule
+                      breached={anyProdBreached}
+                      className="py-2.5 px-0.5"
+                    />
                   )}
 
                   {group.items.map((col) => {
@@ -974,7 +1056,7 @@ export function HallOfFamePage({
                               style={{ color: col.pres.accent }}
                               className="text-[11px] font-medium opacity-80 tabular whitespace-nowrap"
                             >
-                              <Pow2 exp={col.pres.log2Work} approx={col.pres.rhoApprox} />
+                              <Pow2 exp={col.pres.log2Work} />
                             </span>
                             <span className="text-[11px] text-ink-muted tabular whitespace-nowrap">
                               ~10<Sup>{decExp}</Sup> ops
@@ -1027,7 +1109,7 @@ export function HallOfFamePage({
                                 style={{ color: col.pres.accent }}
                                 className="text-xs font-semibold tabular whitespace-nowrap"
                               >
-                                <Pow2 exp={col.pres.log2Work} approx={col.pres.rhoApprox} />
+                                <Pow2 exp={col.pres.log2Work} />
                               </span>
                               <span className="text-[11px] text-ink-muted tabular whitespace-nowrap">
                                 ~10<Sup>{decExp}</Sup> ops
@@ -1039,18 +1121,22 @@ export function HallOfFamePage({
                               )}
                             </div>
 
-                            <div className="inline-flex items-center gap-1.5 shrink-0">
+                            <div className="inline-flex items-center gap-2 shrink-0">
                               <span
                                 title={`Exact elapsed: ${formatDurationMs(first.solveMs)}`}
                                 className="text-sm font-semibold text-ink tabular whitespace-nowrap"
                               >
                                 {formatCompactDurationMs(first.solveMs)}
                               </span>
-                              {isExpanded ? (
-                                <ChevronDown className="h-3.5 w-3.5 text-ink-muted" />
-                              ) : (
-                                <ChevronRight className="h-3.5 w-3.5 text-ink-muted" />
-                              )}
+                              <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-oxblood">
+                                <span>{isExpanded ? "Hide" : "Top 5"}</span>
+                                <ChevronDown
+                                  className={cn(
+                                    "h-3.5 w-3.5 transition-transform duration-150",
+                                    isExpanded && "rotate-180"
+                                  )}
+                                />
+                              </span>
                             </div>
                           </div>
 
@@ -1153,18 +1239,32 @@ export function HallOfFamePage({
                   })}
                 </div>
               ))}
+
+            {canFoldUnbroken && firstHiddenUnbroken && (
+              <button
+                type="button"
+                aria-expanded={unbrokenExpanded}
+                onClick={() => setUnbrokenExpanded((v) => !v)}
+                style={{
+                  color: firstHiddenUnbroken.pres.accent,
+                  backgroundColor: `color-mix(in srgb, ${firstHiddenUnbroken.pres.accent} 10%, var(--bg-paper))`,
+                }}
+                className="w-full flex items-center justify-between px-3 py-2.5 text-xs font-medium cursor-pointer transition-colors hover:text-oxblood"
+              >
+                <span className="tabular">
+                  {unbrokenExpanded
+                    ? `Fold ${hiddenUnbrokenColumns.length} unbroken ${hiddenUnbrokenColumns.length === 1 ? "curve" : "curves"}`
+                    : `Unfold +${hiddenUnbrokenColumns.length} unbroken ${hiddenUnbrokenColumns.length === 1 ? "curve" : "curves"}${hiddenProdCount > 0 ? ` (incl. ${hiddenProdCount} prod)` : ""}`}
+                </span>
+                {unbrokenExpanded ? (
+                  <ChevronDown className="h-3.5 w-3.5 rotate-180 transition-transform" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5 transition-transform" />
+                )}
+              </button>
+            )}
           </section>
           </div>
-
-          {/* Subtle monograph log-log chart: 920px editorial rail header above 1280px SVG plate */}
-          {(activeTab === "prime" || activeTab === "pairing") && (
-            <HallOfFameScalingChart
-              track={activeTab}
-              utcDate={today}
-              recordsById={byId}
-              onOpenCurve={(curveId) => navigate(`/curve/${curveId}`)}
-            />
-          )}
         </div>
       ) : null}
     </main>

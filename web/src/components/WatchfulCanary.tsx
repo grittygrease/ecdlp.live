@@ -1,27 +1,30 @@
+import type { CSSProperties } from "react";
+
 interface WatchfulCanaryProps {
   breached?: boolean;
   lineColor?: string;
-  label?: string;
 }
 
 /**
  * Concept 5: Tapered Gallery Wire
- * A 1.25px hairline dissolving smoothly to zero opacity at its outer edge with an
- * editorial italic "Production use line" label and the perched Audubon crimson finch
- * resting in clean rag-paper space above the wire (never overlapping row content).
+ * A 1.25px hairline dissolving smoothly to zero opacity at both outer edges so
+ * visual gravity centers naturally under the perched Audubon crimson finch.
  */
 export function WatchfulCanary({
   breached = false,
   lineColor,
-  label = "Production use line",
 }: WatchfulCanaryProps) {
   const ruleStroke =
     lineColor ?? (breached ? "var(--accent-crimson)" : "var(--accent-prod-line)");
 
+  const wireStyle = {
+    "--wire-stroke": ruleStroke,
+  } as CSSProperties;
+
   return (
     <div
       data-canary-state={breached ? "breached" : "intact"}
-      className="relative w-full flex items-center gap-3 select-none pointer-events-none"
+      className="relative w-full h-[12px] select-none pointer-events-none"
       role="img"
       aria-label={
         breached
@@ -29,26 +32,17 @@ export function WatchfulCanary({
           : "Crimson finch perched on the Production Use Line"
       }
     >
-      <span
-        style={{ color: ruleStroke }}
-        className="font-editorial italic text-xs font-medium leading-none tracking-[0.005em] pl-3 sm:pl-3.5 shrink-0"
-      >
-        {label}
-      </span>
-
-      {/* Tapered 1.25px gallery wire: anchors cleanly from the label and dissolves toward the right edge */}
+      {/* Tapered 1.25px gallery wire: dissolves cleanly to 0 opacity at both outer edges */}
       <span
         aria-hidden="true"
-        style={{
-          background: `linear-gradient(90deg, ${ruleStroke} 0%, ${ruleStroke} 78%, transparent 100%)`,
-        }}
-        className="pointer-events-none flex-1 h-[1.25px]"
+        style={wireStyle}
+        className="prod-wire pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 h-[1.25px]"
       />
 
       {/* Perched Audubon crimson finch: 87.2% talon grip aligned flush on the wire centerline */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute right-[24px] bottom-[0px] w-[54px] h-[53px] sm:right-[196px] sm:bottom-[-1px] sm:w-[58px] sm:h-[57px] lg:right-[252px] lg:bottom-[-1px] lg:w-[62px] lg:h-[61px]"
+        className="pointer-events-none absolute right-[40px] -bottom-[2px] w-[64px] h-[63px] sm:right-[344px] sm:-bottom-[2.5px] sm:w-[68px] sm:h-[67px] lg:right-[426px] lg:-bottom-[3px] lg:w-[72px] lg:h-[71px]"
       >
         {!breached ? (
           <span className="block w-full h-full finch-perched">

@@ -368,22 +368,17 @@ function buildOgCaptureCss(track, rowCount = 12) {
       display: none !important;
     }
 
-    /* Production Use Line + Audubon crimson finch proportions (zero row overlap) */
+    /* Production Use Line + overhanging Audubon crimson finch proportions */
     [data-testid="production-use-line"] {
-      padding-top: ${isDense ? "34px" : "40px"} !important;
-      padding-bottom: ${isDense ? "3px" : "6px"} !important;
+      padding-top: ${prodPadY} !important;
+      padding-bottom: ${prodPadY} !important;
     }
 
     [data-testid="production-use-line"] [data-canary-state] > span:last-of-type {
-      width: ${isDense ? "38px" : "44px"} !important;
-      height: ${isDense ? "37px" : "43px"} !important;
-      right: 296px !important;
-      bottom: 0px !important;
-    }
-
-    [data-testid="audit-threshold-line"] {
-      padding-top: ${isDense ? "3px" : "5px"} !important;
-      padding-bottom: ${isDense ? "3px" : "5px"} !important;
+      width: ${birdHeight} !important;
+      height: ${birdHeight} !important;
+      right: 306px !important;
+      bottom: -2px !important;
     }
 
     /* Tighten tier-break spacing slightly on dense Prime OG card so bottom curve has clean paper margin */
@@ -470,7 +465,7 @@ async function capturePreviews(baseUrl) {
   let ws;
   try {
     let wsUrl = null;
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 240; i++) {
       try {
         const resp = await fetch(`http://127.0.0.1:${debugPort}/json/list`);
         const targets = await resp.json();
@@ -480,7 +475,7 @@ async function capturePreviews(baseUrl) {
           break;
         }
       } catch {}
-      await sleep(150);
+      await sleep(250);
     }
     if (!wsUrl) throw new Error("Timed out waiting for headless Chrome DevTools endpoint");
 

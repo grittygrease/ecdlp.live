@@ -1,4 +1,6 @@
+import packageJson from "../../package.json";
 import {
+  formatWorkAscii,
   getActiveAuxiliaryCurves,
   getActiveCurves,
   getActivePairingCurves,
@@ -13,6 +15,7 @@ import {
 } from "./curves";
 import { OG_PAIRING_IMAGE_PATH, OG_PRIME_IMAGE_PATH } from "./ogMeta";
 import { SPECIAL_KEYS } from "./specialKeys";
+import { escapeXml } from "./xml";
 
 const CURVE_LASTMOD: Partial<Record<CurveId, string>> = {
   "eccp-109": "2026-12-07",
@@ -20,21 +23,6 @@ const CURVE_LASTMOD: Partial<Record<CurveId, string>> = {
   "ss-256": "2026-12-07",
   "mnt4-126": "2026-12-07",
 };
-
-function formatWorkAscii(meta: CurveMetadata): string {
-  const approx = meta.expectedRhoOps.startsWith("~") ? "~" : "";
-  const unit = meta.expectedRhoOps.split(" ").slice(1).join(" ") || "ops";
-  return `${approx}2^${meta.effectiveSecurityBits} ${unit}`;
-}
-
-function escapeXml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
-}
 
 function curveSitemapChangefreq(meta: CurveMetadata): string {
   if (meta.belowProductionLine || meta.tier === "daily" || meta.id === "ecdlp-80" || meta.id === "ecdlp-96") {
@@ -166,7 +154,7 @@ export function buildLlmsTxt(
   const lines: string[] = [
     "# ecdlp.live",
     "",
-    `> Daily elliptic-curve discrete logarithm (ECDLP) speedrun leaderboard and live production-curve cryptographic canary, built by cryptography.consulting. ecdlp.live establishes verifiable empirical upper bounds on how long it takes to break elliptic-curve cryptography across security levels (not lower bounds or asymptotic complexity; the absence of a submitted solution does not mean no solution exists). Every day at 00:00:00 UTC, public drand quicknet BLS12-381 randomness derives ${activeCurves.length} fresh elliptic-curve public keys via IETF RFC 9380 hash-to-curve (\`rfc9380-v1\`) across two curated main ladders (${primeLadder.length} prime-field curves + ${pairingLadder.length} pairing-friendly curves)${auxIntro} with no private key ever generated or known.`,
+    `> Daily elliptic curve discrete logarithm (ECDLP) speedrun leaderboard and live production-curve cryptographic canary, built by cryptography.consulting. ecdlp.live establishes verifiable empirical upper bounds on how long it takes to break elliptic curve cryptography across security levels (not lower bounds or asymptotic complexity; the absence of a submitted solution does not mean no solution exists). Every day at 00:00:00 UTC, public drand quicknet BLS12-381 randomness derives ${activeCurves.length} fresh elliptic curve public keys via RFC 9380 hash-to-curve (\`rfc9380-v1\`) across two curated main ladders (${primeLadder.length} prime-field curves + ${pairingLadder.length} pairing-friendly curves)${auxIntro} with no private key ever generated or known.`,
     "",
     "## Core Pages",
     "",
@@ -179,7 +167,7 @@ export function buildLlmsTxt(
     `- [ECDLP Algorithms & Interactive Pollard's Rho](${origin}/algorithms): Generic ECDLP algorithms (Brute force, Baby-Step Giant-Step, Pollard's rho, Pollard's Kangaroo, Shor's quantum algorithm)${hasGlv ? ", GLV" + (hasFourQ ? " / 4D GLV-GLS" : "") + " automorphisms" : ""}, and two-front pairing attacks (MOV / Frey-Rück and exTNFS).`,
     `- [drand Beacon History](${origin}/history): Historical UTC days with verifiable League of Entropy drand quicknet BLS12-381 beacons and derived daily public keys across all ${activeCurves.length} curves.`,
     `- [Hall of Fame](${origin}/hall-of-fame): Fastest verified breaks across every curve (Prime and Pairing-friendly tracks), ranked by elapsed time since challenge published.`,
-    `- [The Vault: Famous Public Keys](${origin}/vault): ${SPECIAL_KEYS.length} famous real-world elliptic-curve public keys tracked below the Production Use Line (ordered from easiest to hardest), held for independent offline validation before publishing.`,
+    `- [The Vault: Famous Public Keys](${origin}/vault): ${SPECIAL_KEYS.length} famous real-world elliptic curve public keys tracked below the Production Use Line (ordered from easiest to hardest), held for independent offline validation before publishing.`,
     `- [Full Technical Reference (Markdown)](${origin}/llms-full.txt): Complete self-contained specification of all ${activeCurves.length} curves, The Vault, RFC 9380 suites, wire formats, API endpoints, and offline verification commands.`,
     "",
     `## ${hasFourQ ? "Prime & Extension-Field Track" : "Prime-Field Track"} (${primeCurves.length} Curves: ${primeLadder.length} Main Ladder${primeAuxCount > 0 ? ` + ${primeAuxCount} Auxiliary` : ""})`,
@@ -201,10 +189,9 @@ export function buildLlmsTxt(
     "## Public Read/Verify API & Open Source",
     "",
     "- Open-source repository & Rust CLI (`ecdlp-solver`): https://github.com/grittygrease/ecdlp.live",
-    "- Companion scholarly monograph, frontier tables & solver archive: https://ecdlp.dev",
-    "- Prebuilt executables (macOS arm64/x64, static Linux x64/arm64, Windows x64 + SHA-256 & SLSA provenance): https://github.com/grittygrease/ecdlp.live/releases/latest",
+    `- Prebuilt executables (macOS arm64/x64, static Linux x64/arm64, Windows x64 + SHA-256 & SLSA provenance): https://github.com/grittygrease/ecdlp.live/releases/tag/v${packageJson.version}`,
     "- Live challenge & first-solve tracker on X: https://x.com/ecdlplive",
-    "- Build from source via Cargo: `cargo install --git https://github.com/grittygrease/ecdlp.live.git --locked ecdlp-solver`",
+    `- Build from source via Cargo: \`cargo install --git https://github.com/grittygrease/ecdlp.live.git --tag v${packageJson.version} --locked ecdlp-solver\``,
     `- Atom feed (records, daily first solves, >=64-bit breaks & canary alerts): \`GET ${origin}/feed.xml\``,
     `- Daily overview JSON: \`GET ${origin}/api/overview?date=YYYY-MM-DD\``,
     `- Tiered proof ledger JSON: \`GET ${origin}/api/leaderboard?scope=daily&curve=all&track=prime|pairing&date=YYYY-MM-DD\``,
@@ -276,8 +263,8 @@ export function buildLlmsFullTxt(
   const wireFormatLines: string[] = [
     `- **Short-Weierstrass curves (${swCount} curves):** Compressed **SEC 1 v2.0 §2.3.3** (\`02 || X\` for even \`y\`, \`03 || X\` for odd \`y\`, big-endian${hasP521 ? "; 67 bytes on `P-521`" : ""}). Uncompressed \`04 || X || Y\` and separate \`(X, Y)\` coordinates are also exposed on every curve page and accepted by \`/api/verify\` and \`/api/submissions\`.${hasCurve125 ? " `curve125` also publishes its birational 16-byte big-endian Montgomery `u = X - A/3 mod p` coordinate, and" : ""} \`bls12-381\` also accepts 48-byte IETF Zcash/BLS compressed points.`,
     hasEd448
-      ? "- **Ed25519 & Ed448:** Compressed **IETF RFC 8032** (`§5.1.2` 32-byte little-endian `y` with `sign(x)` in bit 255 for Ed25519; `§5.2.2` 57-byte little-endian `y` with `sign(x)` in bit 455 for Ed448), plus the birational **IETF RFC 7748** Montgomery `u`-coordinate (32-byte LE X25519 for Ed25519; 56-byte LE 4-isogenous X448 `u = y^2 / x^2 mod p` for Ed448)."
-      : "- **Ed25519:** Compressed **IETF RFC 8032 §5.1.2** (32-byte little-endian `y` with `sign(x)` in bit 255), plus the birational **IETF RFC 7748** 32-byte little-endian Montgomery `u`-coordinate (X25519).",
+      ? "- **Ed25519 & Ed448:** Compressed **RFC 8032** (`§5.1.2` 32-byte little-endian `y` with `sign(x)` in bit 255 for Ed25519; `§5.2.2` 57-byte little-endian `y` with `sign(x)` in bit 455 for Ed448), plus the birational **RFC 7748** Montgomery `u`-coordinate (32-byte LE X25519 for Ed25519; 56-byte LE 4-isogenous X448 `u = y^2 / x^2 mod p` for Ed448)."
+      : "- **Ed25519:** Compressed **RFC 8032 §5.1.2** (32-byte little-endian `y` with `sign(x)` in bit 255), plus the birational **RFC 7748** 32-byte little-endian Montgomery `u`-coordinate (X25519).",
     ...(hasFourQ
       ? [
           "- **FourQ (`GF((2^127 - 1)^2)`):** Canonical 32-byte Microsoft FourQlib point encoding `LE16(y0) || LE16(y1)` with bit 127 (`bytes[15] & 0x80`) strictly `0`, `y0, y1 < 2^127 - 1`, and bit 255 (`bytes[31] >> 7`) equal to bit 126 of `x0` if `x0 != 0` else bit 126 of `x1` (`x == 0 => sign == 0`). Both `Q` and signature nonce `R` must lie in the prime-order subgroup `E(GF(p^2))[N]` (`[N]P == O`, `[392]P != O`).",
@@ -309,15 +296,14 @@ export function buildLlmsFullTxt(
     `**URL:** ${origin}  `,
     "**Built by:** cryptography.consulting (https://cryptography.consulting)  ",
     "**Source code:** https://github.com/grittygrease/ecdlp.live  ",
-    "**Companion research archive:** https://ecdlp.dev  ",
     `**Social render images:** ${origin}${OG_PRIME_IMAGE_PATH} (Prime curves) · ${origin}${OG_PAIRING_IMAGE_PATH} (Pairing-friendly curves)`,
     "**Official X tracker:** https://x.com/ecdlplive",
     "",
     "## Summary",
     "",
-    "`ecdlp.live` establishes verifiable empirical upper bounds on how long it takes to break elliptic-curve cryptography across security levels. It does not establish lower bounds or asymptotic complexity, and the absence of a submitted solution does not mean no solution exists.",
+    "`ecdlp.live` establishes verifiable empirical upper bounds on how long it takes to break elliptic curve cryptography across security levels. It does not establish lower bounds or asymptotic complexity, and the absence of a submitted solution does not mean no solution exists.",
     "",
-    `At \`00:00:00 UTC\` every day, public randomness from the League of Entropy \`drand quicknet\` beacon deterministically derives ${activeCurves.length} fresh elliptic-curve public keys \`Q\` via IETF RFC 9380 \`hash_to_curve\` (\`derivationVersion: "rfc9380-v1"\`) across two curated main ladders (${primeLadder.length} prime-field curves + ${pairingLadder.length} pairing-friendly curves)${auxSentence}. No private key is ever generated, known, or stored by anyone.`,
+    `At \`00:00:00 UTC\` every day, public randomness from the League of Entropy \`drand quicknet\` beacon deterministically derives ${activeCurves.length} fresh elliptic curve public keys \`Q\` via RFC 9380 \`hash_to_curve\` (\`derivationVersion: "rfc9380-v1"\`) across two curated main ladders (${primeLadder.length} prime-field curves + ${pairingLadder.length} pairing-friendly curves)${auxSentence}. No private key is ever generated, known, or stored by anyone.`,
     "",
     `Competitors prove they solved \`Q = [d]G\` by signing a handle-bound message without revealing \`d\`. Curves below \`2^60\` effective work publish immediately (\`201 Created\`). Any valid signature at or above \`2^60\` effective work, below the **Production Use Line** (${prodCurves.map((c) => `\`${c.displayName}\``).join(", ")}), or targeting **The Vault** (\`/vault\`) is verified on arrival, timestamp-locked (\`202 Accepted\`, \`status: "pending_validation"\`), and held privately for independent offline verification before publishing or triggering the site-wide canary breach banner.`,
     "",
@@ -329,11 +315,11 @@ export function buildLlmsFullTxt(
     "- **Daily anchor formula:** `round = ceil((midnight_utc_sec - 1692803367) / 3) + 1`",
     "- **BLS12-381 verification:** Verified independently in the browser, Cloudflare Worker, and Rust CLI (`ecdlp-solver`) using RFC 9380 DST `BLS_SIG_BLS12381G1_XMD:SHA-256_SSWU_RO_NUL_`.",
     "",
-    "## Key Derivation (Full IETF RFC 9380, Map Version `rfc9380-v1`)",
+    "## Key Derivation (Full RFC 9380, Map Version `rfc9380-v1`)",
     "",
     "- **Input message:** `ecdlp.live:v1:round:<round>:<randomness_32B>` (raw 32-byte binary randomness, not ASCII hex)",
     "- **Domain Separation Tag (DST):** `ECDLP.LIVE-V1-with-<SUITE_ID>`",
-    "- **Map:** IETF RFC 9380 random-oracle two-point sum (`hash_to_curve`), zero try-and-increment loops, verified byte-for-byte between Rust (`ecdlp-core`) and TypeScript (`worker/src/crypto.ts`).",
+    "- **Map:** RFC 9380 random-oracle two-point sum (`hash_to_curve`), zero try-and-increment loops, verified byte-for-byte between Rust (`ecdlp-core`) and TypeScript (`worker/src/crypto.ts`).",
     "",
     "| Curve | Tier | Bits | Expected Work | RFC 9380 Suite ID | Spec | Map | L | Z |",
     "|---|---|---:|---|---|---|---|---:|---:|",
@@ -367,7 +353,7 @@ export function buildLlmsFullTxt(
     "## Private Bilateral Proofs & Zero-Network Verification (`ecdlp.live-v1` Clause 9)",
     "",
     `- **Zero-network in-browser verifier:** \`${origin}/protocol#verify-bundle\` verifies full daily bundles, Vault bundles, and minimal bilateral NDA bundles (\`schema\`, \`drand.{round,randomnessHex,signatureHex}\`, \`curve.id\`, \`proof.{handle,signatureHex}\`) completely locally (BLS12-381 pairing + RFC 9380 derivation + canonical signature check) with 0 network requests.`,
-    "- **Bilateral NDA disclosure:** Researchers who break a stepping-stone or production curve (`P-160`, `MNT4-298`, `BN254`, `P-256`, `BLS12-381`) can sign a fresh `drand`-derived daily key offline and hand the minimal JSON bundle privately to standards bodies (NIST, IETF CFRG, Ethereum Foundation) or referees without contacting `ecdlp.live`, proving capability and post-beacon freshness without revealing the private scalar or attack method.",
+    "- **Direct offline verification:** Because every daily key `Q` is fixed by the public `drand quicknet` beacon and RFC 9380 derivation (§3), a signer can sign offline and pass the minimal JSON bundle directly to any verifier without contacting `ecdlp.live`.",
     "",
     "## Public REST API",
     "",
@@ -385,16 +371,16 @@ export function buildLlmsFullTxt(
     "",
     "## Native Solver & Offline Verifier CLI (`ecdlp-solver`)",
     "",
-    "- **Prebuilt executables (macOS arm64/x64, static Linux x64/arm64, Windows x64 + `SHA256SUMS.txt` & SLSA provenance):** https://github.com/grittygrease/ecdlp.live/releases/latest",
+    `- **Prebuilt executables (macOS arm64/x64, static Linux x64/arm64, Windows x64 + \`SHA256SUMS.txt\` & SLSA provenance):** https://github.com/grittygrease/ecdlp.live/releases/tag/v${packageJson.version}`,
     "",
     "```bash",
     "# Download prebuilt binary (example: macOS Apple Silicon)",
-    "curl -fsSL https://github.com/grittygrease/ecdlp.live/releases/latest/download/ecdlp-solver-darwin-arm64.tar.gz | tar -xz",
+    `curl -fsSL https://github.com/grittygrease/ecdlp.live/releases/download/v${packageJson.version}/ecdlp-solver-darwin-arm64.tar.gz | tar -xz`,
     `./ecdlp-solver solve --curve ecdlp-52 --handle example_solver --submit ${origin}`,
     "./ecdlp-solver verify --bundle ecdlp-proof-1-ecdlp-36-example_solver.json",
     "",
     "# Or compile from source via Cargo",
-    "cargo install --git https://github.com/grittygrease/ecdlp.live.git --locked ecdlp-solver",
+    `cargo install --git https://github.com/grittygrease/ecdlp.live.git --tag v${packageJson.version} --locked ecdlp-solver`,
     "```",
     "",
   ];

@@ -1,0 +1,378 @@
+import fs from "node:fs";
+import path from "node:path";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it } from "vitest";
+import { sha512 } from "@noble/hashes/sha512";
+import { bytesToHex, hexToBytes } from "@noble/hashes/utils";
+import { ALL_CURVES, DRAND_QUICKNET, type CurveId } from "./curves";
+import {
+  derivePublicKey,
+  parsePublicKeyHex,
+  verifyDrandQuicknetBeacon,
+  verifySignatureWithPublicKey,
+} from "./crypto";
+import { buildLlmsFullTxt, buildLlmsTxt } from "./crawlDocs";
+import {
+  buildActiveCurveRegistryJson,
+  buildPlainTextProtocolSpec,
+  getFullCurveDomainSpec,
+  PROTOCOL_GOLDEN_VECTORS,
+} from "../../web/src/lib/protocolSpec";
+import {
+  isHallOfFameExcludedCurve,
+  selectHallOfFameHighlights,
+} from "../../web/src/lib/hallOfFameHighlights";
+import { DrandHistoryPage } from "../../web/src/components/DrandHistoryPage";
+import { HallOfFameScalingChart } from "../../web/src/components/HallOfFameScalingChart";
+import type { HallOfFameCurveRecord, HallOfFameResponse } from "../../web/src/lib/api";
+
+describe("ecdlp.live-v1 self-contained protocol specification & golden vectors", () => {
+  it("contains zero unannounced ecdlp.dev references and zero em-dashes across crawl docs and protocol spec", () => {
+    const llms = buildLlmsTxt("https://ecdlp.live", "2026-12-10", true);
+    const llmsFull = buildLlmsFullTxt("https://ecdlp.live", "2026-12-10", true);
+    const mdSpec = buildPlainTextProtocolSpec("2026-12-10", true);
+
+    for (const doc of [llms, llmsFull, mdSpec]) {
+      expect(doc.toLowerCase()).not.toContain("ecdlp.dev");
+      expect(doc).not.toContain("—");
+      expect(doc).not.toContain("IETF CFRG");
+      expect(doc.toLowerCase()).not.toContain("elliptic-curve");
+    }
+  });
+
+  it("exposes complete domain parameters including generator G for all 40 curves in JSON and Markdown", () => {
+    const jsonRaw = buildActiveCurveRegistryJson("2026-12-10", true);
+    const parsed = JSON.parse(jsonRaw) as {
+      spec: string;
+      curves: Array<{
+        id: string;
+        p: string;
+        n: string;
+        h: string;
+        gx: string;
+        gy: string;
+        coordBytes: number;
+        scalarBytes: number;
+        sigBytes: number;
+        rfc9380: { suiteId: string; dst: string; L: number };
+      }>;
+    };
+    expect(parsed.spec).toBe("ecdlp.live-v1");
+    expect(parsed.curves).toHaveLength(ALL_CURVES.length);
+
+    const mdSpec = buildPlainTextProtocolSpec("2026-12-10", true);
+    for (const meta of ALL_CURVES) {
+      const dom = getFullCurveDomainSpec(meta.id);
+      expect(dom.p).toMatch(/^0x[0-9a-f]+$/);
+      expect(dom.n).toMatch(/^0x[0-9a-f]+$/);
+      expect(dom.h).toMatch(/^0x[0-9a-f]+$/);
+      expect(dom.gx.length).toBeGreaterThan(2);
+      expect(dom.gy.length).toBeGreaterThan(2);
+      expect(dom.sigBytes).toBe(meta.sigBytes);
+      expect(mdSpec).toContain(`- \`${meta.id}\``);
+      expect(mdSpec).toContain(`G=(${dom.gx}, ${dom.gy})`);
+    }
+  });
+
+  it("cryptographically verifies every golden test vector published in Clause 10", async () => {
+    // 10.1 Beacon verification vector
+    const b = PROTOCOL_GOLDEN_VECTORS.beacon;
+    expect(verifyDrandQuicknetBeacon(b.round, b.randomnessHex, b.signatureHex)).toBe(true);
+
+    // 10.2 Key derivation vectors across all 4 mapping paths
+    const drv = PROTOCOL_GOLDEN_VECTORS.derivationRound;
+    for (const v of drv.curves) {
+      const pk = derivePublicKey(v.curveId, drv.round, drv.randomnessHex);
+      expect(pk.compressedHex, `${v.curveId} derived Q`).toBe(v.compressedHex);
+      if (v.secondaryHex) {
+        expect(pk.x25519UHex, `${v.curveId} secondary coord`).toBe(v.secondaryHex);
+      }
+    }
+
+    // 10.3 Signature verification vectors
+    for (const s of PROTOCOL_GOLDEN_VECTORS.signing) {
+      const pk = parsePublicKeyHex(s.curveId, s.publicKeyCompressedHex, drv.round);
+      const res = await verifySignatureWithPublicKey(
+        s.curveId,
+        drv.round,
+        pk,
+        "spec_vector",
+        s.signatureHex,
+        s.canonicalMessage
+      );
+      expect(res.valid, `${s.curveId} signing vector: ${res.error ?? "ok"}`).toBe(true);
+    }
+
+    // 10.3 Length-prefixed binding commitment vector
+    const bv = PROTOCOL_GOLDEN_VECTORS.binding;
+    const xBytes = new TextEncoder().encode(bv.xAscii);
+    const lenBuf = new Uint8Array(4);
+    new DataView(lenBuf.buffer).setUint32(0, xBytes.length, false);
+    expect(bytesToHex(lenBuf)).toBe(bv.xLenU32BeHex);
+    const input = new Uint8Array([
+      ...new TextEncoder().encode("ecdlp.live:binding:v1:"),
+      ...lenBuf,
+      ...xBytes,
+      ...hexToBytes(bv.saltHex),
+    ]);
+    expect(bytesToHex(sha512(input))).toBe(bv.bindingHex);
+  });
+});
+
+describe("Hall of Fame stathead highlights selector", () => {
+  const mkEntry = (
+    id: number,
+    curveId: HallOfFameResponse["curveRecords"][number]["curveId"],
+    handle: string,
+    solveMs: number,
+    utcDate: string
+  ) => ({
+    rank: 1,
+    id,
+    curveId,
+    round: 34685812,
+    utcDate,
+    handle,
+    signatureHex: "00".repeat(10),
+    publicKeyHex: "02" + "00".repeat(5),
+    verifiedAtMs: 1796860800000 + solveMs,
+    solveMs,
+    computeMs: null,
+    clientMeta: null,
+    beaconRandomnessHex: null,
+  });
+
+  it("excludes built-in-tool and sub-second curves from Hall of Fame rendering and highlights", () => {
+    expect(isHallOfFameExcludedCurve("ecdlp-36", 5000)).toBe(true);
+    expect(isHallOfFameExcludedCurve("ecdlp-64", 1200)).toBe(true);
+    expect(isHallOfFameExcludedCurve("ss-52", 2500)).toBe(true);
+    expect(isHallOfFameExcludedCurve("ecdlp-80", 385)).toBe(true);
+    expect(isHallOfFameExcludedCurve("ss-192", 960)).toBe(true);
+    expect(isHallOfFameExcludedCurve("ecdlp-96", 32084)).toBe(false);
+    expect(isHallOfFameExcludedCurve("mnt4-126", 91361)).toBe(false);
+    expect(isHallOfFameExcludedCurve("curve125", null)).toBe(false);
+  });
+
+  it("caps highlights at 4, pairs prime & pairing frontiers with player leaders, and ignores pre-launch backfill daily wins", () => {
+    const sample: HallOfFameResponse = {
+      utcDate: "2026-12-10",
+      breachedCanaries: [],
+      totals: { totalVerifiedBreaks: 100, uniqueSolvers: 20, curvesEverBroken: 5, totalCurves: 40 },
+      curveRecords: [
+        {
+          curveId: "ecdlp-36",
+          displayName: "ECDLP-36",
+          alias: "36b",
+          track: "prime",
+          tier: "daily",
+          bits: 36,
+          effectiveSecurityBits: 18,
+          totalSolves: 50,
+          fastestRecord: mkEntry(1, "ecdlp-36", "rossng", 206, "2026-12-10"),
+          firstEverBreak: mkEntry(2, "ecdlp-36", "grittygrease", 5000, "2026-12-06"),
+        },
+        {
+          curveId: "ecdlp-80",
+          displayName: "ECDLP-80",
+          alias: "80b",
+          track: "prime",
+          tier: "stepping",
+          bits: 80,
+          effectiveSecurityBits: 40,
+          totalSolves: 20,
+          fastestRecord: mkEntry(3, "ecdlp-80", "rossng", 385, "2026-12-10"),
+          firstEverBreak: mkEntry(4, "ecdlp-80", "grittygrease", 5100, "2026-12-06"),
+        },
+        {
+          curveId: "ecdlp-96",
+          displayName: "ECDLP-96",
+          alias: "96b",
+          track: "prime",
+          tier: "stepping",
+          bits: 96,
+          effectiveSecurityBits: 48,
+          totalSolves: 13,
+          fastestRecord: mkEntry(2100, "ecdlp-96", "Hatted_Magi", 32084, "2026-12-08"),
+          firstEverBreak: mkEntry(2100, "ecdlp-96", "Hatted_Magi", 32084, "2026-12-08"),
+        },
+        {
+          curveId: "eccp-109",
+          displayName: "ECCp-109",
+          alias: "109b",
+          track: "prime",
+          tier: "stepping",
+          bits: 109,
+          effectiveSecurityBits: 54,
+          totalSolves: 1,
+          fastestRecord: mkEntry(2400, "eccp-109", "Hatted_Magi", 44012637, "2026-12-08"),
+          firstEverBreak: mkEntry(2400, "eccp-109", "Hatted_Magi", 44012637, "2026-12-08"),
+        },
+        {
+          curveId: "secp112r1",
+          displayName: "secp112r1",
+          alias: "112b",
+          track: "prime",
+          tier: "stepping",
+          bits: 112,
+          effectiveSecurityBits: 56,
+          totalSolves: 1,
+          fastestRecord: mkEntry(2556, "secp112r1", "MAXSIM", 104581055, "2026-12-07"),
+          firstEverBreak: mkEntry(2556, "secp112r1", "MAXSIM", 104581055, "2026-12-07"),
+        },
+        {
+          curveId: "mnt4-126",
+          displayName: "MNT4-126",
+          alias: "MNT4",
+          track: "pairing",
+          tier: "stepping",
+          bits: 126,
+          effectiveSecurityBits: 52,
+          totalSolves: 4,
+          fastestRecord: mkEntry(2992, "mnt4-126", "forwardsecrecy", 91361, "2026-12-10"),
+          firstEverBreak: mkEntry(2787, "mnt4-126", "Raullen", 6176126, "2026-12-09"),
+        },
+      ],
+      topSolvers: [
+        {
+          rank: 1,
+          handle: "backfill_farmer",
+          dailyWins: 99,
+          totalSolves: 99,
+          curvesBroken: ["ecdlp-36"],
+          fastestSolveMs: 99999999,
+          firstSeenUtcDate: "2023-08-24",
+        },
+        {
+          rank: 2,
+          handle: "lockbox",
+          dailyWins: 9,
+          totalSolves: 37,
+          curvesBroken: ["ecdlp-36", "ecdlp-52", "mnt4-126"],
+          fastestSolveMs: 636,
+          firstSeenUtcDate: DRAND_QUICKNET.announcementDate,
+        },
+      ],
+      contestDailyLeaders: [
+        { handle: "lockbox", dailyWins: 9, curvesWon: 6, fastestSolveMs: 636 },
+      ],
+    };
+
+    const items = selectHallOfFameHighlights(sample);
+    expect(items).toHaveLength(4);
+    expect(items[0]).toMatchObject({ kind: "breakthrough", kicker: "Prime frontier", curveId: "secp112r1", to: "/proof/2556" });
+    expect(items[1]).toMatchObject({ kind: "breakthrough", kicker: "Pairing frontier", curveId: "mnt4-126", to: "/proof/2992" });
+    expect(items[1].footnote).toContain("first Raullen");
+    expect(items[2]).toMatchObject({ kind: "player", kicker: "Most #1 records", handle: "Hatted_Magi" });
+    expect(items[3]).toMatchObject({ kind: "player", kicker: "Most daily wins", handle: "lockbox" });
+    expect(items.some((h) => h.kind === "player" && h.handle === "backfill_farmer")).toBe(false);
+  });
+});
+
+describe("History page & scaling chart hook stability", () => {
+  it("keeps all React hooks before the empty-data early return in HallOfFameScalingChart", () => {
+    const src = fs.readFileSync(
+      path.resolve(process.cwd(), "web/src/components/HallOfFameScalingChart.tsx"),
+      "utf8"
+    );
+    const guardIdx = src.indexOf("if (plotted.length === 0) return null;");
+    expect(guardIdx).toBeGreaterThan(0);
+    const afterGuard = src.slice(guardIdx);
+    expect(afterGuard).not.toMatch(/\b(useState|useEffect|useMemo|useCallback|useRef|useLayoutEffect)\s*\(/);
+  });
+
+  it("renders DrandHistoryPage and HallOfFameScalingChart cleanly both before and after records load", () => {
+    const historyHtml = renderToStaticMarkup(
+      React.createElement(
+        MemoryRouter,
+        { initialEntries: ["/history"] },
+        React.createElement(DrandHistoryPage)
+      )
+    );
+    expect(historyHtml).toContain("drand History");
+    expect(historyHtml).toContain("Jump to scaling chart");
+
+    const emptyChartHtml = renderToStaticMarkup(
+      React.createElement(HallOfFameScalingChart, {
+        track: "prime",
+        utcDate: "2026-12-10",
+        recordsById: new Map<CurveId, HallOfFameCurveRecord>(),
+      })
+    );
+    expect(emptyChartHtml).toBe("");
+
+    const sampleRecords = new Map<CurveId, HallOfFameCurveRecord>([
+      [
+        "ecdlp-96",
+        {
+          curveId: "ecdlp-96",
+          displayName: "ECDLP-96",
+          alias: "96b",
+          track: "prime",
+          tier: "stepping",
+          bits: 96,
+          effectiveSecurityBits: 48,
+          totalSolves: 1,
+          fastestRecord: {
+            rank: 1,
+            id: 2100,
+            curveId: "ecdlp-96",
+            round: 34685812,
+            utcDate: "2026-12-10",
+            handle: "Hatted_Magi",
+            signatureHex: "00".repeat(24),
+            publicKeyHex: "02" + "00".repeat(12),
+            verifiedAtMs: 1796860832084,
+            solveMs: 32084,
+            computeMs: null,
+            clientMeta: null,
+            beaconRandomnessHex: null,
+          },
+          firstEverBreak: null,
+        },
+      ],
+      [
+        "mnt4-126",
+        {
+          curveId: "mnt4-126",
+          displayName: "MNT4-126",
+          alias: "MNT4",
+          track: "pairing",
+          tier: "stepping",
+          bits: 126,
+          effectiveSecurityBits: 52,
+          totalSolves: 1,
+          fastestRecord: {
+            rank: 1,
+            id: 2992,
+            curveId: "mnt4-126",
+            round: 34685812,
+            utcDate: "2026-12-10",
+            handle: "forwardsecrecy",
+            signatureHex: "00".repeat(32),
+            publicKeyHex: "02" + "00".repeat(16),
+            verifiedAtMs: 1796860891361,
+            solveMs: 91361,
+            computeMs: null,
+            clientMeta: null,
+            beaconRandomnessHex: null,
+          },
+          firstEverBreak: null,
+        },
+      ],
+    ]);
+
+    for (const track of ["prime", "pairing"] as const) {
+      const chartHtml = renderToStaticMarkup(
+        React.createElement(HallOfFameScalingChart, {
+          track,
+          utcDate: "2026-12-10",
+          recordsById: sampleRecords,
+        })
+      );
+      expect(chartHtml).toContain("Observed breaks vs. generic scaling");
+      expect(chartHtml).toContain("<svg");
+    }
+  });
+});

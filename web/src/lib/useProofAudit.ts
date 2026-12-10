@@ -46,7 +46,7 @@ export function useProofAudit() {
         ...prev,
         [entry.id]: {
           status: res.valid ? "valid" : "invalid",
-          label: `${res.engineLabel} (${res.checkMs}ms)`,
+          label: res.engineLabel,
         },
       }));
     } catch {

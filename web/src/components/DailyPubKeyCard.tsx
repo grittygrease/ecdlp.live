@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { AlertCircle, Check, CheckCircle2, ChevronDown, ChevronUp, Copy, ShieldCheck } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronUp, ShieldCheck } from "@/components/icons";
+import { CopyButton } from "@/components/CopyButton";
 import { Sub, Sup } from "@/components/MathText";
 import { formatDurationMs, formatReadableUtcDate } from "@/lib/format";
 import { CURVE_PRESENTATION } from "@/lib/humanCopy";
@@ -69,13 +70,14 @@ export function DailyPubKeyCard({
       aria-labelledby="daily-pubkey-heading"
       style={{
         backgroundImage: pres.rowWash,
+        borderLeftColor: pres.accent,
       }}
-      className="px-4 py-3.5 sm:px-5 sm:py-4 space-y-2 sm:space-y-2.5"
+      className="border-y border-ink/12 border-l-[3px] px-4 py-4 sm:px-5 sm:py-4.5 space-y-2.5"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-baseline justify-between gap-3">
         <h2
           id="daily-pubkey-heading"
-          className="text-sm font-semibold text-ink"
+          className="font-editorial italic text-base font-medium text-ink"
         >
           {isScheduledPreview && startDate
             ? `Staging preview key Q (launches ${formatReadableUtcDate(startDate)} UTC)`
@@ -84,29 +86,18 @@ export function DailyPubKeyCard({
               : "Today's public key Q"}
         </h2>
 
-        <button
-          type="button"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary hover:text-oxblood transition-colors cursor-pointer py-1.5 -my-0.5 px-1"
+        <CopyButton
+          copied={copiedKey === "pk"}
           onClick={() => copy("pk", pk.compressedHex)}
-        >
-          {copiedKey === "pk" ? (
-            <>
-              <Check className="h-3.5 w-3.5 text-moss" />
-              <span className="text-moss">Copied Q</span>
-            </>
-          ) : (
-            <>
-              <Copy className="h-3.5 w-3.5" />
-              <span>Copy Q</span>
-            </>
-          )}
-        </button>
+          label="Copy Q"
+          copiedLabel="Copied Q"
+        />
       </div>
 
       {/* Full untruncated compressed public key */}
       <div
         data-testid="daily-public-key"
-        className="font-mono text-[13.5px] sm:text-[17px] leading-[1.45] sm:leading-[1.5] font-medium text-ink [overflow-wrap:anywhere] select-all"
+        className="py-0.5 font-mono text-sm sm:text-base leading-[1.55] font-medium text-ink [overflow-wrap:anywhere] select-all"
       >
         {pk.compressedHex}
       </div>
@@ -168,12 +159,12 @@ export function DailyPubKeyCard({
         <div className="animate-reveal pt-3 border-t border-ink/12 space-y-3 text-xs">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
             <span
-              className="font-mono text-[11.5px] font-medium text-ink"
+              className="font-mono text-xs font-medium text-ink"
               title={encoding.explanation}
             >
               {encoding.standard} · {encoding.formatFormula}
             </span>
-            <span className="font-mono text-[11.5px] text-ink-secondary">
+            <span className="font-mono text-xs text-ink-secondary">
               {h2c.rfcSection} · {h2c.suiteId}
             </span>
           </div>
@@ -192,11 +183,11 @@ export function DailyPubKeyCard({
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 border-l-2 border-ink/18 pl-3.5 text-xs">
             <div className="flex items-baseline justify-between gap-2">
               <dt className="text-ink-muted">Map version</dt>
-              <dd className="font-mono text-[11.5px] text-ink font-medium">{mapVersion}</dd>
+              <dd className="font-mono text-xs text-ink font-medium">{mapVersion}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-2">
               <dt className="text-ink-muted">RFC 9380 params</dt>
-              <dd className="font-mono text-[11.5px] text-ink tabular">
+              <dd className="font-mono text-xs text-ink tabular">
                 {h2c.map} · L={h2c.L}B · Z={h2c.zSigned}
               </dd>
             </div>
@@ -205,15 +196,12 @@ export function DailyPubKeyCard({
           <div className="space-y-1">
             <div className="flex items-center justify-between text-xs text-ink-muted">
               <span>RFC 9380 DST (§3.1)</span>
-              <button
-                type="button"
+              <CopyButton
+                copied={copiedKey === "dst"}
                 onClick={() => copy("dst", h2c.dst)}
-                className="editorial-link text-ink-secondary cursor-pointer py-0.5"
-              >
-                {copiedKey === "dst" ? "Copied" : "Copy"}
-              </button>
+              />
             </div>
-            <div className="font-mono text-[11.5px] text-ink [overflow-wrap:anywhere] select-all">
+            <div className="font-mono text-xs text-ink [overflow-wrap:anywhere] select-all">
               {h2c.dst}
             </div>
           </div>
@@ -223,15 +211,12 @@ export function DailyPubKeyCard({
               <span className="tabular">
                 drand quicknet randomness (round #{round.toLocaleString("en-US")} · 32B)
               </span>
-              <button
-                type="button"
+              <CopyButton
+                copied={copiedKey === "rand"}
                 onClick={() => copy("rand", randomnessHex)}
-                className="editorial-link text-ink-secondary cursor-pointer py-0.5"
-              >
-                {copiedKey === "rand" ? "Copied" : "Copy"}
-              </button>
+              />
             </div>
-            <div className="font-mono text-[11.5px] text-ink-body [overflow-wrap:anywhere] select-all">
+            <div className="font-mono text-xs text-ink-body [overflow-wrap:anywhere] select-all">
               {randomnessHex}
             </div>
           </div>
@@ -241,20 +226,22 @@ export function DailyPubKeyCard({
               <div className="flex items-center justify-between text-xs text-ink-muted">
                 <span>
                   {pk.curveId === "ed448"
-                    ? "X448 Montgomery u (IETF RFC 7748 §4.2 4-isogeny · 56B LE)"
+                    ? "X448 Montgomery u (RFC 7748 §4.2 4-isogeny · 56B LE)"
                     : pk.curveId === "curve125"
-                      ? "Montgomery u = X - A/3 (v² = u³ + 163634u² + u · 16B BE)"
-                      : "X25519 Montgomery u (IETF RFC 7748 §4.1 · 32B LE)"}
+                      ? (
+                          <>
+                            Montgomery u = X - A/3 (v<Sup>2</Sup> = u<Sup>3</Sup> + 163634u
+                            <Sup>2</Sup> + u · 16B BE)
+                          </>
+                        )
+                      : "X25519 Montgomery u (RFC 7748 §4.1 · 32B LE)"}
                 </span>
-                <button
-                  type="button"
+                <CopyButton
+                  copied={copiedKey === "x25519"}
                   onClick={() => copy("x25519", pk.x25519UHex!)}
-                  className="editorial-link text-ink-secondary cursor-pointer py-0.5"
-                >
-                  {copiedKey === "x25519" ? "Copied" : "Copy"}
-                </button>
+                />
               </div>
-              <div className="font-mono text-[11.5px] text-ink-body [overflow-wrap:anywhere] select-all">
+              <div className="font-mono text-xs text-ink-body [overflow-wrap:anywhere] select-all">
                 {pk.x25519UHex}
               </div>
             </div>
@@ -266,10 +253,10 @@ export function DailyPubKeyCard({
                 <div className="text-ink-muted">
                   x = x<Sub>0</Sub> + x<Sub>1</Sub>·i in GF((2<Sup>127</Sup> − 1)<Sup>2</Sup>)
                 </div>
-                <div className="font-mono text-[11.5px] text-ink [overflow-wrap:anywhere] select-all">
+                <div className="font-mono text-xs text-ink [overflow-wrap:anywhere] select-all">
                   x<Sub>0</Sub> = 0x{fourQX.c0}
                 </div>
-                <div className="font-mono text-[11.5px] text-ink [overflow-wrap:anywhere] select-all">
+                <div className="font-mono text-xs text-ink [overflow-wrap:anywhere] select-all">
                   x<Sub>1</Sub> = 0x{fourQX.c1}
                 </div>
               </div>
@@ -277,10 +264,10 @@ export function DailyPubKeyCard({
                 <div className="text-ink-muted">
                   y = y<Sub>0</Sub> + y<Sub>1</Sub>·i in GF((2<Sup>127</Sup> − 1)<Sup>2</Sup>)
                 </div>
-                <div className="font-mono text-[11.5px] text-ink [overflow-wrap:anywhere] select-all">
+                <div className="font-mono text-xs text-ink [overflow-wrap:anywhere] select-all">
                   y<Sub>0</Sub> = 0x{fourQY.c0}
                 </div>
-                <div className="font-mono text-[11.5px] text-ink [overflow-wrap:anywhere] select-all">
+                <div className="font-mono text-xs text-ink [overflow-wrap:anywhere] select-all">
                   y<Sub>1</Sub> = 0x{fourQY.c1}
                 </div>
               </div>
@@ -292,15 +279,12 @@ export function DailyPubKeyCard({
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-xs text-ink-muted">
                   <span>Uncompressed SEC 1 v2.0 §2.3.3 (04 || X || Y · {encoding.uncompressedBytes}B)</span>
-                  <button
-                    type="button"
+                  <CopyButton
+                    copied={copiedKey === "sec1"}
                     onClick={() => copy("sec1", pk.uncompressedHex!)}
-                    className="editorial-link text-ink-secondary cursor-pointer py-0.5"
-                  >
-                    {copiedKey === "sec1" ? "Copied" : "Copy"}
-                  </button>
+                  />
                 </div>
-                <div className="font-mono text-[11.5px] text-ink-body [overflow-wrap:anywhere] select-all">
+                <div className="font-mono text-xs text-ink-body [overflow-wrap:anywhere] select-all">
                   {pk.uncompressedHex}
                 </div>
               </div>
@@ -308,12 +292,12 @@ export function DailyPubKeyCard({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 border-l-2 border-ink/18 pl-3.5 text-xs">
                 <div className="space-y-0.5">
                   <div className="text-ink-muted">X coordinate (big-endian)</div>
-                  <div className="font-mono text-[11.5px] text-ink [overflow-wrap:anywhere] select-all">0x{pk.xHex}</div>
+                  <div className="font-mono text-xs text-ink [overflow-wrap:anywhere] select-all">0x{pk.xHex}</div>
                 </div>
                 {pk.yHex && (
                   <div className="space-y-0.5">
                     <div className="text-ink-muted">Y coordinate (big-endian)</div>
-                    <div className="font-mono text-[11.5px] text-ink [overflow-wrap:anywhere] select-all">0x{pk.yHex}</div>
+                    <div className="font-mono text-xs text-ink [overflow-wrap:anywhere] select-all">0x{pk.yHex}</div>
                   </div>
                 )}
               </div>

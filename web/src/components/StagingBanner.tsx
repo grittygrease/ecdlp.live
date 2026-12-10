@@ -1,4 +1,4 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "@/components/icons";
 import { ALL_CURVES, todayUtcDate } from "@worker/curves";
 
 /**
@@ -45,20 +45,20 @@ export function StagingBanner() {
             aria-hidden="true"
             className="inline-block h-1.5 w-1.5 rounded-[1px] bg-ochre shrink-0"
           />
-          <span className="text-[11.5px] font-semibold tracking-[0.04em] text-staging-label">
-            STAGING
+          <span className="text-xs font-semibold text-staging-label">
+            Staging
           </span>
-          <span className="hidden sm:inline text-[11.5px] text-ink-body">
+          <span className="hidden sm:inline text-xs text-ink-body">
             · Separate database · Not production{previewSuffix}
           </span>
-          <span className="sm:hidden text-[11.5px] text-ink-body">
+          <span className="sm:hidden text-xs text-ink-body">
             · Separate DB{previewMobileSuffix}
           </span>
         </div>
 
         <a
           href="https://ecdlp.live/"
-          className="editorial-link inline-flex items-center gap-1 text-[11.5px] font-medium text-oxblood whitespace-nowrap"
+          className="editorial-link inline-flex items-center gap-1 text-xs font-medium text-oxblood whitespace-nowrap"
         >
           <span>Production (ecdlp.live)</span>
           <ArrowUpRight className="h-3 w-3" />

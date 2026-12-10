@@ -7,6 +7,18 @@ import {
   specialCanonicalMessage,
   type SpecialKeySlug,
 } from "../specialKeys";
+import { extractNonceCommitmentHex } from "./submissions";
+import {
+  queryPendingCountForSpecialKey,
+  queryPendingValidationSummaryCounts,
+} from "./pending";
+import {
+  isUniqueConstraintError,
+  type BreachedSpecialKeyAlert,
+  type DbClient,
+  type PublicSpecialSubmissionEntry,
+  type SpecialSubmissionRow,
+} from "./types";
 
 const PARSED_PK_CACHE = new Map<SpecialKeySlug, DerivedPublicKey>();
 
@@ -22,17 +34,6 @@ export function getSpecialKeyPublicKey(slug: SpecialKeySlug): DerivedPublicKey {
   PARSED_PK_CACHE.set(slug, parsed);
   return parsed;
 }
-import { extractNonceCommitmentHex } from "./submissions";
-import {
-  queryPendingCountForSpecialKey,
-  queryPendingValidationSummaryCounts,
-} from "./pending";
-import type {
-  BreachedSpecialKeyAlert,
-  DbClient,
-  PublicSpecialSubmissionEntry,
-  SpecialSubmissionRow,
-} from "./types";
 
 const BREACHED_SPECIAL_KEYS_SQL = `
   SELECT id, slug, curve_id, handle, verified_at_ms
@@ -62,15 +63,6 @@ function isMissingSpecialTableError(err: unknown): boolean {
 function isMissingBindingColumnError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
   return msg.includes("no such column") && msg.includes("binding");
-}
-
-function isUniqueConstraintError(err: unknown): boolean {
-  const msg = err instanceof Error ? err.message : String(err);
-  return (
-    msg.includes("UNIQUE constraint failed") ||
-    msg.includes("SQLITE_CONSTRAINT_UNIQUE") ||
-    msg.includes("SQLITE_CONSTRAINT")
-  );
 }
 
 function mapSpecialBreachRows(

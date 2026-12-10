@@ -1,5 +1,5 @@
-import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import {
   AlertCircle,
   ArrowLeft,
@@ -15,16 +15,21 @@ import {
   RefreshCw,
   ShieldCheck,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { CurveGlyph } from "@/components/CurveGlyph";
+import { HallOfFameScalingChart } from "@/components/HallOfFameScalingChart";
+import { ProductionUseLineRule } from "@/components/ProductionUseLineRule";
 import { isStagingEnvironment } from "@/components/StagingBanner";
 import {
   ApiError,
   fetchDrandHistory,
+  fetchHallOfFame,
   type BreachedCanaryAlert,
   type BreachedSpecialKeyAlert,
   type DrandHistoryResponse,
+  type HallOfFameCurveRecord,
+  type HallOfFameResponse,
   type HistoryChallengeItem,
   type HistoryDayItem,
 } from "@/lib/api";
@@ -124,16 +129,13 @@ function summarizeDayBreaks(
   };
 }
 
-const TAPERED_PROD_WIRE_STYLE: CSSProperties = {
-  background:
-    "linear-gradient(90deg, var(--accent-prod-line) 0%, var(--accent-prod-line) 74%, transparent 100%)",
-};
-
 export function DrandHistoryPage({
   onBreachedCanaries,
   onBreachedSpecialKeys,
 }: DrandHistoryPageProps) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const dateInputRef = useRef<HTMLInputElement | null>(null);
   const todayDate = todayUtcDate();
 
@@ -170,13 +172,42 @@ export function DrandHistoryPage({
   const [trackFilter, setTrackFilter] = useState<"all" | CurveTrack>(() =>
     initialCurveFilter !== "all" ? getCurveMeta(initialCurveFilter).track : "all"
   );
+  const [chartTrack, setChartTrack] = useState<CurveTrack>(() =>
+    initialCurveFilter !== "all" ? getCurveMeta(initialCurveFilter).track : "prime"
+  );
   const [curveFilter, setCurveFilter] = useState<CurveId | "all">(initialCurveFilter);
+  const [hofData, setHofData] = useState<HallOfFameResponse | null>(null);
   const { copiedKey, copy } = useCopyFeedback(1500);
   const [blsChecks, setBlsChecks] = useState<
-    Record<number, { status: "checking" | "valid" | "invalid"; ms?: number }>
+    Record<number, { status: "checking" | "valid" | "invalid" }>
   >({});
   const [verifyingAll, setVerifyingAll] = useState<boolean>(false);
   const cancelledRef = useRef(false);
+
+  const recordsById = useMemo(
+    () => new Map<CurveId, HallOfFameCurveRecord>((hofData?.curveRecords ?? []).map((r) => [r.curveId, r])),
+    [hofData]
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchHallOfFame(controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) setHofData(res);
+      })
+      .catch(() => {
+        // Non-blocking: daily archive renders even if scaling aggregates fail transiently
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (location.hash.replace(/^#/, "").toLowerCase() !== "scaling") return;
+    const timer = window.setTimeout(() => {
+      document.getElementById("scaling")?.scrollIntoView({ behavior: "smooth" });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [location.hash, hofData]);
 
   useEffect(() => {
     cancelledRef.current = false;
@@ -287,17 +318,15 @@ export function DrandHistoryPage({
       const { verifyDrandQuicknetBeacon } = await import("@worker/drandVerify");
       await new Promise((r) => window.setTimeout(r, 16));
       if (cancelledRef.current) return;
-      const t0 = performance.now();
       const ok = verifyDrandQuicknetBeacon(
         round,
         day.beacon.randomnessHex,
         day.beacon.signatureHex
       );
-      const ms = Math.max(1, Math.round(performance.now() - t0));
       if (cancelledRef.current) return;
       setBlsChecks((prev) => ({
         ...prev,
-        [round]: { status: ok ? "valid" : "invalid", ms },
+        [round]: { status: ok ? "valid" : "invalid" },
       }));
     } catch {
       if (!cancelledRef.current) {
@@ -317,17 +346,15 @@ export function DrandHistoryPage({
         setBlsChecks((prev) => ({ ...prev, [round]: { status: "checking" } }));
         await new Promise((r) => window.setTimeout(r, 16));
         if (cancelledRef.current) break;
-        const t0 = performance.now();
         const ok = verifyDrandQuicknetBeacon(
           round,
           day.beacon.randomnessHex,
           day.beacon.signatureHex
         );
-        const ms = Math.max(1, Math.round(performance.now() - t0));
         if (cancelledRef.current) break;
         setBlsChecks((prev) => ({
           ...prev,
-          [round]: { status: ok ? "valid" : "invalid", ms },
+          [round]: { status: ok ? "valid" : "invalid" },
         }));
       }
     } finally {
@@ -374,6 +401,9 @@ export function DrandHistoryPage({
 
   function selectTrackFilter(next: "all" | CurveTrack) {
     setTrackFilter(next);
+    if (next === "prime" || next === "pairing") {
+      setChartTrack(next);
+    }
     if (
       curveFilter !== "all" &&
       next !== "all" &&
@@ -478,16 +508,8 @@ export function DrandHistoryPage({
             return (
               <Fragment key={ch.curveId}>
                 {isFirstProd && (
-                  <li role="separator" aria-label="Production use line" className="py-2.5 px-1">
-                    <div className="flex items-center gap-3">
-                      <span className="font-editorial italic text-xs font-medium text-prod-line shrink-0">
-                        Production use line
-                      </span>
-                      <div
-                        className="flex-1 h-[1.25px]"
-                        style={TAPERED_PROD_WIRE_STYLE}
-                      />
-                    </div>
+                  <li className="py-2.5 px-1">
+                    <ProductionUseLineRule />
                   </li>
                 )}
 
@@ -591,23 +613,27 @@ export function DrandHistoryPage({
   }
 
   return (
-    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-7 sm:px-8 space-y-7">
+    <main className="w-full flex-1 pt-7 space-y-8">
+      <div className="mx-auto w-full max-w-[920px] px-5 sm:px-8 space-y-7">
       {/* Editorial Masthead + Quiet Archival Utilities */}
       <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2 max-w-[58ch]">
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 text-xs text-ink-secondary hover:text-oxblood transition-colors"
+            className="inline-flex items-center gap-1.5 py-1.5 text-xs text-ink-secondary hover:text-oxblood transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to leaderboard</span>
           </Link>
-          <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-[1.12]">
+          <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-[1.08]">
             drand History
           </h1>
           <p className="text-sm leading-relaxed text-ink-secondary">
             Daily 00:00 UTC drand quicknet beacons and derived public keys across all{" "}
-            {activeCurves.length} curves.
+            {activeCurves.length} curves.{" "}
+            <a href="#scaling" className="editorial-link text-oxblood whitespace-nowrap">
+              Jump to scaling chart ↓
+            </a>
           </p>
         </div>
 
@@ -696,7 +722,7 @@ export function DrandHistoryPage({
         <div
           role="tablist"
           aria-label="Filter challenges by track"
-          className="flex items-center gap-5 -mb-px w-full sm:w-auto border-b border-ink/12 sm:border-b-0"
+          className="flex flex-nowrap items-center gap-4 sm:gap-5 -mb-px w-full sm:w-auto overflow-x-auto max-w-full border-b border-ink/12 sm:border-b-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {(
             [
@@ -712,7 +738,7 @@ export function DrandHistoryPage({
               aria-selected={trackFilter === t.id}
               onClick={() => selectTrackFilter(t.id)}
               className={cn(
-                "inline-flex items-baseline gap-1.5 pb-2.5 text-sm border-b-2 transition-colors cursor-pointer whitespace-nowrap",
+                "inline-flex items-baseline gap-1.5 pb-2.5 text-sm border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0",
                 trackFilter === t.id
                   ? "border-oxblood text-ink font-semibold"
                   : "border-transparent text-ink-secondary hover:text-ink"
@@ -750,7 +776,7 @@ export function DrandHistoryPage({
               value={curveFilter}
               onChange={(e) => handleCurveSelect(e.target.value)}
               className={cn(
-                "h-8 appearance-none rounded-[3px] border border-ink/18 bg-paper-lift pr-7 text-xs font-medium text-ink transition-colors hover:border-ink/35 focus-visible:outline-2 focus-visible:outline-oxblood cursor-pointer",
+                "h-8 appearance-none rounded-[2px] border border-ink/18 bg-paper-lift pr-7 text-xs font-medium text-ink transition-colors hover:border-ink/35 focus-visible:outline-2 focus-visible:outline-oxblood cursor-pointer",
                 curveFilter !== "all" ? "pl-7" : "pl-2.5"
               )}
             >
@@ -813,7 +839,7 @@ export function DrandHistoryPage({
       {loading && days.length === 0 ? (
         <div className="space-y-3 py-2" aria-label="Loading drand history">
           {[0, 1, 2, 3, 4].map((n) => (
-            <div key={n} className="h-16 border-b border-ink/10 bg-linen/30 animate-pulse" />
+            <div key={n} className="h-16 border-b border-ink/12 bg-linen/30 animate-pulse" />
           ))}
         </div>
       ) : (
@@ -878,7 +904,7 @@ export function DrandHistoryPage({
                     {check?.status === "valid" ? (
                       <span className="inline-flex items-center gap-1 text-moss">
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        BLS OK ({check.ms}ms)
+                        BLS OK
                       </span>
                     ) : check?.status === "invalid" ? (
                       <span className="inline-flex items-center gap-1 text-crimson">
@@ -1061,6 +1087,19 @@ export function DrandHistoryPage({
           </Button>
         </section>
       )}
+      </div>
+
+      {/* Observed breaks vs. generic scaling chart (920px header above 1280px SVG plate) */}
+      <div className="pt-2">
+        <HallOfFameScalingChart
+          sectionId="scaling"
+          track={chartTrack}
+          utcDate={hofData?.utcDate ?? effectiveTodayDate}
+          recordsById={recordsById}
+          onTrackChange={setChartTrack}
+          onOpenCurve={(curveId) => navigate(`/curve/${curveId}`)}
+        />
+      </div>
     </main>
   );
 }

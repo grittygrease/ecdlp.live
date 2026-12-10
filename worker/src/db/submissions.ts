@@ -1,5 +1,5 @@
 import { isBelowProductionLine, type CurveId } from "../curves";
-import { curveBit, type DbClient, type SubmitterTelemetry } from "./types";
+import { curveBit, isUniqueConstraintError, type DbClient, type SubmitterTelemetry } from "./types";
 
 export interface RecordSubmissionInput {
   curveId: CurveId;
@@ -54,15 +54,6 @@ export type RecordSubmissionResult =
 export function extractNonceCommitmentHex(normalizedSignatureHex: string): string {
   const clean = normalizedSignatureHex.trim().toLowerCase();
   return clean.slice(0, Math.floor(clean.length / 2));
-}
-
-function isUniqueConstraintError(err: unknown): boolean {
-  const msg = err instanceof Error ? err.message : String(err);
-  return (
-    msg.includes("UNIQUE constraint failed") ||
-    msg.includes("SQLITE_CONSTRAINT_UNIQUE") ||
-    msg.includes("SQLITE_CONSTRAINT")
-  );
 }
 
 /**

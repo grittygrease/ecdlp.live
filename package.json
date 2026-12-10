@@ -1,12 +1,13 @@
 {
   "name": "ecdlp-live",
-  "version": "4.16.0",
+  "version": "5.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build:wasm": "cargo build --target wasm32-unknown-unknown --profile wasm-release -p ecdlp-wasm && wasm-bindgen target/wasm32-unknown-unknown/wasm-release/ecdlp_wasm.wasm --target web --out-dir web/src/wasm && rm -f web/src/wasm/.gitignore",
     "dev:web": "vite",
-    "build:web": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "build:web": "tsc -p tsconfig.build.json --noEmit && vite build",
     "build": "npm run build:wasm && npm run build:web",
     "og:generate": "node scripts/generate-og-previews.mjs --force",
     "og:sync": "node scripts/generate-og-previews.mjs --if-version-changed",

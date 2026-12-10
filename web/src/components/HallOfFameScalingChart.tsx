@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import { Download } from "lucide-react";
-import { DangerZoneExportStudio } from "@/components/DangerZoneExportStudio";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { Download } from "@/components/icons";
+import { Sup } from "@/components/MathText";
 import { isStagingEnvironment } from "@/components/StagingBanner";
 import { formatCompactDurationMs, formatDurationMs } from "@/lib/format";
 import { CURVE_PRESENTATION } from "@/lib/humanCopy";
@@ -9,10 +9,17 @@ import {
   estimateLabelWidth,
   placeChartLabels,
   selectNonOverlappingTicks,
+  spreadLightBubbles,
   type LabelInput,
   type PlacedLabel,
   type Rect,
 } from "@/lib/chartLabelLayout";
+
+const DangerZoneExportStudio = lazy(() =>
+  import("@/components/DangerZoneExportStudio").then((m) => ({
+    default: m.DangerZoneExportStudio,
+  }))
+);
 import type { HallOfFameCurveRecord, LeaderboardEntry } from "@/lib/api";
 import {
   evaluatePredictedZone,
@@ -34,6 +41,8 @@ interface HallOfFameScalingChartProps {
   utcDate?: string;
   recordsById: Map<CurveId, HallOfFameCurveRecord>;
   onOpenCurve?: (curveId: CurveId) => void;
+  sectionId?: string;
+  onTrackChange?: (track: CurveTrack) => void;
 }
 
 type TimeBasis = "elapsed" | "compute";
@@ -432,28 +441,6 @@ function CorridorSquiggle({
 }
 
 /**
- * Deduplicate slower rank #2-#5 bubbles that sit within minPx of a faster dot or each other
- * so stacked identical timestamps don't alpha-blend into an opaque dark dot.
- */
-function spreadLightBubbles(
-  bestY: number,
-  otherSecs: number[],
-  yOfSec: (sec: number) => number,
-  minPx = 3.2
-): Array<{ sec: number; y: number; rankIdx: number }> {
-  const kept: Array<{ sec: number; y: number; rankIdx: number }> = [];
-  const ys = [bestY];
-  otherSecs.forEach((sec, idx) => {
-    const y = yOfSec(sec);
-    if (ys.every((prevY) => Math.abs(prevY - y) >= minPx)) {
-      kept.push({ sec, y, rankIdx: idx });
-      ys.push(y);
-    }
-  });
-  return kept;
-}
-
-/**
  * Quiet editorial log-log chart comparing verified Hall of Fame break times
  * against pure generic-algorithm scaling (Pollard's rho or target-field NFS),
  * extending across squiggle breaks through the full production horizon.
@@ -463,6 +450,8 @@ export function HallOfFameScalingChart({
   utcDate,
   recordsById,
   onOpenCurve,
+  sectionId,
+  onTrackChange,
 }: HallOfFameScalingChartProps) {
   const [basis, setBasis] = useState<TimeBasis>("elapsed");
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -636,6 +625,39 @@ export function HallOfFameScalingChart({
     };
   }, [isPairing, recordsById, effectiveBasis]);
 
+  // Unique bit levels across the entire track for crisp non-overlapping X ticks.
+  // Kept strictly before the empty-data early return so hook order never changes when records load async.
+  const uniqueBitLevels = useMemo(() => {
+    const map = new Map<number, { bits: number; isSolved: boolean; isAnchor: boolean }>();
+    for (const c of trackCurves) {
+      const isSolved = (recordsById.get(c.id)?.totalSolves ?? 0) > 0;
+      const isAnchor =
+        isSolved ||
+        c.id === "p160" ||
+        c.id === "p192" ||
+        c.id === "ed25519" ||
+        c.id === "p256" ||
+        c.id === "p384" ||
+        c.id === "ed448" ||
+        c.id === "p521" ||
+        c.id === "bls12-184" ||
+        c.id === "bn-128" ||
+        c.id === "mnt4-298" ||
+        c.id === "bls12-256" ||
+        c.id === "bn254" ||
+        c.id === "bls12-381" ||
+        c.id === "bls24-509";
+      const prev = map.get(c.effectiveSecurityBits);
+      if (!prev) {
+        map.set(c.effectiveSecurityBits, { bits: c.effectiveSecurityBits, isSolved, isAnchor });
+      } else {
+        prev.isSolved = prev.isSolved || isSolved;
+        prev.isAnchor = prev.isAnchor || isAnchor;
+      }
+    }
+    return [...map.values()].sort((a, b) => a.bits - b.bits);
+  }, [trackCurves, recordsById]);
+
   if (plotted.length === 0) return null;
 
   // Desktop SVG collinear geometry (one unbroken straight diagonal + smooth narrowing cone)
@@ -710,38 +732,6 @@ export function HallOfFameScalingChart({
             : []),
         ]),
   ];
-
-  // Unique bit levels across the entire track for crisp non-overlapping X ticks
-  const uniqueBitLevels = useMemo(() => {
-    const map = new Map<number, { bits: number; isSolved: boolean; isAnchor: boolean }>();
-    for (const c of trackCurves) {
-      const isSolved = (recordsById.get(c.id)?.totalSolves ?? 0) > 0;
-      const isAnchor =
-        isSolved ||
-        c.id === "p160" ||
-        c.id === "p192" ||
-        c.id === "ed25519" ||
-        c.id === "p256" ||
-        c.id === "p384" ||
-        c.id === "ed448" ||
-        c.id === "p521" ||
-        c.id === "bls12-184" ||
-        c.id === "bn-128" ||
-        c.id === "mnt4-298" ||
-        c.id === "bls12-256" ||
-        c.id === "bn254" ||
-        c.id === "bls12-381" ||
-        c.id === "bls24-509";
-      const prev = map.get(c.effectiveSecurityBits);
-      if (!prev) {
-        map.set(c.effectiveSecurityBits, { bits: c.effectiveSecurityBits, isSolved, isAnchor });
-      } else {
-        prev.isSolved = prev.isSolved || isSolved;
-        prev.isAnchor = prev.isAnchor || isAnchor;
-      }
-    }
-    return [...map.values()].sort((a, b) => a.bits - b.bits);
-  }, [trackCurves, recordsById]);
 
   const dXTicks = selectNonOverlappingTicks(
     uniqueBitLevels.map((b) => ({
@@ -1069,9 +1059,10 @@ export function HallOfFameScalingChart({
 
   return (
     <section
+      id={sectionId}
       aria-labelledby="hof-scaling-heading"
       data-testid="hof-scaling-chart"
-      className="pt-4 space-y-3"
+      className="pt-4 space-y-3 scroll-mt-20"
     >
       {/* Steady 920px editorial rail header & controls matching TelemetryHeader/Footer */}
       <div className="mx-auto w-full max-w-[920px] px-5 sm:px-8 space-y-2.5">
@@ -1083,14 +1074,44 @@ export function HallOfFameScalingChart({
           >
             Observed breaks vs. generic scaling
           </h2>
-          <p className="text-xs text-ink-secondary">
-            {isPairing
-              ? "Fastest verified online breaks from SS-128 (≥2³⁴ work) upward vs. Kim-Barbulescu / Barbulescu-Duquesne / Guillevic exTNFS & rho models (one-time precomputation permitted)."
-              : "Fastest verified online breaks from 80-bit (≥2⁴⁰ ops) upward vs. Pollard's rho scaling (reusable per-curve precomputation permitted)."}
-          </p>
         </div>
 
         <div className="inline-flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs shrink-0">
+          {onTrackChange && (
+            <div
+              role="group"
+              aria-label="Chart curve track"
+              className="inline-flex items-center gap-3"
+            >
+              <button
+                type="button"
+                data-testid="scaling-track-prime"
+                onClick={() => onTrackChange("prime")}
+                className={`pb-0.5 border-b transition-colors cursor-pointer ${
+                  !isPairing
+                    ? "border-oxblood text-ink font-semibold"
+                    : "border-transparent text-ink-muted hover:text-ink"
+                }`}
+              >
+                Prime
+              </button>
+              <button
+                type="button"
+                data-testid="scaling-track-pairing"
+                onClick={() => onTrackChange("pairing")}
+                className={`pb-0.5 border-b transition-colors cursor-pointer ${
+                  isPairing
+                    ? "border-oxblood text-ink font-semibold"
+                    : "border-transparent text-ink-muted hover:text-ink"
+                }`}
+              >
+                Pairing
+              </button>
+            </div>
+          )}
+          {onTrackChange && hasComputeData && (
+            <span aria-hidden="true" className="hidden sm:inline-block h-3 w-px bg-ink/16" />
+          )}
           {hasComputeData && (
             <div
               role="group"
@@ -1121,6 +1142,9 @@ export function HallOfFameScalingChart({
               </button>
             </div>
           )}
+          {(onTrackChange || hasComputeData) && (
+            <span aria-hidden="true" className="hidden sm:inline-block h-3 w-px bg-ink/16" />
+          )}
           <button
             type="button"
             onClick={() => setExportOpen((open) => !open)}
@@ -1128,7 +1152,7 @@ export function HallOfFameScalingChart({
             className={`inline-flex items-center gap-1.5 pb-0.5 border-b transition-colors cursor-pointer ${
               exportOpen
                 ? "border-oxblood text-oxblood font-semibold"
-                : "border-ink/25 text-ink-secondary hover:border-oxblood hover:text-oxblood"
+                : "border-ink/24 text-ink-secondary hover:border-oxblood hover:text-oxblood"
             }`}
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1138,12 +1162,14 @@ export function HallOfFameScalingChart({
       </div>
 
       {exportOpen && (
-        <DangerZoneExportStudio
-          track={track}
-          recordsById={recordsById}
-          basis={effectiveBasis}
-          onClose={() => setExportOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <DangerZoneExportStudio
+            track={track}
+            recordsById={recordsById}
+            basis={effectiveBasis}
+            onClose={() => setExportOpen(false)}
+          />
+        </Suspense>
       )}
 
       {/* Quiet single-line readout + whisper key for filled vs hollow bubbles */}
@@ -1168,7 +1194,7 @@ export function HallOfFameScalingChart({
                   >
                     {activeShortcut.durationLabel}
                   </span>{" "}
-                  via k=4 GF(p⁴) NFS
+                  via k=4 GF(p<Sup>4</Sup>) NFS
                 </span>
                 <span className="text-ink-faint">·</span>
                 <span className="text-ink">{activeShortcut.bestEntry.handle}</span>

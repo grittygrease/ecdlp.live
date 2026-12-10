@@ -21,8 +21,8 @@ export type CurveTone =
   | "indigo"
   | "prussian";
 
-/** Shared upper bound (in log2 effective classical ops) for vernier difficulty meters across both tracks. */
-export const SHARED_LOG2_SCALE_MAX = 264;
+/** Shared upper bound (in log2 classical ops) for vernier difficulty meters across both tracks; curves >= 192 fill 100%. */
+export const SHARED_LOG2_SCALE_MAX = 192;
 
 export interface CurvePresentation {
   /** Primary curve name displayed first on every row and header */
@@ -47,12 +47,14 @@ export interface CurvePresentation {
   rowWashHover: string;
   /** Crisp border tint framing each difficulty band */
   rowBorder: string;
-  /** Effective work label shown beside the log2 meter (pure power-of-two) */
+  /** Online work label with standard per-curve precomputation (pure power-of-two, rounded down, no tilde) */
   rhoShort: string;
-  /** True when effective work is an asymptotic NFS/exTNFS estimate (prefixed with ~) */
+  /** Deprecated approx flag kept optional for backwards-compatible callers; always omitted/false on rounded-down integers */
   rhoApprox?: boolean;
-  /** Effective classical log2 work on the shared /264 log scale across both tracks */
+  /** Online log2 work with standard reusable per-curve precomputation (rounded down integer, displayed in log2 column) */
   log2Work: number;
+  /** Cold-start log2 work without precomputation (rounded down integer, rendered as darker secondary bar) */
+  noPrecompLog2: number;
   /** Pairing embedding degree k (shown on curve detail masthead, omitted on ladder) */
   embeddingDegree?: number;
   /** Optional pairing-front tooltip summary for ladder meter hover */
@@ -114,8 +116,9 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "In-browser WASM warm-up",
     bandLabel: "Warm-up",
     ...toneTokens("teal"),
-    rhoShort: "2¹⁸",
-    log2Work: 18,
+    rhoShort: "2¹¹",
+    log2Work: 11,
+    noPrecompLog2: 18,
   },
   "ecdlp-52": {
     curveName: "ECDLP-52",
@@ -124,8 +127,9 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Browser WASM or native CPU",
     bandLabel: "Sprint",
     ...toneTokens("forest"),
-    rhoShort: "2²⁶",
-    log2Work: 26,
+    rhoShort: "2¹⁷",
+    log2Work: 17,
+    noPrecompLog2: 26,
   },
   "ecdlp-64": {
     curveName: "ECDLP-64",
@@ -134,8 +138,9 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Multi-core CPU or GPU",
     bandLabel: "Sprint",
     ...toneTokens("olive"),
-    rhoShort: "2³²",
-    log2Work: 32,
+    rhoShort: "2²¹",
+    log2Work: 21,
+    noPrecompLog2: 32,
   },
   "ecdlp-80": {
     curveName: "ECDLP-80",
@@ -144,8 +149,9 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Single GPU / workstation",
     bandLabel: "Marathon",
     ...toneTokens("ochre"),
-    rhoShort: "2⁴⁰",
-    log2Work: 40,
+    rhoShort: "2²⁶",
+    log2Work: 26,
+    noPrecompLog2: 40,
   },
   "ecdlp-96": {
     curveName: "ECDLP-96",
@@ -154,8 +160,9 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Multi-GPU / cluster",
     bandLabel: "Marathon",
     ...toneTokens("amber"),
-    rhoShort: "2⁴⁸",
-    log2Work: 48,
+    rhoShort: "2³¹",
+    log2Work: 31,
+    noPrecompLog2: 48,
   },
   "eccp-109": {
     curveName: "ECCp-109",
@@ -164,8 +171,9 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Certicom 1997 (2002 record, 549d)",
     bandLabel: "Legacy",
     ...toneTokens("sienna"),
-    rhoShort: "2⁵⁴",
-    log2Work: 54,
+    rhoShort: "2³⁶",
+    log2Work: 36,
+    noPrecompLog2: 54,
   },
   secp112r1: {
     curveName: "secp112r1",
@@ -174,8 +182,9 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Cluster benchmark (2009 PS3 record)",
     bandLabel: "Legacy",
     ...toneTokens("terracotta"),
-    rhoShort: "2⁵⁶",
-    log2Work: 56,
+    rhoShort: "2³⁷",
+    log2Work: 37,
+    noPrecompLog2: 56,
   },
   curve125: {
     curveName: "Curve125",
@@ -184,9 +193,9 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Montgomery / Edwards NUMS (h = 4)",
     bandLabel: "Legacy",
     ...toneTokens("copper"),
-    rhoShort: "~2⁶¹",
-    rhoApprox: true,
-    log2Work: 61,
+    rhoShort: "2⁴²",
+    log2Work: 42,
+    noPrecompLog2: 61,
   },
   "eccp-131": {
     curveName: "ECCp-131",
@@ -195,8 +204,9 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Certicom 1997 (unsolved challenge)",
     bandLabel: "Legacy",
     ...toneTokens("vermilion"),
-    rhoShort: "2⁶⁵",
-    log2Work: 65,
+    rhoShort: "2⁴⁹",
+    log2Work: 49,
+    noPrecompLog2: 65,
   },
   secp144k1: {
     curveName: "secp144k1",
@@ -205,9 +215,9 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Koblitz y² = x³ + 7 (GLV)",
     bandLabel: "Legacy",
     ...toneTokens("cinnabar"),
-    rhoShort: "~2⁷¹",
-    rhoApprox: true,
-    log2Work: 71,
+    rhoShort: "2⁶¹",
+    log2Work: 61,
+    noPrecompLog2: 71,
   },
   p160: {
     curveName: "P-160",
@@ -218,6 +228,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     ...toneTokens("carmine"),
     rhoShort: "2⁸⁰",
     log2Work: 80,
+    noPrecompLog2: 80,
   },
   p192: {
     curveName: "P-192",
@@ -228,6 +239,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     ...toneTokens("garnet"),
     rhoShort: "2⁹⁶",
     log2Work: 96,
+    noPrecompLog2: 96,
   },
   fourq: {
     curveName: "FourQ",
@@ -236,9 +248,9 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "GF(p²) Q-curve · 4D GLV-GLS · SchnorrQ",
     bandLabel: "Production",
     ...toneTokens("rose"),
-    rhoShort: "~2¹²²",
-    rhoApprox: true,
+    rhoShort: "2¹²²",
     log2Work: 122,
+    noPrecompLog2: 122,
   },
   ed25519: {
     curveName: "Ed25519 / X25519",
@@ -249,6 +261,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     ...toneTokens("rose"),
     rhoShort: "2¹²⁶",
     log2Work: 126,
+    noPrecompLog2: 126,
   },
   secp256k1: {
     curveName: "secp256k1",
@@ -257,8 +270,9 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Bitcoin · Ethereum",
     bandLabel: "Production",
     ...toneTokens("burgundy"),
-    rhoShort: "2¹²⁸",
-    log2Work: 128,
+    rhoShort: "2¹²⁷",
+    log2Work: 127,
+    noPrecompLog2: 127,
   },
   p256: {
     curveName: "P-256",
@@ -269,6 +283,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     ...toneTokens("plum"),
     rhoShort: "2¹²⁸",
     log2Work: 128,
+    noPrecompLog2: 128,
   },
   brainpoolp256r1: {
     curveName: "BrainpoolP256r1",
@@ -279,6 +294,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     ...toneTokens("mulberry"),
     rhoShort: "2¹²⁸",
     log2Work: 128,
+    noPrecompLog2: 128,
   },
   p384: {
     curveName: "P-384",
@@ -289,6 +305,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     ...toneTokens("amethyst"),
     rhoShort: "2¹⁹²",
     log2Work: 192,
+    noPrecompLog2: 192,
   },
   ed448: {
     curveName: "Ed448 / X448",
@@ -299,6 +316,7 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     ...toneTokens("indigo"),
     rhoShort: "2²²³",
     log2Work: 223,
+    noPrecompLog2: 223,
   },
   p521: {
     curveName: "P-521",
@@ -309,8 +327,9 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     ...toneTokens("prussian"),
     rhoShort: "2²⁶¹",
     log2Work: 261,
+    noPrecompLog2: 261,
   },
-  // Pairing-friendly parallel track (18 curves: 15 above Production Use Line + 3 canaries)
+  // Pairing-friendly parallel track (20 curves: 16 main + 4 auxiliary)
   "ss-36": {
     curveName: "SS-36",
     specAlias: null,
@@ -318,8 +337,9 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Supersingular k=2 · browser warm-up",
     bandLabel: "Warm-up",
     ...toneTokens("teal"),
-    rhoShort: "2¹⁸",
-    log2Work: 18,
+    rhoShort: "2¹⁰",
+    log2Work: 10,
+    noPrecompLog2: 18,
     embeddingDegree: 2,
   },
   "ss-52": {
@@ -329,8 +349,9 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Supersingular k=2 · browser or CPU",
     bandLabel: "Sprint",
     ...toneTokens("forest"),
-    rhoShort: "2²⁶",
-    log2Work: 26,
+    rhoShort: "2¹⁵",
+    log2Work: 15,
+    noPrecompLog2: 26,
     embeddingDegree: 2,
   },
   "ss-128": {
@@ -340,11 +361,11 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Supersingular k=2 · 256-bit field",
     bandLabel: "Marathon",
     ...toneTokens("ochre"),
-    rhoShort: "~2³⁴",
-    rhoApprox: true,
-    log2Work: 34,
+    rhoShort: "2²²",
+    log2Work: 22,
+    noPrecompLog2: 34,
     embeddingDegree: 2,
-    secondaryFrontLabel: "63-bit curve subgroup vs. ~34-bit NFS precomp (256-bit target field)",
+    secondaryFrontLabel: "63-bit curve subgroup vs. 34-bit NFS cold / 22-bit online descent (256-bit target field)",
     pairingComparison: {
       groupBits: 63,
       targetBits: 34,
@@ -358,11 +379,11 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Supersingular k=2 · 384-bit field",
     bandLabel: "Marathon",
     ...toneTokens("ochre"),
-    rhoShort: "~2⁴²",
-    rhoApprox: true,
-    log2Work: 42,
+    rhoShort: "2²⁸",
+    log2Work: 28,
+    noPrecompLog2: 42,
     embeddingDegree: 2,
-    secondaryFrontLabel: "95-bit curve subgroup vs. ~42-bit NFS precomp (384-bit target field)",
+    secondaryFrontLabel: "95-bit curve subgroup vs. 42-bit NFS cold / 28-bit online descent (384-bit target field)",
     pairingComparison: {
       groupBits: 95,
       targetBits: 42,
@@ -376,11 +397,11 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Supersingular k=2 · 512-bit field",
     bandLabel: "Legacy",
     ...toneTokens("amber"),
-    rhoShort: "~2⁴⁹",
-    rhoApprox: true,
-    log2Work: 49,
+    rhoShort: "2³²",
+    log2Work: 32,
+    noPrecompLog2: 49,
     embeddingDegree: 2,
-    secondaryFrontLabel: "127-bit curve subgroup vs. ~49-bit NFS precomp (512-bit target field)",
+    secondaryFrontLabel: "127-bit curve subgroup vs. 49-bit NFS cold / 32-bit online descent (512-bit target field)",
     pairingComparison: {
       groupBits: 127,
       targetBits: 49,
@@ -394,11 +415,11 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Barreto-Naehrig k=12 · G₁-limited",
     bandLabel: "Marathon",
     ...toneTokens("amber"),
-    rhoShort: "~2⁴⁷",
-    rhoApprox: true,
-    log2Work: 47,
+    rhoShort: "2³¹",
+    log2Work: 31,
+    noPrecompLog2: 47,
     embeddingDegree: 12,
-    secondaryFrontLabel: "~47-bit GLV+neg curve subgroup vs. ~62-bit NFS (1,141-bit target field)",
+    secondaryFrontLabel: "47-bit GLV rho cold / 31-bit precomputed rho vs. 62-bit NFS (1,141-bit target field)",
     pairingComparison: {
       groupBits: 47,
       targetBits: 62,
@@ -412,11 +433,11 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Ordinary k=4 · 503-bit field",
     bandLabel: "Legacy",
     ...toneTokens("sienna"),
-    rhoShort: "~2⁵²",
-    rhoApprox: true,
-    log2Work: 52,
+    rhoShort: "2³⁴",
+    log2Work: 34,
+    noPrecompLog2: 52,
     embeddingDegree: 4,
-    secondaryFrontLabel: "63-bit curve subgroup vs. ~52-bit NFS precomp (503-bit target field)",
+    secondaryFrontLabel: "63-bit curve subgroup vs. 52-bit NFS cold / 34-bit online descent (503-bit target field)",
     pairingComparison: {
       groupBits: 63,
       targetBits: 52,
@@ -430,11 +451,11 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Ordinary k=6 · 744-bit field",
     bandLabel: "Legacy",
     ...toneTokens("terracotta"),
-    rhoShort: "~2⁵⁴",
-    rhoApprox: true,
-    log2Work: 54,
+    rhoShort: "2³⁶",
+    log2Work: 36,
+    noPrecompLog2: 54,
     embeddingDegree: 6,
-    secondaryFrontLabel: "62-bit curve subgroup vs. ~54-bit Special exTNFS (744-bit target field)",
+    secondaryFrontLabel: "62-bit curve subgroup vs. 54-bit Special exTNFS cold / 36-bit online descent (744-bit target field)",
     pairingComparison: {
       groupBits: 62,
       targetBits: 54,
@@ -448,11 +469,11 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Supersingular k=2 · 640-bit field",
     bandLabel: "Legacy",
     ...toneTokens("terracotta"),
-    rhoShort: "~2⁵⁵",
-    rhoApprox: true,
-    log2Work: 55,
+    rhoShort: "2³⁷",
+    log2Work: 37,
+    noPrecompLog2: 55,
     embeddingDegree: 2,
-    secondaryFrontLabel: "159-bit curve subgroup vs. ~55-bit NFS precomp (640-bit target field)",
+    secondaryFrontLabel: "159-bit curve subgroup vs. 55-bit NFS cold / 37-bit online descent (640-bit target field)",
     pairingComparison: {
       groupBits: 159,
       targetBits: 55,
@@ -465,12 +486,12 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     useCase: "Cocks-Pinch k=3 · 720-bit field",
     mobileSummary: "Cocks-Pinch k=3 · 720-bit field",
     bandLabel: "Legacy",
-    ...toneTokens("copper"),
-    rhoShort: "~2⁵⁷",
-    rhoApprox: true,
-    log2Work: 57,
+    ...toneTokens("cinnabar"),
+    rhoShort: "2⁴²",
+    log2Work: 42,
+    noPrecompLog2: 57,
     embeddingDegree: 3,
-    secondaryFrontLabel: "59-bit curve subgroup vs. ~57-bit general NFS precomp (720-bit target field)",
+    secondaryFrontLabel: "59-bit curve subgroup vs. 57-bit NFS cold / 42-bit online descent (720-bit target field)",
     pairingComparison: {
       groupBits: 59,
       targetBits: 57,
@@ -483,12 +504,12 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     useCase: "Ordinary k=6 · 954-bit field",
     mobileSummary: "Ordinary k=6 · 954-bit field",
     bandLabel: "Legacy",
-    ...toneTokens("vermilion"),
-    rhoShort: "~2⁵⁸",
-    rhoApprox: true,
-    log2Work: 58,
+    ...toneTokens("copper"),
+    rhoShort: "2⁴¹",
+    log2Work: 41,
+    noPrecompLog2: 58,
     embeddingDegree: 6,
-    secondaryFrontLabel: "79-bit curve subgroup vs. ~58-bit Special exTNFS (954-bit target field)",
+    secondaryFrontLabel: "79-bit curve subgroup vs. 58-bit Special exTNFS cold / 41-bit online descent (954-bit target field)",
     pairingComparison: {
       groupBits: 79,
       targetBits: 58,
@@ -502,11 +523,11 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Supersingular k=2 · 768-bit field",
     bandLabel: "Legacy",
     ...toneTokens("cinnabar"),
-    rhoShort: "~2⁶⁰",
-    rhoApprox: true,
-    log2Work: 60,
+    rhoShort: "2⁴¹",
+    log2Work: 41,
+    noPrecompLog2: 60,
     embeddingDegree: 2,
-    secondaryFrontLabel: "191-bit curve subgroup vs. ~60-bit NFS precomp (768-bit target field)",
+    secondaryFrontLabel: "191-bit curve subgroup vs. 60-bit NFS cold / 41-bit online descent (768-bit target field)",
     pairingComparison: {
       groupBits: 191,
       targetBits: 60,
@@ -519,12 +540,12 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     useCase: "Mini-BLS12 k=12 · 2,208-bit field",
     mobileSummary: "Mini-BLS12 k=12 · 124-bit G1",
     bandLabel: "Legacy",
-    ...toneTokens("cinnabar"),
-    rhoShort: "~2⁶¹",
-    rhoApprox: true,
-    log2Work: 61,
+    ...toneTokens("vermilion"),
+    rhoShort: "2⁴¹",
+    log2Work: 41,
+    noPrecompLog2: 61,
     embeddingDegree: 12,
-    secondaryFrontLabel: "~61-bit GLV rho (124-bit G₁) vs. ~74-bit Special exTNFS (2,208-bit GF(p¹²))",
+    secondaryFrontLabel: "61-bit GLV rho cold / 41-bit precomputed rho vs. 74-bit Special exTNFS (2,208-bit GF(p¹²))",
     pairingComparison: {
       groupBits: 61,
       targetBits: 74,
@@ -538,9 +559,11 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Barreto-Naehrig k=12 · 1,536-bit field",
     bandLabel: "Legacy",
     ...toneTokens("carmine"),
-    rhoShort: "2⁶⁴",
-    log2Work: 64,
+    rhoShort: "2⁴⁴",
+    log2Work: 44,
+    noPrecompLog2: 63,
     embeddingDegree: 12,
+    secondaryFrontLabel: "63-bit GLV rho cold / 44-bit precomputed rho vs. 74-bit NFS (1,536-bit target field)",
   },
   "ss-512": {
     curveName: "SS-512",
@@ -549,11 +572,11 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Supersingular k=2 · 1,024-bit field",
     bandLabel: "Legacy",
     ...toneTokens("garnet"),
-    rhoShort: "~2⁷⁰",
-    rhoApprox: true,
-    log2Work: 70,
+    rhoShort: "2⁴⁷",
+    log2Work: 47,
+    noPrecompLog2: 70,
     embeddingDegree: 2,
-    secondaryFrontLabel: "255-bit curve subgroup vs. ~70-bit NFS precomp (1,024-bit target field)",
+    secondaryFrontLabel: "255-bit curve subgroup vs. 70-bit NFS cold / 47-bit online descent (1,024-bit target field)",
     pairingComparison: {
       groupBits: 255,
       targetBits: 70,
@@ -567,11 +590,11 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Retired libsnark k=4 · 1,192-bit field",
     bandLabel: "Legacy",
     ...toneTokens("garnet"),
-    rhoShort: "~2⁷⁵",
-    rhoApprox: true,
-    log2Work: 75,
+    rhoShort: "2⁵¹",
+    log2Work: 51,
+    noPrecompLog2: 75,
     embeddingDegree: 4,
-    secondaryFrontLabel: "149-bit curve subgroup vs. ~75-bit 4D Tower-NFS/STNFS (1,192-bit target field)",
+    secondaryFrontLabel: "149-bit curve subgroup vs. 75-bit Tower-NFS cold / 51-bit online descent (1,192-bit target field)",
     pairingComparison: {
       groupBits: 149,
       targetBits: 75,
@@ -585,11 +608,11 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Mini-BLS12 k=12 · 172-bit G1 subgroup",
     bandLabel: "Legacy",
     ...toneTokens("rose"),
-    rhoShort: "~2⁸⁵",
-    rhoApprox: true,
-    log2Work: 85,
+    rhoShort: "2⁷³",
+    log2Work: 73,
+    noPrecompLog2: 85,
     embeddingDegree: 12,
-    secondaryFrontLabel: "85-bit curve subgroup (GLV-6 rho) vs. ~100-bit Special exTNFS (3,070-bit target field)",
+    secondaryFrontLabel: "85-bit G1 GLV rho cold vs. 73-bit GF(p¹²) online descent after 100-bit STNFS precomp (3,070-bit field)",
     pairingComparison: {
       groupBits: 85,
       targetBits: 100,
@@ -603,11 +626,11 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "Ethereum EIP-196/197 · Groth16",
     bandLabel: "Production",
     ...toneTokens("burgundy"),
-    rhoShort: "~2¹⁰⁰",
-    rhoApprox: true,
-    log2Work: 100,
+    rhoShort: "2⁷³",
+    log2Work: 73,
+    noPrecompLog2: 100,
     embeddingDegree: 12,
-    secondaryFrontLabel: "127-bit curve subgroup vs. ~100-bit exTNFS (3,044-bit target field)",
+    secondaryFrontLabel: "127-bit curve subgroup vs. 100-bit exTNFS cold / 73-bit online descent (3,044-bit target field)",
     pairingComparison: {
       groupBits: 127,
       targetBits: 100,
@@ -621,11 +644,11 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "drand · Ethereum · Zcash · Filecoin",
     bandLabel: "Production",
     ...toneTokens("plum"),
-    rhoShort: "~2¹²⁴",
-    rhoApprox: true,
-    log2Work: 124,
+    rhoShort: "2⁸⁸",
+    log2Work: 88,
+    noPrecompLog2: 124,
     embeddingDegree: 12,
-    secondaryFrontLabel: "127-bit curve subgroup vs. ~124-bit Special exTNFS (4,569-bit target field)",
+    secondaryFrontLabel: "127-bit curve subgroup vs. 124-bit Special exTNFS cold / 88-bit online descent (4,569-bit target field)",
     pairingComparison: {
       groupBits: 127,
       targetBits: 124,
@@ -639,11 +662,11 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     mobileSummary: "High-margin k=24 zk-SNARKs",
     bandLabel: "Production",
     ...toneTokens("indigo"),
-    rhoShort: "~2¹⁸⁵",
-    rhoApprox: true,
-    log2Work: 185,
+    rhoShort: "2¹³⁷",
+    log2Work: 137,
+    noPrecompLog2: 185,
     embeddingDegree: 24,
-    secondaryFrontLabel: "204-bit curve subgroup vs. ~185-bit Special exTNFS (12,205-bit target field)",
+    secondaryFrontLabel: "204-bit curve subgroup vs. 185-bit Special exTNFS cold / 137-bit online descent (12,205-bit target field)",
     pairingComparison: {
       groupBits: 204,
       targetBits: 185,
@@ -651,6 +674,25 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     },
   },
 };
+
+/**
+ * Sorts ladder curves by ascending online precomputation complexity (log2Work),
+ * keeping non-production curves strictly above production canaries and breaking ties
+ * by cold-start (no-precomputation) complexity.
+ */
+export function sortCurvesByOnlineLadder<T extends { id: CurveId; belowProductionLine?: boolean }>(
+  curves: readonly T[]
+): T[] {
+  return [...curves].sort((a, b) => {
+    const prodA = a.belowProductionLine ? 1 : 0;
+    const prodB = b.belowProductionLine ? 1 : 0;
+    if (prodA !== prodB) return prodA - prodB;
+    const pa = CURVE_PRESENTATION[a.id];
+    const pb = CURVE_PRESENTATION[b.id];
+    if (pa.log2Work !== pb.log2Work) return pa.log2Work - pb.log2Work;
+    return pa.noPrecompLog2 - pb.noPrecompLog2;
+  });
+}
 
 /**
  * Returns the base-10 exponent for a rough order-of-magnitude comparison against

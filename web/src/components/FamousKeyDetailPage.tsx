@@ -3,20 +3,19 @@ import { Link, Navigate, useParams } from "react-router";
 import {
   AlertCircle,
   ArrowLeft,
-  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
-  Copy,
   Download,
   ExternalLink,
   RefreshCw,
   Send,
   ShieldCheck,
-} from "lucide-react";
+} from "@/components/icons";
+import { CopyButton } from "@/components/CopyButton";
 import { CurveGlyph } from "@/components/CurveGlyph";
-import { Pow2, Sub } from "@/components/MathText";
+import { Pow2, renderVaultKeyName } from "@/components/MathText";
 import { Button } from "@/components/ui/button";
 import {
   ApiError,
@@ -50,17 +49,6 @@ import {
   specialCanonicalMessage,
   type SpecialKeySlug,
 } from "@worker/specialKeys";
-
-function renderVaultKeyName(name: string) {
-  if (!name.includes("G₁")) return name;
-  const parts = name.split("G₁");
-  return (
-    <>
-      {parts[0]}G<Sub>1</Sub>
-      {parts.slice(1).join("G₁")}
-    </>
-  );
-}
 
 interface FamousKeyDetailPageProps {
   onBreachedCanaries?: (breaches: BreachedCanaryAlert[]) => void;
@@ -318,7 +306,7 @@ export function FamousKeyDetailPage({
         ...prev,
         [entryId]: {
           status: res.valid ? "valid" : "invalid",
-          label: res.valid ? `Valid (${res.engineLabel}, ${res.checkMs}ms)` : res.error ?? "Invalid",
+          label: res.valid ? `Valid (${res.engineLabel})` : res.error ?? "Invalid",
         },
       }));
     } catch (err) {
@@ -344,7 +332,7 @@ export function FamousKeyDetailPage({
     : "ops";
 
   return (
-    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-5 sm:px-8 space-y-6">
+    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-7 sm:px-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
         <Link
           to="/vault"
@@ -384,7 +372,7 @@ export function FamousKeyDetailPage({
           <section className="space-y-2.5">
             <div className="flex items-center gap-2.5">
               <CurveGlyph curveId={special.curveId} color={pres.accent} size={20} />
-              <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] leading-[1.12] text-ink">
+              <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] leading-[1.08] text-ink">
                 {renderVaultKeyName(special.name)}
               </h1>
             </div>
@@ -400,8 +388,11 @@ export function FamousKeyDetailPage({
               <span className="text-ink-faint">·</span>
               <span className="tabular">{special.year}</span>
               <span className="text-ink-faint">·</span>
-              <span className="tabular">
-                <Pow2 exp={pres.log2Work} approx={pres.rhoApprox} suffix={workUnit} />
+              <span
+                className="tabular"
+                title={`Single-key cold-start work: 2^${pres.noPrecompLog2}`}
+              >
+                <Pow2 exp={pres.noPrecompLog2} suffix={workUnit} />
               </span>
               <span aria-hidden="true" className="hidden sm:inline text-ink-faint">
                 ·
@@ -435,23 +426,12 @@ export function FamousKeyDetailPage({
                 Public key Q
               </h2>
 
-              <button
-                type="button"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary hover:text-oxblood transition-colors cursor-pointer py-1"
+              <CopyButton
+                copied={copiedKey === "pk"}
                 onClick={() => copy("pk", special.publicKey.compressedHex)}
-              >
-                {copiedKey === "pk" ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-moss" />
-                    <span className="text-moss">Copied Q</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" />
-                    <span>Copy Q</span>
-                  </>
-                )}
-              </button>
+                label="Copy Q"
+                copiedLabel="Copied Q"
+              />
             </div>
 
             <div
@@ -512,13 +492,10 @@ export function FamousKeyDetailPage({
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-xs text-ink-muted">
                       <span>{special.nativeEncodingLabel}</span>
-                      <button
-                        type="button"
+                      <CopyButton
+                        copied={copiedKey === "native"}
                         onClick={() => copy("native", special.nativeEncodingValue!)}
-                        className="editorial-link text-ink-secondary cursor-pointer py-0.5"
-                      >
-                        {copiedKey === "native" ? "Copied" : "Copy"}
-                      </button>
+                      />
                     </div>
                     <div className="font-mono text-xs text-ink [overflow-wrap:anywhere] select-all">
                       {special.nativeEncodingValue}
@@ -533,13 +510,10 @@ export function FamousKeyDetailPage({
                         <span>
                           Uncompressed SEC 1 (04 || X || Y · {encoding.uncompressedBytes}B)
                         </span>
-                        <button
-                          type="button"
+                        <CopyButton
+                          copied={copiedKey === "uncomp"}
                           onClick={() => copy("uncomp", special.publicKey.uncompressedHex!)}
-                          className="editorial-link text-ink-secondary cursor-pointer py-0.5"
-                        >
-                          {copiedKey === "uncomp" ? "Copied" : "Copy"}
-                        </button>
+                        />
                       </div>
                       <div className="font-mono text-xs text-ink-body [overflow-wrap:anywhere] select-all">
                         {special.publicKey.uncompressedHex}
@@ -547,14 +521,14 @@ export function FamousKeyDetailPage({
                     </div>
 
                     <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2">
-                      <div className="border-l-2 border-ink/16 pl-3 py-0.5 space-y-0.5">
+                      <div className="border-l-2 border-ink/18 pl-3 py-0.5 space-y-0.5">
                         <dt className="text-ink-muted">X coordinate</dt>
                         <dd className="font-mono text-xs text-ink [overflow-wrap:anywhere] select-all">
                           0x{special.publicKey.xHex}
                         </dd>
                       </div>
                       {special.publicKey.yHex && (
-                        <div className="border-l-2 border-ink/16 pl-3 py-0.5 space-y-0.5">
+                        <div className="border-l-2 border-ink/18 pl-3 py-0.5 space-y-0.5">
                           <dt className="text-ink-muted">Y coordinate</dt>
                           <dd className="font-mono text-xs text-ink [overflow-wrap:anywhere] select-all">
                             0x{special.publicKey.yHex}
@@ -569,13 +543,10 @@ export function FamousKeyDetailPage({
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-xs text-ink-muted">
                       <span>X25519 Montgomery u (RFC 7748 §4.1 · 32B LE)</span>
-                      <button
-                        type="button"
+                      <CopyButton
+                        copied={copiedKey === "x25519"}
                         onClick={() => copy("x25519", special.publicKey.x25519UHex!)}
-                        className="editorial-link text-ink-secondary cursor-pointer py-0.5"
-                      >
-                        {copiedKey === "x25519" ? "Copied" : "Copy"}
-                      </button>
+                      />
                     </div>
                     <div className="font-mono text-xs text-ink-body [overflow-wrap:anywhere] select-all">
                       {special.publicKey.x25519UHex}
@@ -586,13 +557,11 @@ export function FamousKeyDetailPage({
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-xs text-ink-muted">
                     <span>Independent source check</span>
-                    <button
-                      type="button"
+                    <CopyButton
+                      copied={copiedKey === "cmd"}
                       onClick={() => copy("cmd", special.verifyCommand)}
-                      className="editorial-link text-ink-secondary cursor-pointer py-0.5"
-                    >
-                      {copiedKey === "cmd" ? "Copied" : "Copy command"}
-                    </button>
+                      label="Copy command"
+                    />
                   </div>
                   <pre className="font-mono text-[11px] leading-relaxed text-ink border-y border-ink/12 bg-paper-lift/65 px-3 py-2 whitespace-pre-wrap [overflow-wrap:anywhere] select-all">
                     {special.verifyCommand}
@@ -644,7 +613,7 @@ export function FamousKeyDetailPage({
                   </span>
                 </div>
 
-                <div className="border-y border-crimson/25 divide-y divide-ink/10">
+                <div className="border-y border-crimson/25 divide-y divide-ink/12">
                   {detail.entries.map((entry) => {
                     const check = proofChecks[entry.id];
                     const utcDate = new Date(entry.verifiedAtMs).toISOString().slice(0, 10);
@@ -856,13 +825,10 @@ export function FamousKeyDetailPage({
                         {messagePreview}
                       </span>
                     </div>
-                    <button
-                      type="button"
+                    <CopyButton
+                      copied={copiedKey === "msg"}
                       onClick={() => copy("msg", messagePreview)}
-                      className="editorial-link py-1 -my-1 text-xs text-ink-secondary shrink-0 cursor-pointer"
-                    >
-                      {copiedKey === "msg" ? "Copied" : "Copy"}
-                    </button>
+                    />
                   </div>
 
                   <div className="space-y-1">
@@ -902,7 +868,7 @@ export function FamousKeyDetailPage({
                       placeholder={`Paste ${special.curve.sigBytes * 2}-char hex signature…`}
                       autoComplete="off"
                       spellCheck={false}
-                      className="ledger-textarea w-full border-0 border-y border-ink/22 bg-paper-lift/55 px-3 py-2.5 font-mono text-xs leading-relaxed text-ink placeholder:text-ink-muted/75 focus:border-oxblood focus:bg-paper-lift/95 focus:outline-none transition-colors resize-y [overflow-wrap:anywhere]"
+                      className="ledger-textarea w-full border-0 border-y border-ink/18 bg-paper-lift/55 px-3 py-2.5 font-mono text-xs leading-relaxed text-ink placeholder:text-ink-muted/75 focus:border-oxblood focus:bg-paper-lift/95 focus:outline-none transition-colors resize-y [overflow-wrap:anywhere]"
                     />
                   </div>
 
@@ -998,7 +964,7 @@ export function FamousKeyDetailPage({
                       )}
                       {checkResult.valid ? (
                         <span>
-                          Valid signature ({checkResult.engineLabel}, {checkResult.checkMs}ms)
+                          Valid signature ({checkResult.engineLabel})
                           {useCustomTestKey ? " (dry run against custom key)." : "."}
                         </span>
                       ) : (

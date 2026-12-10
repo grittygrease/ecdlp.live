@@ -6,6 +6,9 @@ import {
   RFC9380_SPECS,
   type CurveId,
 } from "./curves";
+import { escapeXml } from "./xml";
+
+export { escapeXml };
 
 export const PROOF_OG_WIDTH = 1200;
 export const PROOF_OG_HEIGHT = 630;
@@ -284,16 +287,6 @@ export function renderCurveGlyphShapes(
         `<path d="M 13.6 5.2 C 9.4 5.8 8.4 7 8.4 8 C 8.4 9 9.4 10.2 13.6 10.8" fill="none" stroke="${color}" stroke-width="${sw(1.25)}" stroke-linecap="round" opacity="0.78"/>`
       );
   }
-}
-
-export function escapeXml(value: string): string {
-  return value
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

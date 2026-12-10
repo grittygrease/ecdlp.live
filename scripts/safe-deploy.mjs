@@ -3,13 +3,12 @@
  * Zero-data-loss dual-environment deployment orchestrator for ecdlp.live & staging.ecdlp.live.
  *
  * Usage:
- *   node scripts/safe-deploy.mjs --env staging [--dry-run] [--backup] [--skip-tests]
- *   node scripts/safe-deploy.mjs --env prod [--dry-run] [--backup] [--skip-tests] [--allow-unpushed]
+ *   node scripts/safe-deploy.mjs --env staging [--dry-run] [--backup] [--skip-tests] [--skip-build] [--force-build]
+ *   node scripts/safe-deploy.mjs --env prod [--dry-run] [--backup] [--skip-tests] [--skip-build] [--force-build] [--allow-unpushed]
  */
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { createBackup, getTimeTravelBookmark } from "./db-backup.mjs";
+import { createBackup } from "./db-backup.mjs";
 import { checkOgFreshness } from "./generate-og-previews.mjs";
 import {
   CONFIG_PATH,
@@ -20,6 +19,16 @@ import {
   parseEnvArg,
   resolveEnvConfig,
 } from "./env-config.mjs";
+import {
+  getLatestActiveVersionIdAsync,
+  getTimeTravelBookmarkAsync,
+  isPureTriggerSwapSql,
+  readPostDeployDbSnapshot,
+  readPreDeployDbSnapshot,
+  runCapture,
+  runInherit,
+  runWranglerInherit,
+} from "./wrangler-utils.mjs";
 
 const argv = process.argv.slice(2);
 const flags = new Set(argv);
@@ -27,91 +36,12 @@ const ENV_CFG = resolveEnvConfig(parseEnvArg(argv));
 const DRY_RUN = flags.has("--dry-run");
 const FORCE_BACKUP = flags.has("--backup");
 const SKIP_TESTS = flags.has("--skip-tests");
+const SKIP_BUILD = flags.has("--skip-build");
+const FORCE_BUILD = flags.has("--force-build");
 const ALLOW_MAIN = flags.has("--allow-main");
 const ALLOW_UNPUSHED = flags.has("--allow-unpushed");
 
-function runInherit(cmd, cmdArgs) {
-  execFileSync(cmd, cmdArgs, { cwd: ROOT, stdio: "inherit" });
-}
-
-function runCapture(cmd, cmdArgs) {
-  return execFileSync(cmd, cmdArgs, {
-    cwd: ROOT,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  }).trim();
-}
-
-function runJson(cmd, cmdArgs) {
-  const out = runCapture(cmd, cmdArgs);
-  return JSON.parse(out);
-}
-
-function d1Query(sql) {
-  return runJson("npx", [
-    "wrangler",
-    "d1",
-    "execute",
-    ENV_CFG.dbName,
-    "--remote",
-    "--json",
-    "--config",
-    CONFIG_PATH,
-    ...ENV_CFG.wranglerEnvArgs,
-    "--command",
-    sql,
-  ]);
-}
-
-function getLatestActiveVersionId() {
-  try {
-    const out = runCapture("npx", [
-      "wrangler",
-      "deployments",
-      "list",
-      "--json",
-      "--config",
-      CONFIG_PATH,
-      ...ENV_CFG.wranglerEnvArgs,
-    ]);
-    const parsed = JSON.parse(out);
-    const list = Array.isArray(parsed) ? parsed : parsed?.items ?? parsed?.deployments ?? [];
-    if (!Array.isArray(list) || list.length === 0) return null;
-    // wrangler deployments list returns chronological or reverse-chronological; pick newest created_on
-    const sorted = [...list].sort(
-      (a, b) => Date.parse(b.created_on ?? 0) - Date.parse(a.created_on ?? 0)
-    );
-    return sorted[0]?.versions?.[0]?.version_id ?? null;
-  } catch {
-    return null;
-  }
-}
-
-function errorOutputText(err) {
-  if (!err || typeof err !== "object") return String(err);
-  const parts = [err.message, err.stdout, err.stderr].filter(Boolean);
-  return parts.map((p) => (Buffer.isBuffer(p) ? p.toString("utf8") : String(p))).join("\n");
-}
-
-function readCoreCounts({ allowMissingTables = false } = {}) {
-  const selectExprs = CORE_TABLES.map((t) => `(SELECT COUNT(*) FROM ${t}) AS ${t}`).join(", ");
-  try {
-    const [res] = d1Query(`SELECT ${selectExprs};`);
-    const row = res?.results?.[0];
-    if (!row) throw new Error("Failed to query remote D1 core table counts");
-    const counts = {};
-    for (const t of CORE_TABLES) {
-      counts[t] = Number(row[t] ?? 0);
-    }
-    return counts;
-  } catch (err) {
-    const msg = errorOutputText(err);
-    if (allowMissingTables && /no such table/i.test(msg)) {
-      return Object.fromEntries(CORE_TABLES.map((t) => [t, 0]));
-    }
-    throw err;
-  }
-}
+const BUILD_STAMP_PATH = path.join(ROOT, ".wrangler", "web-build-stamp.json");
 
 function getLocalMigrations() {
   return fs
@@ -120,26 +50,15 @@ function getLocalMigrations() {
     .sort();
 }
 
-function getRemoteMigrations({ allowBootstrap = false } = {}) {
+function isDistFreshForCommit(pkgVersion, sha, isClean) {
+  if (!isClean) return false;
+  if (!fs.existsSync(path.join(ROOT, "dist", "index.html"))) return false;
+  if (!fs.existsSync(BUILD_STAMP_PATH)) return false;
   try {
-    const [res] = d1Query("SELECT name FROM d1_migrations ORDER BY id ASC;");
-    return (res?.results ?? []).map((r) => String(r.name));
-  } catch (err) {
-    const msg = errorOutputText(err);
-    if (allowBootstrap && /no such table/i.test(msg)) {
-      return [];
-    }
-    throw err;
-  }
-}
-
-function checkForeignKeyIntegrity() {
-  const [res] = d1Query("PRAGMA foreign_key_check;");
-  const violations = res?.results ?? [];
-  if (violations.length > 0) {
-    throw new Error(
-      `D1 foreign key integrity check failed with ${violations.length} violation(s): ${JSON.stringify(violations)}`
-    );
+    const stamp = JSON.parse(fs.readFileSync(BUILD_STAMP_PATH, "utf8"));
+    return stamp.clean === true && stamp.gitHead === sha && stamp.version === pkgVersion;
+  } catch {
+    return false;
   }
 }
 
@@ -147,6 +66,7 @@ function checkPreflightGates(pkgVersion) {
   const branch = runCapture("git", ["rev-parse", "--abbrev-ref", "HEAD"]);
   const sha = runCapture("git", ["rev-parse", "HEAD"]);
   const dirty = runCapture("git", ["status", "--porcelain"]);
+  const isClean = dirty.length === 0;
 
   // 1. Branch & cleanliness gates
   if (ENV_CFG.envName === "prod") {
@@ -155,9 +75,9 @@ function checkPreflightGates(pkgVersion) {
         `ABORT: Production deploys must run from branch 'main' (currently on '${branch}').`
       );
     }
-    if (!DRY_RUN && dirty.length > 0) {
+    if (!DRY_RUN && !isClean) {
       throw new Error(
-        `ABORT: Working tree is dirty. Commit or stash changes before deploying production.`
+        "ABORT: Working tree is dirty. Commit or stash changes before deploying production."
       );
     }
     if (!DRY_RUN && !ALLOW_UNPUSHED) {
@@ -172,12 +92,10 @@ function checkPreflightGates(pkgVersion) {
         if (err instanceof Error && err.message.startsWith("ABORT:")) throw err;
       }
     }
-  } else {
-    if (branch === "main" && !ALLOW_MAIN) {
-      throw new Error(
-        `ABORT: Refusing to deploy staging from 'main' branch. Switch to 'staging' (or pass --allow-main).`
-      );
-    }
+  } else if (branch === "main" && !ALLOW_MAIN) {
+    throw new Error(
+      "ABORT: Refusing to deploy staging from 'main' branch. Switch to 'staging' (or pass --allow-main)."
+    );
   }
 
   // 2. Unified version parity (package.json === Cargo.toml === worker SERVICE_VERSION) BEFORE mutating D1
@@ -190,7 +108,7 @@ function checkPreflightGates(pkgVersion) {
     }
     if (m[1] !== pkgVersion) {
       throw new Error(
-        `ABORT: Version mismatch before deploy — package.json=${pkgVersion} vs worker/src/index.ts SERVICE_VERSION=${m[1]}.`
+        `ABORT: Version mismatch before deploy: package.json=${pkgVersion} vs worker/src/index.ts SERVICE_VERSION=${m[1]}.`
       );
     }
   }
@@ -201,7 +119,7 @@ function checkPreflightGates(pkgVersion) {
   }
   if (cargoMatch[1] !== pkgVersion) {
     throw new Error(
-      `ABORT: Version mismatch before deploy — package.json=${pkgVersion} vs Cargo.toml=${cargoMatch[1]}. Run \`npm run release:bump -- ${pkgVersion}\`.`
+      `ABORT: Version mismatch before deploy: package.json=${pkgVersion} vs Cargo.toml=${cargoMatch[1]}. Run \`npm run release:bump -- ${pkgVersion}\`.`
     );
   }
 
@@ -212,12 +130,10 @@ function checkPreflightGates(pkgVersion) {
       throw new Error(
         `ABORT: OG previews are stale for release v${ogStatus.version}:\n` +
           ogStatus.issues.map((i) => `  - ${i}`).join("\n") +
-          `\nRun \`npm run og:generate\`, commit, and push before deploying production.`
+          "\nRun `npm run og:generate`, commit, and push before deploying production."
       );
     } else if (!DRY_RUN) {
-      console.log(
-        `  ↻ OG previews stale for v${ogStatus.version}, auto-regenerating...`
-      );
+      console.log(`  ↻ OG previews stale for v${ogStatus.version}, auto-regenerating...`);
       runInherit("node", ["scripts/generate-og-previews.mjs", "--if-version-changed"]);
     } else {
       console.warn(
@@ -238,7 +154,7 @@ function checkPreflightGates(pkgVersion) {
     }
   }
 
-  return { branch, sha };
+  return { branch, sha, isClean };
 }
 
 async function verifyHealthEndpoint(expectedVersion) {
@@ -270,7 +186,7 @@ async function verifyHealthEndpoint(expectedVersion) {
     } catch (err) {
       lastErr = err;
       if (attempt < 5) {
-        await new Promise((r) => setTimeout(r, 3000));
+        await new Promise((r) => setTimeout(r, 2500));
       }
     }
   }
@@ -278,33 +194,36 @@ async function verifyHealthEndpoint(expectedVersion) {
 }
 
 async function verifyStagingNoIndex() {
-  const robotsResp = await fetch(`${ENV_CFG.origin}/robots.txt`, {
-    headers: { "cache-control": "no-cache" },
-    signal: AbortSignal.timeout(10_000),
-  });
-  const robotsText = await robotsResp.text();
+  const [robotsResp, homeResp] = await Promise.all([
+    fetch(`${ENV_CFG.origin}/robots.txt`, {
+      headers: { "cache-control": "no-cache" },
+      signal: AbortSignal.timeout(10_000),
+    }),
+    fetch(`${ENV_CFG.origin}/`, {
+      headers: { "cache-control": "no-cache" },
+      signal: AbortSignal.timeout(10_000),
+    }),
+  ]);
+  const [robotsText, homeHtml] = await Promise.all([robotsResp.text(), homeResp.text()]);
   const robotsHeader = (robotsResp.headers.get("x-robots-tag") ?? "").toLowerCase();
   if (!robotsText.includes("Disallow: /") || !robotsHeader.includes("noindex")) {
     throw new Error(
       `Staging anti-SEO check FAILED on /robots.txt (X-Robots-Tag='${robotsHeader}', body='${robotsText.slice(0, 80)}')`
     );
   }
-
-  const homeResp = await fetch(`${ENV_CFG.origin}/`, {
-    headers: { "cache-control": "no-cache" },
-    signal: AbortSignal.timeout(10_000),
-  });
-  const homeHtml = await homeResp.text();
   const homeHeader = (homeResp.headers.get("x-robots-tag") ?? "").toLowerCase();
   if (!homeHeader.includes("noindex") || !homeHtml.includes('content="noindex, nofollow"')) {
     throw new Error(
       `Staging anti-SEO check FAILED on / (X-Robots-Tag='${homeHeader}', meta noindex present=${homeHtml.includes("noindex")})`
     );
   }
-  console.log("  Staging anti-SEO check OK: robots.txt Disallow:/ & X-Robots-Tag: noindex, nofollow verified.");
+  console.log(
+    "  Staging anti-SEO check OK: robots.txt Disallow:/ & X-Robots-Tag: noindex, nofollow verified."
+  );
 }
 
 async function main() {
+  const startedMs = Date.now();
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
   const modeLabel = DRY_RUN ? "DRY RUN" : ENV_CFG.envName.toUpperCase();
   console.log(
@@ -314,22 +233,32 @@ async function main() {
   );
 
   // 0. Pre-flight isolation & branch/version checks
-  const { branch, sha } = checkPreflightGates(pkg.version);
-  console.log(`[0/6] Pre-flight gates passed (branch=${branch}, sha=${sha.slice(0, 7)}, version=${pkg.version})`);
+  const { branch, sha, isClean } = checkPreflightGates(pkg.version);
+  console.log(
+    `[0/5] Pre-flight gates passed (branch=${branch}, sha=${sha.slice(0, 7)}, version=${pkg.version})`
+  );
 
   // 1. Run automated tests
   if (!SKIP_TESTS) {
-    console.log("\n[1/6] Running test suite & DB migration safety checks...");
+    console.log("\n[1/5] Running test suite & DB migration safety checks...");
     runInherit("npm", ["run", "test:worker"]);
   } else {
-    console.log("\n[1/6] Skipping tests (--skip-tests)");
+    console.log("\n[1/5] Skipping tests (--skip-tests)");
   }
 
-  // 2. Verify remote D1 migration ledger consistency
-  console.log("\n[2/6] Checking remote D1 migration ledger against local migrations/...");
+  // 2. Concurrent pre-deploy D1 ledger/counts/FK snapshot + Time Travel bookmark + active Worker version
+  console.log(
+    "\n[2/5] Capturing remote D1 migration ledger, FK integrity, row counts, Time Travel bookmark & Worker version..."
+  );
   const isStaging = ENV_CFG.envName === "staging";
   const localMigrations = getLocalMigrations();
-  const remoteMigrations = getRemoteMigrations({ allowBootstrap: isStaging });
+  const [preDb, preBookmark, previousVersionId] = await Promise.all([
+    readPreDeployDbSnapshot(ENV_CFG, { allowBootstrap: isStaging }),
+    getTimeTravelBookmarkAsync(ENV_CFG),
+    getLatestActiveVersionIdAsync(ENV_CFG),
+  ]);
+
+  const { migrations: remoteMigrations, counts: preCounts, isFreshBootstrap } = preDb;
   const localSet = new Set(localMigrations);
   const remoteSet = new Set(remoteMigrations);
 
@@ -341,39 +270,39 @@ async function main() {
   }
 
   const pendingMigrations = localMigrations.filter((m) => !remoteSet.has(m));
-  const isFreshBootstrap = isStaging && remoteMigrations.length === 0;
   console.log(
     `  Applied remotely: ${remoteMigrations.length} | Local files: ${localMigrations.length} | Pending: ${pendingMigrations.length}${isFreshBootstrap ? " (fresh staging bootstrap)" : ""}`
   );
   if (pendingMigrations.length > 0) {
     console.log(`  Pending migrations: ${pendingMigrations.join(", ")}`);
   }
-
-  // 3. Record pre-deploy Time Travel bookmark, Worker Version ID & core row counts
-  console.log("\n[3/6] Capturing pre-deploy D1 Time Travel bookmark, Worker version & row counts...");
-  const preBookmark = getTimeTravelBookmark(ENV_CFG);
-  const previousVersionId = getLatestActiveVersionId();
-  const preCounts = readCoreCounts({ allowMissingTables: isFreshBootstrap });
-  if (!isFreshBootstrap) {
-    checkForeignKeyIntegrity();
-  }
   console.log(`  Previous Worker Version: ${previousVersionId ?? "(first deployment)"}`);
   console.log(`  Pre-deploy Bookmark:     ${preBookmark}`);
   console.log(`  Pre-deploy counts:       ${JSON.stringify(preCounts)}`);
 
-  // 4. Backup (when pending migrations or --backup) and apply additive migrations
+  // 3. Backup (full SQL dump only when --backup or non-trigger DDL/DML migration) and apply additive migrations
   if (pendingMigrations.length > 0) {
+    const allPureTriggerSwaps = pendingMigrations.every((name) =>
+      isPureTriggerSwapSql(fs.readFileSync(path.join(MIGRATIONS_DIR, name), "utf8"))
+    );
+    const needsFullSqlExport = !isFreshBootstrap && (FORCE_BACKUP || !allPureTriggerSwaps);
+
     if (DRY_RUN) {
       console.log(
-        `\n[4/6] DRY RUN: would export logical backup and apply ${pendingMigrations.length} pending migration(s) to ${ENV_CFG.dbName}.`
+        `\n[3/5] DRY RUN: would ${needsFullSqlExport ? "export logical SQL backup and " : "use Time Travel bookmark and "}apply ${pendingMigrations.length} pending migration(s) to ${ENV_CFG.dbName}.`
       );
     } else {
-      console.log(`\n[4/6] Exporting pre-migration SQL backup & applying pending migrations to ${ENV_CFG.dbName}...`);
-      if (!isFreshBootstrap) {
-        createBackup("pre-migrate", ENV_CFG.envName);
+      console.log(
+        `\n[3/5] Applying ${pendingMigrations.length} pending migration(s) to ${ENV_CFG.dbName}...`
+      );
+      if (needsFullSqlExport) {
+        createBackup("pre-migrate", ENV_CFG.envName, preBookmark);
+      } else if (!isFreshBootstrap) {
+        console.log(
+          `  Pure trigger-swap migration(s); pre-deploy Time Travel bookmark ${preBookmark} recorded (pass --backup to force full SQL export).`
+        );
       }
-      runInherit("npx", [
-        "wrangler",
+      runWranglerInherit([
         "d1",
         "migrations",
         "apply",
@@ -386,40 +315,53 @@ async function main() {
       ]);
     }
   } else if (FORCE_BACKUP && !DRY_RUN && !isFreshBootstrap) {
-    console.log("\n[4/6] No pending migrations; taking requested --backup snapshot...");
-    createBackup("pre-deploy", ENV_CFG.envName);
+    console.log("\n[3/5] No pending migrations; taking requested --backup snapshot...");
+    createBackup("pre-deploy", ENV_CFG.envName, preBookmark);
   } else {
-    console.log("\n[4/6] No pending migrations — existing D1 schema and data stay untouched.");
+    console.log("\n[3/5] No pending migrations; existing D1 schema and data stay untouched.");
   }
 
-  // 5. Build web bundle & deploy Worker
-  console.log(`\n[5/6] Building web bundle and deploying ${ENV_CFG.workerName}${DRY_RUN ? " (--dry-run)" : ""}...`);
-  runInherit("npm", ["run", "build:web"]);
-  const deployArgs = ["wrangler", "deploy", "--config", CONFIG_PATH, ...ENV_CFG.wranglerEnvArgs];
+  // 4. Build web bundle (reusing freshly stamped dist/ when already built for this exact clean commit) & deploy Worker
+  const canReuseDist =
+    !FORCE_BUILD && (SKIP_BUILD || isDistFreshForCommit(pkg.version, sha, isClean));
+  console.log(
+    `\n[4/5] ${canReuseDist ? "Reusing fresh dist/ bundle" : "Building web bundle"} and deploying ${ENV_CFG.workerName}${DRY_RUN ? " (--dry-run)" : ""}...`
+  );
+  if (!canReuseDist) {
+    runInherit("npm", ["run", "build:web"]);
+  }
+  const deployArgs = ["deploy", "--config", CONFIG_PATH, ...ENV_CFG.wranglerEnvArgs];
   if (DRY_RUN) deployArgs.push("--dry-run");
-  runInherit("npx", deployArgs);
+  runWranglerInherit(deployArgs);
 
-  // 6. Post-deploy verification & deploy receipt persistence
-  console.log("\n[6/6] Verifying post-deploy D1 row preservation, FK integrity, and /api/health...");
-  if (!DRY_RUN || !isFreshBootstrap) {
-    checkForeignKeyIntegrity();
-  }
-  const postCounts = readCoreCounts({ allowMissingTables: DRY_RUN && isFreshBootstrap });
-  console.log(`  Post-deploy counts: ${JSON.stringify(postCounts)}`);
+  // 5. Concurrent post-deploy D1 verification, receipt persistence, and /api/health
+  console.log("\n[5/5] Verifying post-deploy D1 row preservation, FK integrity, and /api/health...");
+  const postCountsPromise = readPostDeployDbSnapshot(ENV_CFG, {
+    allowMissingTables: DRY_RUN && isFreshBootstrap,
+  });
 
-  for (const table of CORE_TABLES) {
-    if (postCounts[table] < preCounts[table]) {
-      const envFlag = ENV_CFG.envName === "staging" ? " --env staging" : "";
-      throw new Error(
-        `DATA LOSS DETECTED on table '${table}': before=${preCounts[table]}, after=${postCounts[table]}!\n` +
-          `Restore immediately via:\n  npx wrangler d1 time-travel restore ${ENV_CFG.dbName} --bookmark=${preBookmark} --config wrangler.jsonc${envFlag}`
-      );
+  if (DRY_RUN) {
+    const postCounts = await postCountsPromise;
+    console.log(`  Post-deploy counts: ${JSON.stringify(postCounts)}`);
+  } else {
+    const [postCounts, newVersionId, postBookmark, health] = await Promise.all([
+      postCountsPromise,
+      getLatestActiveVersionIdAsync(ENV_CFG),
+      getTimeTravelBookmarkAsync(ENV_CFG),
+      verifyHealthEndpoint(pkg.version),
+    ]);
+    console.log(`  Post-deploy counts: ${JSON.stringify(postCounts)}`);
+
+    for (const table of CORE_TABLES) {
+      if (postCounts[table] < preCounts[table]) {
+        const envFlag = ENV_CFG.envName === "staging" ? " --env staging" : "";
+        throw new Error(
+          `DATA LOSS DETECTED on table '${table}': before=${preCounts[table]}, after=${postCounts[table]}!\n` +
+            `Restore immediately via:\n  npx wrangler d1 time-travel restore ${ENV_CFG.dbName} --bookmark=${preBookmark} --config wrangler.jsonc${envFlag}`
+        );
+      }
     }
-  }
 
-  if (!DRY_RUN) {
-    const newVersionId = getLatestActiveVersionId();
-    const postBookmark = getTimeTravelBookmark(ENV_CFG);
     fs.mkdirSync(MANIFEST_DIR, { recursive: true });
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     const manifest = {
@@ -445,8 +387,6 @@ async function main() {
     fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + "\n");
     fs.writeFileSync(latestFile, JSON.stringify(manifest, null, 2) + "\n");
     console.log(`  Saved deploy receipt: ${path.relative(ROOT, manifestFile)}`);
-
-    const health = await verifyHealthEndpoint(pkg.version);
     console.log(
       `  /api/health OK: version=${health.version}, env=${health.environment ?? "n/a"}, curves=${health.curveCount ?? "n/a"}, utcDate=${health.utcDate}, round=${health.dailyRound}`
     );
@@ -456,8 +396,9 @@ async function main() {
     }
   }
 
+  const elapsedSec = ((Date.now() - startedMs) / 1000).toFixed(1);
   console.log(
-    `\n✓ Safe deploy ${DRY_RUN ? "dry-run " : ""}complete for ${ENV_CFG.workerName} (${ENV_CFG.origin}) — all ${CORE_TABLES.length} core D1 tables preserved with 0 FK violations.`
+    `\n✓ Safe deploy ${DRY_RUN ? "dry-run " : ""}complete for ${ENV_CFG.workerName} (${ENV_CFG.origin}) in ${elapsedSec}s: all ${CORE_TABLES.length} core D1 tables preserved with 0 FK violations.`
   );
   console.log(`  Pre-deploy Time Travel bookmark: ${preBookmark}\n`);
 }

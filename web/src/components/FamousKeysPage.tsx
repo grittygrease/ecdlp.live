@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { Link } from "react-router";
-import { ArrowLeft, ArrowRight, RefreshCw } from "lucide-react";
+import { ArrowLeft, ArrowRight, RefreshCw } from "@/components/icons";
 import { CurveGlyph } from "@/components/CurveGlyph";
-import { Pow2, Sub } from "@/components/MathText";
+import { Pow2, renderVaultKeyName } from "@/components/MathText";
 import { Button } from "@/components/ui/button";
 import {
   fetchSpecialKeys,
@@ -18,17 +18,6 @@ import { SPECIAL_KEYS } from "@worker/specialKeys";
 function shortCurveName(curveId: CurveId): string {
   if (curveId === "ed25519") return "Ed25519";
   return CURVE_PRESENTATION[curveId].curveName;
-}
-
-function renderVaultKeyName(name: string) {
-  if (!name.includes("G₁")) return name;
-  const parts = name.split("G₁");
-  return (
-    <>
-      {parts[0]}G<Sub>1</Sub>
-      {parts.slice(1).join("G₁")}
-    </>
-  );
 }
 
 interface FamousKeysPageProps {
@@ -71,7 +60,7 @@ export function FamousKeysPage({
   }, [load]);
 
   return (
-    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-8 sm:px-8 space-y-10">
+    <main className="mx-auto w-full max-w-[920px] flex-1 px-5 pt-7 sm:px-8 space-y-10">
       <section className="space-y-3">
         <Link
           to="/"
@@ -81,7 +70,7 @@ export function FamousKeysPage({
           <span>Back to leaderboard</span>
         </Link>
 
-        <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-tight">
+        <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-[1.08]">
           The Vault
         </h1>
 
@@ -154,8 +143,11 @@ export function FamousKeysPage({
                           <span className="font-medium whitespace-nowrap" style={{ color: pres.accent }}>
                             {shortCurveName(item.curveId)}
                           </span>
-                          <span className="text-[11px] text-ink-muted tabular whitespace-nowrap">
-                            <Pow2 exp={pres.log2Work} approx={pres.rhoApprox} />
+                          <span
+                            className="text-[11px] text-ink-muted tabular whitespace-nowrap"
+                            title={`Single-key cold-start work: 2^${pres.noPrecompLog2}`}
+                          >
+                            <Pow2 exp={pres.noPrecompLog2} />
                           </span>
                         </span>
                       </div>
@@ -172,8 +164,11 @@ export function FamousKeysPage({
                       >
                         {shortCurveName(item.curveId)}
                       </span>
-                      <span className="text-xs text-ink-muted tabular whitespace-nowrap">
-                        <Pow2 exp={pres.log2Work} approx={pres.rhoApprox} />
+                      <span
+                        className="text-xs text-ink-muted tabular whitespace-nowrap"
+                        title={`Single-key cold-start work: 2^${pres.noPrecompLog2}`}
+                      >
+                        <Pow2 exp={pres.noPrecompLog2} />
                       </span>
                     </div>
 

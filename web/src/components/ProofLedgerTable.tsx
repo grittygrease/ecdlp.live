@@ -1,9 +1,9 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { Link } from "react-router";
-import { AlertCircle, ArrowUpRight, CheckCircle2, ChevronDown, ChevronUp } from "lucide-react";
+import { AlertCircle, ArrowUpRight, CheckCircle2, ChevronDown, ChevronUp } from "@/components/icons";
 import { CurveGlyph } from "@/components/CurveGlyph";
 import type { LeaderboardEntry } from "@/lib/api";
-import { cn, formatDurationMs, formatReadableUtcDate } from "@/lib/format";
+import { cn, formatDurationMs, formatReadableUtcDate, formatSolverMetaCaption } from "@/lib/format";
 import { CURVE_PRESENTATION } from "@/lib/humanCopy";
 import { useProofAudit } from "@/lib/useProofAudit";
 import type { CurveId } from "@worker/curves";
@@ -17,15 +17,6 @@ interface ProofLedgerTableProps {
   initialCount?: number;
   stepCount?: number;
   onOpenCurve?: (curveId: CurveId) => void;
-}
-
-function formatSolverMetaCaption(clientMeta: string | null): string | null {
-  if (!clientMeta) return null;
-  const trimmed = clientMeta.trim();
-  if (!trimmed) return null;
-  if (trimmed.startsWith("browser-wasm-mov")) return "browser MOV (WASM)";
-  if (trimmed.startsWith("browser-wasm-rho")) return "browser rho (WASM)";
-  return trimmed;
 }
 
 /** Logarithmic depth hint (px) for stacked folded folio lines beneath the visible ledger. */
@@ -72,14 +63,14 @@ export function ProofLedgerTable({
   return (
     <div className="space-y-0">
       {/* Mobile list (< sm): clean booktabs framing */}
-      <ul className="sm:hidden divide-y divide-ink/8 border-t-[1.5px] border-t-ink/24 border-b border-b-ink/18">
+      <ul className="sm:hidden divide-y divide-ink/12 border-t border-t-ink/24 border-b border-b-ink/12">
         {shownEntries.map((entry) => {
           const audit = auditState[entry.id];
           const metaCaption = formatSolverMetaCaption(entry.clientMeta);
           return (
-            <li key={entry.id} className="py-3 space-y-1.5 text-xs">
+            <li key={entry.id} className="py-3.5 space-y-1.5">
               <div className="flex items-baseline justify-between gap-2">
-                <div className="flex items-baseline gap-2 min-w-0">
+                <div className="flex items-baseline gap-2 min-w-0 text-sm">
                   <span className="text-oxblood font-semibold tabular">
                     #{entry.rank}
                   </span>
@@ -90,19 +81,19 @@ export function ProofLedgerTable({
                     {entry.handle}
                   </Link>
                   {showCurveColumn && (
-                    <span className="text-[11.5px] text-ink-muted shrink-0">
+                    <span className="text-xs text-ink-muted shrink-0">
                       · {CURVE_PRESENTATION[entry.curveId].curveName}
                     </span>
                   )}
                 </div>
                 <div className="text-right shrink-0">
-                  <div className="font-semibold text-ink tabular whitespace-nowrap">
+                  <div className="text-sm font-semibold text-ink tabular whitespace-nowrap">
                     {formatDurationMs(entry.solveMs)}
                   </div>
                   {entry.computeMs !== null && (
                     <div
                       title="Self-reported local compute time (unverified); ranking uses verifiable elapsed time since 00:00 UTC drand drop"
-                      className="text-[11px] text-ink-muted tabular whitespace-nowrap"
+                      className="text-xs text-ink-muted tabular whitespace-nowrap"
                     >
                       self-reported compute {formatDurationMs(entry.computeMs)}
                     </div>
@@ -113,7 +104,7 @@ export function ProofLedgerTable({
               {metaCaption && (
                 <div
                   title={entry.clientMeta ?? undefined}
-                  className="text-[11.5px] text-ink-muted truncate"
+                  className="text-xs text-ink-muted truncate"
                 >
                   {metaCaption}
                 </div>
@@ -121,7 +112,7 @@ export function ProofLedgerTable({
 
               <div
                 className={cn(
-                  "flex flex-wrap items-center gap-3 pt-0.5 text-[11.5px]",
+                  "flex flex-wrap items-center gap-3 pt-0.5 text-xs",
                   showDateSubtitle ? "justify-between" : "justify-end"
                 )}
               >
@@ -170,42 +161,42 @@ export function ProofLedgerTable({
         })}
       </ul>
 
-      {/* Desktop table (>= sm): fine-press booktabs rules */}
+      {/* Desktop table (>= sm): fine-press booktabs rules with readable 14px primary cells */}
       <div className="hidden sm:block overflow-x-auto">
-        <table className="w-full text-left border-collapse text-xs border-b border-ink/18">
+        <table className="w-full text-left border-collapse border-t border-t-ink/24 border-b border-b-ink/12">
           <thead>
-            <tr className="border-b-[1.5px] border-ink/26 text-[11.5px] text-ink-muted">
-              <th className="py-2 pr-3 font-normal">#</th>
-              <th className="py-2 px-3 font-normal">Handle</th>
-              {showCurveColumn && <th className="py-2 px-3 font-normal">Curve</th>}
+            <tr className="border-b border-ink/12 text-xs text-ink-muted">
+              <th className="py-2.5 pr-3 font-normal">#</th>
+              <th className="py-2.5 px-3 font-normal">Handle</th>
+              {showCurveColumn && <th className="py-2.5 px-3 font-normal">Curve</th>}
               <th
-                className="py-2 px-3 font-normal"
+                className="py-2.5 px-3 font-normal"
                 title="Verifiable elapsed time since 00:00 UTC drand drop (self-reported local compute shown beneath when supplied)"
               >
                 <span className="metric-dotted">Solve time</span>
               </th>
-              <th className="py-2 pl-3 text-right font-normal">Proof</th>
+              <th className="py-2.5 pl-3 text-right font-normal">Proof</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-ink/8">
+          <tbody className="divide-y divide-ink/12">
             {shownEntries.map((entry) => {
               const audit = auditState[entry.id];
               const metaCaption = formatSolverMetaCaption(entry.clientMeta);
               return (
                 <tr key={entry.id} className="hover:bg-linen/40 transition-colors">
-                  <td className="py-3 pr-3 tabular text-oxblood font-medium align-top">
+                  <td className="py-3.5 pr-3 text-sm tabular text-oxblood font-medium align-top">
                     {entry.rank}
                   </td>
-                  <td className="py-3 px-3 max-w-[290px] align-top">
+                  <td className="py-3.5 px-3 max-w-[300px] align-top">
                     <div className="flex items-baseline gap-2 min-w-0">
                       <Link
                         to={`/solver/${encodeURIComponent(entry.handle)}`}
-                        className="font-medium text-ink hover:text-oxblood hover:underline underline-offset-4 decoration-ink/30 truncate transition-colors"
+                        className="text-sm font-medium text-ink hover:text-oxblood hover:underline underline-offset-4 decoration-ink/30 truncate transition-colors"
                       >
                         {entry.handle}
                       </Link>
                       {showDateSubtitle && (
-                        <span className="text-[11.5px] text-ink-muted tabular shrink-0">
+                        <span className="text-xs text-ink-muted tabular shrink-0">
                           {formatReadableUtcDate(entry.utcDate)}
                         </span>
                       )}
@@ -213,14 +204,14 @@ export function ProofLedgerTable({
                     {metaCaption && (
                       <div
                         title={entry.clientMeta ?? undefined}
-                        className="mt-0.5 text-[11.5px] text-ink-muted truncate"
+                        className="mt-0.5 text-xs text-ink-muted truncate"
                       >
                         {metaCaption}
                       </div>
                     )}
                   </td>
                   {showCurveColumn && (
-                    <td className="py-3 px-3 whitespace-nowrap align-top">
+                    <td className="py-3.5 px-3 text-sm whitespace-nowrap align-top">
                       <span className="inline-flex items-center gap-1.5">
                         <CurveGlyph
                           curveId={entry.curveId}
@@ -244,18 +235,18 @@ export function ProofLedgerTable({
                       </span>
                     </td>
                   )}
-                  <td className="py-3 px-3 font-medium text-ink tabular whitespace-nowrap align-top">
+                  <td className="py-3.5 px-3 text-sm font-medium text-ink tabular whitespace-nowrap align-top">
                     <div>{formatDurationMs(entry.solveMs)}</div>
                     {entry.computeMs !== null && (
                       <div
                         title="Self-reported local compute time (unverified); ranking uses verifiable elapsed time since 00:00 UTC drand drop"
-                        className="mt-0.5 font-normal text-[11.5px] text-ink-muted tabular"
+                        className="mt-0.5 font-normal text-xs text-ink-muted tabular"
                       >
                         self-reported compute {formatDurationMs(entry.computeMs)}
                       </div>
                     )}
                   </td>
-                  <td className="py-3 pl-3 text-right whitespace-nowrap align-top">
+                  <td className="py-3.5 pl-3 text-right whitespace-nowrap align-top">
                     <div className="inline-flex items-center gap-3.5">
                       {audit?.status === "valid" ? (
                         <span
@@ -303,7 +294,7 @@ export function ProofLedgerTable({
       {(remaining > 0 || isExpanded || (totalCount !== undefined && totalCount > entries.length)) && (
         <div data-testid="ledger-folio-fold" className="pt-2.5 space-y-1.5">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5 text-xs">
-            <span className="font-editorial italic text-[13px] text-ink-muted tabular">
+            <span className="font-editorial italic text-xs text-ink-muted tabular">
               {totalCount !== undefined && totalCount > entries.length
                 ? remaining > 0
                   ? `Showing 1–${clampedVisible} of ${totalCount.toLocaleString("en-US")} verified proofs (top ${entries.length} listed)`

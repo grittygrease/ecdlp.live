@@ -3,6 +3,7 @@ import {
   ALL_CURVES,
   dailyAnchorForDate,
   DRAND_QUICKNET,
+  formatWorkAscii,
   getActiveAuxiliaryCurves,
   getActiveCurves,
   getActivePairingLadderCurves,
@@ -19,8 +20,8 @@ import { getProofBundleRecord, getSolverMetaSummary } from "./db/reads";
 import type { DbClient } from "./db/types";
 import type { SolarThemeResolution } from "./solar";
 
-export const OG_PRIME_IMAGE_PATH = "/og-image.png?v=4.16.0";
-export const OG_PAIRING_IMAGE_PATH = "/og-pairings.png?v=4.16.0";
+export const OG_PRIME_IMAGE_PATH = "/og-image.png?v=5.0.0";
+export const OG_PAIRING_IMAGE_PATH = "/og-pairings.png?v=5.0.0";
 export const PROOF_OG_IMAGE_VERSION = packageJson.version;
 export const SOLVER_OG_IMAGE_VERSION = packageJson.version;
 
@@ -54,12 +55,6 @@ export interface ResolveMetaOptions {
   isStaging?: boolean;
   twitterHandle?: string | null;
   todayDate?: string;
-}
-
-function formatWorkAscii(meta: ReturnType<typeof getCurveMeta>): string {
-  const approx = meta.expectedRhoOps.startsWith("~") ? "~" : "";
-  const unit = meta.expectedRhoOps.split(" ").slice(1).join(" ") || "ops";
-  return `${approx}2^${meta.effectiveSecurityBits} ${unit}`;
 }
 
 function formatDurationCompact(ms: number): string {
@@ -154,14 +149,14 @@ export async function resolveRouteMetaTags(
           ? ` (${summary.dailyWins} daily ${summary.dailyWins === 1 ? "win" : "wins"})`
           : "";
       const description = summary
-        ? `${displayHandle}: ${summary.totalSolves} verified elliptic-curve ${summary.totalSolves === 1 ? "break" : "breaks"} across ${summary.curvesBrokenCount} ${summary.curvesBrokenCount === 1 ? "curve" : "curves"}${winsClause} since ${summary.firstSeenUtcDate} UTC. Inspect personal bests, signed proofs, and offline audit bundles.`
-        : `Verified elliptic-curve break history for ${displayHandle} on ecdlp.live.`;
+        ? `${displayHandle}: ${summary.totalSolves} verified elliptic curve ${summary.totalSolves === 1 ? "break" : "breaks"} across ${summary.curvesBrokenCount} ${summary.curvesBrokenCount === 1 ? "curve" : "curves"}${winsClause} since ${summary.firstSeenUtcDate} UTC. Inspect personal bests, signed proofs, and offline audit bundles.`
+        : `Verified elliptic curve break history for ${displayHandle} on ecdlp.live.`;
       const imagePath = summary
         ? solverOgImagePath(displayHandle, summary.totalSolves)
         : OG_PRIME_IMAGE_PATH;
       const imageAlt = summary
         ? `${displayHandle} solver history on ecdlp.live: ${summary.totalSolves} verified ${summary.totalSolves === 1 ? "break" : "breaks"} across ${summary.curvesBrokenCount} ${summary.curvesBrokenCount === 1 ? "curve" : "curves"}${winsClause}.`
-        : `Verified elliptic-curve break history for ${displayHandle} on ecdlp.live.`;
+        : `Verified elliptic curve break history for ${displayHandle} on ecdlp.live.`;
       return applyEnvironmentMeta(
         {
           title: `${displayHandle} | ecdlp.live`,
@@ -212,7 +207,7 @@ export async function resolveRouteMetaTags(
         canonicalUrl: `${origin}/curve/${curveId}${qs}`,
         heading: `${meta.displayName}${dateSuffix} Challenge`,
         imageUrl: `${origin}${imagePath}`,
-        imageAlt: `${meta.displayName} (${work}) daily elliptic-curve discrete logarithm challenge on ecdlp.live.`,
+        imageAlt: `${meta.displayName} (${work}) daily elliptic curve discrete logarithm challenge on ecdlp.live.`,
       },
       opts
     );
@@ -267,7 +262,7 @@ export async function resolveRouteMetaTags(
           debutCurves.length > 0
             ? ` (including ${debutCurves.length} new ${debutCurves.length === 1 ? "curve" : "curves"}: ${debutCurves.map((c) => c.displayName).join(", ")})`
             : "";
-        description = `${heading} drops at 00:00 UTC from drand quicknet #${anchor.round} with ${dayCurves.length} fresh elliptic-curve public keys across ${dayPrimeLadder.length} main prime and ${dayPairingLadder.length} main pairing curves${debutClause}.`;
+        description = `${heading} drops at 00:00 UTC from drand quicknet #${anchor.round} with ${dayCurves.length} fresh elliptic curve public keys across ${dayPrimeLadder.length} main prime and ${dayPairingLadder.length} main pairing curves${debutClause}.`;
       } else {
         let daySolvedCurves = 0;
         let dayProofs = 0;
@@ -298,7 +293,7 @@ export async function resolveRouteMetaTags(
             : allTimeBrokenCurves > 0
               ? `${allTimeBrokenCurves} curves broken all-time; inspect today's keys or submit a verified proof.`
               : `Inspect today's derived public keys or submit a verified proof.`;
-        description = `${heading} (drand #${anchor.round}): ${dayCurves.length} fresh prime and pairing-friendly elliptic-curve public keys derived via RFC 9380. ${statsClause}`;
+        description = `${heading} (drand #${anchor.round}): ${dayCurves.length} fresh prime and pairing-friendly elliptic curve public keys derived via RFC 9380. ${statsClause}`;
       }
 
       const qs = isPairingTrack ? "?track=pairing" : "";
@@ -309,7 +304,7 @@ export async function resolveRouteMetaTags(
           canonicalUrl: `${origin}/day/${dateParam}${qs}`,
           heading,
           imageUrl: `${origin}${dayImagePath}`,
-          imageAlt: `${heading} on ecdlp.live across ${dayCurves.length} elliptic-curve challenges (drand quicknet #${anchor.round}).`,
+          imageAlt: `${heading} on ecdlp.live across ${dayCurves.length} elliptic curve challenges (drand quicknet #${anchor.round}).`,
         },
         opts
       );
@@ -320,11 +315,11 @@ export async function resolveRouteMetaTags(
     return applyEnvironmentMeta(
       {
         title: "The Vault: Famous Public Keys | ecdlp.live",
-        description: `Tracking ${SPECIAL_KEYS.length} notable real-world elliptic-curve public keys across BN254, BLS12-381, Ed25519, secp256k1, P-256, and P-384. Valid signatures enter offline validation before publishing or flipping the global canary.`,
+        description: `Tracking ${SPECIAL_KEYS.length} notable real-world elliptic curve public keys across BN254, BLS12-381, Ed25519, secp256k1, P-256, and P-384. Valid signatures enter offline validation before publishing or flipping the global canary.`,
         canonicalUrl: `${origin}/vault`,
         heading: "The Vault: Famous Public Keys",
         imageUrl: `${origin}${OG_PRIME_IMAGE_PATH}`,
-        imageAlt: `The Vault on ecdlp.live tracking ${SPECIAL_KEYS.length} famous real-world elliptic-curve public keys below the Production Use Line.`,
+        imageAlt: `The Vault on ecdlp.live tracking ${SPECIAL_KEYS.length} famous real-world elliptic curve public keys below the Production Use Line.`,
       },
       opts
     );
@@ -353,7 +348,7 @@ export async function resolveRouteMetaTags(
     return applyEnvironmentMeta(
       {
         title: "Hall of Fame | ecdlp.live",
-        description: `Fastest verified elliptic-curve breaks across all ${activeCurves.length} curves, ranked by elapsed time since challenge published.`,
+        description: `Fastest verified elliptic curve breaks across all ${activeCurves.length} curves, ranked by elapsed time since challenge published.`,
         canonicalUrl: `${origin}/hall-of-fame`,
         heading: "Hall of Fame: Fastest Verified Breaks",
         imageUrl: `${origin}${OG_PRIME_IMAGE_PATH}`,
@@ -368,7 +363,7 @@ export async function resolveRouteMetaTags(
       {
         title: "ecdlp.live-v1 Protocol Specification | ecdlp.live",
         description:
-          "Formal cryptographic protocol specification (ecdlp.live-v1): drand quicknet BLS12-381 schedule, IETF RFC 9380 NUMS derivation, wire formats, strict anti-malleability rules, and offline proof bundles.",
+          "Formal cryptographic protocol specification (ecdlp.live-v1): drand quicknet BLS12-381 schedule, RFC 9380 NUMS derivation, wire formats, strict anti-malleability rules, and offline proof bundles.",
         canonicalUrl: `${origin}/protocol`,
         heading: "ecdlp.live-v1 Protocol Specification",
         imageUrl: `${origin}${OG_PRIME_IMAGE_PATH}`,
@@ -385,7 +380,7 @@ export async function resolveRouteMetaTags(
         {
           title: "ecdlp.live-v1 Protocol Specification | ecdlp.live",
           description:
-            "Formal cryptographic protocol specification (ecdlp.live-v1): drand quicknet BLS12-381 schedule, IETF RFC 9380 NUMS derivation, wire formats, strict anti-malleability rules, offline proof bundles, and private bilateral proofs.",
+            "Formal cryptographic protocol specification (ecdlp.live-v1): drand quicknet BLS12-381 schedule, RFC 9380 NUMS derivation, wire formats, strict anti-malleability rules, offline proof bundles, and private bilateral proofs.",
           canonicalUrl: `${origin}/protocol`,
           heading: "ecdlp.live-v1 Protocol Specification",
           imageUrl: `${origin}${OG_PRIME_IMAGE_PATH}`,
@@ -412,11 +407,11 @@ export async function resolveRouteMetaTags(
       {
         title: "How ecdlp.live works | ecdlp.live",
         description:
-          "How daily elliptic-curve challenges are generated from drand via RFC 9380 without precomputation, the formal ecdlp.live-v1 protocol spec, and the public REST API.",
+          "How daily elliptic curve challenges are generated from drand via RFC 9380 without precomputation, the formal ecdlp.live-v1 protocol spec, and the public REST API.",
         canonicalUrl: `${origin}/how-it-works`,
-        heading: "How the daily elliptic-curve challenge works",
+        heading: "How the daily elliptic curve challenge works",
         imageUrl: `${origin}${OG_PRIME_IMAGE_PATH}`,
-        imageAlt: "How ecdlp.live derives daily elliptic-curve challenges from drand via RFC 9380.",
+        imageAlt: "How ecdlp.live derives daily elliptic curve challenges from drand via RFC 9380.",
       },
       opts
     );
@@ -427,11 +422,11 @@ export async function resolveRouteMetaTags(
       {
         title: "ECDLP Algorithms & Visual Deep Dive | ecdlp.live",
         description:
-          "Interactive walkthrough of elliptic-curve math and Pollard's rho, plus a comparison of classical and quantum ECDLP algorithms.",
+          "Interactive walkthrough of elliptic curve math and Pollard's rho, plus a comparison of classical and quantum ECDLP algorithms.",
         canonicalUrl: `${origin}/algorithms`,
         heading: "ECDLP Algorithms & Pollard's Rho Explorer",
         imageUrl: `${origin}${OG_PRIME_IMAGE_PATH}`,
-        imageAlt: "Interactive elliptic-curve group law, Pollard's rho, and pairing attack walkthrough on ecdlp.live.",
+        imageAlt: "Interactive elliptic curve group law, Pollard's rho, and pairing attack walkthrough on ecdlp.live.",
       },
       opts
     );
@@ -454,11 +449,11 @@ export async function resolveRouteMetaTags(
     return applyEnvironmentMeta(
       {
         title: "Pairing-Friendly Curves | ecdlp.live",
-        description: `Live daily pairing-friendly elliptic-curve challenges from warm-up Tate pairing MOV transfers (${nonProdNames.join(", ")}) to BN254 and BLS12-381 canaries on the shared log2 security scale.`,
+        description: `Live daily pairing-friendly elliptic curve challenges from warm-up Tate pairing MOV transfers (${nonProdNames.join(", ")}) to BN254 and BLS12-381 canaries on the shared log2 security scale.`,
         canonicalUrl: `${origin}/pairings`,
         heading: "Pairing-Friendly Elliptic Curves",
         imageUrl: `${origin}${OG_PAIRING_IMAGE_PATH}`,
-        imageAlt: `ecdlp.live pairing-friendly elliptic-curve ladder across ${pairingLadder.length} main curves: ${allNamesFormatted}.`,
+        imageAlt: `ecdlp.live pairing-friendly elliptic curve ladder across ${pairingLadder.length} main curves: ${allNamesFormatted}.`,
       },
       opts
     );
@@ -521,10 +516,10 @@ export async function resolveRouteMetaTags(
       {
         title: "ecdlp.live | Daily Elliptic Curve Key Recovery Challenges",
         description:
-          "Empirical wall-clock upper bounds on daily elliptic-curve key recovery challenges across prime-field and pairing-friendly curves, derived at 00:00 UTC from drand quicknet via RFC 9380.",
+          "Empirical wall-clock upper bounds on daily elliptic curve key recovery challenges across prime-field and pairing-friendly curves, derived at 00:00 UTC from drand quicknet via RFC 9380.",
         canonicalUrl: `${origin}/`,
         imageUrl: `${origin}${OG_PRIME_IMAGE_PATH}`,
-        imageAlt: `ecdlp.live daily elliptic-curve challenge ladder across ${primeLadder.length} main prime curves (ECDLP-36 through ${hardestPrime}), ${pairingLadder.length} main pairing-friendly curves (SS-36 through BLS12-381)${auxPart}.`,
+        imageAlt: `ecdlp.live daily elliptic curve challenge ladder across ${primeLadder.length} main prime curves (ECDLP-36 through ${hardestPrime}), ${pairingLadder.length} main pairing-friendly curves (SS-36 through BLS12-381)${auxPart}.`,
       },
       opts
     );

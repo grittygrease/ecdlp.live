@@ -1,4 +1,4 @@
-import { ChevronDown, X } from "lucide-react";
+import { ChevronDown, X } from "@/components/icons";
 import { cn } from "@/lib/format";
 import { CurveGlyph } from "@/components/CurveGlyph";
 import { ProofLedgerTable } from "@/components/ProofLedgerTable";
@@ -107,8 +107,8 @@ export function LeaderboardPanel({
               value={curveFilter}
               onChange={(e) => onCurveFilterChange(e.target.value as CurveId | "all")}
               className={cn(
-                "h-7 appearance-none rounded-[2px] border border-ink/18 bg-paper-lift pr-6 text-xs font-medium text-ink hover:border-ink/35 focus-visible:outline-2 focus-visible:outline-oxblood cursor-pointer",
-                curveFilter !== "all" ? "pl-6" : "pl-2"
+                "h-8 appearance-none rounded-[2px] border border-ink/18 bg-paper-lift pr-7 text-xs font-medium text-ink transition-colors hover:border-ink/35 focus-visible:outline-2 focus-visible:outline-oxblood cursor-pointer",
+                curveFilter !== "all" ? "pl-7" : "pl-2.5"
               )}
             >
               <option value="all">All ({curvesForTrack.length})</option>
@@ -120,7 +120,7 @@ export function LeaderboardPanel({
             </select>
             <ChevronDown
               aria-hidden="true"
-              className="pointer-events-none absolute right-1.5 h-3 w-3 text-ink-muted"
+              className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-ink-muted"
             />
           </div>
           {curveFilter !== "all" && (
@@ -137,7 +137,7 @@ export function LeaderboardPanel({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[11.5px] text-ink-faint">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs text-ink-muted">
         {curveFilter === "all" ? (
           <span>
             {track === "pairing"

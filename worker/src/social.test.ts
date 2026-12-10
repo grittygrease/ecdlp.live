@@ -1395,7 +1395,7 @@ describe("X (Twitter) OAuth 1.0a signing, composition & posting pipeline", () =>
     expect(upcomingMeta!.title).toBe("Challenge #5 (2026-12-10 UTC) | ecdlp.live");
     expect(upcomingMeta!.canonicalUrl).toBe("https://ecdlp.live/day/2026-12-10");
     expect(upcomingMeta!.imageUrl).toContain("-2026-12-10");
-    expect(upcomingMeta!.description).toContain("40 fresh elliptic-curve public keys");
+    expect(upcomingMeta!.description).toContain("40 fresh elliptic curve public keys");
     expect(upcomingMeta!.description).toContain("MNT6-124, BLS12-184, SS-512, MNT4-298, BLS12-256, BLS24-509");
 
     // 2. Active day on Dec 10 with ?track=pairing selects pairing OG image + &day=2026-12-10

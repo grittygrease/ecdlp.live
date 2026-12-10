@@ -9,3 +9,5 @@ exports/
 *.log
 .dev.vars
 .dev.vars.*
+.tsbuildinfo
+.tsbuildinfo.build

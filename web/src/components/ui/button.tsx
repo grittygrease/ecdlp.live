@@ -11,7 +11,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
     "bg-oxblood-btn text-oxblood-btn-text hover:bg-oxblood-btn-hover border border-oxblood-btn",
   secondary:
-    "bg-paper-lift text-ink border border-ink/20 hover:border-oxblood/55 hover:text-oxblood",
+    "bg-paper-lift text-ink border border-ink/18 hover:border-oxblood/55 hover:text-oxblood",
   outline:
     "bg-transparent text-ink border border-ink/18 hover:bg-linen/70 hover:border-ink/35",
   ghost:

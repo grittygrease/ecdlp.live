@@ -8,19 +8,22 @@
  * Tier 2 (Full Code + D1 Time Travel Rollback, ~2m, point-in-time DB restore):
  *   node scripts/rollback.mjs --env prod --tier 2 --confirm-data-loss [--bookmark <bm>] [--reason "..."] [--dry-run]
  */
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { createBackup, getTimeTravelBookmark } from "./db-backup.mjs";
 import {
   CONFIG_PATH,
-  CORE_TABLES,
   MANIFEST_DIR,
   ROOT,
   getArgValue,
   parseEnvArg,
   resolveEnvConfig,
 } from "./env-config.mjs";
+import {
+  d1Query,
+  readPostDeployDbSnapshot,
+  runWranglerInherit,
+} from "./wrangler-utils.mjs";
 
 const argv = process.argv.slice(2);
 const flags = new Set(argv);
@@ -34,54 +37,12 @@ const MANIFEST_OVERRIDE = getArgValue("--manifest", argv);
 const TO_VERSION_OVERRIDE = getArgValue("--to-version", argv);
 const BOOKMARK_OVERRIDE = getArgValue("--bookmark", argv);
 
-function runInherit(cmd, args) {
-  execFileSync(cmd, args, {
-    cwd: ROOT,
-    stdio: ["ignore", "inherit", "inherit"],
-    env: { ...process.env, CI: "true" },
-  });
-}
-
-function runJson(cmd, args) {
-  const out = execFileSync(cmd, args, {
-    cwd: ROOT,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  return JSON.parse(out);
-}
-
-function d1Query(sql) {
-  return runJson("npx", [
-    "wrangler",
-    "d1",
-    "execute",
-    ENV_CFG.dbName,
-    "--remote",
-    "--json",
-    "--config",
-    CONFIG_PATH,
-    ...ENV_CFG.wranglerEnvArgs,
-    "--command",
-    sql,
-  ]);
-}
-
 function loadManifest() {
   const filePath = MANIFEST_OVERRIDE
     ? path.resolve(ROOT, MANIFEST_OVERRIDE)
     : path.join(MANIFEST_DIR, `latest-${ENV_CFG.envName}.json`);
   if (!fs.existsSync(filePath)) return null;
   return JSON.parse(fs.readFileSync(filePath, "utf8"));
-}
-
-function readCoreCounts() {
-  const selectExprs = CORE_TABLES.map((t) => `(SELECT COUNT(*) FROM ${t}) AS ${t}`).join(", ");
-  const [res] = d1Query(`SELECT ${selectExprs};`);
-  const row = res?.results?.[0] ?? {};
-  const counts = {};
-  for (const t of CORE_TABLES) counts[t] = Number(row[t] ?? 0);
-  return counts;
 }
 
 async function purgeEdgeCacheIfConfigured() {
@@ -137,7 +98,7 @@ async function main() {
   const targetBookmark = BOOKMARK_OVERRIDE ?? manifest?.preBookmark ?? null;
 
   console.log(
-    `\n=== ${ENV_CFG.workerName} SAFE ROLLBACK — TIER ${TIER} ${DRY_RUN ? "(DRY RUN)" : ""} ===`
+    `\n=== ${ENV_CFG.workerName} SAFE ROLLBACK - TIER ${TIER} ${DRY_RUN ? "(DRY RUN)" : ""} ===`
   );
   console.log(`  Origin:          ${ENV_CFG.origin}`);
   console.log(`  Database:        ${ENV_CFG.dbName} (${ENV_CFG.dbId})`);
@@ -161,6 +122,7 @@ async function main() {
   // Warn if rolling back with new-curve submissions present (informational; v3.0.9+ handles them safely)
   try {
     const [r] = d1Query(
+      ENV_CFG,
       "SELECT COUNT(*) AS cnt FROM submissions WHERE curve_id IN ('ecdlp-80','ecdlp-96');"
     );
     const newCurveCount = Number(r?.results?.[0]?.cnt ?? 0);
@@ -218,37 +180,34 @@ async function main() {
 
   // Step A (ALWAYS Worker FIRST so new Worker code stops writing before any DB Time Travel restore!)
   console.log(`\n[${TIER === 2 ? "2/4" : "1/2"}] Rolling back Worker ${ENV_CFG.workerName}...`);
-  const rbArgs = ["wrangler", "rollback"];
+  const rbArgs = ["rollback"];
   if (targetVersionId) rbArgs.push(targetVersionId);
   rbArgs.push("--yes", "-m", REASON, "--config", CONFIG_PATH, ...ENV_CFG.wranglerEnvArgs);
-  runInherit("npx", rbArgs);
+  runWranglerInherit(rbArgs, { CI: "true" });
 
   // Step B (Tier 2 only): Restore D1 to pre-deploy bookmark
   if (TIER === 2) {
     console.log(`\n[3/4] Restoring ${ENV_CFG.dbName} to Time Travel bookmark ${targetBookmark}...`);
-    runInherit("npx", [
-      "wrangler",
-      "d1",
-      "time-travel",
-      "restore",
-      ENV_CFG.dbName,
-      `--bookmark=${targetBookmark}`,
-      "--config",
-      CONFIG_PATH,
-      ...ENV_CFG.wranglerEnvArgs,
-    ]);
+    runWranglerInherit(
+      [
+        "d1",
+        "time-travel",
+        "restore",
+        ENV_CFG.dbName,
+        `--bookmark=${targetBookmark}`,
+        "--config",
+        CONFIG_PATH,
+        ...ENV_CFG.wranglerEnvArgs,
+      ],
+      { CI: "true" }
+    );
   }
 
   // Step C: Cache purge + post-rollback verification
   console.log(`\n[${TIER === 2 ? "4/4" : "2/2"}] Purging edge cache & verifying DB integrity + /api/health...`);
   await purgeEdgeCacheIfConfigured();
 
-  const [fkRes] = d1Query("PRAGMA foreign_key_check;");
-  const fkViolations = fkRes?.results ?? [];
-  if (fkViolations.length > 0) {
-    throw new Error(`PRAGMA foreign_key_check FAILED after rollback: ${JSON.stringify(fkViolations)}`);
-  }
-  const counts = readCoreCounts();
+  const counts = await readPostDeployDbSnapshot(ENV_CFG);
   const postBookmark = getTimeTravelBookmark(ENV_CFG);
   const health = await verifyHealth();
 

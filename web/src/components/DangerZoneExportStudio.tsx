@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download, FileCode2, X } from "lucide-react";
+import { ChevronDown, Download, FileCode2, X } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   buildDangerZonePlateSvg,
@@ -128,7 +128,7 @@ export function DangerZoneExportStudio({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-0.5">
-          <h3 className="font-editorial italic text-[17px] font-medium text-ink leading-snug">
+          <h3 className="font-editorial italic text-base font-medium text-ink leading-snug">
             {track === "pairing"
               ? "Pairing-Curve Asymptotic Danger Zone plate"
               : "ECDLP Asymptotic Danger Zone plate"}
@@ -153,22 +153,28 @@ export function DangerZoneExportStudio({
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 w-full lg:w-auto">
           <label className="inline-flex items-center gap-2 text-xs text-ink-secondary w-full sm:w-auto">
             <span className="shrink-0 text-ink-muted">Size</span>
-            <select
-              aria-label="Figure venue and aspect ratio"
-              value={presetId}
-              onChange={(e) => setPresetId(e.target.value)}
-              className="h-8 w-full sm:w-auto min-w-[230px] rounded-[2px] border border-ink/18 bg-paper px-2.5 text-xs text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-oxblood cursor-pointer"
-            >
-              {PRESET_GROUPS.map((group) => (
-                <optgroup key={group} label={group}>
-                  {DANGER_ZONE_PRESETS.filter((p) => p.group === group).map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.shortName} ({p.width * p.scale}×{p.height * p.scale})
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
+            <div className="relative flex items-center w-full sm:w-auto">
+              <select
+                aria-label="Figure venue and aspect ratio"
+                value={presetId}
+                onChange={(e) => setPresetId(e.target.value)}
+                className="h-8 w-full sm:w-auto min-w-[230px] appearance-none rounded-[2px] border border-ink/18 bg-paper-lift pl-2.5 pr-7 text-xs font-medium text-ink transition-colors hover:border-ink/35 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-oxblood cursor-pointer"
+              >
+                {PRESET_GROUPS.map((group) => (
+                  <optgroup key={group} label={group}>
+                    {DANGER_ZONE_PRESETS.filter((p) => p.group === group).map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.shortName} ({p.width * p.scale}×{p.height * p.scale})
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+              <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-ink-muted"
+              />
+            </div>
           </label>
 
           <div
