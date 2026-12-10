@@ -28,6 +28,7 @@
     "deploy": "node scripts/safe-deploy.mjs --env prod",
     "deploy:dry-run": "node scripts/safe-deploy.mjs --env prod --dry-run",
     "deploy:prod": "node scripts/safe-deploy.mjs --env prod",
+    "deploy:prod:rush": "node scripts/safe-deploy.mjs --env prod --rush",
     "deploy:prod:dry-run": "node scripts/safe-deploy.mjs --env prod --dry-run",
     "deploy:staging": "node scripts/safe-deploy.mjs --env staging",
     "deploy:staging:dry-run": "node scripts/safe-deploy.mjs --env staging --dry-run",
@@ -36,6 +37,8 @@
     "release:bump": "node scripts/release.mjs",
     "test:worker": "vitest run",
     "test:fast": "node scripts/test-cache.mjs --fast",
+    "test:crypto-core": "node scripts/test-cache.mjs --crypto-core",
+    "test:e2e-quarantine": "node scripts/test-cache.mjs --e2e-quarantine",
     "test:crypto": "node scripts/test-cache.mjs --crypto",
     "test:cache": "node scripts/test-cache.mjs",
     "test:status": "node scripts/test-cache.mjs --status"
@@ -43,6 +46,7 @@
   "dependencies": {
     "@noble/curves": "^1.9.1",
     "@noble/hashes": "^1.8.0",
+    "@noble/post-quantum": "^0.4.1",
     "@resvg/resvg-wasm": "^2.6.2",
     "hono": "^4.10.0",
     "lucide-react": "^0.511.0",

@@ -205,7 +205,7 @@ export const CURVE_DOSSIER: Record<CurveId, CurveDossier> = {
   bn254: {
     category: "Pairing-friendly · Barreto-Naehrig (alt_bn128, k = 12, h = 1)",
     whereUsed: "Ethereum ecPairing precompiles (EIP-196/197), Groth16 and PLONK zk-SNARK verifiers, Tornado, Aztec, and zkSync rollups.",
-    weaknesses: "Originally aimed at 128-bit security (2^127 G_1 rho), Kim-Barbulescu (2016) Special exTNFS on its 3,043-bit GF(p^12)* target field reduced cold security to 2^100 (2^73 online descent after precomputation); broken by Shor's algorithm.",
+    weaknesses: "Originally aimed at 128-bit security (2^127 G_1 rho), Kim-Barbulescu (2016) Special exTNFS on its 3,044-bit GF(p^12)* target field reduced cold security to 2^100 (2^73 online descent after precomputation); broken by Shor's algorithm.",
   },
   "bls12-381": {
     category: "Pairing-friendly · Barreto-Lynn-Scott (k = 12)",

@@ -74,29 +74,65 @@ export function computeFastTestTreeHash() {
 }
 
 /**
- * Content hash for the heavy 40-curve BigInt + Python independent-audit suites
- * (`crypto.test.ts`, `pending.test.ts`, `banner.test.ts`). Pure UI/copy edits outside
- * `HowItWorksPage.tsx` keep this hash stable so prod deploys skip re-running heavy crypto.
+ * Content hash for pure 40-curve BigInt + Python independent-audit verification
+ * (`crypto.test.ts`). Only cryptographic primitives, curve parameters, and the
+ * independent verifier invalidate this hash, so UI/route edits keep it cached.
  */
-export function computeCryptoTestTreeHash() {
+export function computeCryptoCoreTreeHash() {
   const files = listRepoFiles([
     "worker/src/curves.ts",
     "worker/src/crypto.ts",
     "worker/src/fourq.ts",
     "worker/src/drandVerify.ts",
     "worker/src/specialKeys.ts",
-    "worker/src/index.ts",
-    "worker/src/db",
-    "worker/src/banner.test.ts",
+    "worker/src/transparencyLog.ts",
+    "worker/src/roughtime.ts",
     "worker/src/crypto.test.ts",
-    "worker/src/pending.test.ts",
-    "web/src/components/HowItWorksPage.tsx",
-    "web/src/lib/protocolSpec.ts",
-    "migrations",
+    "worker/src/transparencyLog.test.ts",
     "scripts/independent-verify-bundle.py",
     "vitest.config.ts",
   ]);
   return hashRepoFiles(files);
+}
+
+/**
+ * Content hash for Worker + SQLite D1 quarantine and canary-banner end-to-end
+ * suites (`pending.test.ts`, `banner.test.ts`). Invalidated by Worker route,
+ * DB/migration, or quarantine UI edits, independent of unrelated frontend pages.
+ */
+export function computeE2eQuarantineTreeHash() {
+  const files = listRepoFiles([
+    "worker/src/curves.ts",
+    "worker/src/crypto.ts",
+    "worker/src/fourq.ts",
+    "worker/src/drandVerify.ts",
+    "worker/src/specialKeys.ts",
+    "worker/src/transparencyLog.ts",
+    "worker/src/roughtime.ts",
+    "worker/src/durationFormat.ts",
+    "worker/src/index.ts",
+    "worker/src/db",
+    "worker/src/pending.test.ts",
+    "worker/src/banner.test.ts",
+    "worker/src/transparencyLog.test.ts",
+    "web/src/components/HowItWorksPage.tsx",
+    "web/src/components/CanaryMatrix.tsx",
+    "web/src/lib/format.ts",
+    "web/src/lib/protocolSpec.ts",
+    "migrations",
+    "vitest.config.ts",
+  ]);
+  return hashRepoFiles(files);
+}
+
+/** Backwards-compatible combined hash across both heavy crypto + E2E suites. */
+export function computeCryptoTestTreeHash() {
+  return crypto
+    .createHash("sha256")
+    .update(computeCryptoCoreTreeHash())
+    .update("\0")
+    .update(computeE2eQuarantineTreeHash())
+    .digest("hex");
 }
 
 export function writeWebBuildStampFile({ version, clean, gitHead } = {}) {

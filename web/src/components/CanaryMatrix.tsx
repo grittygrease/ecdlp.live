@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { ArrowRight } from "@/components/icons";
 import { ComplexityMeter } from "@/components/ComplexityMeter";
 import { CurveGlyph } from "@/components/CurveGlyph";
-import { Pow2 } from "@/components/MathText";
+import { Pow2, Sub } from "@/components/MathText";
 import { WatchfulCanary } from "@/components/WatchfulCanary";
 import {
   cn,
@@ -241,7 +241,7 @@ export function CanaryMatrix({
             aria-hidden="true"
             className="hidden lg:inline text-[11px] font-mono text-ink-muted tabular w-[48px] text-right shrink-0 whitespace-nowrap"
           >
-            log₂
+            log<Sub>2</Sub>
           </span>
         </span>
         <span

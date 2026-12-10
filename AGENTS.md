@@ -108,7 +108,7 @@ Follow the full design playbook in `.agents/skills/ecdlp-live-design/SKILL.md` w
 
 ## 7. Git, Testing & Release Workflow
 
-- **Branch & Deploy Flow:** iterate on `staging` and deploy to `staging.ecdlp.live` with `npm run deploy:staging` (uses the content-addressed fast build path and spawns detached low-priority background verification via `scripts/test-cache.mjs`). Never deploy production (`main` / `ecdlp.live`) without explicit maintainer approval. When promoting to production, squash `staging` onto `main`, verify cached `typecheck + fast + crypto` tiers, regenerate OG previews if versions or ladders changed, and re-align `staging` onto `main`.
+- **Branch & Deploy Flow:** iterate on `staging` and deploy to `staging.ecdlp.live` with `npm run deploy:staging` (uses content-addressed `build:web:fast` and spawns detached low-priority background verification via `scripts/test-cache.mjs`). Never deploy production (`main` / `ecdlp.live`) without explicit maintainer approval. When promoting to production, squash `staging` onto `main`, verify all 4 cached test tiers (`typecheck`, `fast`, `crypto-core`, `e2e-quarantine`; or use `npm run deploy:prod:rush` for urgent patches), ensure required Worker secrets (such as `TLOG_MLDSA_SEED_HEX`) are provisioned, regenerate OG previews if versions or ladders changed, and re-align `staging` onto `main`.
 - **Untracked & Secret Hygiene:** never commit `ops.bin`, `.backups/`, `.dev.vars*`, or `.agents/`.
 - **Mandatory Cleanup Pass:** before finishing any edit to prose, docs, specs, or components:
   1. Check paper/note titles (`<= 13` words, approved venue archetype, no `A, B, and C` subtitles, no antithesis phrasing) and abstracts (`<= 210` words, plain prose).

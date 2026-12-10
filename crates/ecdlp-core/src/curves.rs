@@ -695,7 +695,7 @@ pub const ALL_CURVES: &[CurveSpec] = &[
     CurveSpec {
         id: CurveId::Bls12381,
         display_name: "BLS12-381",
-        alias: "IETF CFRG k=12 (381b p, 255b r)",
+        alias: "IRTF CFRG k=12 (381b p, 255b r)",
         tier: "canary",
         bits: 255,
         coord_bytes: 48,

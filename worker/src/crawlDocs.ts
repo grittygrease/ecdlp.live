@@ -162,7 +162,7 @@ export function buildLlmsTxt(
     `- [Pairing-Friendly Curves Ladder](${origin}/pairings): Curated main ladder of ${pairingLadder.length} pairing-friendly curves (${pairingLadder.map((c) => `\`${c.displayName}\``).join(", ")}) calibrated on the same log2 scale as Prime curves.`,
     ...(auxLine ? [auxLine] : []),
     `- [How It Works & Explanation](${origin}/how-it-works): Empirical upper-bounds goal, daily challenge lifecycle, fairness, and offline validation rules.`,
-    `- [ecdlp.live-v1 Protocol Specification](${origin}/protocol): Normative cryptographic spec (drand quicknet BLS12-381 anchor, RFC 9380 suites & Z constants, SEC 1 v2.0 / RFC 8032 / RFC 7748${hasFourQ ? " / FourQlib" : ""} wire formats, strict anti-malleability & nonce-reuse rules, quarantine lifecycle, zero-network in-browser bundle verifier at \`/protocol#verify-bundle\`, and Clause 9 Private Bilateral Proofs under NDA).`,
+    `- [ecdlp.live-v1 Protocol Specification](${origin}/protocol): Normative cryptographic spec (drand quicknet BLS12-381 anchor, RFC 9380 suites & Z constants, SEC 1 v2.0 / RFC 8032 / RFC 7748${hasFourQ ? " / FourQlib" : ""} wire formats, strict anti-malleability & nonce-reuse rules, quarantine lifecycle, zero-network in-browser bundle verifier at \`/protocol#verify-bundle\`, Clause 9 disclosure properties, and Clause 10 Ordered Transparency Log with Bucketized SEAL Snapshots and MTL Mode Signed Ladders).`,
     `- [Public REST API Reference](${origin}/how-it-works?tab=api): Public read, stateless verify, submission, Vault, and pending-receipt endpoints, rate limits, HTTP status codes, and curl quickstart.`,
     `- [ECDLP Algorithms & Interactive Pollard's Rho](${origin}/algorithms): Generic ECDLP algorithms (Brute force, Baby-Step Giant-Step, Pollard's rho, Pollard's Kangaroo, Shor's quantum algorithm)${hasGlv ? ", GLV" + (hasFourQ ? " / 4D GLV-GLS" : "") + " automorphisms" : ""}, and two-front pairing attacks (MOV / Frey-Rück and exTNFS).`,
     `- [drand Beacon History](${origin}/history): Historical UTC days with verifiable League of Entropy drand quicknet BLS12-381 beacons and derived daily public keys across all ${activeCurves.length} curves.`,
@@ -201,6 +201,7 @@ export function buildLlmsTxt(
     `- Proof submission endpoint: \`POST ${origin}/api/submissions\` (returns \`201\` immediately for \`<2^60\` curves; returns \`202 pending_validation\` with locked timestamp for \`>=2^60\` and production canaries)`,
     `- Vault keys status & submissions: \`GET ${origin}/api/special\`, \`GET ${origin}/api/special/<slug>\`, \`POST ${origin}/api/special/<slug>/verify\`, \`POST ${origin}/api/special/<slug>/submissions\``,
     `- Private pending receipt status check: \`GET ${origin}/api/pending-status/<receipt_token>\``,
+    `- Ordered transparency log (Clause 10): \`GET ${origin}/api/tlog/status\`, \`GET ${origin}/api/tlog/ladder[/<index>]\`, \`GET ${origin}/api/tlog/bucket/curve/<YYYY-MM-DD>/<curve_id>\`, \`GET ${origin}/api/tlog/bucket/vault/<slug>\`, \`POST ${origin}/api/tlog/landmark/<index>/roughtime\``,
     "",
   ];
 
@@ -244,7 +245,19 @@ export function buildLlmsFullTxt(
   const hasEd448 = isCurveActiveOnDate("ed448", utcDate, ignoreStartDate);
   const hasP521 = isCurveActiveOnDate("p521", utcDate, ignoreStartDate);
   const hasBls24509 = isCurveActiveOnDate("bls24-509", utcDate, ignoreStartDate);
+  const hasSs512 = isCurveActiveOnDate("ss-512", utcDate, ignoreStartDate);
   const hasCurve125 = isCurveActiveOnDate("curve125", utcDate, ignoreStartDate);
+  const sha512EcdsaCurves = [
+    ...(hasP521 ? ["`P-521`"] : []),
+    ...(hasBls24509 ? ["`BLS24-509`"] : []),
+    ...(hasSs512 ? ["`SS-512`"] : []),
+  ];
+  const sha512EcdsaClause =
+    sha512EcdsaCurves.length === 0
+      ? ""
+      : sha512EcdsaCurves.length === 1
+        ? `, SHA-512 on ${sha512EcdsaCurves[0]}`
+        : `, SHA-512 on ${sha512EcdsaCurves.slice(0, -1).join(", ")} and ${sha512EcdsaCurves[sha512EcdsaCurves.length - 1]}`;
   const swCount = activeCurves.filter(
     (c) => c.id !== "ed25519" && c.id !== "ed448" && c.id !== "fourq"
   ).length;
@@ -276,7 +289,7 @@ export function buildLlmsFullTxt(
     "- **Canonical message:** `ecdlp.live|v1|<curve_id>|<round>|<handle>` (or `ecdlp.live|v1|<curve_id>|<round>|<handle>|<binding>` when the optional `binding` field is supplied).",
     "- **Handle format:** `^[A-Za-z0-9_]{1,15}$`",
     "- **Optional identity binding (`binding`):** `^[A-Za-z0-9_-]{1,256}$` (case-preserving; up to 1,024 bits in hex or 1,536 bits in base64url). Lets anonymous solvers bind a 512-bit digest or wider commitment at submission time using a domain-separated, length-prefixed hash `SHA-512(\"ecdlp.live:binding:v1:\" || u32_be(len(x)) || x || salt)` (with `x = pq_pk` for later post-quantum signing under `ML-DSA` / `SLH-DSA`, or `x = identity` with a 512-bit random salt for 256-bit quantum preimage security on one-time reveal).",
-    `- **ECDSA verifier rules:** Fixed-width IEEE P1363 \`r||s\` encoding (ASN.1 DER rejected; SHA-256 on most curves, SHA-384 on \`P-384\`${hasP521 && hasBls24509 ? ", SHA-512 on `P-521` and `BLS24-509`" : hasP521 ? ", SHA-512 on `P-521`" : hasBls24509 ? ", SHA-512 on `BLS24-509`" : ""}; per FIPS 186-4, truncate leftmost \`bitlen(n)\` bits when \`digest_bits > bitlen(n)\` and use the full digest integer without truncation when \`digest_bits <= bitlen(n)\`) and low-\`s\` canonicalization (\`1 <= s <= floor(n/2)\`). Any valid nonce (random or RFC 6979) verifies; reference solvers sign per RFC 6979 as a signer safety practice.`,
+    `- **ECDSA verifier rules:** Fixed-width IEEE P1363 \`r||s\` encoding (ASN.1 DER rejected; SHA-256 on most curves, SHA-384 on \`P-384\`${sha512EcdsaClause}; per FIPS 186-4, truncate leftmost \`bitlen(n)\` bits when \`digest_bits > bitlen(n)\` and use the full digest integer without truncation when \`digest_bits <= bitlen(n)\`) and low-\`s\` canonicalization (\`1 <= s <= floor(n/2)\`). Any valid nonce (random or RFC 6979) verifies; reference solvers sign per RFC 6979 as a signer safety practice.`,
     hasEd448
       ? "- **EdDSA verifier rules:** Strict RFC 8032 (`§5.1.7` Ed25519 and `§5.2.7` PureEd448 with empty context `\"\"`: `S < L`, canonical prime-order `R`, cofactorless verification)."
       : "- **EdDSA verifier rules:** Strict RFC 8032 (`§5.1.7` Ed25519: `S < L`, canonical prime-order `R`, cofactorless verification).",
@@ -350,10 +363,16 @@ export function buildLlmsFullTxt(
     "- **Canonical Vault message:** `ecdlp.live|v1|special|<slug>|<handle>` (or `ecdlp.live|v1|special|<slug>|<handle>|<binding>` when optional `binding` is supplied; domain-separated so it cannot be replayed on Bitcoin, TLS, DNSSEC, SSH, or drand).",
     "- **Offline validation gate:** Every Vault submission returns `202 Accepted` (`status: \"pending_validation\"`) with a locked receipt timestamp and private `receiptToken`. Public state shows only an anonymous `Pending validation` indicator (canary upright, banner off, signature private) until confirmed offline via `scripts/independent-verify-bundle.py`.",
     "",
-    "## Private Bilateral Proofs & Zero-Network Verification (`ecdlp.live-v1` Clause 9)",
+    "## Disclosure & Privacy Properties (`ecdlp.live-v1` Clause 9)",
     "",
-    `- **Zero-network in-browser verifier:** \`${origin}/protocol#verify-bundle\` verifies full daily bundles, Vault bundles, and minimal bilateral NDA bundles (\`schema\`, \`drand.{round,randomnessHex,signatureHex}\`, \`curve.id\`, \`proof.{handle,signatureHex}\`) completely locally (BLS12-381 pairing + RFC 9380 derivation + canonical signature check) with 0 network requests.`,
+    `- **Zero-network in-browser verifier:** \`${origin}/protocol#verify-bundle\` verifies full daily bundles, Vault bundles, and minimal offline bundles (\`schema\`, \`drand.{round,randomnessHex,signatureHex}\`, \`curve.id\`, \`proof.{handle,binding?,signatureHex}\`) completely locally (BLS12-381 pairing + RFC 9380 derivation + canonical signature check + Clause 10 SEAL/MTL checks) with 0 network requests.`,
     "- **Direct offline verification:** Because every daily key `Q` is fixed by the public `drand quicknet` beacon and RFC 9380 derivation (§3), a signer can sign offline and pass the minimal JSON bundle directly to any verifier without contacting `ecdlp.live`.",
+    "",
+    "## Ordered Transparency Log (`ecdlp.live-v1` Clause 10)",
+    "",
+    "- **Bucketized SEAL Public Snapshots:** Every accepted submission (`201` immediate, `202` quarantine, or quarantine approval) appends a fixed `129`-byte record to its ordered per-contest bucket (`curve:<YYYY-MM-DD>:<curve_id>` or `vault:<slug>`). Bucket runs fold via unkeyed `HKDF-SHA384` and `SHA-384` (`draft-sullivan-seal-concrete-01` §5.3, §5.3.1, §6.3; `256`-leaf sub-epochs above `256` leaves) into `day_head(d)`, `vault_head`, and `pub_snapshot`, enabling two-read `#1` rank proofs and zero-leaf `Unbroken` (`m_b = 0`) proofs.",
+    "- **Curve-Bucket Salted Quarantine Commitments:** On `HTTP 202`, the server samples a uniform `32`-byte randomizer `rand_32B` (returned privately in `receipt.quarantineLog.openingRandomizerHex` and authenticated `GET /api/pending-status/<token>`) and logs only a blinded `0x02` commitment leaf `C = SHA-256(\"ecdlp.live:quarantine-commit:v1:\" || rand_32B || UTF8(digest_input))` inside the target curve's or Vault key's bucket, hiding handle, signature, and `binding` against offline guessing (`draft-sullivan-cfrg-raae-04` §4.7.3) while allowing unilateral opening against the sealed Landmark. Upon approval, the disclosed `0x01` leaf links back to `(q_idx, C)`.",
+    "- **Adaptive Tapered Landmarks & MTL Mode (`ML-DSA-65-MTL-SHAKE-192`):** Landmarks seal on a `98`-slot/day UTC schedule (`3s` for `00:00-00:02`, `30s` for `00:02-00:15`, `5m` for `00:15-01:00`, `1h` for `01:00-24:00`; empty windows skipped) into an append-only **Merkle Tree Ladder (MTL) Mode** log (`draft-harvey-cfrg-mtl-mode-09`, `n = 24 B`, `cSHAKE256`, `ML-DSA-65` Signed Ladder, Condensed `<= 460 B` proofs with §6.8 backward compatibility). Each Landmark embeds a verified `drand quicknet` round (`not-before`) and accepts `RFC 10049` Roughtime receipts (`not-after`).",
     "",
     "## Public REST API",
     "",
@@ -367,7 +386,8 @@ export function buildLlmsFullTxt(
     `- \`POST /api/verify\`: Stateless ${activeCurves.length}-curve signature verifier (\`{ curve_id, round, handle, signature_hex, binding?, public_key_hex? }\`).`,
     "- `POST /api/submissions`: Submit a verified break (`{ curve_id, round, handle, signature_hex, binding?, public_key_hex?, compute_ms? }`). Returns `201` for `<2^60` curves or `202 pending_validation` with locked timestamp + private `receiptToken` for `>=2^60` / production canaries.",
     "- `GET /api/special`, `GET /api/special/:slug`, `POST /api/special/:slug/verify`, `POST /api/special/:slug/submissions`, `GET /api/special/proof/:id/bundle`: The Vault (Famous Public Keys) API.",
-    "- `GET /api/pending-status/:token`: Private submitter status lookup for a quarantined submission receipt (`Cache-Control: no-store`).",
+    "- `GET /api/pending-status/:token`: Private submitter status lookup for a quarantined submission receipt (`Cache-Control: no-store`), including `quarantineLog` opening commitment metadata.",
+    "- `GET /api/tlog/status`, `GET /api/tlog/ladder`, `GET /api/tlog/ladder/:index`, `GET /api/tlog/bucket/curve/:utcDate/:curveId`, `GET /api/tlog/bucket/vault/:slug`, `POST /api/tlog/landmark/:index/roughtime`: Ordered Transparency Log (Clause 10) Signed Ladders, two-read Bucketized SEAL proofs, and permissionless RFC 10049 Roughtime anchoring.",
     "",
     "## Native Solver & Offline Verifier CLI (`ecdlp-solver`)",
     "",

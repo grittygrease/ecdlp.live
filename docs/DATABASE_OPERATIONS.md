@@ -13,6 +13,7 @@
 | **Search Indexing** | Indexed (`robots.txt` + `sitemap.xml`) | Blocked (`X-Robots-Tag: noindex, nofollow`, `Disallow: /`, `404` sitemap) |
 | **Solution Emails** | Enabled for non-browser curves (`NOTIFY_EMAIL_ENABLED="true"`, recipient via Cloudflare Secret `NOTIFY_EMAIL_TO`; `ecdlp-36`, `ecdlp-52`, `ss-36`, `ss-52` muted) | Disabled by default (`NOTIFY_EMAIL_ENABLED="false"`, recipient via `NOTIFY_EMAIL_TO` secret; `[STAGING]` prefix if enabled) |
 | **X (Twitter) Auto-Posts** | Live (`X_POSTING_ENABLED="true"`, `@ecdlplive` via OAuth 2.0 auto-refresh in `x_oauth_tokens`) | Always disabled (`X_POSTING_ENABLED="false"`; `x_oauth_tokens` stripped on prod→staging clone) |
+| **Transparency Log Signing Seed** | 32-byte hex `TLOG_MLDSA_SEED_HEX` Worker secret (`ML-DSA-65-MTL-SHAKE-192`) | Isolated staging `TLOG_MLDSA_SEED_HEX` Worker secret |
 | **Cloudflare Time Travel** | 30-day PITR | 30-day PITR |
 
 All bindings and database IDs are pinned in [wrangler.jsonc](../wrangler.jsonc). Every deploy and rollback script passes through [scripts/env-config.mjs](../scripts/env-config.mjs), which hard-fails if staging and production ever share a D1 `database_id` or custom domain route.
@@ -20,9 +21,9 @@ All bindings and database IDs are pinned in [wrangler.jsonc](../wrangler.jsonc).
 ## Core Guarantees
 
 1. **Worker deploys never touch or clear D1 data.** Updating frontend assets or Worker code preserves every row in `ecdlp-live-db`.
-2. **All schema changes are strictly additive / expand-and-contract.** Migrations in `migrations/` are append-only (`0001_...`, `0002_...`, ...). Automated Vitest checks in [worker/src/db.test.ts](../worker/src/db.test.ts) fail the build if any migration ever attempts `DROP TABLE`, `DELETE FROM`, or `TRUNCATE` on a persistent core table (`beacons`, `daily_challenges`, `submissions`, `submission_forensics`, `daily_winners`, `curve_records`, `solver_stats`, `canary_breaches`, `admin_audit_log`, `failed_attempt_stats`). When a SQLite table rebuild is required (e.g., `0009_add_ecdlp_80_96.sql`), the migration uses a zero-data-loss rename-copy-swap (`ALTER TABLE <t> RENAME TO _rebuild_...`, copy, drop `_rebuild_...`) with `PRAGMA defer_foreign_keys = ON`.
+2. **All schema changes are strictly additive / expand-and-contract.** Migrations in `migrations/` are append-only (`0001_...` through `0030_...`). Automated Vitest checks in [worker/src/db.test.ts](../worker/src/db.test.ts) fail the build if any migration ever attempts `DROP TABLE`, `DELETE FROM`, or `TRUNCATE` on persistent tables. Every deploy script checks row-count preservation across the 7 `CORE_TABLES` in [scripts/env-config.mjs](../scripts/env-config.mjs) (`beacons`, `daily_challenges`, `submissions`, `daily_winners`, `curve_records`, `solver_stats`, `canary_breaches`). When a SQLite table rebuild is required (e.g., `0009_add_ecdlp_80_96.sql`), the migration uses a zero-data-loss rename-copy-swap (`ALTER TABLE <t> RENAME TO _rebuild_...`, copy, drop `_rebuild_...`) with `PRAGMA defer_foreign_keys = ON`.
 3. **Never edit, rename, or delete an already-applied migration.** [scripts/safe-deploy.mjs](../scripts/safe-deploy.mjs) compares remote `d1_migrations` against local `migrations/` and aborts immediately if an applied migration is missing locally.
-4. **Branch-locked deployments.** `npm run deploy:prod` requires `main` (clean working tree) and `npm run deploy:staging` refuses to accidentally deploy `main` unless explicitly overridden with `--allow-branch`.
+4. **Branch-locked deployments.** `npm run deploy:prod` requires `main` (clean working tree) and `npm run deploy:staging` refuses to accidentally deploy `main` unless explicitly overridden with `--allow-main`.
 
 ## Standard Staging-to-Production Promotion Workflow
 
@@ -32,44 +33,47 @@ All bindings and database IDs are pinned in [wrangler.jsonc](../wrangler.jsonc).
 # Preview every step (verifies staging-only route + staging DB ID)
 npm run deploy:staging:dry-run
 
-# Test -> bookmark/backup -> migrate staging D1 -> build -> deploy -> health + anti-SEO verify
+# Bookmark/backup (if migrating) -> migrate staging D1 -> fast content-addressed build -> deploy -> health + anti-SEO verify -> background 4-tier test cache
 npm run deploy:staging
 ```
 
 ### 2. Rehearse Production Migration on a PII-Stripped Prod Clone
 
-Before promoting a release that includes a new D1 migration (like `0009_add_ecdlp_80_96.sql`), rehearse the exact upgrade against a real snapshot of production data in staging:
+Before promoting a release that includes a new D1 migration (such as `0030_add_transparency_log.sql`), rehearse the exact upgrade against a real snapshot of production data in staging:
 
 ```bash
 # Dry-run first to inspect export & PII-stripping steps
 npm run db:clone-prod-to-staging -- --dry-run
 
-# Clone prod -> staging (strips all rows from submission_forensics & admin_audit_log before import)
+# Clone prod -> staging (strips sensitive/PII tables before import)
 npm run db:clone-prod-to-staging
 
 # Apply the pending migration on staging and verify 0 FK errors & 100% row survival
 npm run deploy:staging
 ```
 
-> **Privacy guarantee:** [scripts/clone-prod-to-staging.mjs](../scripts/clone-prod-to-staging.mjs) strips every `INSERT INTO submission_forensics` and `INSERT INTO admin_audit_log` statement before importing into `ecdlp-live-staging-db`, and stores temporary SQL dumps exclusively in gitignored `.backups/`.
+> **Privacy guarantee:** [scripts/clone-prod-to-staging.mjs](../scripts/clone-prod-to-staging.mjs) strips every `INSERT INTO` statement for `submission_forensics`, `admin_audit_log`, `x_oauth_tokens`, `pending_validations`, and `tlog_quarantine_openings` (Clause 10 32-byte quarantine randomizers) before importing into `ecdlp-live-staging-db`, and stores temporary SQL dumps exclusively in gitignored `.backups/`.
 
 ### 3. Promote to Production (`main` branch)
 
 ```bash
 git checkout main
-git merge --no-ff staging -m "Release v3.1.0"
+git merge --squash staging
+git commit -m "Release v5.0.0"
+git push origin main
 npm run deploy:prod:dry-run
-npm run deploy:prod
+npm run deploy:prod          # or npm run deploy:prod:rush for urgent patches
+git checkout staging && git merge --ff-only main   # or re-align staging onto main
 ```
 
 What [scripts/safe-deploy.mjs](../scripts/safe-deploy.mjs) enforces automatically on every deploy:
-1. Runs `npm run test:worker` (including non-destructive migration & `0008 -> 0009` in-place upgrade preservation tests).
+1. **4-tier content-addressed test cache (`scripts/test-cache.mjs`):** Production deploys require cached passes across all 4 tiers (`typecheck`, `fast`, `crypto-core`, `e2e-quarantine`), hydrating from GitHub Actions (`ci-staging.yml`) when matching commit hashes exist or running locally. `npm run deploy:prod:rush` gates synchronously on `typecheck` + `fast` and defers `crypto-core` + `e2e-quarantine` to a detached post-deploy check. Staging deploys ship immediately and kick off detached low-priority background caching (`--no-bg-tests` disables it).
 2. Verifies the remote `d1_migrations` ledger matches local `migrations/`.
-3. Captures the pre-deploy Worker version ID, D1 Time Travel bookmark, and core table row counts (`PRAGMA foreign_key_check` must pass with 0 violations).
+3. Captures the pre-deploy Worker version ID, D1 Time Travel bookmark, and all 7 `CORE_TABLES` row counts (`PRAGMA foreign_key_check` must pass with 0 violations).
 4. Checks the live Worker's `SERVICE_VERSION` before applying pending migrations so a rollback target is guaranteed compatible with the migrated schema.
 5. If new migrations are pending: exports a pre-migration logical SQL backup to `.backups/` and applies pending migrations via `wrangler d1 migrations apply <db> --remote -y`.
-6. Runs `npm run build:web` and `wrangler deploy`, then persists a deploy receipt to `.backups/deploy-manifests/latest-<env>.json` (recording `previousVersionId`, `deployedVersionId`, `preDeployBookmark`, `postDeployBookmark`, and `migrationsApplied`).
-7. Verifies post-deploy `PRAGMA foreign_key_check`, asserts **zero rows were lost** (`after >= before` for every core table), checks `/api/health`, and (for staging) verifies `/robots.txt` (`Disallow: /`) and `X-Robots-Tag: noindex, nofollow`.
+6. Uses content-addressed `npm run build:web:fast` (`vite build`, skipped automatically if `.wrangler/web-build-stamp.json` matches the web tree hash; full `npm run build:web` runs `tsc -p tsconfig.build.json --noEmit && vite build`), runs `wrangler deploy`, and persists a deploy receipt to `.backups/deploy-manifests/latest-<env>.json` (recording `previousVersionId`, `newVersionId`, `preBookmark`, `postBookmark` when migrations or `--verify-post-db` run, and `appliedMigrations`).
+7. Verifies post-deploy `PRAGMA foreign_key_check` (when migrations ran or `--verify-post-db` is set), asserts **zero rows were lost** (`after >= before` for all 7 `CORE_TABLES`), checks `/api/health`, and (for staging) verifies `/robots.txt` (`Disallow: /`) and `X-Robots-Tag: noindex, nofollow`.
 
 ## Two-Tier Rollback Procedures ([scripts/rollback.mjs](../scripts/rollback.mjs))
 
@@ -86,9 +90,9 @@ npm run rollback:prod -- --tier 1 --reason "Revert production Worker"
 ```
 
 What Tier 1 does:
-1. Reads `previousVersionId` from `.backups/deploy-manifests/latest-<env>.json` (or explicit `--version <uuid>`).
+1. Reads `previousVersionId` from `.backups/deploy-manifests/latest-<env>.json` (or explicit `--to-version <uuid>`).
 2. Runs `wrangler rollback <versionId>` for the target environment.
-3. Calls `POST /api/admin/cache/purge` (if `ADMIN_TOKEN` is set in the environment) to clear stale Workers Cache tags.
+3. Calls `POST /api/admin/cache/purge` (if `ECDLP_ADMIN_TOKEN` is set in the environment) to clear stale Workers Cache tags.
 4. Verifies `/api/health` responds `ok: true` with the reverted version.
 
 ### Tier 2: Full Worker + D1 Time Travel Rollback (Destructive to Post-Deploy Writes)
@@ -102,7 +106,7 @@ npm run rollback:prod -- --tier 2 --reason "Restore pre-migration D1 state" --co
 What Tier 2 does:
 1. Exports a safety logical backup of the current DB state to `.backups/` BEFORE rewinding (so any post-deploy submissions are archived locally).
 2. Rolls back the Worker **first** (so incoming traffic doesn't hit old schema with new code).
-3. Rewinds D1 to `preDeployBookmark` via `wrangler d1 time-travel restore <db> --bookmark=<bookmark>` (note: Time Travel restore is itself reversible because D1 records a new restore bookmark).
+3. Rewinds D1 to `preBookmark` via `wrangler d1 time-travel restore <db> --bookmark=<bookmark>` (note: Time Travel restore is itself reversible because D1 records a new restore bookmark).
 4. Purges Workers Cache, verifies `PRAGMA foreign_key_check` = 0 violations, and verifies `/api/health`.
 
 ## Backups & Point-in-Time Inspection

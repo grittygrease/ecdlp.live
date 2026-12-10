@@ -73,10 +73,18 @@ export function applyMutableApiCache<E extends object>(
 export function applyProofBundleCache<E extends object>(
   c: Context<{ Bindings: E }>,
   proofId: number,
-  verifiedAtMs: number
+  verifiedAtMs: number,
+  tlogRevision?: string
 ): string {
-  const etag = `"proof-${proofId}-${verifiedAtMs}"`;
-  c.header("Cache-Control", "public, max-age=60, s-maxage=86400, must-revalidate");
+  const rev = tlogRevision ? `-${tlogRevision}` : "";
+  const etag = `"proof-${proofId}-${verifiedAtMs}${rev}"`;
+  const isUnsealed = tlogRevision === "unsealed";
+  c.header(
+    "Cache-Control",
+    isUnsealed
+      ? "public, max-age=3, s-maxage=3, must-revalidate"
+      : "public, max-age=60, s-maxage=86400, must-revalidate"
+  );
   c.header("ETag", etag);
   c.header("Cache-Tag", `proof:${proofId}`);
   return etag;
@@ -85,10 +93,18 @@ export function applyProofBundleCache<E extends object>(
 export function applySpecialProofBundleCache<E extends object>(
   c: Context<{ Bindings: E }>,
   proofId: number,
-  verifiedAtMs: number
+  verifiedAtMs: number,
+  tlogRevision?: string
 ): string {
-  const etag = `"special-proof-${proofId}-${verifiedAtMs}"`;
-  c.header("Cache-Control", "public, max-age=60, s-maxage=86400, must-revalidate");
+  const rev = tlogRevision ? `-${tlogRevision}` : "";
+  const etag = `"special-proof-${proofId}-${verifiedAtMs}${rev}"`;
+  const isUnsealed = tlogRevision === "unsealed";
+  c.header(
+    "Cache-Control",
+    isUnsealed
+      ? "public, max-age=3, s-maxage=3, must-revalidate"
+      : "public, max-age=60, s-maxage=86400, must-revalidate"
+  );
   c.header("ETag", etag);
   c.header("Cache-Tag", `special-proof:${proofId}`);
   return etag;

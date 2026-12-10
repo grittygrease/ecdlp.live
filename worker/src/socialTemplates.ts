@@ -93,7 +93,7 @@ export const CURVE_HISTORICAL_BENCHMARKS: Partial<Record<CurveId, HistoricalBenc
     shortBenchmark: "2^64 curve rho, 14 bits past 2017's 114-bit BN record",
   },
   "ss-512": {
-    benchmarkNote: "Supersingular k=2 at classic Boneh-Franklin / PBC Type-A scale (512-bit p, 510-bit subgroup, 1,024-bit F_{p^2}*): ~2^70 NFS baseline (~2^63 under Multi-Plane Shared-FB K_0).",
+    benchmarkNote: "Supersingular k=2 at classic Boneh-Franklin / PBC Type-A scale (512-bit p, 510-bit subgroup, 1,024-bit F_{p^2}*): ~2^70 NFS baseline (~2^65 under Multi-Plane Shared-FB K_0).",
     shortBenchmark: "1,024-bit F_{p^2}* Boneh-Franklin / PBC Type-A scale (~2^70 NFS)",
   },
   "mnt4-298": {

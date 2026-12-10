@@ -297,8 +297,8 @@ export const UNBROKEN_FRONTIER_MATRIX: readonly UnbrokenFrontierEntry[] = [
   {
     curveId: "bn-128",
     family: "k = 12",
-    fieldBits: "1,524b",
-    orderBits: "127b",
+    fieldBits: "1,536b",
+    orderBits: "128b",
     bestAttack: (
       <>
         G<Sub>1</Sub> GLV-6 Pollard’s ρ

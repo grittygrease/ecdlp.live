@@ -90,7 +90,7 @@ export interface WeierstrassBigIntParams {
   h2cMap: "sswu" | "svdw" | "svdw-sha512" | "bls12-381-g1";
 }
 
-/** All 38 curves (20 non-pairing + 18 Pairing-friendly; 33 main-ladder + 5 auxiliary), ordered by ascending difficulty within each track. */
+/** All 40 curves (20 prime/extension + 20 pairing-friendly; 34 main-ladder + 6 auxiliary), ordered by ascending difficulty within each track. */
 export const ALL_CURVES: readonly CurveMetadata[] = [
   {
     id: "ecdlp-36",
@@ -443,7 +443,7 @@ export const ALL_CURVES: readonly CurveMetadata[] = [
     webcryptoNative: true,
     usageNote: "Maximum-margin NIST Mersenne prime (p = 2⁵²¹ - 1), high-assurance PKI",
   },
-  // Pairing-friendly parallel track (18 curves: 15 above Production Use Line + 3 canaries; 15 main-ladder + 3 auxiliary)
+  // Pairing-friendly parallel track (20 curves: 17 above Production Use Line + 3 canaries; 16 main-ladder + 4 auxiliary)
   {
     id: "ss-36",
     displayName: "SS-36",
@@ -1617,7 +1617,7 @@ export interface Rfc9380SuiteSpec {
   rfcSection: string;
 }
 
-/** Canonical IETF RFC 9380 hash-to-curve suite parameters across all 34 curves (exact Rust <-> TS parity). */
+/** Canonical RFC 9380 hash-to-curve suite parameters across all 40 curves (exact Rust <-> TS parity). */
 export const RFC9380_SPECS: Record<CurveId, Rfc9380SuiteSpec> = {
   "ecdlp-36": {
     suiteId: "ECDLP36_XMD:SHA-256_SSWU_RO_",

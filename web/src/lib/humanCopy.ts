@@ -35,7 +35,7 @@ export interface CurvePresentation {
   bandLabel: "Warm-up" | "Sprint" | "Marathon" | "Legacy" | "Production";
   /** Theme-aware CSS variable for WCAG AA mineral-pigment accent (day + night) */
   accent: string;
-  /** Concrete daytime archival hex (for Canvas 2D share-card PNG export) */
+  /** Concrete daytime archival hex (matching server-side PNG share card `GET /api/proof/:id/og.png` in `worker/src/proofOgImage.ts`) */
   accentHex: string;
   /** Soft translucent wash used for subtle inline badges */
   tint: string;

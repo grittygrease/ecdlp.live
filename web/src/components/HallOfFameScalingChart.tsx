@@ -1380,7 +1380,8 @@ export function HallOfFameScalingChart({
             fontSize="9"
             fontFamily="Archivo, sans-serif"
           >
-            {isPairing ? "Effective security work (log₂)" : "Pollard's rho work (log₂)"}
+            {isPairing ? "Effective security work (log" : "Pollard's rho work (log"}
+            <tspan baselineShift="sub" fontSize="72%">2</tspan>)
           </text>
 
           {/* Continuous straight-line reference + smooth narrowing asymptotic cone */}
@@ -1800,7 +1801,8 @@ export function HallOfFameScalingChart({
             fontSize="11"
             fontFamily="Archivo, sans-serif"
           >
-            {isPairing ? "Effective security work (log₂)" : "Pollard's rho work (log₂)"}
+            {isPairing ? "Effective security work (log" : "Pollard's rho work (log"}
+            <tspan baselineShift="sub" fontSize="72%">2</tspan>)
           </text>
 
           {/* Continuous straight-line reference + smooth narrowing asymptotic cone */}

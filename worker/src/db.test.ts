@@ -742,7 +742,7 @@ describe("Atomic Submissions, Rollup Consistency, Pagination Bugs & PII Isolatio
       { DB: d1 }
     );
     expect(bundleResp.status).toBe(200);
-    const etag = `"proof-${created.submission.id}-${created.submission.verifiedAtMs}"`;
+    const etag = `"proof-${created.submission.id}-${created.submission.verifiedAtMs}-unsealed"`;
     expect(bundleResp.headers.get("ETag")).toBe(etag);
     expect(bundleResp.headers.get("Cache-Tag")).toBe(`proof:${created.submission.id}`);
 

@@ -83,6 +83,7 @@ import {
   ensureDailyChallenges,
   fetchAndVerifyDailyBeacon,
   fetchBeaconAndChallenge,
+  fetchVerifiedLiveQuicknetBeacon,
   UncachedBeaconLimitError,
 } from "./db/beacons";
 import {
@@ -119,10 +120,30 @@ import {
 } from "./db/pending";
 import { deleteSubmissionAtomically, listAdminSubmissions } from "./db/admin";
 import {
+  formatDurationMs,
+  formatExactDurationMs,
+} from "./durationFormat";
+import {
   extractSubmitterTelemetry,
   pruneAgedForensics,
   recordFailedAttempt,
 } from "./db/telemetry";
+import {
+  appendPublicTlogLeaf,
+  appendQuarantineTlogLeaf,
+  getBundleTransparencyLogProof,
+  getQuarantineOpeningForPending,
+  getTlogBucketProof,
+  getTlogLandmarkPayload,
+  getTlogStatusSummary,
+  ingestExternalRoughtimeAnchor,
+  sealTransparencyLandmark,
+  type BundleTransparencyLogProof,
+} from "./db/tlog";
+import {
+  deriveMtlKeypairFromSeedHex,
+  type MtlKeypair,
+} from "./transparencyLog";
 import {
   applyDatelessDailyBeaconCache,
   applyImmutableBeaconCache,
@@ -177,6 +198,8 @@ export type Env = Pick<Cloudflare.Env, "DB"> &
     X_ACCESS_SECRET?: string;
     X_OAUTH2_CLIENT_ID?: string;
     X_OAUTH2_CLIENT_SECRET?: string;
+    TLOG_MLDSA_SEED_HEX?: string;
+    TLOG_ROUGHTIME_ENABLED?: string;
   };
 
 export interface AppOptions {
@@ -192,6 +215,13 @@ export interface AppOptions {
   nowFn?: () => number;
   /** Override ONLY in legacy historical-round crypto vector tests; NEVER enabled in production. */
   ignoreCurveStartDate?: boolean;
+  /** Override ONLY in automated verification tests to supply a deterministic 32-byte ML-DSA-65 seed. */
+  tlogSeedHex?: string;
+  /** Override ONLY in automated verification tests to supply a verified drand quicknet beacon offline. */
+  tlogFetchDrandLatestFn?: (
+    db: D1Database,
+    nowMs: number
+  ) => Promise<{ round: number; randomnessHex: string; signatureHex: string } | null>;
 }
 
 const SERVICE_VERSION = packageJson.version;
@@ -291,17 +321,6 @@ function resolveValidatedDateAnchor(
     };
   }
   return { ok: true, anchor };
-}
-
-function formatFeedDurationMs(ms: number): string {
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  const totalSec = ms / 1000;
-  if (totalSec < 60) return `${totalSec.toFixed(1)}s`;
-  const h = Math.floor(totalSec / 3600);
-  const m = Math.floor((totalSec % 3600) / 60);
-  const s = Math.floor(totalSec % 60);
-  if (h > 0) return `${h}h ${m}m ${s}s`;
-  return `${m}m ${s}s`;
 }
 
 function isStagingEnv(env: Env, url?: URL): boolean {
@@ -432,6 +451,37 @@ export function createApp(options: AppOptions = {}) {
     ignoreStartDate || isStagingEnv(env, reqUrl ? new URL(reqUrl) : undefined);
   const isCurveActive = (id: CurveId, utcDate: string, includeScheduled = ignoreStartDate) =>
     includeScheduled || isCurveActiveOnDate(id, utcDate);
+  const resolveTlogKeypair = (env: Env): MtlKeypair | null => {
+    const seed = options.tlogSeedHex?.trim() || env.TLOG_MLDSA_SEED_HEX?.trim();
+    if (!seed || !/^[0-9a-fA-F]{64}$/.test(seed)) return null;
+    try {
+      return deriveMtlKeypairFromSeedHex(seed);
+    } catch {
+      return null;
+    }
+  };
+  const fetchTlogDrandBeacon = (db: D1Database, nowMs: number) =>
+    options.tlogFetchDrandLatestFn
+      ? options.tlogFetchDrandLatestFn(db, nowMs)
+      : fetchVerifiedLiveQuicknetBeacon(db, nowMs);
+  const triggerTlogSealIfDue = async (
+    env: Env,
+    opts: { respectSchedule?: boolean; forceIfEmpty?: boolean; enableTcpRoughtime?: boolean } = {}
+  ) => {
+    const keypair = resolveTlogKeypair(env);
+    if (!keypair) return null;
+    const nowMs = getNowMs();
+    const drandBeacon = await fetchTlogDrandBeacon(env.DB, nowMs);
+    if (!drandBeacon) return null;
+    return sealTransparencyLandmark(env.DB, {
+      keypair,
+      drandBeacon,
+      nowMs,
+      respectSchedule: opts.respectSchedule ?? true,
+      forceIfEmpty: opts.forceIfEmpty ?? false,
+      enableTcpRoughtime: opts.enableTcpRoughtime ?? env.TLOG_ROUGHTIME_ENABLED === "true",
+    });
+  };
   const app = new Hono<{ Bindings: Env }>();
 
   // Global staging anti-indexing header across all routes
@@ -1200,6 +1250,7 @@ export function createApp(options: AppOptions = {}) {
       submittedAtUtc: string;
       signatureFingerprintSha256: string;
     };
+    transparencyLog?: BundleTransparencyLogProof | null;
   }) {
     const curveMeta = getCurveMeta(params.curveId);
     const normalizedBinding = params.binding?.trim() ? params.binding.trim() : null;
@@ -1288,6 +1339,7 @@ export function createApp(options: AppOptions = {}) {
         computeMsSelfReported: params.computeMs ?? null,
         clientMeta: params.clientMeta,
       },
+      ...(params.transparencyLog ? { transparencyLog: params.transparencyLog } : {}),
       offlineVerifyCommands: {
         fetchDrandBeacon: `curl -sS https://api.drand.sh/${DRAND_QUICKNET.chainHash}/public/${params.beacon.round}`,
         downloadPrebuiltBinaries: `https://github.com/grittygrease/ecdlp.live/releases/tag/v${SERVICE_VERSION}`,
@@ -1315,6 +1367,7 @@ export function createApp(options: AppOptions = {}) {
       submittedAtUtc: string;
       signatureFingerprintSha256: string;
     };
+    transparencyLog?: BundleTransparencyLogProof | null;
   }) {
     const spec = getSpecialKeySpec(params.slug);
     const curveMeta = getCurveMeta(spec.curveId);
@@ -1380,6 +1433,7 @@ export function createApp(options: AppOptions = {}) {
         clientMeta: params.clientMeta,
         verifiedBy: params.verifiedBy,
       },
+      ...(params.transparencyLog ? { transparencyLog: params.transparencyLog } : {}),
     };
   }
 
@@ -1399,7 +1453,16 @@ export function createApp(options: AppOptions = {}) {
     }
 
     const { submission: row, beacon, challenge } = record;
-    const etag = applyProofBundleCache(c, row.id, row.verified_at_ms);
+    const tlogProof = await getBundleTransparencyLogProof(c.env.DB, {
+      kind: "curve",
+      submissionId: row.id,
+    });
+    const tlogRev = tlogProof
+      ? tlogProof.status === "sealed" && tlogProof.landmark
+        ? `lm-${tlogProof.landmark.landmarkIndex}`
+        : "unsealed"
+      : undefined;
+    const etag = applyProofBundleCache(c, row.id, row.verified_at_ms, tlogRev);
 
     const ifNoneMatch = c.req.header("if-none-match");
     if (ifNoneMatch && (ifNoneMatch.trim() === etag || ifNoneMatch.includes(etag))) {
@@ -1430,6 +1493,7 @@ export function createApp(options: AppOptions = {}) {
       },
       derivedPk,
       publicOrigin,
+      transparencyLog: tlogProof,
     });
 
     c.header("Content-Type", "application/json; charset=utf-8");
@@ -2008,6 +2072,25 @@ export function createApp(options: AppOptions = {}) {
           isProductionBreach: false,
         });
 
+        // Append salted hiding commitment leaf (0x02) inside curve bucket immediately on HTTP 202
+        const quarantineLog = await appendQuarantineTlogLeaf(c.env.DB, {
+          proofInput: {
+            kind: "curve",
+            curveId: curveRaw,
+            round,
+            handle,
+            binding,
+            publicKeyHex: verified.publicKey.compressedHex,
+            signatureHex: verified.normalizedSignatureHex,
+          },
+          utcDate: anchor.utcDate,
+          receivedAtMs,
+          solveMs,
+          pendingId: pendingResult.pendingId,
+          nowMs: verifiedAtMs,
+        });
+        safeWaitUntil(c, triggerTlogSealIfDue(c.env, { respectSchedule: true }));
+
         const notifyOrigin = resolvePublicOrigin(c.env, new URL(c.req.url));
         safeWaitUntil(
           c,
@@ -2057,6 +2140,17 @@ export function createApp(options: AppOptions = {}) {
               verifiedBy: verified.verifiedBy,
               signatureSha256: pendingResult.signatureFingerprintSha256,
               receiptToken: pendingResult.receiptToken,
+              ...(quarantineLog
+                ? {
+                    quarantineLog: {
+                      bucketKey: quarantineLog.bucketKey,
+                      leafIndex: quarantineLog.leafIndex,
+                      commitmentHex: quarantineLog.commitmentHex,
+                      openingRandomizerHex: quarantineLog.randomizerHex,
+                      leafHex: quarantineLog.leafHex,
+                    },
+                  }
+                : {}),
             },
             message:
               "Signature passed server verification. Your elapsed time and timestamp are locked while undergoing independent offline verification.",
@@ -2141,6 +2235,25 @@ export function createApp(options: AppOptions = {}) {
         handle,
         isProductionBreach: writeResult.isProductionBreach,
       });
+
+      // 6b. Append ordered public leaf (0x01) into curve bucket & schedule tapered Landmark seal
+      const tlogLeaf = await appendPublicTlogLeaf(c.env.DB, {
+        proofInput: {
+          kind: "curve",
+          curveId: curveRaw,
+          round,
+          handle,
+          binding,
+          publicKeyHex: verified.publicKey.compressedHex,
+          signatureHex: verified.normalizedSignatureHex,
+        },
+        utcDate: anchor.utcDate,
+        receivedAtMs,
+        solveMs,
+        submissionId: writeResult.id,
+        nowMs: verifiedAtMs,
+      });
+      safeWaitUntil(c, triggerTlogSealIfDue(c.env, { respectSchedule: true }));
 
       // 7. Fire-and-forget backend email notification via Cloudflare Email Service (non-browser curves only)
       const notifyOrigin = resolvePublicOrigin(c.env, new URL(c.req.url));
@@ -2234,6 +2347,15 @@ export function createApp(options: AppOptions = {}) {
           dailyRank: writeResult.dailyRank,
           isFirstBlood: writeResult.isFirstBlood,
           isAllTimeRecord: writeResult.isAllTimeRecord,
+          ...(tlogLeaf
+            ? {
+                transparencyLog: {
+                  bucketKey: tlogLeaf.bucketKey,
+                  leafIndex: tlogLeaf.leafIndex,
+                  contentHashHex: tlogLeaf.contentHashHex,
+                },
+              }
+            : {}),
         },
         201
       );
@@ -2279,7 +2401,16 @@ export function createApp(options: AppOptions = {}) {
       return c.json({ error: `Special proof #${id} not found` }, 404);
     }
 
-    const etag = applySpecialProofBundleCache(c, row.id, row.verifiedAtMs);
+    const tlogProof = await getBundleTransparencyLogProof(c.env.DB, {
+      kind: "special",
+      specialSubmissionId: row.id,
+    });
+    const tlogRev = tlogProof
+      ? tlogProof.status === "sealed" && tlogProof.landmark
+        ? `lm-${tlogProof.landmark.landmarkIndex}`
+        : "unsealed"
+      : undefined;
+    const etag = applySpecialProofBundleCache(c, row.id, row.verifiedAtMs, tlogRev);
     const ifNoneMatch = c.req.header("if-none-match");
     if (ifNoneMatch && (ifNoneMatch.trim() === etag || ifNoneMatch.includes(etag))) {
       return c.body(null, 304);
@@ -2298,6 +2429,7 @@ export function createApp(options: AppOptions = {}) {
       clientMeta: row.clientMeta,
       verifiedBy: row.verifiedBy,
       publicOrigin,
+      transparencyLog: tlogProof,
     });
 
     c.header("Content-Type", "application/json; charset=utf-8");
@@ -2681,6 +2813,23 @@ export function createApp(options: AppOptions = {}) {
         // Refresh anonymous pending count on /vault and homepage bar (never flip canary)
         await purgeSpecialSubmissionCaches(c, { slug: slugRaw });
 
+        const quarantineLog = await appendQuarantineTlogLeaf(c.env.DB, {
+          proofInput: {
+            kind: "special",
+            specialSlug: slugRaw,
+            handle,
+            binding,
+            publicKeyHex: verified.publicKey.compressedHex,
+            signatureHex: verified.normalizedSignatureHex,
+          },
+          utcDate: null,
+          receivedAtMs: verifiedAtMs,
+          solveMs: 0,
+          pendingId: pendingResult.pendingId,
+          nowMs: verifiedAtMs,
+        });
+        safeWaitUntil(c, triggerTlogSealIfDue(c.env, { respectSchedule: true }));
+
         const notifyOrigin = resolvePublicOrigin(c.env, new URL(c.req.url));
         safeWaitUntil(
           c,
@@ -2726,6 +2875,17 @@ export function createApp(options: AppOptions = {}) {
               verifiedBy: verified.verifiedBy,
               signatureSha256: pendingResult.signatureFingerprintSha256,
               receiptToken: pendingResult.receiptToken,
+              ...(quarantineLog
+                ? {
+                    quarantineLog: {
+                      bucketKey: quarantineLog.bucketKey,
+                      leafIndex: quarantineLog.leafIndex,
+                      commitmentHex: quarantineLog.commitmentHex,
+                      openingRandomizerHex: quarantineLog.randomizerHex,
+                      leafHex: quarantineLog.leafHex,
+                    },
+                  }
+                : {}),
             },
             message:
               `Signature passed server verification for ${spec.name}. Your submission timestamp is locked while undergoing independent offline verification.`,
@@ -2796,6 +2956,23 @@ export function createApp(options: AppOptions = {}) {
         proofId: writeResult.id,
       });
 
+      const specialTlogLeaf = await appendPublicTlogLeaf(c.env.DB, {
+        proofInput: {
+          kind: "special",
+          specialSlug: slugRaw,
+          handle,
+          binding,
+          publicKeyHex: verified.publicKey.compressedHex,
+          signatureHex: verified.normalizedSignatureHex,
+        },
+        utcDate: null,
+        receivedAtMs: verifiedAtMs,
+        solveMs: 0,
+        specialSubmissionId: writeResult.id,
+        nowMs: verifiedAtMs,
+      });
+      safeWaitUntil(c, triggerTlogSealIfDue(c.env, { respectSchedule: true }));
+
       const notifyOrigin = resolvePublicOrigin(c.env, new URL(c.req.url));
       safeWaitUntil(
         c,
@@ -2849,6 +3026,15 @@ export function createApp(options: AppOptions = {}) {
             verifiedBy: verified.verifiedBy,
           },
           isFirstBreak: writeResult.isFirstBreak,
+          ...(specialTlogLeaf
+            ? {
+                transparencyLog: {
+                  bucketKey: specialTlogLeaf.bucketKey,
+                  leafIndex: specialTlogLeaf.leafIndex,
+                  contentHashHex: specialTlogLeaf.contentHashHex,
+                },
+              }
+            : {}),
         },
         201
       );
@@ -2875,12 +3061,183 @@ export function createApp(options: AppOptions = {}) {
       return c.json({ error: "Pending receipt not found" }, 404);
     }
 
+    const quarantineOpening = await getQuarantineOpeningForPending(c.env.DB, status.pendingId);
     const publicOrigin = resolvePublicOrigin(c.env, new URL(c.req.url));
     return c.json({
       ok: true,
       ...status,
+      ...(quarantineOpening
+        ? {
+            quarantineLog: {
+              bucketKey: quarantineOpening.bucketKey,
+              leafIndex: quarantineOpening.leafIndex,
+              commitmentHex: quarantineOpening.commitmentHex,
+              openingRandomizerHex: quarantineOpening.randomizerHex,
+              sealedLandmarkIndex: quarantineOpening.sealedLandmarkIndex,
+            },
+          }
+        : {}),
       canonicalUrl: status.canonicalPath ? `${publicOrigin}${status.canonicalPath}` : null,
     });
+  });
+
+  // ================= ORDERED TRANSPARENCY LOG API (CLAUSE 10) =================
+
+  app.get("/api/tlog/status", async (c) => {
+    const keypair = resolveTlogKeypair(c.env);
+    const summary = await withD1ReadRetry("tlog:status", () =>
+      getTlogStatusSummary(c.env.DB, keypair)
+    );
+    c.header("Cache-Control", "public, max-age=3, s-maxage=3, must-revalidate");
+    return c.json(summary);
+  });
+
+  app.get("/api/tlog/ladder", async (c) => {
+    const payload = await withD1ReadRetry("tlog:ladder:latest", () =>
+      getTlogLandmarkPayload(c.env.DB)
+    );
+    if (!payload) {
+      c.header("Cache-Control", "no-store");
+      return c.json({ error: "No sealed transparency log landmarks yet" }, 404);
+    }
+    c.header("Cache-Control", "public, max-age=3, s-maxage=3, must-revalidate");
+    return c.json(payload);
+  });
+
+  app.get("/api/tlog/ladder/:index", async (c) => {
+    const idx = Number(c.req.param("index"));
+    if (!Number.isInteger(idx) || idx < 0) {
+      c.header("Cache-Control", "no-store");
+      return c.json({ error: "Invalid landmark index" }, 400);
+    }
+    const payload = await withD1ReadRetry(`tlog:ladder:${idx}`, () =>
+      getTlogLandmarkPayload(c.env.DB, idx)
+    );
+    if (!payload) {
+      c.header("Cache-Control", "no-store");
+      return c.json({ error: `Landmark #${idx} not found` }, 404);
+    }
+    c.header("Cache-Control", "public, max-age=30, s-maxage=300, must-revalidate");
+    return c.json(payload);
+  });
+
+  app.get("/api/tlog/bucket/curve/:utcDate/:curveId", async (c) => {
+    const utcDate = (c.req.param("utcDate") ?? "").trim();
+    const curveId = (c.req.param("curveId") ?? "").trim().toLowerCase();
+    if (!ISO_DATE_RE.test(utcDate) || !isCurveId(curveId)) {
+      c.header("Cache-Control", "no-store");
+      return c.json({ error: "Invalid utcDate or curveId" }, 400);
+    }
+    const rawLm = c.req.query("landmark");
+    const lmIdx = rawLm !== undefined ? Number(rawLm) : undefined;
+    if (lmIdx !== undefined && (!Number.isInteger(lmIdx) || lmIdx < 0)) {
+      c.header("Cache-Control", "no-store");
+      return c.json({ error: "Invalid landmark query parameter" }, 400);
+    }
+    const proof = await withD1ReadRetry(`tlog:bucket:curve:${utcDate}:${curveId}`, () =>
+      getTlogBucketProof(c.env.DB, { scope: "curve", utcDate, curveId }, lmIdx)
+    );
+    if (!proof) {
+      c.header("Cache-Control", "no-store");
+      return c.json({ error: "Transparency log unavailable" }, 503);
+    }
+    c.header(
+      "Cache-Control",
+      lmIdx !== undefined
+        ? "public, max-age=30, s-maxage=300, must-revalidate"
+        : "public, max-age=3, s-maxage=3, must-revalidate"
+    );
+    return c.json(proof);
+  });
+
+  app.get("/api/tlog/bucket/vault/:slug", async (c) => {
+    const slug = (c.req.param("slug") ?? "").trim().toLowerCase();
+    if (!isSpecialKeySlug(slug)) {
+      c.header("Cache-Control", "no-store");
+      return c.json({ error: `Unknown Vault slug: '${slug}'` }, 404);
+    }
+    const rawLm = c.req.query("landmark");
+    const lmIdx = rawLm !== undefined ? Number(rawLm) : undefined;
+    if (lmIdx !== undefined && (!Number.isInteger(lmIdx) || lmIdx < 0)) {
+      c.header("Cache-Control", "no-store");
+      return c.json({ error: "Invalid landmark query parameter" }, 400);
+    }
+    const proof = await withD1ReadRetry(`tlog:bucket:vault:${slug}`, () =>
+      getTlogBucketProof(c.env.DB, { scope: "vault", specialSlug: slug }, lmIdx)
+    );
+    if (!proof) {
+      c.header("Cache-Control", "no-store");
+      return c.json({ error: "Transparency log unavailable" }, 503);
+    }
+    c.header(
+      "Cache-Control",
+      lmIdx !== undefined
+        ? "public, max-age=30, s-maxage=300, must-revalidate"
+        : "public, max-age=3, s-maxage=3, must-revalidate"
+    );
+    return c.json(proof);
+  });
+
+  /**
+   * Permissionless ingestion of externally obtained RFC 10049 Roughtime receipts
+   * (e.g., from UDP Roughtime servers). Verifies Ed25519 DELE + SREP + Merkle PATH
+   * + NONC commitment to the sealed Signed Ladder before storing.
+   */
+  app.post("/api/tlog/landmark/:index/roughtime", async (c) => {
+    c.header("Cache-Control", "no-store");
+    const rl = await checkEdgeRateLimit(
+      c.env.SUBMIT_RATE_LIMITER,
+      c.req.raw,
+      "ecdlp:tlog-roughtime"
+    );
+    if (rl === "denied") {
+      c.header("Retry-After", "60");
+      return c.json({ error: "Rate limit exceeded. Try again in 60s." }, 429);
+    }
+    const idx = Number(c.req.param("index"));
+    if (!Number.isInteger(idx) || idx < 0) {
+      return c.json({ error: "Invalid landmark index" }, 400);
+    }
+    let body: Record<string, unknown>;
+    try {
+      const raw = await c.req.json();
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        return c.json({ error: "Expected JSON object body" }, 400);
+      }
+      body = raw as Record<string, unknown>;
+    } catch {
+      return c.json({ error: "Malformed JSON body" }, 400);
+    }
+
+    const serverName = typeof body.server_name === "string" ? body.server_name : "";
+    const serverPublicKeyHex =
+      typeof body.server_public_key_hex === "string" ? body.server_public_key_hex : "";
+    const requestPacketHex =
+      typeof body.request_packet_hex === "string" ? body.request_packet_hex : "";
+    const responsePacketHex =
+      typeof body.response_packet_hex === "string" ? body.response_packet_hex : "";
+    if (!serverPublicKeyHex || !requestPacketHex || !responsePacketHex) {
+      return c.json(
+        {
+          error:
+            "Missing required fields: server_public_key_hex, request_packet_hex, response_packet_hex",
+        },
+        400
+      );
+    }
+
+    const res = await ingestExternalRoughtimeAnchor(c.env.DB, {
+      landmarkIndex: idx,
+      serverName,
+      serverPublicKeyHex,
+      requestPacketHex,
+      responsePacketHex,
+      nowMs: getNowMs(),
+    });
+    if (!res.ok) {
+      return c.json({ error: res.error }, res.status as 400 | 404 | 422);
+    }
+    return c.json({ ok: true, landmarkIndex: idx, anchor: res.verified }, 201);
   });
 
   // ================= PROTECTED ADMIN API =================
@@ -3168,6 +3525,26 @@ export function createApp(options: AppOptions = {}) {
         isProductionBreach: approved.isProductionBreach,
       });
 
+      // Append public disclosure leaf (0x01) linked to its original HTTP 202 salted commitment (0x02)
+      const disclosedLeaf = await appendPublicTlogLeaf(c.env.DB, {
+        proofInput: {
+          kind: "curve",
+          curveId: row.curve_id,
+          round: row.round,
+          handle: row.handle,
+          binding: row.binding ?? null,
+          publicKeyHex: row.public_key_hex,
+          signatureHex: row.signature_hex,
+        },
+        utcDate: row.utc_date,
+        receivedAtMs: row.submitted_at_ms,
+        solveMs: row.solve_ms,
+        submissionId: approved.submissionId,
+        pendingId: row.id,
+        nowMs: getNowMs(),
+      });
+      safeWaitUntil(c, triggerTlogSealIfDue(c.env, { respectSchedule: false }));
+
       // Queue held X draft (`status: 'skipped'`) for deliberate 2-step manual broadcast in /admin
       const xResult = await maybePostSubmissionToX(
         c.env.DB,
@@ -3201,6 +3578,7 @@ export function createApp(options: AppOptions = {}) {
         isFirstEver: approved.isFirstEver,
         isAllTimeRecord: approved.isAllTimeRecord,
         isProductionBreach: approved.isProductionBreach,
+        ...(disclosedLeaf ? { transparencyLog: disclosedLeaf } : {}),
         xDraft: xResult,
       });
     }
@@ -3266,6 +3644,24 @@ export function createApp(options: AppOptions = {}) {
       proofId: approved.proofId,
     });
 
+    const disclosedSpecialLeaf = await appendPublicTlogLeaf(c.env.DB, {
+      proofInput: {
+        kind: "special",
+        specialSlug: spec.slug,
+        handle: row.handle,
+        binding: row.binding ?? null,
+        publicKeyHex: row.public_key_hex,
+        signatureHex: row.signature_hex,
+      },
+      utcDate: null,
+      receivedAtMs: row.submitted_at_ms,
+      solveMs: 0,
+      specialSubmissionId: approved.proofId,
+      pendingId: row.id,
+      nowMs: getNowMs(),
+    });
+    safeWaitUntil(c, triggerTlogSealIfDue(c.env, { respectSchedule: false }));
+
     const xResult = await queueSpecialKeyBreachXDraft(
       c.env.DB,
       xConfig,
@@ -3286,8 +3682,48 @@ export function createApp(options: AppOptions = {}) {
       canonicalUrl: `${notifyOrigin}/vault/${spec.slug}`,
       isFirstBreak: approved.isFirstBreak,
       isProductionBreach: true,
+      ...(disclosedSpecialLeaf ? { transparencyLog: disclosedSpecialLeaf } : {}),
       xDraft: xResult,
     });
+  });
+
+  app.post("/api/admin/tlog/seal", async (c) => {
+    const denied = await authorizeAdmin(c);
+    if (denied) return denied;
+
+    let forceIfEmpty = false;
+    let respectSchedule = false;
+    let enableTcpRoughtime = c.env.TLOG_ROUGHTIME_ENABLED === "true";
+    try {
+      const raw = await c.req.json();
+      if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+        const body = raw as Record<string, unknown>;
+        if (typeof body.forceIfEmpty === "boolean") forceIfEmpty = body.forceIfEmpty;
+        if (typeof body.respectSchedule === "boolean") respectSchedule = body.respectSchedule;
+        if (typeof body.enableTcpRoughtime === "boolean") {
+          enableTcpRoughtime = body.enableTcpRoughtime;
+        }
+      }
+    } catch {
+      // Optional body
+    }
+
+    const keypair = resolveTlogKeypair(c.env);
+    if (!keypair) {
+      return c.json(
+        { error: "Transparency log signing key (TLOG_MLDSA_SEED_HEX) is not configured" },
+        503
+      );
+    }
+    const result = await triggerTlogSealIfDue(c.env, {
+      respectSchedule,
+      forceIfEmpty,
+      enableTcpRoughtime,
+    });
+    if (!result) {
+      return c.json({ error: "Unable to fetch verified drand quicknet beacon for sealing" }, 503);
+    }
+    return c.json({ ok: true, result });
   });
 
   app.post("/api/admin/pending/:kind/:id/reject", async (c) => {
@@ -3678,18 +4114,18 @@ export function createApp(options: AppOptions = {}) {
                   : "";
           const computePart =
             item.computeMs !== null
-              ? ` (self-reported compute ${formatFeedDurationMs(item.computeMs)})`
+              ? ` (self-reported compute ${formatExactDurationMs(item.computeMs)})`
               : "";
-          const title = `${tag}${meta.displayName} broken by ${item.handle} in ${formatFeedDurationMs(item.solveMs)}${computePart}`;
+          const title = `${tag}${meta.displayName} broken by ${item.handle} in ${formatDurationMs(item.solveMs)}${computePart}`;
           const link = `${origin}/proof/${item.id}`;
           const publishedIso = new Date(item.verifiedAtMs).toISOString();
           const summaryParts = [
             `Verified proof #${item.id} on ${meta.displayName} (${item.utcDate} UTC, drand round #${item.round}).`,
             `Handle: ${item.handle}.`,
-            `Elapsed since 00:00 UTC drop: ${formatFeedDurationMs(item.solveMs)}.`,
+            `Elapsed since 00:00 UTC drop: ${formatDurationMs(item.solveMs)}.`,
           ];
           if (item.computeMs !== null) {
-            summaryParts.push(`Self-reported compute: ${formatFeedDurationMs(item.computeMs)}.`);
+            summaryParts.push(`Self-reported compute: ${formatExactDurationMs(item.computeMs)}.`);
           }
           if (item.clientMeta) {
             summaryParts.push(`Solver: ${item.clientMeta}.`);
@@ -4007,6 +4443,46 @@ export async function runDailyScheduledMaintenance(
 
 export const CRON_REMINDER_1H = "0 23 * * *";
 export const CRON_REMINDER_10M = "50 23 * * *";
+export const CRON_TLOG_SWEEP = "*/5 * * * *";
+
+export async function runTlogSweepCron(
+  env: Env,
+  controller?: Pick<ScheduledController, "scheduledTime" | "cron">,
+  opts?: { nowFn?: () => number; tlogSeedHex?: string }
+) {
+  const seed = opts?.tlogSeedHex?.trim() || env.TLOG_MLDSA_SEED_HEX?.trim();
+  if (!seed || !/^[0-9a-fA-F]{64}$/.test(seed)) {
+    return { status: "skipped_unconfigured" as const };
+  }
+  const nowMs = opts?.nowFn ? opts.nowFn() : Date.now();
+  const keypair = deriveMtlKeypairFromSeedHex(seed);
+  const drandBeacon = await fetchVerifiedLiveQuicknetBeacon(env.DB, nowMs);
+  if (!drandBeacon) {
+    return { status: "skipped_no_beacon" as const };
+  }
+  const result = await sealTransparencyLandmark(env.DB, {
+    keypair,
+    drandBeacon,
+    nowMs,
+    respectSchedule: true,
+    forceIfEmpty: false,
+    enableTcpRoughtime: env.TLOG_ROUGHTIME_ENABLED === "true",
+  });
+  if (result.status === "sealed") {
+    console.log(
+      JSON.stringify({
+        event: "cron_tlog_seal",
+        cron: controller?.cron ?? "manual",
+        landmarkIndex: result.landmarkIndex,
+        slotKey: result.slotKey,
+        sealedLeafCount: result.sealedLeafCount,
+        totalLeafCount: result.totalLeafCount,
+        roughtimeAnchored: result.roughtimeAnchored,
+      })
+    );
+  }
+  return result;
+}
 
 /**
  * Dispatches scheduled pre-announcement reminder tweets (1h at 23:00 UTC and 10m at 23:50 UTC)
@@ -4089,6 +4565,15 @@ export default {
       ctx.waitUntil(runUpcomingReminderCron(env, "10m", controller));
       return;
     }
-    ctx.waitUntil(runDailyScheduledMaintenance(env, controller));
+    if (controller.cron === CRON_TLOG_SWEEP) {
+      ctx.waitUntil(runTlogSweepCron(env, controller));
+      return;
+    }
+    ctx.waitUntil(
+      (async () => {
+        await runDailyScheduledMaintenance(env, controller);
+        await runTlogSweepCron(env, controller);
+      })()
+    );
   },
 } satisfies ExportedHandler<Env>;

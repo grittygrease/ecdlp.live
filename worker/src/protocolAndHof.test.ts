@@ -20,6 +20,16 @@ import {
 } from "./crypto";
 import { buildLlmsFullTxt, buildLlmsTxt } from "./crawlDocs";
 import {
+  computeBucketHead,
+  computeEmptyBucketHead,
+  computePublicProofContentHash,
+  computeQuarantineCommitment,
+  deriveMtlKeypairFromSeedHex,
+  encodePublicBucketLeaf,
+  mtlHashInt,
+  mtlHashLeaf,
+} from "./transparencyLog";
+import {
   buildActiveCurveRegistryJson,
   buildPlainTextProtocolSpec,
   getFullCurveDomainSpec,
@@ -43,9 +53,23 @@ describe("ecdlp.live-v1 self-contained protocol specification & golden vectors",
 
     for (const doc of [llms, llmsFull, mdSpec]) {
       expect(doc.toLowerCase()).not.toContain("ecdlp.dev");
+      expect(doc.toLowerCase()).not.toContain("c2sp");
       expect(doc).not.toContain("—");
       expect(doc).not.toContain("IETF CFRG");
       expect(doc.toLowerCase()).not.toContain("elliptic-curve");
+    }
+
+    // Ensure zero C2SP mentions anywhere across Clause 10 source and protocol UI
+    const root = path.resolve(__dirname, "../..");
+    for (const rel of [
+      "worker/src/transparencyLog.ts",
+      "worker/src/roughtime.ts",
+      "worker/src/db/tlog.ts",
+      "web/src/lib/protocolSpec.ts",
+      "web/src/components/HowItWorksPage.tsx",
+    ]) {
+      const src = fs.readFileSync(path.join(root, rel), "utf8");
+      expect(src.toLowerCase(), `${rel} must never mention c2sp`).not.toContain("c2sp");
     }
   });
 
@@ -83,12 +107,12 @@ describe("ecdlp.live-v1 self-contained protocol specification & golden vectors",
     }
   });
 
-  it("cryptographically verifies every golden test vector published in Clause 10", async () => {
-    // 10.1 Beacon verification vector
+  it("cryptographically verifies every golden test vector published in Clause 11", async () => {
+    // 11.1 Beacon verification vector
     const b = PROTOCOL_GOLDEN_VECTORS.beacon;
     expect(verifyDrandQuicknetBeacon(b.round, b.randomnessHex, b.signatureHex)).toBe(true);
 
-    // 10.2 Key derivation vectors across all 4 mapping paths
+    // 11.2 Key derivation vectors across all 4 mapping paths
     const drv = PROTOCOL_GOLDEN_VECTORS.derivationRound;
     for (const v of drv.curves) {
       const pk = derivePublicKey(v.curveId, drv.round, drv.randomnessHex);
@@ -98,7 +122,7 @@ describe("ecdlp.live-v1 self-contained protocol specification & golden vectors",
       }
     }
 
-    // 10.3 Signature verification vectors
+    // 11.3 Signature verification vectors
     for (const s of PROTOCOL_GOLDEN_VECTORS.signing) {
       const pk = parsePublicKeyHex(s.curveId, s.publicKeyCompressedHex, drv.round);
       const res = await verifySignatureWithPublicKey(
@@ -112,7 +136,7 @@ describe("ecdlp.live-v1 self-contained protocol specification & golden vectors",
       expect(res.valid, `${s.curveId} signing vector: ${res.error ?? "ok"}`).toBe(true);
     }
 
-    // 10.3 Length-prefixed binding commitment vector
+    // 11.3 Length-prefixed binding commitment vector
     const bv = PROTOCOL_GOLDEN_VECTORS.binding;
     const xBytes = new TextEncoder().encode(bv.xAscii);
     const lenBuf = new Uint8Array(4);
@@ -125,6 +149,54 @@ describe("ecdlp.live-v1 self-contained protocol specification & golden vectors",
       ...hexToBytes(bv.saltHex),
     ]);
     expect(bytesToHex(sha512(input))).toBe(bv.bindingHex);
+
+    // 11.4 Ordered Transparency Log & MTL Mode golden test vectors (Clause 10)
+    const tv = PROTOCOL_GOLDEN_VECTORS.transparencyLog;
+    expect(bytesToHex(computeEmptyBucketHead(tv.emptyBucketKey))).toBe(tv.emptyBucketHeadHex);
+
+    const e36SigningVec = PROTOCOL_GOLDEN_VECTORS.signing.find((s) => s.curveId === "ecdlp-36")!;
+    const proofInput = {
+      kind: "curve" as const,
+      curveId: "ecdlp-36",
+      round: drv.round,
+      handle: "spec_vector",
+      binding: null,
+      publicKeyHex: e36SigningVec.publicKeyCompressedHex,
+      signatureHex: e36SigningVec.signatureHex,
+    };
+    const contentHash = computePublicProofContentHash(proofInput);
+    expect(bytesToHex(contentHash)).toBe(tv.publicContentHashHex);
+    const leaf0 = encodePublicBucketLeaf({
+      leafIndex: 0,
+      isFinal: false,
+      receivedAtMs: tv.publicLeafReceivedAtMs,
+      solveMs: tv.publicLeafSolveMs,
+      contentHash32B: contentHash,
+    });
+    expect(bytesToHex(leaf0)).toBe(tv.publicLeaf0Hex);
+    expect(bytesToHex(computeBucketHead(tv.publicBucketKey, [leaf0]))).toBe(tv.publicBucketHeadHex);
+
+    const qCommit = computeQuarantineCommitment(hexToBytes(tv.quarantineRandomizerHex), proofInput);
+    expect(bytesToHex(qCommit)).toBe(tv.quarantineCommitmentHex);
+
+    const mtlKp = deriveMtlKeypairFromSeedHex(tv.mtlTestSeedHex);
+    expect(mtlKp.sidHex).toBe(tv.mtlSidHex);
+    const h0 = mtlHashLeaf(
+      mtlKp.sid,
+      0,
+      hexToBytes(tv.mtlRand0Hex),
+      new TextEncoder().encode(tv.mtlMsg0Ascii)
+    );
+    const h1 = mtlHashLeaf(
+      mtlKp.sid,
+      1,
+      hexToBytes(tv.mtlRand1Hex),
+      new TextEncoder().encode(tv.mtlMsg1Ascii)
+    );
+    const h01 = mtlHashInt(mtlKp.sid, 0, 1, h0, h1);
+    expect(bytesToHex(h0)).toBe(tv.mtlLeaf0HashHex);
+    expect(bytesToHex(h1)).toBe(tv.mtlLeaf1HashHex);
+    expect(bytesToHex(h01)).toBe(tv.mtlInt01HashHex);
   });
 });
 
@@ -482,5 +554,25 @@ describe("Wall-clock <1s / 0.1s tenths vs exact local compute formatting", () =>
     expect(formatExactDurationMs(999.6)).toBe("1.000s");
     expect(formatExactDurationMs(4_200)).toBe("4.200s");
     expect(formatExactDurationMs(91_361)).toBe("1m 31.361s");
+  });
+
+  it("enforces SS-512 SHA-512 in /llms-full.txt, shared /feed.xml <1s timing formatter, and tlog_quarantine_openings stripping", () => {
+    const llmsFull = buildLlmsFullTxt("https://ecdlp.live", "2026-12-10", true);
+    expect(llmsFull).toContain("SHA-512 on `P-521`, `BLS24-509` and `SS-512`");
+    expect(llmsFull).toContain("/api/tlog/status");
+    expect(llmsFull).not.toMatch(/\bNDA\b/i);
+    expect(llmsFull).not.toMatch(/bilateral/i);
+
+    const workerSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "worker/src/index.ts"),
+      "utf8"
+    );
+    expect(workerSrc).not.toContain("formatFeedDurationMs");
+
+    const cloneScript = fs.readFileSync(
+      path.resolve(process.cwd(), "scripts/clone-prod-to-staging.mjs"),
+      "utf8"
+    );
+    expect(cloneScript).toContain("tlog_quarantine_openings");
   });
 });

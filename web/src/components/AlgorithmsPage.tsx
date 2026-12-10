@@ -623,7 +623,10 @@ export function AlgorithmsPage() {
               {hasMnt6 ? "k = 4, 6" : "k = 4"}
             </code>{" "}
             {hasMnt6 ? "MNT4/MNT6" : "MNT4"},{" "}
-            <code className="font-mono text-xs text-ink">k = 12</code> BN/BLS12) to enable{" "}
+            <code className="font-mono text-xs text-ink">
+              {hasBls24509 ? "k = 12, 24" : "k = 12"}
+            </code>{" "}
+            {hasBls24509 ? "BN/BLS12/BLS24" : "BN/BLS12"}) to enable{" "}
             <code className="font-mono text-xs text-ink">
               e: G<Sub>1</Sub> × G<Sub>2</Sub> → G<Sub>T</Sub> ⊂ <FieldStar exp="k" />
             </code>
@@ -649,7 +652,7 @@ export function AlgorithmsPage() {
                 size={14}
               />
               <Link to="/curve/ss-128" className="hover:text-oxblood transition-colors">
-                SS-128 → {hasSs384 ? "SS-384" : "SS-256"}
+                SS-128 → {hasSs512 ? "SS-512" : hasSs384 ? "SS-384" : "SS-256"}
               </Link>
               <span className="font-mono text-[11px] font-normal text-ink-muted">(k = 2)</span>
             </div>

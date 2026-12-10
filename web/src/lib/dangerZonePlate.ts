@@ -1064,7 +1064,7 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
   const calloutTitleSize = Math.round((isPhone ? 16 : 15) * k);
   const calloutBodySize = Math.round(12 * k);
   const calloutNoteSize = Math.round(11 * k);
-  const calloutTitle = "Danger zone: asymptotic breakthrough";
+  const calloutTitle = "Danger zone: sub-generic regime";
   const calloutBody = isPairing
     ? "A verified break in ≤ 1 yr at ≥ 2⁷⁰ work cannot come from faster hardware alone; it indicates a sharper exTNFS or quantum attack."
     : "A verified break in ≤ 1 yr at ≥ 2⁷⁰ work cannot come from faster hardware alone; it indicates a sub-generic or quantum attack.";

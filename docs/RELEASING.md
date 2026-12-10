@@ -6,9 +6,9 @@
 
 | Bump | Example | When to use | Automated side effects |
 | --- | --- | --- | --- |
-| **Major** | `4.0.0` | Breaking protocol/proof-bundle schema changes, major architecture/design milestones, or release-line resets | Updates `package.json`, `Cargo.toml`, `Cargo.lock`; regenerates `og-image.png` & `og-pairings.png` (`?v=X.0.0`); rotates dynamic proof/solver OG card cache keys; builds fresh `ecdlp-solver` GitHub Release on tag |
-| **Minor** | `4.1.0` | New curves, new pages/API endpoints, noticeable UI updates, or additive D1 migrations | Updates `package.json`, `Cargo.toml`, `Cargo.lock`; regenerates `og-image.png` & `og-pairings.png` (`?v=X.Y.0`); rotates dynamic proof/solver OG card cache keys; builds `ecdlp-solver` Release on tag |
-| **Patch** | `4.1.1` | Bug fixes, copy refinements, security hardening, cron/ops fixes | Updates `package.json`, `Cargo.toml`, `Cargo.lock`; regenerates `og-image.png` & `og-pairings.png` (`?v=X.Y.Z`); rotates dynamic proof/solver OG card cache keys; builds `ecdlp-solver` Release on tag |
+| **Major** | `5.0.0` | Breaking protocol/proof-bundle schema changes, major architecture/design milestones, or release-line resets | Updates `package.json`, `Cargo.toml`, `Cargo.lock`; regenerates `og-image.png` & `og-pairings.png` (`?v=X.0.0`); rotates dynamic proof/solver OG card cache keys; builds fresh `ecdlp-solver` GitHub Release on tag |
+| **Minor** | `5.1.0` | New curves, new pages/API endpoints, noticeable UI updates, or additive D1 migrations | Updates `package.json`, `Cargo.toml`, `Cargo.lock`; regenerates `og-image.png` & `og-pairings.png` (`?v=X.Y.0`); rotates dynamic proof/solver OG card cache keys; builds `ecdlp-solver` Release on tag |
+| **Patch** | `5.0.1` | Bug fixes, copy refinements, security hardening, cron/ops fixes | Updates `package.json`, `Cargo.toml`, `Cargo.lock`; regenerates `og-image.png` & `og-pairings.png` (`?v=X.Y.Z`); rotates dynamic proof/solver OG card cache keys; builds `ecdlp-solver` Release on tag |
 
 ### Enforced Invariants
 - `worker/src/index.ts` reads `SERVICE_VERSION` directly from `package.json`, so it can never drift.
@@ -39,27 +39,29 @@ git checkout staging
 git push origin staging
 NODE_OPTIONS="--dns-result-order=ipv4first" npm run deploy:staging
 ```
-If the release includes a new D1 migration, rehearse it against a PII-stripped clone of production first (`npm run db:clone-prod-to-staging`, see [DATABASE_OPERATIONS.md](./DATABASE_OPERATIONS.md)).
+`npm run deploy:staging` uses content-addressed `build:web:fast` (`vite build`) and spawns detached low-priority background verification across the 4 test tiers (`typecheck`, `fast`, `crypto-core`, `e2e-quarantine` via `scripts/test-cache.mjs`). Pushing `staging` also runs all 4 tiers in parallel in GitHub Actions (`.github/workflows/ci-staging.yml`), whose passing commit hashes hydrate the local test cache automatically (`npm run test:status`).
+If the release includes a new D1 migration (such as `0030_add_transparency_log.sql`), rehearse it against a PII-stripped clone of production first (`npm run db:clone-prod-to-staging`, see [DATABASE_OPERATIONS.md](./DATABASE_OPERATIONS.md)).
 
 ### Step 2: Bump version cleanly (single command)
 ```bash
 # Runs package.json + package-lock.json + Cargo.toml + Cargo.lock + OG preview regeneration (?v=X.Y.Z)
 npm run release:bump -- minor   # or patch | major | X.Y.Z
 
-# Verify JS/Worker tests, web build, and locked Rust build
-npm run test:worker
+# Verify all 4 cached tiers, full web build, and locked Rust build
+npm run test:cache
 npm run build:web
 cargo test --locked
 ```
 Commit the release bump commit on `staging` (`Release vX.Y.Z`) and do one final verification deploy to `staging` if desired.
 
-### Step 3: Promote to `main` & verify production secrets
+### Step 3: Promote to `main` (squash merge) & verify production secrets
 ```bash
 git checkout main
-git merge --ff-only staging   # or --no-ff if branches diverged
+git merge --squash staging
+git commit -m "Release vX.Y.Z"
 git push origin main
 ```
-If the release added any new required Cloudflare Worker secrets in `wrangler.jsonc` (`secrets.required`, e.g. `NOTIFY_EMAIL_TO`), set them on the production Worker **before** deploying:
+If the release added any new required Cloudflare Worker secrets in `wrangler.jsonc` (`secrets.required`, e.g. `NOTIFY_EMAIL_TO` or `TLOG_MLDSA_SEED_HEX` for Clause 10 transparency log landmark signing), set them on the production Worker **before** deploying:
 ```bash
 NODE_OPTIONS="--dns-result-order=ipv4first" npx wrangler secret put <SECRET_NAME>
 ```
@@ -68,15 +70,19 @@ NODE_OPTIONS="--dns-result-order=ipv4first" npx wrangler secret put <SECRET_NAME
 ```bash
 NODE_OPTIONS="--dns-result-order=ipv4first" npm run deploy:prod:dry-run
 NODE_OPTIONS="--dns-result-order=ipv4first" npm run deploy:prod
+# For urgent production patches (runs typecheck + fast synchronously, defers crypto-core + e2e-quarantine):
+# NODE_OPTIONS="--dns-result-order=ipv4first" npm run deploy:prod:rush
 ```
-`safe-deploy.mjs` automatically runs all tests, checks `Cargo.toml`/`package.json`/OG freshness, records a D1 Time Travel bookmark and pre-migration SQL backup (in gitignored `.backups/`), deploys the Worker, and verifies zero D1 row loss + `/api/health`.
+`safe-deploy.mjs` verifies all 4 cached test tiers (`typecheck`, `fast`, `crypto-core`, `e2e-quarantine`), checks `Cargo.toml`/`package.json`/OG freshness, records a D1 Time Travel bookmark and pre-migration SQL backup (in gitignored `.backups/`), builds with `build:web:fast` if changed, deploys the Worker, and verifies zero D1 row loss across all 7 `CORE_TABLES` + `/api/health`.
 
-### Step 5: Tag the release on `main`
+### Step 5: Tag the release on `main` and re-align `staging`
 ```bash
 git tag -a vX.Y.Z -m "Release vX.Y.Z"
 git push origin vX.Y.Z
+git checkout staging
+git merge --ff-only main   # or git reset --hard main && git push --force-with-lease origin staging
 ```
-This builds and publishes `ecdlp-solver vX.Y.Z` with SHA-256 checksums and GitHub SLSA build provenance.
+Tagging builds and publishes `ecdlp-solver vX.Y.Z` with SHA-256 checksums and GitHub SLSA build provenance.
 
 ---
 

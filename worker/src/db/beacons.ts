@@ -453,3 +453,89 @@ export async function ensureDailyChallenges(
   );
   return map.get(beacon.round) ?? new Map<CurveId, DerivedPublicKey>();
 }
+
+/**
+ * Fetches and BLS12-381 verifies the freshest emitted `drand quicknet` round
+ * for Landmark `not-before` anchoring (racing upstream relays in parallel),
+ * falling back to the latest verified daily beacon persisted in D1 if upstream
+ * relays are temporarily unreachable.
+ */
+export async function fetchVerifiedLiveQuicknetBeacon(
+  db: DbClient,
+  nowMs: number = Date.now(),
+  fetchFn: typeof fetch = fetch
+): Promise<{ round: number; randomnessHex: string; signatureHex: string } | null> {
+  const nowSec = Math.floor(nowMs / 1000);
+  const targetRound =
+    Math.floor((nowSec - DRAND_QUICKNET.genesisTimeSec) / DRAND_QUICKNET.periodSec) + 1;
+
+  if (targetRound >= 1) {
+    const controllers = DRAND_QUICKNET.endpoints.map(() => new AbortController());
+    const attempt = async (
+      base: string,
+      idx: number
+    ): Promise<{ idx: number; round: number; randomnessHex: string; signatureHex: string }> => {
+      const ctrl = controllers[idx];
+      const timer = setTimeout(() => ctrl.abort(), 3000);
+      try {
+        const resp = await fetchFn(`${base}/public/${targetRound}`, {
+          headers: { accept: "application/json" },
+          signal: ctrl.signal,
+        });
+        if (!resp.ok) throw new Error(`${base}: HTTP ${resp.status}`);
+        const raw = (await resp.json()) as {
+          round?: unknown;
+          randomness?: unknown;
+          signature?: unknown;
+        };
+        if (
+          raw.round !== targetRound ||
+          typeof raw.randomness !== "string" ||
+          typeof raw.signature !== "string"
+        ) {
+          throw new Error(`${base}: malformed live quicknet payload`);
+        }
+        if (!verifyDrandQuicknetBeacon(targetRound, raw.randomness, raw.signature)) {
+          throw new Error(`${base}: BLS12-381 verification failed for live round ${targetRound}`);
+        }
+        return {
+          idx,
+          round: targetRound,
+          randomnessHex: raw.randomness.toLowerCase(),
+          signatureHex: raw.signature.toLowerCase(),
+        };
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    try {
+      const winner = await Promise.any(
+        DRAND_QUICKNET.endpoints.map((ep, idx) => attempt(ep, idx))
+      );
+      for (let i = 0; i < controllers.length; i++) {
+        if (i !== winner.idx) controllers[i].abort();
+      }
+      return {
+        round: winner.round,
+        randomnessHex: winner.randomnessHex,
+        signatureHex: winner.signatureHex,
+      };
+    } catch {
+      for (const ctrl of controllers) ctrl.abort();
+    }
+  }
+
+  // Fallback to latest verified beacon persisted in D1 (used in offline tests or relay blips)
+  const fallback = await db
+    .prepare(
+      `SELECT round, randomness_hex, signature_hex FROM beacons ORDER BY round DESC LIMIT 1`
+    )
+    .first<{ round: number; randomness_hex: string; signature_hex: string }>();
+  if (!fallback) return null;
+  return {
+    round: Number(fallback.round),
+    randomnessHex: fallback.randomness_hex.toLowerCase(),
+    signatureHex: fallback.signature_hex.toLowerCase(),
+  };
+}

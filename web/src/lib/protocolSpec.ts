@@ -448,6 +448,68 @@ export const SPEC_VERIFY_FOURQ_ALGO = `# 6.3 FourQ SchnorrQ Verification over GF
    R_check = [S]G + [h]Q
    assert R_check == R and encode_FourQ(R_check) == R_bytes`;
 
+export const SPEC_TLOG_SEAL_ALGO = `# 10.1 Bucketized SEAL Public Snapshots (draft-sullivan-seal-concrete-01 §5.3, §5.3.1, §6.3)
+# Protocol ID:  ecdlp.live/transparency-log/v1
+# Inner Hash:   LH(x) = SHA-384(x)  (48B wide-chaining digest)
+# Public KDF:   KDF_pub(label, info) = HKDF-SHA384(ikm="", salt=UTF8("ecdlp.live/transparency-log/v1:" || label), info, L=48)
+# Bucket keys:  "curve:<YYYY-MM-DD>:<curve_id>" (40 canonical curve slots) | "vault:<slug>" (12 Vault slots)
+
+1. Canonical proof digest input (UTF-8):
+   curve:   "ecdlp.live:leaf:v1:curve|"   || curve_id || "|" || round || "|" || handle || "|" || binding || "|" || pk_hex || "|" || sig_hex
+   vault:   "ecdlp.live:leaf:v1:special|" || slug     || "|" || handle || "|" || binding || "|" || pk_hex || "|" || sig_hex
+
+2. Fixed 129-byte bucket leaves (assigned sequentially idx = 0, 1, ..., m_b - 1):
+   Public leaf (0x01):
+     0x01 || u64_be((idx << 1) | is_final) || u64_be(received_ms) || u64_be(solve_ms_or_0)
+          || SHA-256(digest_input) || (binding ? SHA-256(binding) : 0x00^32)
+          || (from_quarantine ? u64_be(q_idx) || q_commitment_32B : 0x00^40)
+
+   Salted quarantine commitment leaf (0x02, logged inside curve/Vault bucket on HTTP 202):
+     C = SHA-256("ecdlp.live:quarantine-commit:v1:" || rand_32B || UTF8(digest_input))
+     0x02 || u64_be((idx << 1) | is_final) || u64_be(received_ms) || u64_be(solve_ms_or_0)
+          || C || 0x00^72
+
+3. Level 1 bucket head pd_b (48B, SEAL §5.3):
+   if m_b == 0:      pd_b = KDF_pub("bucket", UTF8(bucket_key) || u64_be(0)   || SHA-384(""))
+   if 1 <= m_b <= 256:
+                     pd_b = KDF_pub("bucket", UTF8(bucket_key) || u64_be(m_b) || SHA-384(Leaf_0 || ... || Leaf_{m_b-1}))
+   if m_b > 256:     split into 256-leaf sub-epochs e = 0..E-1:
+                     sub_e = KDF_pub("subepoch", UTF8(bucket_key) || u64_be(e) || u64_be(len_e) || SHA-384(run_e))
+                     pd_b  = KDF_pub("bucket_epochs", UTF8(bucket_key) || u64_be(m_b) || SHA-384(sub_0 || ... || sub_{E-1}))
+
+4. Levels 2 & 3 (day_head, vault_head, pub_snapshot):
+   day_head(d)  = KDF_pub("day",   UTF8(d) || u64_be(round_d) || u64_be(N_d) || SHA-384(pd_{c_0} || ... || pd_{c_{B-1}}))
+   vault_head   = KDF_pub("vault", u64_be(N_v) || SHA-384(pd_{v_0} || ... || pd_{v_{V-1}}))
+   pub_snapshot = KDF_pub("snapshot", u64_be(D) || u64_be(N_total) || SHA-384(vault_head || day_head(d_0) || ... || day_head(d_{D-1})))`;
+
+export const SPEC_TLOG_MTL_ALGO = `# 10.2 MTL Mode Signed Ladders & Roughtime Anchoring (draft-harvey-cfrg-mtl-mode-09, RFC 10049)
+# Suite:         ML-DSA-65-MTL-SHAKE-192  (n = 24B, SID = 48B, FIPS 204 ML-DSA-65 pk = 1,952B, sig = 3,309B)
+# MTL Context:   MTL_CTX = UTF8("ecdlp.live:mtl-v1:ML-DSA-65-MTL-SHAKE-192")
+# Leaf Context:  ctx_msg = UTF8("ecdlp.live:landmark:v1")  (OLEN = 22)
+# Series ID:     SID = cSHAKE256(ml_dsa65_pk, dkLen=48, personalization="ecdlp.live:mtl-sid:v1")
+
+1. Canonical 174-byte Landmark message (index k = 0, 1, 2, ...):
+   LM_k = UTF8("ecdlp.live:landmark:v1") || u64_be(k) || u64_be(sealed_at_ms) || u64_be(drand_round)
+          || drand_randomness_32B || pub_snapshot_48B || u64_be(total_leaves) || u64_be(day_count)
+          || prev_roughtime_srep_sha256_32B
+
+2. Tweakable MTL hashes (draft-harvey-cfrg-mtl-mode-09 §11.1, ADRS(L,R) = u64_be(L) || u64_be(R)):
+   H_leaf(SID, k, Rand_24B, LM_k) = cSHAKE256(SID || ADRS(k, k) || Rand_24B || u8(22) || ctx_msg || LM_k, dkLen=24, S=MTL_CTX)
+   H_int(SID, L, R, H_L, H_R)     = cSHAKE256(SID || ADRS(L, R) || H_L || H_R, dkLen=24, S=MTL_CTX)
+
+3. Binary rung strategy (§6.6) & wire encodings (§7.1-§7.3, §9.1-§9.3):
+   Decompose N = k + 1 = sum(2^{v_i}) into <= ceil(log2 N) left-to-right perfect binary rungs (L, R, H_24B).
+   Ladder        = u16_be(0) || SID_48B || u16_be(rung_count) || concat(u64_be(L) || u64_be(R) || H_24B)
+   SignedLadder  = Ladder || u32_be(3309) || ML-DSA-65.Sign(sk, Ladder, ctx=MTL_CTX)
+   CondensedSig  = SID_48B || u16_be(0) || Rand_24B || u64_be(k) || u64_be(rung_L) || u64_be(rung_R)
+                   || u16_be(sib_count) || concat(sibling_24B)    # <= 460B at 35,770 Landmarks/yr (0B PQ sig)
+   Backward compatibility (§6.8): auth_path for leaf k verifies against any cached Ladder N' with k < N' <= N.
+
+4. Bidirectional time bracketing:
+   Not-before: verified drand quicknet round inside LM_k.
+   Not-after:  RFC 10049 Roughtime NONC = SHA-512("ecdlp.live:rt:v1:" || SignedLadder)[0..32];
+               verify Ed25519 CERT/DELE + SREP + SHA-512[0..32] Merkle PATH against server key.`;
+
 export const SPEC_BUNDLE_SCHEMA = `{
   "schema": "ecdlp.live/offline-verification-bundle/v1",
   "exportedAtUtc": "2026-12-10T00:05:12.000Z",
@@ -485,6 +547,26 @@ export const SPEC_BUNDLE_SCHEMA = `{
     "solveMs": 854,
     "computeMsSelfReported": null,
     "verifiedAtMs": 1796860800854
+  },
+  "transparencyLog": {
+    "protocol": "ecdlp.live/transparency-log/v1",
+    "mtlSuite": "ML-DSA-65-MTL-SHAKE-192",
+    "status": "sealed",
+    "bucketKey": "curve:2026-12-10:ecdlp-36",
+    "leafIndex": 0,
+    "leafHex": "<258-hex-char 129B bucket leaf>",
+    "bucketLeafRunHex": ["<258-hex-char leaf 0>"],
+    "bucketHeadHex": "<96-hex-char 48B SEAL pd_b>",
+    "dayContext": { "utcDate": "2026-12-10", "drandRound": 34685812, "dayLeafCount": 1, "dayHeadHex": "...", "bucketHeadsHex": ["..."] },
+    "snapshot": { "pubSnapshotHex": "<96-hex-char 48B>", "vaultHeadHex": "...", "dayHeads": [], "totalLeafCount": 1, "dayCount": 1 },
+    "landmark": {
+      "landmarkIndex": 0,
+      "mtlSidHex": "<96-hex-char 48B SID>",
+      "mtlPublicKeyHex": "<3904-hex-char 1952B ML-DSA-65 pk>",
+      "condensedSignatureHex": "<MTL §9.2 Condensed auth_path>",
+      "signedLadderHex": "<MTL §9.3 Signed Ladder with 3309B ML-DSA-65 sig>",
+      "roughtimeAnchors": []
+    }
   }
 }`;
 
@@ -648,6 +730,35 @@ export const PROTOCOL_GOLDEN_VECTORS = {
       "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
     bindingHex:
       "328c32d7267d085c3f1958178f98d7b90ba204ba8f3056d8dfda0ba1454d8412bf4fd6378e9cfd6e5b027c72d07c337752d4677288ceffd2882726e0db386243",
+  },
+  transparencyLog: {
+    emptyBucketKey: "curve:2026-12-06:secp256k1",
+    emptyBucketHeadHex:
+      "58a166704b39e448fd9df97d25e8cac672ca7af902d03fa4a57fc2c9d209ab52fee17363705680b288b6920445fc1baa",
+    publicBucketKey: "curve:2026-12-06:ecdlp-36",
+    publicLeafReceivedAtMs: 1796515200850,
+    publicLeafSolveMs: 850,
+    publicContentHashHex:
+      "200ed04ddb8944cde25924d8258192aa7d2061fa8312728b3327d851bce2167f",
+    publicLeaf0Hex:
+      "010000000000000000000001a248a67f520000000000000352200ed04ddb8944cde25924d8258192aa7d2061fa8312728b3327d851bce2167f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    publicBucketHeadHex:
+      "f147afc4e254ff7eccaa37bbe95a24d857ec472300d490045f6efbbd8cf60872ba71002de3e6ff2bf8e9a8b5d8b1932e",
+    quarantineRandomizerHex:
+      "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+    quarantineCommitmentHex:
+      "0e16af6c262299a1ffb183e0130a230a66aff970fa9f3b17266a177b820fdc77",
+    mtlTestSeedHex:
+      "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    mtlSidHex:
+      "cd37cab0ebcab8b138c42b2429c7662362927cfe9371fffb38e0b529e455a4e5d7df7090545b80b9813a0808333c494e",
+    mtlRand0Hex: "101112131415161718191a1b1c1d1e1f2021222324252627",
+    mtlRand1Hex: "303132333435363738393a3b3c3d3e3f4041424344454647",
+    mtlMsg0Ascii: "ecdlp.live:landmark:v1:vector0",
+    mtlMsg1Ascii: "ecdlp.live:landmark:v1:vector1",
+    mtlLeaf0HashHex: "7d5dadb92d44c1e834fb1030ef6055eaf308ae3ec0b11cc7",
+    mtlLeaf1HashHex: "77bb700bddc28184bd007754185e4916b04b775fede1da44",
+    mtlInt01HashHex: "23e5d41a184c7a8b64279407256d41b1ea1e9f7e17f15dec",
   },
 } as const;
 
@@ -872,28 +983,66 @@ export function buildPlainTextProtocolSpec(
     "- **Salted identity commitment:** Set `x = identity` with a 512-bit random salt (256-bit quantum preimage bound under Grover's algorithm; a 256-bit salt gives ~2^128 quantum queries), opening `(identity, salt)` later.",
     "- **Pre-computed PQ signature hash:** Set `x = pq_sig` with a random salt over a fixed claim statement signed prior to submission.",
     "",
-    "## 10. Golden Test Vectors",
+    "## 10. Ordered Transparency Log (Bucketized SEAL Snapshots & MTL Mode Landmarks)",
+    "",
+    "Every accepted submission (`201 Created` or `202 Accepted` quarantine) and every quarantine approval appends a fixed `129`-byte record to an ordered per-contest bucket (`curve:<YYYY-MM-DD>:<curve_id>` or `vault:<slug>`). The full ledger state folds into a Specialized Bucketized SEAL Public Snapshot (`draft-sullivan-seal-concrete-01` §5.3 & §5.3.1, `SHA-384` wide-chaining inner hash per §6.3) and seals on an adaptive tapered schedule into an append-only **Merkle Tree Ladder (MTL) Mode** log (`draft-harvey-cfrg-mtl-mode-09`, `ML-DSA-65-MTL-SHAKE-192`).",
+    "",
+    "### 10.1 Segmented & Bucketized Linear Trees",
+    "```text",
+    SPEC_TLOG_SEAL_ALGO,
+    "```",
+    "- Contiguous two-read verification: proving `#1` rank on a curve reads only the UTC day's `40`-slot bucket-head vector (`1,920 B`) and the target bucket's contiguous leaf run (`m_b * 129 B`). Proving a curve is `Unbroken` reads zero leaves and verifies `pd_b == KDF_pub(\"bucket\", UTF8(bucket_key) || u64_be(0) || SHA-384(\"\"))` directly against the signed `pub_snapshot`.",
+    "- High-volume buckets (`m_b > 256`) automatically fold through `2^8`-leaf sub-epochs (`subepoch` -> `bucket_epochs`), capping single-bucket read size regardless of warm-up traffic.",
+    "- Intermediate open-contest snapshots keep `is_final = 0` (`draft-sullivan-cfrg-raae-04` §4.7.1) so historical dates can accept late solves without replaying intermediate states as closed contests.",
+    "",
+    "### 10.2 Curve-Bucket Salted Quarantine Commitments (Private Until Revealed)",
+    "- Because ECDSA (`RFC 6979`) and `Ed25519` signatures are deterministic functions of `(d, msg)`, an unsalted hash of a withheld submission leaks an offline equality-testing oracle (`draft-sullivan-cfrg-raae-04` §4.7.3).",
+    "- On `HTTP 202`, the server samples a fresh `32`-byte randomizer `rand_32B` (kept off-log in isolated storage and returned privately in `receipt.quarantineLog.openingRandomizerHex` and authenticated `GET /api/pending-status/<token>`), logs only `leaf_type = 0x02` containing `C = SHA-256(\"ecdlp.live:quarantine-commit:v1:\" || rand_32B || UTF8(digest_input))` inside the target curve's or Vault key's bucket, and locks `received_ms` and `solve_ms` immediately.",
+    "- Public bucket endpoints (`/api/tlog/bucket/curve/<date>/<curve_id>`, `/api/tlog/bucket/vault/<slug>`) expose only `(0x02, idx, received_ms, solve_ms, C)` while matching the per-curve `pendingValidationCount` badge. The submitter holds `(rand_32B, digest_input)` and can prove arrival priority independently against the sealed Landmark even without server cooperation.",
+    "- Upon approval, the disclosed `0x01` public leaf appends to the same bucket with `quarantine_origin = (q_idx, C)` permanently linking back to its original `HTTP 202` commitment.",
+    "",
+    "### 10.3 Adaptive Tapered Landmarks & MTL Mode Signed Ladders (`ML-DSA-65-MTL-SHAKE-192`)",
+    "Landmarks follow a `98`-slot/day UTC schedule (empty windows emit no Landmark, preserving strict monotonic index growth):",
+    "- `00:00:00-00:02:00 UTC`: every `3s` (`40` slots, opening sprint)",
+    "- `00:02:00-00:15:00 UTC`: every `30s` (`26` slots, active race)",
+    "- `00:15:00-01:00:00 UTC`: every `5m` (`9` slots, first-hour settle)",
+    "- `01:00:00-24:00:00 UTC`: every `1h` (`23` slots, quiet tail)",
+    "",
+    "```text",
+    SPEC_TLOG_MTL_ALGO,
+    "```",
+    "- Amortized post-quantum signatures: each Landmark signs only the compact binary-rung Ladder (`<= 16` rungs over `35,770` Landmarks/year) with one `3,309 B` `ML-DSA-65` signature (`<= 4,053 B` Signed Ladder). Individual proofs carry `0 B` of post-quantum signature (`<= 460 B` Condensed authentication path) or embed the Signed Ladder for standalone offline verification inside `GET /api/proof/<id>/bundle`.",
+    "- Backward compatibility (`draft-harvey-cfrg-mtl-mode-09` §6.8): an authentication path computed against ladder `N` verifies against any older cached ladder `N'` satisfying `landmark_index < N' <= N`.",
+    "- Bidirectional time bracketing & scope boundaries: `drand_round` inside `LM_k` proves `not-before`, while `RFC 10049` Roughtime receipts (submitted over TCP or permissionlessly via `POST /api/tlog/landmark/<index>/roughtime`) prove `not-after`. `RFC 10049` v1 is Ed25519-only (§9.5), while `ML-DSA-65` protects the Signed Ladder post-quantum; intra-slot ordering within a `3s` Phase-1 slice remains server-sequenced.",
+    "",
+    "## 11. Golden Test Vectors",
     "",
     "Independent implementations MUST reproduce every byte below.",
     "",
-    "### 10.1 drand Quicknet Beacon Vector (2026-12-05)",
+    "### 11.1 drand Quicknet Beacon Vector (2026-12-05)",
     `- \`utcDate\`: \`${PROTOCOL_GOLDEN_VECTORS.beacon.utcDate}\`, \`round\`: \`${PROTOCOL_GOLDEN_VECTORS.beacon.round}\`, \`beacon_time_sec\`: \`${PROTOCOL_GOLDEN_VECTORS.beacon.beaconTimeSec}\``,
     `- \`randomnessHex\`: \`${PROTOCOL_GOLDEN_VECTORS.beacon.randomnessHex}\``,
     `- \`signatureHex\`: \`${PROTOCOL_GOLDEN_VECTORS.beacon.signatureHex}\``,
     "",
-    `### 10.2 RFC 9380 Public Key Derivation Vectors (${PROTOCOL_GOLDEN_VECTORS.derivationRound.utcDate}, round ${PROTOCOL_GOLDEN_VECTORS.derivationRound.round})`,
+    `### 11.2 RFC 9380 Public Key Derivation Vectors (${PROTOCOL_GOLDEN_VECTORS.derivationRound.utcDate}, round ${PROTOCOL_GOLDEN_VECTORS.derivationRound.round})`,
     `- \`randomnessHex\`: \`${PROTOCOL_GOLDEN_VECTORS.derivationRound.randomnessHex}\``,
     ...activeDerivationVectors.map(
       (v) =>
         `- \`${v.curveId}\` (${v.pathLabel}): \`Q = ${v.compressedHex}\`${v.secondaryHex ? `, ${v.secondaryLabel} = \`${v.secondaryHex}\`` : ""}`
     ),
     "",
-    "### 10.3 Signature Verification & Binding Vectors (Known Test Scalars)",
+    "### 11.3 Signature Verification & Binding Vectors (Known Test Scalars)",
     ...activeSigningVectors.map(
       (v) =>
         `- \`${v.curveId}\` (${v.schemeNote}): \`d = ${v.scalarHex}\`, \`Q = ${v.publicKeyCompressedHex}\`, \`msg = "${v.canonicalMessage}"\`, \`sig = ${v.signatureHex}\``
     ),
     `- \`binding\` commitment: \`x = "${PROTOCOL_GOLDEN_VECTORS.binding.xAscii}"\` (\`u32_be(len) = ${PROTOCOL_GOLDEN_VECTORS.binding.xLenU32BeHex}\`), \`salt = ${PROTOCOL_GOLDEN_VECTORS.binding.saltHex}\` -> \`binding = ${PROTOCOL_GOLDEN_VECTORS.binding.bindingHex}\``,
+    "",
+    "### 11.4 Ordered Transparency Log & MTL Mode Vectors (Clause 10)",
+    `- Empty SEAL bucket (\`${PROTOCOL_GOLDEN_VECTORS.transparencyLog.emptyBucketKey}\`, \`m_b = 0\`): \`pd_b = ${PROTOCOL_GOLDEN_VECTORS.transparencyLog.emptyBucketHeadHex}\``,
+    `- 1-leaf SEAL bucket (\`${PROTOCOL_GOLDEN_VECTORS.transparencyLog.publicBucketKey}\`, \`ecdlp-36\` signing vector, \`receivedAtMs = ${PROTOCOL_GOLDEN_VECTORS.transparencyLog.publicLeafReceivedAtMs}\`, \`solveMs = ${PROTOCOL_GOLDEN_VECTORS.transparencyLog.publicLeafSolveMs}\`): \`contentHash = ${PROTOCOL_GOLDEN_VECTORS.transparencyLog.publicContentHashHex}\`, \`pd_b = ${PROTOCOL_GOLDEN_VECTORS.transparencyLog.publicBucketHeadHex}\``,
+    `- Salted quarantine commitment (\`rand_32B = ${PROTOCOL_GOLDEN_VECTORS.transparencyLog.quarantineRandomizerHex}\`): \`C = ${PROTOCOL_GOLDEN_VECTORS.transparencyLog.quarantineCommitmentHex}\``,
+    `- MTL Mode (\`ML-DSA-65-MTL-SHAKE-192\`, test seed \`${PROTOCOL_GOLDEN_VECTORS.transparencyLog.mtlTestSeedHex}\`): \`SID = ${PROTOCOL_GOLDEN_VECTORS.transparencyLog.mtlSidHex}\`, \`H_leaf(0) = ${PROTOCOL_GOLDEN_VECTORS.transparencyLog.mtlLeaf0HashHex}\`, \`H_leaf(1) = ${PROTOCOL_GOLDEN_VECTORS.transparencyLog.mtlLeaf1HashHex}\`, \`H_int(0, 1) = ${PROTOCOL_GOLDEN_VECTORS.transparencyLog.mtlInt01HashHex}\``,
     "",
   ].join("\n");
 }

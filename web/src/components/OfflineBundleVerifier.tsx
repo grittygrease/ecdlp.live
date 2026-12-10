@@ -109,8 +109,9 @@ export function OfflineBundleVerifier({ defaultOpen = false }: OfflineBundleVeri
           className="animate-reveal pb-4 pt-2 space-y-3.5"
         >
           <p className="max-w-[66ch] text-xs leading-relaxed text-ink-body">
-            Runs every check from Clause 8 locally in memory on published, Vault, or bilateral
-            proof bundles without uploading anything.
+            Runs every check from Clauses 8 and 10 locally in memory on published, Vault, or
+            bilateral proof bundles (including SEAL snapshots, MTL Mode ML-DSA-65 Signed Ladders,
+            and RFC 10049 Roughtime anchors) without uploading anything.
           </p>
 
           <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 text-xs">

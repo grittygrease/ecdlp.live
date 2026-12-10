@@ -352,11 +352,11 @@ export async function resolveRouteMetaTags(
       {
         title: "ecdlp.live-v1 Protocol Specification | ecdlp.live",
         description:
-          "Formal cryptographic protocol specification (ecdlp.live-v1): drand quicknet BLS12-381 schedule, RFC 9380 NUMS derivation, wire formats, strict anti-malleability rules, and offline proof bundles.",
+          "Formal cryptographic protocol specification (ecdlp.live-v1): drand quicknet BLS12-381 schedule, RFC 9380 NUMS derivation, wire formats, strict anti-malleability rules, offline proof bundles, and Clause 10 Ordered Transparency Log.",
         canonicalUrl: `${origin}/protocol`,
         heading: "ecdlp.live-v1 Protocol Specification",
         imageUrl: `${origin}${OG_PRIME_IMAGE_PATH}`,
-        imageAlt: "Formal ecdlp.live-v1 cryptographic protocol specification, RFC 9380 suites, and verification rules.",
+        imageAlt: "Formal ecdlp.live-v1 cryptographic protocol specification, RFC 9380 suites, verification rules, and Clause 10 transparency log.",
       },
       opts
     );
@@ -369,11 +369,11 @@ export async function resolveRouteMetaTags(
         {
           title: "ecdlp.live-v1 Protocol Specification | ecdlp.live",
           description:
-            "Formal cryptographic protocol specification (ecdlp.live-v1): drand quicknet BLS12-381 schedule, RFC 9380 NUMS derivation, wire formats, strict anti-malleability rules, offline proof bundles, and private bilateral proofs.",
+            "Formal cryptographic protocol specification (ecdlp.live-v1): drand quicknet BLS12-381 schedule, RFC 9380 NUMS derivation, wire formats, strict anti-malleability rules, offline proof bundles, disclosure properties, and Clause 10 Ordered Transparency Log.",
           canonicalUrl: `${origin}/protocol`,
           heading: "ecdlp.live-v1 Protocol Specification",
           imageUrl: `${origin}${OG_PRIME_IMAGE_PATH}`,
-          imageAlt: "Formal ecdlp.live-v1 cryptographic protocol specification, zero-network offline bundle verifier, and bilateral proof rules.",
+          imageAlt: "Formal ecdlp.live-v1 cryptographic protocol specification, zero-network offline bundle verifier, and Clause 10 transparency log.",
         },
         opts
       );
@@ -438,7 +438,7 @@ export async function resolveRouteMetaTags(
     return applyEnvironmentMeta(
       {
         title: "Pairing-Friendly Curves | ecdlp.live",
-        description: `Live daily pairing-friendly elliptic curve challenges from warm-up Tate pairing MOV transfers (${nonProdNames.join(", ")}) to BN254 and BLS12-381 canaries on the shared log2 security scale.`,
+        description: `Live daily pairing-friendly elliptic curve challenges from warm-up Tate pairing MOV transfers (${nonProdNames.join(", ")}) to BN254, BLS12-381, and BLS24-509 canaries on the shared log2 security scale.`,
         canonicalUrl: `${origin}/pairings`,
         heading: "Pairing-Friendly Elliptic Curves",
         imageUrl: `${origin}${OG_PAIRING_IMAGE_PATH}`,
@@ -497,6 +497,7 @@ export async function resolveRouteMetaTags(
     const pairingLadder = getActivePairingLadderCurves(today, includeScheduled);
     const auxCurves = getActiveAuxiliaryCurves(today, includeScheduled);
     const hardestPrime = primeLadder[primeLadder.length - 1]?.displayName ?? "P-384";
+    const hardestPairing = pairingLadder[pairingLadder.length - 1]?.displayName ?? "BLS24-509";
     const auxPart =
       auxCurves.length > 0
         ? `, and ${auxCurves.length} auxiliary ${auxCurves.length === 1 ? "challenge" : "challenges"}${isCurveActiveOnDate("fourq", today, includeScheduled) ? " including FourQ" : ""}`
@@ -508,7 +509,7 @@ export async function resolveRouteMetaTags(
           "Empirical wall-clock upper bounds on daily elliptic curve key recovery challenges across prime-field and pairing-friendly curves, derived at 00:00 UTC from drand quicknet via RFC 9380.",
         canonicalUrl: `${origin}/`,
         imageUrl: `${origin}${OG_PRIME_IMAGE_PATH}`,
-        imageAlt: `ecdlp.live daily elliptic curve challenge ladder across ${primeLadder.length} main prime curves (ECDLP-36 through ${hardestPrime}), ${pairingLadder.length} main pairing-friendly curves (SS-36 through BLS12-381)${auxPart}.`,
+        imageAlt: `ecdlp.live daily elliptic curve challenge ladder across ${primeLadder.length} main prime curves (ECDLP-36 through ${hardestPrime}), ${pairingLadder.length} main pairing-friendly curves (SS-36 through ${hardestPairing})${auxPart}.`,
       },
       opts
     );

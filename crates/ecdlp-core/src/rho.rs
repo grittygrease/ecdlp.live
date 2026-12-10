@@ -69,7 +69,7 @@ fn branch_idx(x: u64) -> usize {
     (x.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 58) as usize
 }
 
-/// Canonicalize point under the elliptic-curve negation map `{P, -P}` (unique even-y representative).
+/// Canonicalize point under the elliptic curve negation map `{P, -P}` (unique even-y representative).
 #[inline(always)]
 fn canonicalize_negation(y: u64, a: u64, b: u64, p: u64, n: u64) -> (u64, u64, u64, bool) {
     if (y & 1) != 0 && y != 0 {

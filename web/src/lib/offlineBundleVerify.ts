@@ -1,4 +1,5 @@
 import {
+  ALL_CURVES,
   canonicalMessage,
   DRAND_QUICKNET,
   getCurveMeta,
@@ -22,9 +23,37 @@ import { verifyDrandQuicknetBeacon } from "@worker/drandVerify";
 import {
   getSpecialKeySpec,
   isSpecialKeySlug,
+  SPECIAL_KEYS,
   specialCanonicalMessage,
   type SpecialKeySlug,
 } from "@worker/specialKeys";
+import {
+  bytesToHex,
+  computeBucketHead,
+  computeDayHead,
+  computePublicProofContentHash,
+  computePublicSnapshot,
+  computeVaultHead,
+  constantTimeEqual,
+  dailyBucketKey,
+  decodeBucketLeaf,
+  decodeMtlCondensedSignature,
+  decodeMtlSignedLadder,
+  deriveMtlSidFromPublicKey,
+  deriveRoughtimeNonceForLadder,
+  encodeLandmarkMessage,
+  hexToBytes,
+  mtlVerifyFullSignature,
+  TLOG_LEAF_TYPE_PUBLIC,
+  TLOG_MTL_SUITE,
+  TLOG_PROTOCOL_ID,
+  vaultBucketKey,
+  verifyQuarantineCommitmentOpening,
+  type CanonicalLeafProofInput,
+} from "@worker/transparencyLog";
+import { verifyRoughtimeResponsePacket } from "@worker/roughtime";
+
+export { verifyQuarantineCommitmentOpening };
 
 export const DAILY_BUNDLE_SCHEMA = "ecdlp.live/offline-verification-bundle/v1";
 export const SPECIAL_BUNDLE_SCHEMA = "ecdlp.live/special-verification-bundle/v1";
@@ -184,6 +213,367 @@ function failReport(
     checks,
     summary,
   };
+}
+
+function verifyEmbeddedTransparencyLog(
+  tlogRaw: unknown,
+  proofInput: CanonicalLeafProofInput,
+  utcDate: string | null,
+  checks: OfflineBundleCheckStep[]
+): { ok: boolean; error?: string } {
+  if (tlogRaw === undefined || tlogRaw === null) {
+    return { ok: true };
+  }
+  if (!isRecord(tlogRaw)) {
+    checks.push({
+      id: "tlog-seal",
+      label: "Transparency log inclusion (Clause 10)",
+      ok: false,
+      detail: "bundle.transparencyLog must be a JSON object when present.",
+    });
+    return { ok: false, error: "Malformed transparencyLog object in bundle." };
+  }
+
+  let stageId: "tlog-seal" | "tlog-mtl" | "tlog-roughtime" = "tlog-seal";
+  try {
+    const protocol = asString(tlogRaw.protocol);
+    if (protocol !== TLOG_PROTOCOL_ID) {
+      checks.push({
+        id: "tlog-seal",
+        label: "Transparency log inclusion (Clause 10)",
+        ok: false,
+        detail: `Unsupported transparencyLog protocol "${protocol ?? "missing"}".`,
+      });
+      return { ok: false, error: "Unsupported transparencyLog protocol." };
+    }
+
+    const expectedBucketKey =
+      proofInput.kind === "curve"
+        ? dailyBucketKey(utcDate ?? "", proofInput.curveId)
+        : vaultBucketKey(proofInput.specialSlug);
+    const bucketKey = asString(tlogRaw.bucketKey);
+    const leafIndex = typeof tlogRaw.leafIndex === "number" ? tlogRaw.leafIndex : -1;
+    const leafHex = asString(tlogRaw.leafHex);
+    const bucketHeadHex = asString(tlogRaw.bucketHeadHex);
+    const runHex = Array.isArray(tlogRaw.bucketLeafRunHex)
+      ? tlogRaw.bucketLeafRunHex.filter((v): v is string => typeof v === "string")
+      : [];
+
+    if (
+      bucketKey !== expectedBucketKey ||
+      !Number.isInteger(leafIndex) ||
+      leafIndex < 0 ||
+      !leafHex ||
+      !bucketHeadHex ||
+      leafIndex >= runHex.length
+    ) {
+      checks.push({
+        id: "tlog-seal",
+        label: "Transparency log bucket inclusion (SEAL §5.3)",
+        ok: false,
+        detail: "Missing or inconsistent bucketKey, leafIndex, leafHex, or bucketLeafRunHex.",
+      });
+      return { ok: false, error: "Transparency log bucket inclusion metadata invalid." };
+    }
+
+    const expectedContentHashHex = bytesToHex(computePublicProofContentHash(proofInput));
+    const leafBytes = hexToBytes(leafHex);
+    const decodedLeaf = decodeBucketLeaf(leafBytes);
+    if (
+      decodedLeaf.leafType !== TLOG_LEAF_TYPE_PUBLIC ||
+      decodedLeaf.leafIndex !== leafIndex ||
+      decodedLeaf.contentHashHex !== expectedContentHashHex ||
+      normalizeHex(runHex[leafIndex]) !== normalizeHex(leafHex)
+    ) {
+      checks.push({
+        id: "tlog-seal",
+        label: "Transparency log bucket inclusion (SEAL §5.3)",
+        ok: false,
+        detail: "Bucket leaf bytes do not match this bundle's canonical proof digest or leafIndex.",
+      });
+      return { ok: false, error: "Transparency log leaf mismatch." };
+    }
+
+    const recomputedBucketHead = computeBucketHead(
+      bucketKey,
+      runHex.map((h) => hexToBytes(h))
+    );
+    if (bytesToHex(recomputedBucketHead) !== normalizeHex(bucketHeadHex)) {
+      checks.push({
+        id: "tlog-seal",
+        label: "Transparency log bucket inclusion (SEAL §5.3)",
+        ok: false,
+        detail: "Recomputed SEAL linear-tree bucket head pd_b does not match bundle bucketHeadHex.",
+      });
+      return { ok: false, error: "SEAL bucket head mismatch." };
+    }
+
+    const status = asString(tlogRaw.status);
+    if (status !== "sealed") {
+      checks.push({
+        id: "tlog-seal",
+        label: "Transparency log bucket inclusion (SEAL §5.3)",
+        ok: true,
+        detail: `Leaf #${leafIndex} verified in ${bucketKey} (${runHex.length} leaves; awaiting next Landmark seal)`,
+      });
+      return { ok: true };
+    }
+
+    const snapObj = isRecord(tlogRaw.snapshot) ? tlogRaw.snapshot : null;
+    const lmObj = isRecord(tlogRaw.landmark) ? tlogRaw.landmark : null;
+    if (!snapObj || !lmObj) {
+      checks.push({
+        id: "tlog-seal",
+        label: "Transparency log SEAL snapshot",
+        ok: false,
+        detail: "Sealed transparencyLog block missing snapshot or landmark.",
+      });
+      return { ok: false, error: "Incomplete sealed transparencyLog proof." };
+    }
+
+    const snapVaultHeadHex = asString(snapObj.vaultHeadHex);
+    const snapPubHex = asString(snapObj.pubSnapshotHex);
+    const snapTotalLeaves = typeof snapObj.totalLeafCount === "number" ? snapObj.totalLeafCount : -1;
+    const snapDayCount = typeof snapObj.dayCount === "number" ? snapObj.dayCount : -1;
+    const snapDayHeads = Array.isArray(snapObj.dayHeads)
+      ? snapObj.dayHeads.filter(isRecord)
+      : [];
+
+    if (!snapVaultHeadHex || !snapPubHex || snapDayHeads.length !== snapDayCount) {
+      checks.push({
+        id: "tlog-seal",
+        label: "Transparency log SEAL snapshot",
+        ok: false,
+        detail: "Malformed snapshot headers in transparencyLog.",
+      });
+      return { ok: false, error: "Malformed SEAL snapshot." };
+    }
+
+    if (proofInput.kind === "curve") {
+      const dayCtx = isRecord(tlogRaw.dayContext) ? tlogRaw.dayContext : null;
+      const bucketHeadsHex =
+        dayCtx && Array.isArray(dayCtx.bucketHeadsHex)
+          ? dayCtx.bucketHeadsHex.filter((v): v is string => typeof v === "string")
+          : [];
+      const curveSlot = ALL_CURVES.findIndex((c) => c.id === proofInput.curveId);
+      if (
+        !dayCtx ||
+        curveSlot < 0 ||
+        bucketHeadsHex.length !== ALL_CURVES.length ||
+        normalizeHex(bucketHeadsHex[curveSlot]) !== normalizeHex(bucketHeadHex)
+      ) {
+        checks.push({
+          id: "tlog-seal",
+          label: "Transparency log SEAL snapshot",
+          ok: false,
+          detail: "Curve bucket head missing or mismatched in day bucket-head vector.",
+        });
+        return { ok: false, error: "SEAL day bucket vector mismatch." };
+      }
+
+      const recomputedDayHead = computeDayHead({
+        utcDate: asString(dayCtx.utcDate) ?? "",
+        drandRound: typeof dayCtx.drandRound === "number" ? dayCtx.drandRound : 0,
+        dayLeafCount: typeof dayCtx.dayLeafCount === "number" ? dayCtx.dayLeafCount : 0,
+        bucketHeads: bucketHeadsHex.map((h) => hexToBytes(h)),
+      });
+      const expectedDayHeadHex = normalizeHex(asString(dayCtx.dayHeadHex) ?? "");
+      const matchingDayEntry = snapDayHeads.find((d) => asString(d.utcDate) === utcDate);
+      if (
+        bytesToHex(recomputedDayHead) !== expectedDayHeadHex ||
+        !matchingDayEntry ||
+        normalizeHex(asString(matchingDayEntry.dayHeadHex) ?? "") !== expectedDayHeadHex
+      ) {
+        checks.push({
+          id: "tlog-seal",
+          label: "Transparency log SEAL snapshot",
+          ok: false,
+          detail: "Recomputed day_head does not match snapshot dayHeads.",
+        });
+        return { ok: false, error: "SEAL day_head mismatch." };
+      }
+    } else {
+      const vaultCtx = isRecord(tlogRaw.vaultContext) ? tlogRaw.vaultContext : null;
+      const vaultHeadsHex =
+        vaultCtx && Array.isArray(vaultCtx.vaultBucketHeadsHex)
+          ? vaultCtx.vaultBucketHeadsHex.filter((v): v is string => typeof v === "string")
+          : [];
+      const slugSlot = SPECIAL_KEYS.findIndex((s) => s.slug === proofInput.specialSlug);
+      if (
+        !vaultCtx ||
+        slugSlot < 0 ||
+        vaultHeadsHex.length !== SPECIAL_KEYS.length ||
+        normalizeHex(vaultHeadsHex[slugSlot]) !== normalizeHex(bucketHeadHex)
+      ) {
+        checks.push({
+          id: "tlog-seal",
+          label: "Transparency log SEAL snapshot",
+          ok: false,
+          detail: "Vault bucket head missing or mismatched in vault bucket-head vector.",
+        });
+        return { ok: false, error: "SEAL vault bucket vector mismatch." };
+      }
+      const recomputedVaultHead = computeVaultHead({
+        vaultLeafCount: typeof vaultCtx.vaultLeafCount === "number" ? vaultCtx.vaultLeafCount : 0,
+        vaultBucketHeads: vaultHeadsHex.map((h) => hexToBytes(h)),
+      });
+      if (bytesToHex(recomputedVaultHead) !== normalizeHex(snapVaultHeadHex)) {
+        checks.push({
+          id: "tlog-seal",
+          label: "Transparency log SEAL snapshot",
+          ok: false,
+          detail: "Recomputed vault_head does not match snapshot vaultHeadHex.",
+        });
+        return { ok: false, error: "SEAL vault_head mismatch." };
+      }
+    }
+
+    const recomputedSnap = computePublicSnapshot({
+      dayCount: snapDayCount,
+      totalLeafCount: snapTotalLeaves,
+      vaultHead: hexToBytes(snapVaultHeadHex),
+      dayHeads: snapDayHeads.map((d) => hexToBytes(asString(d.dayHeadHex) ?? "")),
+    });
+    if (bytesToHex(recomputedSnap) !== normalizeHex(snapPubHex)) {
+      checks.push({
+        id: "tlog-seal",
+        label: "Transparency log SEAL snapshot",
+        ok: false,
+        detail: "Recomputed pub_snapshot does not match bundle snapshot.pubSnapshotHex.",
+      });
+      return { ok: false, error: "SEAL pub_snapshot mismatch." };
+    }
+
+    checks.push({
+      id: "tlog-seal",
+      label: "Bucketized SEAL public snapshot",
+      ok: true,
+      detail: `Leaf #${leafIndex} in ${bucketKey} (${runHex.length} leaves) folds to pub_snapshot ${snapPubHex.slice(0, 16)}…`,
+    });
+
+    stageId = "tlog-mtl";
+    // Verify Landmark canonical message + MTL Mode Signed Ladder (ML-DSA-65-MTL-SHAKE-192)
+    const lmIndex = typeof lmObj.landmarkIndex === "number" ? lmObj.landmarkIndex : -1;
+    const sealedAtMs = typeof lmObj.sealedAtMs === "number" ? lmObj.sealedAtMs : -1;
+    const lmDrandRound = typeof lmObj.drandRound === "number" ? lmObj.drandRound : -1;
+    const lmDrandRand = asString(lmObj.drandRandomnessHex) ?? "";
+    const lmPrevRt = asString(lmObj.prevRoughtimeSrepSha256Hex) ?? "";
+    const lmMsgHex = asString(lmObj.landmarkMessageHex) ?? "";
+    const mtlSidHex = asString(lmObj.mtlSidHex) ?? "";
+    const mtlPkHex = asString(lmObj.mtlPublicKeyHex) ?? "";
+    const condensedHex = asString(lmObj.condensedSignatureHex) ?? "";
+    const signedLadderHex = asString(lmObj.signedLadderHex) ?? "";
+
+    const expectedLmMsg = encodeLandmarkMessage({
+      landmarkIndex: lmIndex,
+      sealedAtMs,
+      drandRound: lmDrandRound,
+      drandRandomnessHex: lmDrandRand,
+      pubSnapshotHex: snapPubHex,
+      totalLeafCount: snapTotalLeaves,
+      dayCount: snapDayCount,
+      prevRoughtimeSrepSha256Hex: lmPrevRt,
+    });
+    if (bytesToHex(expectedLmMsg) !== normalizeHex(lmMsgHex)) {
+      checks.push({
+        id: "tlog-mtl",
+        label: `MTL Mode Signed Ladder (${TLOG_MTL_SUITE})`,
+        ok: false,
+        detail: "Landmark canonical message encoding disagrees with pub_snapshot or header fields.",
+      });
+      return { ok: false, error: "Landmark message mismatch." };
+    }
+
+    const pkBytes = hexToBytes(mtlPkHex);
+    const sidBytes = hexToBytes(mtlSidHex);
+    if (!constantTimeEqual(deriveMtlSidFromPublicKey(pkBytes), sidBytes)) {
+      checks.push({
+        id: "tlog-mtl",
+        label: `MTL Mode Signed Ladder (${TLOG_MTL_SUITE})`,
+        ok: false,
+        detail: "MTL SID does not match derived series identifier for mtlPublicKeyHex.",
+      });
+      return { ok: false, error: "MTL SID mismatch." };
+    }
+
+    const authPath = decodeMtlCondensedSignature(hexToBytes(condensedHex));
+    const signedLadderBytes = hexToBytes(signedLadderHex);
+    const signedLadder = decodeMtlSignedLadder(signedLadderBytes);
+    const mtlRes = mtlVerifyFullSignature({
+      publicKey: pkBytes,
+      message: expectedLmMsg,
+      authPath,
+      signedLadder,
+    });
+    if (!mtlRes.ok) {
+      checks.push({
+        id: "tlog-mtl",
+        label: `MTL Mode Signed Ladder (${TLOG_MTL_SUITE})`,
+        ok: false,
+        detail: mtlRes.error || "MTL Mode verification failed.",
+      });
+      return { ok: false, error: mtlRes.error || "MTL Mode verification failed." };
+    }
+
+    checks.push({
+      id: "tlog-mtl",
+      label: `MTL Mode Signed Ladder (${TLOG_MTL_SUITE})`,
+      ok: true,
+      detail: `Landmark #${lmIndex} authenticated via rung (${mtlRes.matchedRung?.[0]},${mtlRes.matchedRung?.[1]}) + ML-DSA-65 signature`,
+    });
+
+    stageId = "tlog-roughtime";
+    // Optional RFC 10049 Roughtime not-after anchors
+    const rtAnchors = Array.isArray(lmObj.roughtimeAnchors)
+      ? lmObj.roughtimeAnchors.filter(isRecord)
+      : [];
+    if (rtAnchors.length > 0) {
+      const expectedNonce = deriveRoughtimeNonceForLadder(signedLadderBytes);
+      for (const anchor of rtAnchors) {
+        const srvName = asString(anchor.serverName) ?? "roughtime";
+        const srvPkHex = asString(anchor.serverPublicKeyHex) ?? "";
+        const reqHex = asString(anchor.requestPacketHex) ?? "";
+        const respHex = asString(anchor.responsePacketHex) ?? "";
+        const rtRes = verifyRoughtimeResponsePacket({
+          requestPacket: hexToBytes(reqHex),
+          responsePacket: hexToBytes(respHex),
+          expectedNonce32B: expectedNonce,
+          serverPublicKey32B: hexToBytes(srvPkHex),
+        });
+        if (!rtRes.valid) {
+          checks.push({
+            id: "tlog-roughtime",
+            label: `RFC 10049 Roughtime anchor (${srvName})`,
+            ok: false,
+            detail: rtRes.error,
+          });
+          return { ok: false, error: `Roughtime anchor failed: ${rtRes.error}` };
+        }
+        checks.push({
+          id: "tlog-roughtime",
+          label: `RFC 10049 Roughtime anchor (${srvName})`,
+          ok: true,
+          detail: `Verified Ed25519 SREP not-after ${new Date(rtRes.midpointSec * 1000).toISOString()} (+/-${rtRes.radiusSec}s)`,
+        });
+      }
+    }
+
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    checks.push({
+      id: stageId,
+      label:
+        stageId === "tlog-mtl"
+          ? `MTL Mode Signed Ladder (${TLOG_MTL_SUITE})`
+          : stageId === "tlog-roughtime"
+            ? "RFC 10049 Roughtime anchor"
+            : "Transparency log verification (Clause 10)",
+      ok: false,
+      detail: msg,
+    });
+    return { ok: false, error: msg };
+  }
 }
 
 /**
@@ -825,6 +1215,45 @@ async function verifyDailyCurveBundle(
     detail: `Valid canonical signature verified via ${engine} (${verRes.normalizedSignatureHex.length / 2}B)`,
   });
 
+  // 7. Optional Clause 10 Transparency Log verification (SEAL snapshot + MTL Signed Ladder + Roughtime)
+  const tlogCheck = verifyEmbeddedTransparencyLog(
+    bundle.transparencyLog,
+    {
+      kind: "curve",
+      curveId,
+      round,
+      handle: handleRaw,
+      binding,
+      publicKeyHex: derivedPk.compressedHex,
+      signatureHex: verRes.normalizedSignatureHex,
+    },
+    anchor.utcDate,
+    checks
+  );
+  if (!tlogCheck.ok) {
+    return failReport(
+      t0,
+      {
+        kind: "daily_curve",
+        schema: DAILY_BUNDLE_SCHEMA,
+        curveId,
+        curveName: meta.displayName,
+        round,
+        utcDate: anchor.utcDate,
+        handle: handleRaw,
+        binding,
+        canonicalMessage: expectedMsg,
+        publicKeyCompressedHex: derivedPk.compressedHex,
+        normalizedSignatureHex: verRes.normalizedSignatureHex,
+        isProductionCanary: prod,
+        isMinimalBilateral,
+        engineLabel: engine,
+      },
+      checks,
+      tlogCheck.error || "Transparency log verification failed."
+    );
+  }
+
   return {
     valid: true,
     kind: "daily_curve",
@@ -1151,6 +1580,44 @@ async function verifySpecialBundle(
     ok: true,
     detail: `Valid canonical Vault signature verified via ${engine}`,
   });
+
+  // 5. Optional Clause 10 Transparency Log verification (SEAL snapshot + MTL Signed Ladder + Roughtime)
+  const tlogCheck = verifyEmbeddedTransparencyLog(
+    bundle.transparencyLog,
+    {
+      kind: "special",
+      specialSlug: slug,
+      handle: handleRaw,
+      binding,
+      publicKeyHex: pinnedPk.compressedHex,
+      signatureHex: verRes.normalizedSignatureHex,
+    },
+    null,
+    checks
+  );
+  if (!tlogCheck.ok) {
+    return failReport(
+      t0,
+      {
+        kind: "vault_special",
+        schema: SPECIAL_BUNDLE_SCHEMA,
+        curveId: spec.curveId,
+        curveName: meta.displayName,
+        slug,
+        vaultName: spec.name,
+        handle: handleRaw,
+        binding,
+        canonicalMessage: expectedMsg,
+        publicKeyCompressedHex: pinnedPk.compressedHex,
+        normalizedSignatureHex: verRes.normalizedSignatureHex,
+        isProductionCanary: true,
+        isMinimalBilateral,
+        engineLabel: engine,
+      },
+      checks,
+      tlogCheck.error || "Vault transparency log verification failed."
+    );
+  }
 
   return {
     valid: true,

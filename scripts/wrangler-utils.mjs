@@ -4,7 +4,7 @@
  * Uses the local node_modules/.bin/wrangler directly (avoiding repeated npx startup overhead)
  * and supports batched + concurrent D1 inspection queries.
  */
-import { execFile, execFileSync } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -61,6 +61,36 @@ export function runWranglerCapture(args) {
 export function runWranglerInherit(args, extraEnv) {
   const inv = wranglerInvocation(args);
   runInherit(inv.cmd, inv.args, extraEnv);
+}
+
+/**
+ * Runs a Wrangler command streaming stdout/stderr live to the terminal while also
+ * capturing combined text (e.g., to extract `Current Version ID:` from `wrangler deploy`
+ * without spawning an extra `wrangler deployments list` cold start).
+ */
+export function runWranglerTeeAsync(args, extraEnv) {
+  const inv = wranglerInvocation(args);
+  return new Promise((resolve, reject) => {
+    const child = spawn(inv.cmd, inv.args, {
+      cwd: ROOT,
+      stdio: ["inherit", "pipe", "pipe"],
+      ...(extraEnv ? { env: { ...process.env, ...extraEnv } } : {}),
+    });
+    let output = "";
+    child.stdout.on("data", (chunk) => {
+      process.stdout.write(chunk);
+      output += chunk.toString("utf8");
+    });
+    child.stderr.on("data", (chunk) => {
+      process.stderr.write(chunk);
+      output += chunk.toString("utf8");
+    });
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code === 0) resolve(output);
+      else reject(new Error(`wrangler ${args[0] ?? ""} exited with code ${code ?? "unknown"}`));
+    });
+  });
 }
 
 export function runWranglerJson(args) {

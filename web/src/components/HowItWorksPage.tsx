@@ -21,10 +21,13 @@ import {
   SPEC_H2C_PIPELINE,
   SPEC_H2C_SSWU_ALGO,
   SPEC_H2C_SVDW_ALGO,
+  SPEC_TLOG_MTL_ALGO,
+  SPEC_TLOG_SEAL_ALGO,
   SPEC_VERIFY_ECDSA_ALGO,
   SPEC_VERIFY_EDDSA_ALGO,
   SPEC_VERIFY_FOURQ_ALGO,
 } from "@/lib/protocolSpec";
+import { TLOG_TAPERED_PHASES } from "@worker/transparencyLog";
 import { useCopyFeedback } from "@/lib/useCopyFeedback";
 import {
   BINDING_MAX_LEN,
@@ -391,6 +394,35 @@ python3 scripts/independent-verify-bundle.py https://ecdlp.live/api/proof/2407/b
     },
   ];
 
+  const tlogEndpoints: readonly ApiEndpointDoc[] = [
+    {
+      method: "GET",
+      path: "/api/tlog/status",
+      summary: "Clause 10 log parameters (ML-DSA-65-MTL-SHAKE-192 public key, 48B SID, 98-slot tapered cadence, latest Signed Ladder).",
+    },
+    {
+      method: "GET",
+      path: "/api/tlog/ladder[/<index>]",
+      summary: "MTL Mode Signed Ladder (ML-DSA-65), Condensed authentication path, SEAL snapshot heads, and RFC 10049 Roughtime anchors.",
+    },
+    {
+      method: "GET",
+      path: "/api/tlog/bucket/curve/<YYYY-MM-DD>/<curve_id>[?landmark=<index>]",
+      summary: "Two-read Bucketized SEAL proof for any daily curve bucket (proves #1 rank, Unbroken m_b=0, or blinded HTTP 202 commitment).",
+    },
+    {
+      method: "GET",
+      path: "/api/tlog/bucket/vault/<slug>[?landmark=<index>]",
+      summary: "Two-read Bucketized SEAL proof for any Vault key bucket against a sealed Landmark.",
+    },
+    {
+      method: "POST",
+      path: "/api/tlog/landmark/<index>/roughtime",
+      body: "{ server_name, server_public_key_hex, request_packet_hex, response_packet_hex }",
+      summary: "Permissionless submission of an RFC 10049 Roughtime SREP receipt anchoring Landmark <index>; verified before storage.",
+    },
+  ];
+
   const feedEndpoints: readonly ApiEndpointDoc[] = [
     {
       method: "GET",
@@ -412,12 +444,15 @@ python3 scripts/independent-verify-bundle.py https://ecdlp.live/api/proof/2407/b
   const statusRows: ReadonlyArray<{ code: string; meaning: string }> = [
     { code: "200 OK", meaning: "Read or stateless /api/verify completed (inspect valid: true|false)." },
     { code: "201 Created", meaning: "Verified and published immediately (<2^60 above Production Use Line)." },
-    { code: "202 Accepted", meaning: "Verified and server-timestamped in private quarantine (>=2^60, Production, or Vault). Save receipt.receiptToken." },
+    { code: "202 Accepted", meaning: "Verified and server-timestamped in private quarantine (>=2^60, Production, or Vault). Save receipt.receiptToken and quarantineLog.openingRandomizerHex." },
     { code: "400 Bad Request", meaning: "Malformed JSON, invalid handle/binding/hex/curve_id, non-anchor/future round, or pre-startDate round." },
+    { code: "404 Not Found", meaning: "Unknown curve, Vault slug, proof ID, receipt token, or transparency-log Landmark index." },
     { code: "409 Conflict", meaning: "Duplicate handle, duplicate signature, or reused r/R nonce (code: reused_nonce)." },
     { code: "413 Too Large", meaning: "POST body exceeds 4,096 bytes." },
-    { code: "422 Unprocessable", meaning: "Invalid public_key_hex, key mismatch against Q, or failed cryptographic/low-s/canonical check." },
+    { code: "422 Unprocessable", meaning: "Pre-beacon arrival (code: pre_beacon_arrival), invalid public_key_hex, key mismatch against Q, or failed cryptographic/low-s/canonical check." },
+    { code: "425 Too Early", meaning: "Requested daily drand quicknet anchor round has not been emitted yet (inspect Retry-After)." },
     { code: "429 Rate Limited", meaning: "Exceeded 20 req / 60s on write/verify endpoints (Retry-After: 60)." },
+    { code: "503 Unavailable", meaning: "Upstream drand beacon unreachable, OG font assets unavailable, or transparency log sealing unconfigured." },
   ];
 
   const curlExample = `# 1. Dry-run a signature against a daily challenge key (zero DB writes; replace round with today's anchor from /api/curve/ecdlp-36)
@@ -668,10 +703,10 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                   The Vault
                 </Link>{" "}
                 are server-timestamped (HTTP 202) and quarantined privately until offline audit
-                approves publication or flips the canary. For sensitive breakthroughs, researchers
-                can bypass the server with an air-gapped{" "}
+                approves publication or flips the canary. Signers can also bypass the server
+                entirely and pass a minimal JSON bundle directly for{" "}
                 <Link to="/protocol#spec-9" className="editorial-link text-oxblood">
-                  private bilateral proof
+                  direct offline verification
                 </Link>
                 .
               </p>
@@ -724,7 +759,8 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
               <span className="font-medium text-ink">ecdlp.live-v1</span>: drand quicknet
               verification, RFC 9380 key derivation across all {activeCurves.length} curves,
               complete domain parameters (including generators), canonical signing payloads, strict
-              verification algorithms, quarantine, offline bundles, and golden test vectors.
+              verification algorithms, quarantine, offline bundles, disclosure and privacy
+              properties, ordered transparency log commitments, and golden test vectors.
             </p>
 
             {/* Open-paper archival spec metadata strip */}
@@ -779,10 +815,13 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                 8. Proof bundle
               </a>
               <a href="#spec-9" className="editorial-link hover:text-oxblood">
-                9. Coordinated disclosure
+                9. Disclosure and privacy properties
               </a>
               <a href="#spec-10" className="editorial-link hover:text-oxblood">
-                10. Test vectors
+                10. Transparency log
+              </a>
+              <a href="#spec-11" className="editorial-link hover:text-oxblood">
+                11. Test vectors
               </a>
             </nav>
           </header>
@@ -1796,10 +1835,161 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
             </div>
           </section>
 
-          {/* Clause 10: Golden Test Vectors */}
+          {/* Clause 10: Ordered Transparency Log */}
           <section id="spec-10" className="border-t border-ink/12 pt-6 space-y-5 scroll-mt-20">
             <h3 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
-              10. Golden test vectors
+              10. Ordered transparency log (SEAL snapshots &amp; MTL mode)
+            </h3>
+            <p className="max-w-[66ch] text-sm leading-[1.68] text-ink-body">
+              Every accepted submission (<code className="font-mono text-xs text-ink">201</code>{" "}
+              immediate or <code className="font-mono text-xs text-ink">202</code> quarantine) and
+              quarantine approval appends a fixed{" "}
+              <code className="font-mono text-xs text-ink">129</code>-byte leaf to its ordered
+              contest bucket (<code className="font-mono text-xs text-ink">curve:&lt;date&gt;:&lt;curve_id&gt;</code>{" "}
+              or <code className="font-mono text-xs text-ink">vault:&lt;slug&gt;</code>). Bucket
+              heads fold into a Specialized Bucketized SEAL Public Snapshot (
+              <code className="font-mono text-xs text-ink">draft-sullivan-seal-concrete-01</code>{" "}
+              §5.3, §5.3.1, §6.3) and seal on an adaptive tapered cadence into an append-only{" "}
+              <span className="font-medium text-ink">Merkle Tree Ladder (MTL) Mode</span> log (
+              <code className="font-mono text-xs text-ink">draft-harvey-cfrg-mtl-mode-09</code>,{" "}
+              <code className="font-mono text-xs text-ink">ML-DSA-65-MTL-SHAKE-192</code>).
+            </p>
+
+            {/* 10.1 Bucketized SEAL Linear Trees */}
+            <div className="space-y-2.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <h4 className="font-editorial italic text-base font-medium text-ink">
+                  10.1 Bucketized linear trees and SEAL public snapshots
+                </h4>
+                <CopyTextButton
+                  copyKey="tlog-seal"
+                  copiedKey={copiedKey}
+                  onCopy={() => copy("tlog-seal", SPEC_TLOG_SEAL_ALGO)}
+                />
+              </div>
+              <p className="max-w-[66ch] text-sm leading-[1.68] text-ink-body">
+                Verifying <code className="font-mono text-xs text-ink">#1</code> rank reads two
+                contiguous arrays: the day&apos;s <code className="font-mono text-xs text-ink">40</code>-slot
+                bucket-head vector (<code className="font-mono text-xs text-ink">1,920 B</code>)
+                and the target bucket&apos;s contiguous leaf run. Verifying an{" "}
+                <span className="font-editorial italic text-ink">Unbroken</span> curve reads zero
+                leaves and checks the empty <code className="font-mono text-xs text-ink">m_b = 0</code>{" "}
+                head directly. Buckets exceeding <Pow2 exp={8} /> leaves subdivide into{" "}
+                <code className="font-mono text-xs text-ink">256</code>-leaf sub-epochs.
+              </p>
+              <div className="overflow-x-auto border-y border-ink/12 bg-paper-lift/65">
+                <pre className="px-3.5 py-3 font-mono text-xs leading-[1.65] text-ink whitespace-pre">
+                  {SPEC_TLOG_SEAL_ALGO}
+                </pre>
+              </div>
+            </div>
+
+            {/* 10.2 Curve-bucket salted quarantine commitments */}
+            <div className="max-w-[66ch] space-y-2.5 text-sm leading-[1.7] text-ink-body">
+              <h4 className="font-editorial italic text-base font-medium text-ink">
+                10.2 Curve-bucket salted quarantine commitments
+              </h4>
+              <p>
+                An unsalted digest over a withheld submission is not a hiding commitment (
+                <code className="font-mono text-xs text-ink">draft-sullivan-cfrg-raae-04</code>{" "}
+                §4.7.3): under deterministic RFC 6979 ECDSA and Ed25519 signatures, an observer who
+                also recovers <code className="font-mono text-xs text-ink">d</code> can test
+                candidate bundles offline. On <code className="font-mono text-xs text-ink">HTTP 202</code>,
+                the server samples a fresh <code className="font-mono text-xs text-ink">32</code>-byte
+                randomizer <code className="font-mono text-xs text-ink">rand_32B</code>, logs only
+                a <code className="font-mono text-xs text-ink">0x02</code> leaf holding{" "}
+                <code className="font-mono text-xs text-ink">
+                  C = SHA-256(&quot;ecdlp.live:quarantine-commit:v1:&quot; || rand_32B || digest_input)
+                </code>{" "}
+                inside the curve&apos;s or Vault key&apos;s bucket, and returns{" "}
+                <code className="font-mono text-xs text-ink">rand_32B</code> privately in{" "}
+                <code className="font-mono text-xs text-ink">receipt.quarantineLog</code>.
+              </p>
+              <p>
+                Public bucket proofs expose only{" "}
+                <code className="font-mono text-xs text-ink">(0x02, idx, received_ms, solve_ms, C)</code>{" "}
+                matching the per-curve pending count while keeping handle, signature, and{" "}
+                <code className="font-mono text-xs text-ink">binding</code> private. The submitter
+                can prove arrival priority independently by revealing{" "}
+                <code className="font-mono text-xs text-ink">(rand_32B, digest_input)</code> against
+                the sealed Landmark. On approval, the public{" "}
+                <code className="font-mono text-xs text-ink">0x01</code> leaf appends to the same
+                bucket linking back to <code className="font-mono text-xs text-ink">(q_idx, C)</code>.
+              </p>
+            </div>
+
+            {/* 10.3 Adaptive Tapered Schedule & MTL Mode */}
+            <div className="space-y-3">
+              <div className="flex items-baseline justify-between gap-3">
+                <h4 className="font-editorial italic text-base font-medium text-ink">
+                  10.3 Tapered landmarks, MTL mode signed ladders, and Roughtime bracketing
+                </h4>
+                <CopyTextButton
+                  copyKey="tlog-mtl"
+                  copiedKey={copiedKey}
+                  onCopy={() => copy("tlog-mtl", SPEC_TLOG_MTL_ALGO)}
+                />
+              </div>
+
+              <div className="sm:overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs border-t border-t-ink/24 border-b border-b-ink/12">
+                  <thead>
+                    <tr className="border-b border-ink/18 text-[11px] text-ink-muted">
+                      <th scope="col" className="py-2 pr-4 font-medium">UTC window</th>
+                      <th scope="col" className="py-2 pr-4 font-medium">Phase</th>
+                      <th scope="col" className="py-2 pr-4 font-medium">Cadence</th>
+                      <th scope="col" className="py-2 font-medium text-right">Slots / day</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-ink/12">
+                    {TLOG_TAPERED_PHASES.map((p) => (
+                      <tr key={p.phase}>
+                        <td className="py-2 pr-4 font-mono text-ink tabular">{p.windowUtc}</td>
+                        <td className="py-2 pr-4 text-ink-body">{p.label}</td>
+                        <td className="py-2 pr-4 font-mono text-ink-body tabular">
+                          {p.cadenceSec < 60
+                            ? `${p.cadenceSec}s`
+                            : p.cadenceSec < 3600
+                              ? `${p.cadenceSec / 60}m`
+                              : `${p.cadenceSec / 3600}h`}
+                        </td>
+                        <td className="py-2 font-mono text-ink tabular text-right">{p.slotCount}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <p className="max-w-[66ch] text-sm leading-[1.68] text-ink-body">
+                Empty windows emit no Landmark. Each emitted Landmark signs the compact binary-rung
+                Ladder (<code className="font-mono text-xs text-ink">&lt;= 16</code> rungs across a
+                full year) once with FIPS 204{" "}
+                <code className="font-mono text-xs text-ink">ML-DSA-65</code> (
+                <code className="font-mono text-xs text-ink">3,309 B</code>). Individual proofs carry{" "}
+                <code className="font-mono text-xs text-ink">0 B</code> of post-quantum signature
+                via Condensed paths (<code className="font-mono text-xs text-ink">&lt;= 460 B</code>,
+                backward-compatible with older cached ladders per MTL §6.8) or bundle the Signed
+                Ladder for zero-network verification. Each Landmark embeds a verified{" "}
+                <code className="font-mono text-xs text-ink">drand quicknet</code> round (
+                <code className="font-mono text-xs text-ink">not-before</code>) and accepts{" "}
+                <code className="font-mono text-xs text-ink">RFC 10049</code> Roughtime receipts (
+                <code className="font-mono text-xs text-ink">not-after</code>; note RFC 10049 v1
+                §9.5 is Ed25519-only, while <code className="font-mono text-xs text-ink">ML-DSA-65</code>{" "}
+                protects the Ladder itself post-quantum).
+              </p>
+
+              <div className="overflow-x-auto border-y border-ink/12 bg-paper-lift/65">
+                <pre className="px-3.5 py-3 font-mono text-xs leading-[1.65] text-ink whitespace-pre">
+                  {SPEC_TLOG_MTL_ALGO}
+                </pre>
+              </div>
+            </div>
+          </section>
+
+          {/* Clause 11: Golden Test Vectors */}
+          <section id="spec-11" className="border-t border-ink/12 pt-6 space-y-5 scroll-mt-20">
+            <h3 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
+              11. Golden test vectors
             </h3>
             <p className="max-w-[66ch] text-sm leading-[1.68] text-ink-body">
               Independent implementations MUST match every output below byte for byte. Every vector
@@ -1807,10 +1997,10 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
               <code className="font-mono text-xs text-ink">ecdlp-core</code> crate.
             </p>
 
-            {/* 10.1 Beacon vector */}
+            {/* 11.1 Beacon vector */}
             <div className="space-y-2">
               <h4 className="font-editorial italic text-base font-medium text-ink">
-                10.1 drand quicknet beacon ({PROTOCOL_GOLDEN_VECTORS.beacon.utcDate}, round{" "}
+                11.1 drand quicknet beacon ({PROTOCOL_GOLDEN_VECTORS.beacon.utcDate}, round{" "}
                 {PROTOCOL_GOLDEN_VECTORS.beacon.round})
               </h4>
               <div className="overflow-x-auto border-y border-ink/12 bg-paper-lift/65 px-3.5 py-3 font-mono text-[11px] leading-[1.65] text-ink-body space-y-1 [overflow-wrap:anywhere] select-all">
@@ -1830,10 +2020,10 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
               </div>
             </div>
 
-            {/* 10.2 Derivation vectors */}
+            {/* 11.2 Derivation vectors */}
             <div className="space-y-2">
               <h4 className="font-editorial italic text-base font-medium text-ink">
-                10.2 RFC 9380 key derivation ({PROTOCOL_GOLDEN_VECTORS.derivationRound.utcDate},
+                11.2 RFC 9380 key derivation ({PROTOCOL_GOLDEN_VECTORS.derivationRound.utcDate},
                 round {PROTOCOL_GOLDEN_VECTORS.derivationRound.round})
               </h4>
               <div className="text-xs font-mono text-ink-secondary [overflow-wrap:anywhere] select-all">
@@ -1875,10 +2065,10 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
               </div>
             </div>
 
-            {/* 10.3 Signing & binding vectors */}
+            {/* 11.3 Signing & binding vectors */}
             <div className="space-y-2">
               <h4 className="font-editorial italic text-base font-medium text-ink">
-                10.3 Signature verification &amp; binding commitment vectors (known test scalars)
+                11.3 Signature verification &amp; binding commitment vectors (known test scalars)
               </h4>
               <div className="divide-y divide-ink/12 border-y border-ink/12">
                 {activeSigningVectors.map((v) => (
@@ -1925,6 +2115,43 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                     <span className="text-ink-muted select-none">binding = </span>
                     {PROTOCOL_GOLDEN_VECTORS.binding.bindingHex}
                   </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 11.4 Transparency log & MTL Mode vectors */}
+            <div className="space-y-2">
+              <h4 className="font-editorial italic text-base font-medium text-ink">
+                11.4 Ordered transparency log &amp; MTL mode vectors (Clause 10)
+              </h4>
+              <div className="overflow-x-auto border-y border-ink/12 bg-paper-lift/65 px-3.5 py-3 font-mono text-[11px] leading-[1.65] text-ink-body space-y-1.5 [overflow-wrap:anywhere] select-all">
+                <div>
+                  <span className="text-ink-muted select-none">
+                    empty SEAL bucket ({PROTOCOL_GOLDEN_VECTORS.transparencyLog.emptyBucketKey}, m_b=0):{" "}
+                  </span>
+                  {PROTOCOL_GOLDEN_VECTORS.transparencyLog.emptyBucketHeadHex}
+                </div>
+                <div>
+                  <span className="text-ink-muted select-none">
+                    1-leaf SEAL bucket ({PROTOCOL_GOLDEN_VECTORS.transparencyLog.publicBucketKey}, ecdlp-36 vector):{" "}
+                  </span>
+                  {PROTOCOL_GOLDEN_VECTORS.transparencyLog.publicBucketHeadHex}
+                </div>
+                <div>
+                  <span className="text-ink-muted select-none">
+                    salted quarantine commit C (rand_32B={PROTOCOL_GOLDEN_VECTORS.transparencyLog.quarantineRandomizerHex.slice(0, 16)}…):{" "}
+                  </span>
+                  {PROTOCOL_GOLDEN_VECTORS.transparencyLog.quarantineCommitmentHex}
+                </div>
+                <div>
+                  <span className="text-ink-muted select-none">MTL SID (ML-DSA-65-MTL-SHAKE-192, test seed 00..1f): </span>
+                  {PROTOCOL_GOLDEN_VECTORS.transparencyLog.mtlSidHex}
+                </div>
+                <div>
+                  <span className="text-ink-muted select-none">MTL H_leaf(0) / H_leaf(1) / H_int(0, 1): </span>
+                  {PROTOCOL_GOLDEN_VECTORS.transparencyLog.mtlLeaf0HashHex} /{" "}
+                  {PROTOCOL_GOLDEN_VECTORS.transparencyLog.mtlLeaf1HashHex} /{" "}
+                  {PROTOCOL_GOLDEN_VECTORS.transparencyLog.mtlInt01HashHex}
                 </div>
               </div>
             </div>
@@ -1993,7 +2220,15 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
             <EndpointList endpoints={vaultEndpoints} />
           </section>
 
-          {/* Group 4: Feeds & Machine-Readable Docs */}
+          {/* Group 4: Ordered Transparency Log (Clause 10) */}
+          <section className="space-y-2.5">
+            <h3 className="font-editorial italic text-base font-medium text-ink-secondary">
+              Ordered transparency log (Clause 10)
+            </h3>
+            <EndpointList endpoints={tlogEndpoints} />
+          </section>
+
+          {/* Group 5: Feeds & Machine-Readable Docs */}
           <section className="space-y-2.5">
             <h3 className="font-editorial italic text-base font-medium text-ink-secondary">
               Feeds and machine-readable indexes

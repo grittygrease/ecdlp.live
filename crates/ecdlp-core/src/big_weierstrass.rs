@@ -28,7 +28,7 @@ pub enum H2cMapKind {
 ///   - MNT4-126  (Ordinary MNT4 a = p - 3, k = 4, h = 1, CM D = 684811, SSWU Z = -7, L = 32)
 ///   - BN-128    (Barreto-Naehrig y^2 = x^3 + 3, k = 12, h = 1, SVDW Z = 1, L = 32)
 ///   - BN254     (alt_bn128 y^2 = x^3 + 3, k = 12, h = 1, SVDW Z = 1, L = 48)
-///   - BLS12-381 (IETF CFRG y^2 = x^3 + 4, k = 12, 381b p, 255b r, RFC 9380 §8.8.1 SSWU+11-iso)
+///   - BLS12-381 (IRTF CFRG y^2 = x^3 + 4, k = 12, 381b p, 255b r, RFC 9380 §8.8.1 SSWU+11-iso)
 #[derive(Debug, Clone)]
 pub struct BigWeierstrassCurve {
     pub id: CurveId,
@@ -492,7 +492,7 @@ impl BigWeierstrassCurve {
                 gx: BigUint::one(),
                 gy: BigUint::from(2u32),
             }),
-            // Production BLS12-381 G1 (IETF CFRG / drand quicknet): y^2 = x^3 + 4, 381b p, 255b r
+            // Production BLS12-381 G1 (IRTF CFRG / drand quicknet): y^2 = x^3 + 4, 381b p, 255b r
             CurveId::Bls12381 => Some(Self {
                 id,
                 coord_bytes: 48,

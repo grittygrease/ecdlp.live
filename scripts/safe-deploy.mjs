@@ -4,13 +4,19 @@
  *
  * Usage:
  *   node scripts/safe-deploy.mjs --env staging [--dry-run] [--backup] [--with-tests] [--no-bg-tests] [--skip-build] [--force-build]
- *   node scripts/safe-deploy.mjs --env prod [--dry-run] [--backup] [--force-tests] [--skip-tests] [--skip-build] [--force-build] [--allow-unpushed]
+ *   node scripts/safe-deploy.mjs --env prod [--dry-run] [--backup] [--rush] [--verify-post-db] [--force-tests] [--skip-tests] [--skip-build] [--force-build] [--allow-unpushed]
  */
 import fs from "node:fs";
 import path from "node:path";
 import { createBackup } from "./db-backup.mjs";
 import { checkOgFreshness } from "./generate-og-previews.mjs";
-import { ensureTestsCached, spawnBackgroundTestCache } from "./test-cache.mjs";
+import {
+  ALL_TIERS,
+  ensureTestsCached,
+  getTestCacheStatus,
+  spawnBackgroundTestCache,
+  tryHydrateCacheFromGitHubCi,
+} from "./test-cache.mjs";
 import { computeWebTreeHash } from "./tree-hash.mjs";
 import {
   CONFIG_PATH,
@@ -30,6 +36,7 @@ import {
   runCapture,
   runInherit,
   runWranglerInherit,
+  runWranglerTeeAsync,
 } from "./wrangler-utils.mjs";
 
 const argv = process.argv.slice(2);
@@ -37,6 +44,8 @@ const flags = new Set(argv);
 const ENV_CFG = resolveEnvConfig(parseEnvArg(argv));
 const DRY_RUN = flags.has("--dry-run");
 const FORCE_BACKUP = flags.has("--backup");
+const RUSH = flags.has("--rush");
+const VERIFY_POST_DB = flags.has("--verify-post-db");
 const SKIP_TESTS = flags.has("--skip-tests");
 const WITH_TESTS = flags.has("--with-tests");
 const FORCE_TESTS = flags.has("--force-tests");
@@ -243,20 +252,47 @@ async function main() {
     `[0/5] Pre-flight gates passed (branch=${branch}, sha=${sha.slice(0, 7)}, version=${pkg.version})`
   );
 
-  // 1. Automated tests: staging deploys fast (<1 min) and warms the test cache post-deploy;
-  //    prod verifies both fast + crypto tiers (instant cache hit when staging already ran them).
+  // 1. Automated tests:
+  //    - staging deploys fast (<1 min) and warms all 4 tiers post-deploy (plus GitHub CI).
+  //    - prod verifies all 4 tiers (instant cache/CI hit when staging already ran them).
+  //    - prod --rush runs only typecheck + fast, refuses to bypass crypto-core when crypto
+  //      files changed, refuses to bypass e2e-quarantine if D1 migrations are pending, and
+  //      runs remaining e2e-quarantine checks asynchronously right after deploy.
   const isStaging = ENV_CFG.envName === "staging";
+  let deferredPostRushTiers = [];
   if (SKIP_TESTS) {
     console.log("\n[1/5] Skipping tests (--skip-tests)");
   } else if (isStaging && !WITH_TESTS && !FORCE_TESTS) {
     console.log(
       "\n[1/5] Staging fast path: skipping blocking tests (background test cache runs post-deploy; pass --with-tests to block)."
     );
+  } else if (RUSH && !isStaging) {
+    tryHydrateCacheFromGitHubCi(ALL_TIERS);
+    const cryptoStatus = getTestCacheStatus(["crypto-core", "e2e-quarantine"]);
+    if (!cryptoStatus["crypto-core"].hit) {
+      throw new Error(
+        "ABORT: --rush cannot bypass `crypto-core` because cryptographic primitives, curve parameters, or the independent verifier changed since the last green run. Run `npm run test:crypto-core` or deploy without --rush."
+      );
+    }
+    console.log(
+      `\n[1/5] Rush prod mode (--rush): crypto-core CACHE HIT (${cryptoStatus["crypto-core"].treeHash.slice(0, 12)}); verifying typecheck + fast...`
+    );
+    await ensureTestsCached({ tiers: ["typecheck", "fast"], force: FORCE_TESTS });
+    if (!cryptoStatus["e2e-quarantine"].hit) {
+      deferredPostRushTiers = ["e2e-quarantine"];
+      console.log(
+        "  ↻ Deferring `e2e-quarantine` to immediate post-deploy async verification (0 migrations guard active)."
+      );
+    } else {
+      console.log(
+        `  ✓ e2e-quarantine tier CACHE HIT (${cryptoStatus["e2e-quarantine"].treeHash.slice(0, 12)}, 0 deferred checks)`
+      );
+    }
   } else {
     console.log(
-      `\n[1/5] Verifying test suites${FORCE_TESTS ? " (uncached --force-tests)" : " (content-addressed cache enabled)"}...`
+      `\n[1/5] Verifying test suites${FORCE_TESTS ? " (uncached --force-tests)" : " (content-addressed cache + GitHub CI enabled)"}...`
     );
-    await ensureTestsCached({ tiers: ["typecheck", "fast", "crypto"], force: FORCE_TESTS });
+    await ensureTestsCached({ tiers: ALL_TIERS, force: FORCE_TESTS });
   }
 
   // 2. Concurrent pre-deploy D1 ledger/counts/FK snapshot + Time Travel bookmark + active Worker version
@@ -291,6 +327,15 @@ async function main() {
   console.log(`  Previous Worker Version: ${previousVersionId ?? "(first deployment)"}`);
   console.log(`  Pre-deploy Bookmark:     ${preBookmark}`);
   console.log(`  Pre-deploy counts:       ${JSON.stringify(preCounts)}`);
+
+  // Hard guardrail: --rush never applies D1 migrations without running e2e-quarantine first
+  if (pendingMigrations.length > 0 && deferredPostRushTiers.length > 0) {
+    console.log(
+      `\n  ⚠ ${pendingMigrations.length} pending D1 migration(s) detected: enforcing deferred [${deferredPostRushTiers.join(", ")}] before mutating ${ENV_CFG.dbName}...`
+    );
+    await ensureTestsCached({ tiers: deferredPostRushTiers, force: FORCE_TESTS });
+    deferredPostRushTiers = [];
+  }
 
   // 3. Backup (full SQL dump only when --backup or non-trigger DDL/DML migration) and apply additive migrations
   if (pendingMigrations.length > 0) {
@@ -345,26 +390,29 @@ async function main() {
   }
   const deployArgs = ["deploy", "--config", CONFIG_PATH, ...ENV_CFG.wranglerEnvArgs];
   if (DRY_RUN) deployArgs.push("--dry-run");
-  runWranglerInherit(deployArgs);
+  const deployOut = await runWranglerTeeAsync(deployArgs);
+  const parsedVersionMatch = deployOut.match(/Current Version ID:\s*([0-9a-f-]+)/i);
+  const deployVersionId = parsedVersionMatch ? parsedVersionMatch[1] : null;
 
-  // 5. Concurrent post-deploy D1 verification, receipt persistence, and /api/health
-  //    On staging with zero pending migrations, skip redundant post-deploy wrangler D1/bookmark subprocesses
-  //    (zero DDL/DML ran) so staging deploys finish well under 1 minute while still verifying /api/health + anti-SEO.
-  const skipRedundantStagingPostDb = isStaging && pendingMigrations.length === 0;
+  // 5. Post-deploy verification, receipt persistence, and /api/health
+  //    When 0 migrations ran (zero DDL/DML against D1), skip the 3 redundant post-deploy
+  //    wrangler D1/bookmark/deployments cold starts (pre-deploy snapshot + bookmark + deployVersionId
+  //    are already captured; pass --verify-post-db to force them anyway).
+  const skipRedundantPostDb = pendingMigrations.length === 0 && !VERIFY_POST_DB;
   console.log(
-    skipRedundantStagingPostDb
-      ? "\n[5/5] Verifying /api/health and staging anti-SEO headers (0 migrations applied)..."
+    skipRedundantPostDb
+      ? `\n[5/5] Verifying /api/health${isStaging ? " and staging anti-SEO headers" : ""} (0 migrations applied; pre-deploy D1 snapshot preserved)...`
       : "\n[5/5] Verifying post-deploy D1 row preservation, FK integrity, and /api/health..."
   );
 
   if (DRY_RUN) {
-    if (!skipRedundantStagingPostDb) {
+    if (!skipRedundantPostDb) {
       const postCounts = await readPostDeployDbSnapshot(ENV_CFG, {
         allowMissingTables: isFreshBootstrap,
       });
       console.log(`  Post-deploy counts: ${JSON.stringify(postCounts)}`);
     }
-  } else if (skipRedundantStagingPostDb) {
+  } else if (skipRedundantPostDb) {
     const health = await verifyHealthEndpoint(pkg.version);
     fs.mkdirSync(MANIFEST_DIR, { recursive: true });
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -378,10 +426,12 @@ async function main() {
       gitSha: sha,
       packageVersion: pkg.version,
       previousVersionId,
+      newVersionId: deployVersionId,
       preBookmark,
       appliedMigrations: pendingMigrations,
       preCounts,
       postCounts: preCounts,
+      rushMode: RUSH && !isStaging,
       deployedAtUtc: new Date().toISOString(),
     };
     const manifestFile = path.join(MANIFEST_DIR, `${ENV_CFG.envName}-${stamp}-v${pkg.version}.json`);
@@ -392,11 +442,13 @@ async function main() {
     console.log(
       `  /api/health OK: version=${health.version}, env=${health.environment ?? "n/a"}, curves=${health.curveCount ?? "n/a"}, utcDate=${health.utcDate}, round=${health.dailyRound}`
     );
-    await verifyStagingNoIndex();
+    if (isStaging) {
+      await verifyStagingNoIndex();
+    }
   } else {
     const [postCounts, newVersionId, postBookmark, health] = await Promise.all([
       readPostDeployDbSnapshot(ENV_CFG),
-      getLatestActiveVersionIdAsync(ENV_CFG),
+      deployVersionId ? Promise.resolve(deployVersionId) : getLatestActiveVersionIdAsync(ENV_CFG),
       getTimeTravelBookmarkAsync(ENV_CFG),
       verifyHealthEndpoint(pkg.version),
     ]);
@@ -452,9 +504,17 @@ async function main() {
   );
   console.log(`  Pre-deploy Time Travel bookmark: ${preBookmark}`);
 
-  // Kick off low-priority detached test cache right after staging goes live so prod promote hits warm cache
+  // Kick off low-priority detached test cache right after staging goes live (or after a --rush prod deploy)
   if (isStaging && !DRY_RUN && !NO_BG_TESTS && !SKIP_TESTS) {
     spawnBackgroundTestCache();
+  } else if (!isStaging && !DRY_RUN && deferredPostRushTiers.length > 0) {
+    const rollbackHint = previousVersionId
+      ? `npm run rollback:prod -- --to-version ${previousVersionId} (pre-deploy D1 bookmark: ${preBookmark})`
+      : `npm run rollback:prod (pre-deploy D1 bookmark: ${preBookmark})`;
+    spawnBackgroundTestCache({
+      tiers: deferredPostRushTiers,
+      rollbackHint,
+    });
   }
   console.log("");
 }

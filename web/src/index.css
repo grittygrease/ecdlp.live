@@ -515,8 +515,8 @@ textarea {
 
   .ledger-textarea {
     border: 0;
-    border-top: 1px solid color-mix(in srgb, var(--ink-primary) 22%, transparent);
-    border-bottom: 1px solid color-mix(in srgb, var(--ink-primary) 22%, transparent);
+    border-top: 1px solid color-mix(in srgb, var(--ink-primary) 24%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--ink-primary) 24%, transparent);
     border-radius: 0;
     background-color: color-mix(in srgb, var(--bg-paper-lift) 55%, transparent);
     padding: 0.625rem 0.75rem;

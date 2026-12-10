@@ -1,29 +1,37 @@
 #!/usr/bin/env node
 /**
- * Two-tier content-addressed test runner & cache for ecdlp.live.
+ * Four-tier content-addressed test runner & cache for ecdlp.live.
  *
- * Splits Vitest into:
- *   - `fast`   (12 quick UI, protocol, API, DB, social & chart suites)
- *   - `crypto` (3 heavy 40-curve BigInt / Python independent-audit suites)
+ * Splits verification into:
+ *   - `typecheck`      (tsc -p tsconfig.build.json --noEmit)
+ *   - `fast`           (12 quick UI, protocol, API, DB, social & chart suites)
+ *   - `crypto-core`    (40-curve BigInt RFC 9380/ECDSA/EdDSA/SchnorrQ + Python audit)
+ *   - `e2e-quarantine` (Worker + SQLite D1 quarantine, pending receipt & canary banner E2E)
  *
  * Results are cached in `.wrangler/test-cache.json` keyed by content tree hashes
  * (independent of git commit SHA), so tests run asynchronously right after staging
- * deploys and hit cache instantly when squashing staging -> main for production.
+ * deploys (and on GitHub Actions CI) and hit cache instantly when squashing
+ * staging -> main for production.
  *
  * Usage:
- *   node scripts/test-cache.mjs               # ensure both fast + crypto pass (using cache)
- *   node scripts/test-cache.mjs --fast        # fast tier only
- *   node scripts/test-cache.mjs --crypto      # crypto tier only
- *   node scripts/test-cache.mjs --force       # bypass cache and re-run selected tiers
- *   node scripts/test-cache.mjs --status      # print cache HIT/MISS status
- *   node scripts/test-cache.mjs --background  # run uncached tiers detached at low priority
+ *   node scripts/test-cache.mjs                  # ensure all 4 tiers pass (using cache / CI)
+ *   node scripts/test-cache.mjs --typecheck      # typecheck tier only
+ *   node scripts/test-cache.mjs --fast           # fast tier only
+ *   node scripts/test-cache.mjs --crypto-core    # pure 40-curve crypto + Python audit tier
+ *   node scripts/test-cache.mjs --e2e-quarantine # Worker + D1 quarantine/canary E2E tier
+ *   node scripts/test-cache.mjs --crypto         # both crypto-core + e2e-quarantine
+ *   node scripts/test-cache.mjs --force          # bypass cache/CI and re-run selected tiers
+ *   node scripts/test-cache.mjs --no-ci          # skip GitHub Actions CI cache hydration
+ *   node scripts/test-cache.mjs --status         # print cache HIT/MISS status
+ *   node scripts/test-cache.mjs --background     # run uncached tiers detached at low priority
  */
-import { spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  computeCryptoTestTreeHash,
+  computeCryptoCoreTreeHash,
+  computeE2eQuarantineTreeHash,
   computeFastTestTreeHash,
   computeWebTreeHash,
 } from "./tree-hash.mjs";
@@ -34,6 +42,7 @@ const CACHE_PATH = path.join(WRANGLER_DIR, "test-cache.json");
 const BG_LOCK_PATH = path.join(WRANGLER_DIR, "bg-test.lock.json");
 const BG_LOG_PATH = path.join(WRANGLER_DIR, "bg-test-cache.log");
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const CI_WORKFLOW_FILE = "ci-staging.yml";
 
 export const FAST_TEST_FILES = [
   "worker/src/protocolAndHof.test.ts",
@@ -50,10 +59,17 @@ export const FAST_TEST_FILES = [
   "web/src/lib/predictedZone.test.ts",
 ];
 
-export const CRYPTO_TEST_FILES = [
-  "worker/src/crypto.test.ts",
+export const CRYPTO_CORE_TEST_FILES = ["worker/src/crypto.test.ts"];
+
+export const E2E_QUARANTINE_TEST_FILES = [
   "worker/src/pending.test.ts",
   "worker/src/banner.test.ts",
+  "worker/src/transparencyLog.test.ts",
+];
+
+export const CRYPTO_TEST_FILES = [
+  ...CRYPTO_CORE_TEST_FILES,
+  ...E2E_QUARANTINE_TEST_FILES,
 ];
 
 const TIER_SPEC = {
@@ -63,22 +79,29 @@ const TIER_SPEC = {
     computeHash: computeWebTreeHash,
   },
   fast: {
-    label: "fast (UI, protocol, API, DB, social)",
+    label: "fast (12 UI, protocol, API, DB & social suites)",
     kind: "vitest",
     files: FAST_TEST_FILES,
     computeHash: computeFastTestTreeHash,
     maxWorkers: "2",
   },
-  crypto: {
-    label: "crypto (40-curve vectors, Python audit, canary E2E)",
+  "crypto-core": {
+    label: "crypto-core (40-curve BigInt vectors & Python audit)",
     kind: "vitest",
-    files: CRYPTO_TEST_FILES,
-    computeHash: computeCryptoTestTreeHash,
+    files: CRYPTO_CORE_TEST_FILES,
+    computeHash: computeCryptoCoreTreeHash,
+    maxWorkers: "1",
+  },
+  "e2e-quarantine": {
+    label: "e2e-quarantine (Worker + SQLite D1 quarantine & canary E2E)",
+    kind: "vitest",
+    files: E2E_QUARANTINE_TEST_FILES,
+    computeHash: computeE2eQuarantineTreeHash,
     maxWorkers: "2",
   },
 };
 
-export const ALL_TIERS = ["typecheck", "fast", "crypto"];
+export const ALL_TIERS = ["typecheck", "fast", "crypto-core", "e2e-quarantine"];
 
 export function readTestCache() {
   if (!fs.existsSync(CACHE_PATH)) return {};
@@ -132,9 +155,120 @@ export function getTestCacheStatus(tiers = ALL_TIERS) {
       treeHash: hash,
       cachedAtUtc: entry?.passedAtUtc ?? null,
       durationSec: entry?.durationSec ?? null,
+      source: entry?.source ?? "local",
     };
   }
   return result;
+}
+
+function gitCapture(args) {
+  try {
+    return execFileSync("git", args, {
+      cwd: ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Checks whether GitHub Actions `ci-staging.yml` has already passed green for a commit
+ * whose git tree (`<ref>^{tree}`) is byte-for-byte identical to the clean working tree
+ * (including staging commits right before a squash onto main). Silently no-ops if
+ * the tree is dirty, `gh` is unavailable/unauthenticated, or offline.
+ */
+export function tryHydrateCacheFromGitHubCi(tiers = ALL_TIERS) {
+  if (process.env.GITHUB_ACTIONS === "true" || process.env.ECDLP_NO_CI_CACHE === "1") {
+    return false;
+  }
+  const status = getTestCacheStatus(tiers);
+  const missing = tiers.filter((t) => !status[t].hit);
+  if (missing.length === 0) return false;
+
+  // Never trust CI against uncommitted local edits
+  if (gitCapture(["status", "--porcelain"]).length > 0) return false;
+
+  const headTree = gitCapture(["rev-parse", "HEAD^{tree}"]);
+  if (!headTree) return false;
+
+  const candidateShas = [];
+  for (const ref of ["HEAD", "origin/staging", "origin/main", "staging", "main"]) {
+    const sha = gitCapture(["rev-parse", ref]);
+    if (!sha || candidateShas.includes(sha)) continue;
+    const tree = gitCapture(["rev-parse", `${sha}^{tree}`]);
+    if (tree === headTree) {
+      candidateShas.push(sha);
+    }
+  }
+  if (candidateShas.length === 0) return false;
+
+  for (const sha of candidateShas) {
+    let raw = "";
+    try {
+      raw = execFileSync(
+        "gh",
+        [
+          "run",
+          "list",
+          "--workflow",
+          CI_WORKFLOW_FILE,
+          "--commit",
+          sha,
+          "--status",
+          "completed",
+          "--limit",
+          "5",
+          "--json",
+          "conclusion,databaseId,updatedAt,headSha",
+        ],
+        {
+          cwd: ROOT,
+          encoding: "utf8",
+          timeout: 4500,
+          stdio: ["ignore", "pipe", "ignore"],
+        }
+      ).trim();
+    } catch {
+      return false;
+    }
+
+    let runs;
+    try {
+      runs = JSON.parse(raw);
+    } catch {
+      continue;
+    }
+    const green = Array.isArray(runs)
+      ? runs.find((r) => r?.conclusion === "success")
+      : null;
+    if (!green) continue;
+
+    const latestCache = readTestCache();
+    const allStatus = getTestCacheStatus(ALL_TIERS);
+    const passedAtUtc = green.updatedAt || new Date().toISOString();
+    for (const tier of ALL_TIERS) {
+      if (!allStatus[tier].hit) {
+        const spec = TIER_SPEC[tier];
+        latestCache[tier] = {
+          treeHash: allStatus[tier].treeHash,
+          passedAtUtc,
+          durationSec: 0,
+          files: spec.files ? spec.files.length : 1,
+          source: `github-ci#${green.databaseId}`,
+          ciCommit: sha.slice(0, 7),
+        };
+      }
+    }
+    writeTestCache(latestCache);
+    console.log(
+      `  ✓ Hydrated [${missing.join(", ")}] from green GitHub Actions CI run #${green.databaseId} (${sha.slice(0, 7)}, identical tree)`
+    );
+    return true;
+  }
+
+  return false;
 }
 
 function runTier(tier, hash) {
@@ -151,7 +285,7 @@ function runTier(tier, hash) {
     });
   } else {
     console.log(
-      `  ▶ Running ${tier} test tier (${spec.files.length} files, maxWorkers=${spec.maxWorkers})...`
+      `  ▶ Running ${tier} test tier (${spec.files.length} file${spec.files.length === 1 ? "" : "s"}, maxWorkers=${spec.maxWorkers})...`
     );
     const vitestBin = path.join(ROOT, "node_modules", ".bin", "vitest");
     res = spawnSync(
@@ -174,6 +308,7 @@ function runTier(tier, hash) {
     passedAtUtc: new Date().toISOString(),
     durationSec,
     files: spec.files ? spec.files.length : 1,
+    source: "local",
   };
   writeTestCache(latestCache);
   console.log(`  ✓ ${tier} tier passed in ${durationSec}s (cached ${hash.slice(0, 12)})`);
@@ -181,14 +316,20 @@ function runTier(tier, hash) {
 
 /**
  * Ensures the requested verification tiers pass for the current working tree, using
- * cached content-addressed results when fresh. If a matching background test
- * run is already in progress, waits briefly for it instead of duplicating CPU work.
+ * cached local results or a green GitHub Actions CI run on the exact same tree when
+ * fresh. If a matching background test run is already in progress, waits for it
+ * instead of duplicating CPU work.
  */
 export async function ensureTestsCached({
   tiers = ALL_TIERS,
   force = false,
   skipBgWait = false,
+  allowCi = true,
 } = {}) {
+  if (!force && allowCi) {
+    tryHydrateCacheFromGitHubCi(tiers);
+  }
+
   const status = getTestCacheStatus(tiers);
 
   // If a detached post-staging test job is already running for this exact tree, wait for it
@@ -217,8 +358,9 @@ export async function ensureTestsCached({
   for (const tier of tiers) {
     const info = finalStatus[tier];
     if (!force && info.hit) {
+      const via = info.source && info.source !== "local" ? `, via ${info.source}` : `, ${info.durationSec}s`;
       console.log(
-        `  ✓ ${tier} tier CACHE HIT (${info.treeHash.slice(0, 12)}, passed ${info.cachedAtUtc}, ${info.durationSec}s)`
+        `  ✓ ${tier} tier CACHE HIT (${info.treeHash.slice(0, 12)}, passed ${info.cachedAtUtc}${via})`
       );
       continue;
     }
@@ -227,20 +369,29 @@ export async function ensureTestsCached({
 }
 
 /**
- * Spawns a detached low-priority background verification run after staging deploys so
- * typecheck + fast + crypto tests complete and populate `.wrangler/test-cache.json`
- * before production promote.
+ * Spawns a detached low-priority background verification run after staging deploys (or
+ * after a --rush prod deploy) so uncached tiers finish and populate `.wrangler/test-cache.json`.
  */
-export function spawnBackgroundTestCache() {
-  const status = getTestCacheStatus(ALL_TIERS);
-  if (ALL_TIERS.every((t) => status[t].hit)) {
-    console.log("  ✓ Verification cache already warm (typecheck + fast + crypto; 0 background work).");
+export function spawnBackgroundTestCache({
+  tiers = ALL_TIERS,
+  rollbackHint = null,
+  allowCi = true,
+} = {}) {
+  if (allowCi) {
+    tryHydrateCacheFromGitHubCi(tiers);
+  }
+  const status = getTestCacheStatus(tiers);
+  const missing = tiers.filter((t) => !status[t].hit);
+  if (missing.length === 0) {
+    console.log(
+      `  ✓ Verification cache already warm (${tiers.join(" + ")}; 0 background work).`
+    );
     return { spawned: false, reason: "already_warm" };
   }
 
   const activeBg = readBgLock();
   if (activeBg) {
-    if (ALL_TIERS.every((t) => activeBg.hashes?.[t] === status[t].treeHash)) {
+    if (missing.every((t) => activeBg.hashes?.[t] === status[t].treeHash)) {
       console.log(
         `  ✓ Background verification cache run already in progress for this tree (pid ${activeBg.pid}).`
       );
@@ -255,14 +406,18 @@ export function spawnBackgroundTestCache() {
   fs.mkdirSync(WRANGLER_DIR, { recursive: true });
   const logFd = fs.openSync(BG_LOG_PATH, "w");
   const scriptPath = fileURLToPath(import.meta.url);
+  const tierFlags = missing.map((t) => `--${t}`);
+  const env = rollbackHint
+    ? { ...process.env, ECDLP_POST_RUSH_ROLLBACK_HINT: rollbackHint }
+    : process.env;
   const child = spawn(
     "nice",
-    ["-n", "15", process.execPath, scriptPath, "--bg-worker"],
+    ["-n", "15", process.execPath, scriptPath, "--bg-worker", ...tierFlags],
     {
       cwd: ROOT,
       detached: true,
       stdio: ["ignore", logFd, logFd],
-      env: process.env,
+      env,
     }
   );
   child.unref();
@@ -274,14 +429,14 @@ export function spawnBackgroundTestCache() {
       {
         pid: child.pid,
         startedAtUtc: new Date().toISOString(),
-        hashes: Object.fromEntries(ALL_TIERS.map((t) => [t, status[t].treeHash])),
+        tiers: missing,
+        hashes: Object.fromEntries(tiers.map((t) => [t, status[t].treeHash])),
       },
       null,
       2
     ) + "\n"
   );
 
-  const missing = ALL_TIERS.filter((t) => !status[t].hit);
   console.log(
     `  ↻ Started low-priority background verification (pid ${child.pid}, tiers=${missing.join("+")}, log=.wrangler/bg-test-cache.log).`
   );
@@ -297,10 +452,18 @@ if (isCli) {
   const selected = [];
   if (flags.has("--typecheck")) selected.push("typecheck");
   if (flags.has("--fast")) selected.push("fast");
-  if (flags.has("--crypto")) selected.push("crypto");
+  if (flags.has("--crypto-core")) selected.push("crypto-core");
+  if (flags.has("--e2e-quarantine")) selected.push("e2e-quarantine");
+  if (flags.has("--crypto")) {
+    if (!selected.includes("crypto-core")) selected.push("crypto-core");
+    if (!selected.includes("e2e-quarantine")) selected.push("e2e-quarantine");
+  }
   const tiers = selected.length > 0 ? selected : ALL_TIERS;
 
   if (flags.has("--status")) {
+    if (!flags.has("--no-ci")) {
+      tryHydrateCacheFromGitHubCi(ALL_TIERS);
+    }
     const status = getTestCacheStatus(ALL_TIERS);
     const webHash = computeWebTreeHash();
     const stampPath = path.join(WRANGLER_DIR, "web-build-stamp.json");
@@ -312,21 +475,25 @@ if (isCli) {
       } catch {}
     }
     const bg = readBgLock();
-    console.log(`dist/ build:     ${distHit ? "HIT" : "MISS"} (${webHash.slice(0, 12)})`);
+    console.log(`dist/ build:          ${distHit ? "HIT" : "MISS"} (${webHash.slice(0, 12)})`);
     for (const t of ALL_TIERS) {
       const info = status[t];
+      const via =
+        info.hit && info.source && info.source !== "local" ? `, ${info.source}` : "";
       console.log(
-        `${(t + " tier:").padEnd(16)} ${info.hit ? "HIT" : "MISS"} (${info.treeHash.slice(0, 12)}${info.cachedAtUtc ? `, ${info.cachedAtUtc}` : ""})`
+        `${(t + " tier:").padEnd(22)}${info.hit ? "HIT" : "MISS"} (${info.treeHash.slice(0, 12)}${info.cachedAtUtc ? `, ${info.cachedAtUtc}` : ""}${via})`
       );
     }
     if (bg) {
-      console.log(`background:      RUNNING (pid ${bg.pid}, started ${bg.startedAtUtc})`);
+      console.log(
+        `background:           RUNNING (pid ${bg.pid}, started ${bg.startedAtUtc})`
+      );
     }
     process.exit(0);
   }
 
   if (flags.has("--background")) {
-    spawnBackgroundTestCache();
+    spawnBackgroundTestCache({ tiers });
     process.exit(0);
   }
 
@@ -336,9 +503,15 @@ if (isCli) {
       tiers,
       force: flags.has("--force"),
       skipBgWait: isBgWorker,
+      allowCi: !flags.has("--no-ci"),
     });
   } catch (err) {
     console.error(`✗ Test cache run failed: ${err instanceof Error ? err.message : String(err)}`);
+    if (process.env.ECDLP_POST_RUSH_ROLLBACK_HINT) {
+      console.error(
+        `⚠ POST-RUSH VERIFICATION FAILED! Roll back immediately:\n  ${process.env.ECDLP_POST_RUSH_ROLLBACK_HINT}`
+      );
+    }
     process.exitCode = 1;
   } finally {
     if (isBgWorker) {

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * Rehearsal utility: clones live production D1 (`ecdlp-live-db`) into `ecdlp-live-staging-db`
- * with ALL submitter PII (`submission_forensics`, `admin_audit_log`) stripped so you can
- * rehearse the exact production migration upgrade path (`deploy:staging`) against real prod data.
+ * with ALL submitter PII & secrets (`submission_forensics`, `admin_audit_log`, `x_oauth_tokens`,
+ * `pending_validations`, `tlog_quarantine_openings`) stripped so you can rehearse the exact
+ * production migration upgrade path (`deploy:staging`) against real prod data.
  *
  * Usage:
  *   node scripts/clone-prod-to-staging.mjs [--dry-run]
@@ -15,7 +16,8 @@ import { d1Query, runWranglerInherit } from "./wrangler-utils.mjs";
 const DRY_RUN = process.argv.includes("--dry-run");
 
 function sanitizeSqlDump(rawSql) {
-  // Strip any INSERT statements targeting PII tables (`submission_forensics`, `admin_audit_log`)
+  // Strip any INSERT statements targeting PII/secret tables (`submission_forensics`,
+  // `admin_audit_log`, `x_oauth_tokens`, `pending_validations`, `tlog_quarantine_openings`)
   // and `sqlite_sequence` entries for those tables, plus Cloudflare internal `_cf_*` tables.
   const lines = rawSql.split(/\r?\n/);
   let strippedLines = 0;
@@ -24,8 +26,8 @@ function sanitizeSqlDump(rawSql) {
   for (const line of lines) {
     const trimmed = line.trim();
     if (
-      /^INSERT\s+(?:OR\s+\w+\s+)?INTO\s+"?(?:submission_forensics|admin_audit_log|x_oauth_tokens|pending_validations)"?\b/i.test(trimmed) ||
-      /^INSERT\s+(?:OR\s+\w+\s+)?INTO\s+"?sqlite_sequence"?\s+VALUES\('(?:submission_forensics|admin_audit_log|x_oauth_tokens|pending_validations)'/i.test(
+      /^INSERT\s+(?:OR\s+\w+\s+)?INTO\s+"?(?:submission_forensics|admin_audit_log|x_oauth_tokens|pending_validations|tlog_quarantine_openings)"?\b/i.test(trimmed) ||
+      /^INSERT\s+(?:OR\s+\w+\s+)?INTO\s+"?sqlite_sequence"?\s+VALUES\('(?:submission_forensics|admin_audit_log|x_oauth_tokens|pending_validations|tlog_quarantine_openings)'/i.test(
         trimmed
       ) ||
       /^CREATE\s+TABLE\s+"?_cf_/i.test(trimmed) ||
@@ -70,7 +72,7 @@ function main() {
     CONFIG_PATH,
   ]);
 
-  console.log("[2/4] Stripping PII & secret tables (submission_forensics, admin_audit_log, x_oauth_tokens, pending_validations)...");
+  console.log("[2/4] Stripping PII & secret tables (submission_forensics, admin_audit_log, x_oauth_tokens, pending_validations, tlog_quarantine_openings)...");
   const rawSql = fs.readFileSync(rawFile, "utf8");
   const { sanitizedSql, strippedLines } = sanitizeSqlDump(rawSql);
   fs.writeFileSync(sanitizedFile, sanitizedSql);
