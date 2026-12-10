@@ -27,7 +27,7 @@ import {
 } from "@/lib/api";
 import { verifyBeaconInBrowser, type BrowserBeaconVerification } from "@/lib/beaconVerify";
 import { checkSignatureInBrowser, type BrowserCheckResult } from "@/lib/crypto";
-import { formatDurationMs, formatReadableUtcDate } from "@/lib/format";
+import { formatDurationMs, formatExactDurationMs, formatReadableUtcDate } from "@/lib/format";
 import { CURVE_PRESENTATION } from "@/lib/humanCopy";
 import { useCopyFeedback } from "@/lib/useCopyFeedback";
 import {
@@ -341,7 +341,7 @@ export function ProofDetailPage() {
                       <span title="Unverified local compute time supplied by the submitter; official ranking uses verifiable elapsed time since 00:00 UTC">
                         Self-reported:{" "}
                         <span className="font-medium text-ink-body">
-                          {formatDurationMs(bundle.proof.computeMsSelfReported)}
+                          {formatExactDurationMs(bundle.proof.computeMsSelfReported)}
                         </span>
                       </span>
                     )}

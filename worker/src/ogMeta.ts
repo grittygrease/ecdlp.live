@@ -16,6 +16,7 @@ import {
   validateHandle,
 } from "./curves";
 import { getSpecialKeySpec, isSpecialKeySlug, SPECIAL_KEYS } from "./specialKeys";
+import { formatCompactDurationMs, formatExactDurationMs } from "./durationFormat";
 import { getProofBundleRecord, getSolverMetaSummary } from "./db/reads";
 import type { DbClient } from "./db/types";
 import type { SolarThemeResolution } from "./solar";
@@ -55,18 +56,6 @@ export interface ResolveMetaOptions {
   isStaging?: boolean;
   twitterHandle?: string | null;
   todayDate?: string;
-}
-
-function formatDurationCompact(ms: number): string {
-  if (!Number.isFinite(ms) || ms < 0) return "0ms";
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  const totalSec = Math.floor(ms / 1000);
-  const h = Math.floor(totalSec / 3600);
-  const m = Math.floor((totalSec % 3600) / 60);
-  const s = totalSec % 60;
-  if (h > 0) return `${h}h ${m}m ${s}s`;
-  if (m > 0) return `${m}m ${s}s`;
-  return `${(ms / 1000).toFixed(2)}s`;
 }
 
 function applyEnvironmentMeta(meta: RouteMetaTags, opts?: ResolveMetaOptions): RouteMetaTags {
@@ -109,10 +98,10 @@ export async function resolveRouteMetaTags(
         const sub = record.submission;
         const meta = getCurveMeta(sub.curve_id as Parameters<typeof getCurveMeta>[0]);
         const verb = meta.belowProductionLine ? "breached" : "solved";
-        const elapsed = formatDurationCompact(sub.solve_ms);
+        const elapsed = formatCompactDurationMs(sub.solve_ms);
         const computeNote =
           sub.compute_ms !== null
-            ? ` (self-reported compute: ${formatDurationCompact(sub.compute_ms)})`
+            ? ` (self-reported compute: ${formatExactDurationMs(sub.compute_ms)})`
             : "";
         const imagePath = proofOgImagePath(sub.id);
         return applyEnvironmentMeta(

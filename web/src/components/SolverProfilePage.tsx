@@ -20,7 +20,7 @@ import {
   type LeaderboardEntry,
   type SolverHistoryResponse,
 } from "@/lib/api";
-import { cn, formatDurationMs, formatReadableUtcDate, formatSolverMetaCaption } from "@/lib/format";
+import { cn, formatDurationMs, formatExactDurationMs, formatReadableUtcDate, formatSolverMetaCaption } from "@/lib/format";
 import { CURVE_PRESENTATION } from "@/lib/humanCopy";
 import { useProofAudit } from "@/lib/useProofAudit";
 import { validateHandle, type CurveId } from "@worker/curves";
@@ -427,7 +427,7 @@ export function SolverProfilePage({
                                 title="Self-reported local compute time (unverified); ranking uses verifiable elapsed time since 00:00 UTC drand drop"
                                 className="text-[11px] text-ink-muted whitespace-nowrap"
                               >
-                                self-reported {formatDurationMs(entry.computeMs)}
+                                self-reported {formatExactDurationMs(entry.computeMs)}
                               </div>
                             )}
                           </div>
@@ -528,7 +528,7 @@ export function SolverProfilePage({
                                     title="Self-reported local compute time (unverified); ranking uses verifiable elapsed time since 00:00 UTC drand drop"
                                     className="text-[11px] text-ink-muted tabular whitespace-nowrap"
                                   >
-                                    self-reported {formatDurationMs(entry.computeMs)}
+                                    self-reported {formatExactDurationMs(entry.computeMs)}
                                   </span>
                                 )}
                               </div>

@@ -23,7 +23,7 @@ import {
   type AdminPendingItem,
   type AdminPendingListResponse,
 } from "@/lib/api";
-import { cn, formatDurationMs, middleTruncate } from "@/lib/format";
+import { cn, formatExactDurationMs, middleTruncate } from "@/lib/format";
 import { CURVE_PRESENTATION } from "@/lib/humanCopy";
 import { useCopyFeedback } from "@/lib/useCopyFeedback";
 
@@ -323,7 +323,7 @@ export function AdminPendingQueue({
                         <div className="flex items-baseline justify-between gap-2">
                           <dt className="text-ink-muted">Locked elapsed</dt>
                           <dd className="font-mono font-semibold text-ink tabular">
-                            {formatDurationMs(item.solveMs)} ({item.solveMs}ms)
+                            {formatExactDurationMs(item.solveMs)} ({item.solveMs}ms)
                           </dd>
                         </div>
                       ) : (
@@ -336,7 +336,7 @@ export function AdminPendingQueue({
                         <div className="flex items-baseline justify-between gap-2">
                           <dt className="text-ink-muted">Compute (self)</dt>
                           <dd className="font-mono text-ink-body tabular">
-                            {formatDurationMs(item.computeMs)}
+                            {formatExactDurationMs(item.computeMs)}
                           </dd>
                         </div>
                       )}

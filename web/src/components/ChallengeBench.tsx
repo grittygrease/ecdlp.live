@@ -22,7 +22,7 @@ import {
 } from "@/components/RhoCanvas";
 import { RustCliQuickstart } from "@/components/RustCliQuickstart";
 import { isStagingEnvironment } from "@/components/StagingBanner";
-import { cn, formatDurationMs } from "@/lib/format";
+import { cn, formatDurationMs, formatExactDurationMs } from "@/lib/format";
 import { useCopyFeedback } from "@/lib/useCopyFeedback";
 import {
   checkSignatureInBrowser,
@@ -474,7 +474,7 @@ export function ChallengeBench({
       : `${siteOrigin}/curve/${curve.id}?date=${utcDate}`;
     const text = [
       `ecdlp.live · ${utcDate} UTC (${curve.displayName})`,
-      `Solved in ${formatDurationMs(rhoSolved.elapsedMs)} local browser WASM ${rhoSolved.mode === "mov" ? "Tate pairing MOV" : "Pollard's rho"} (${rhoSolved.ops.toLocaleString("en-US")} steps).`,
+      `Solved in ${formatExactDurationMs(rhoSolved.elapsedMs)} local browser WASM ${rhoSolved.mode === "mov" ? "Tate pairing MOV" : "Pollard's rho"} (${rhoSolved.ops.toLocaleString("en-US")} steps).`,
       acceptedSubmit
         ? `Verified proof #${acceptedSubmit.submission.id} · Solve time: ${formatDurationMs(acceptedSubmit.submission.solveMs)}`
         : `At this speed, a 256-bit curve would take ~10^${yearsToCrackBitcoinExp(rhoSolved.opsPerSec)} years.`,
@@ -564,7 +564,7 @@ export function ChallengeBench({
             setSubmitConflict(null);
             const engineTag = payload.mode === "mov" ? "browser-wasm-mov" : "browser-wasm-rho";
             setSolveMeta(
-              `${engineTag} (${payload.ops.toLocaleString("en-US")} ops, ${formatDurationMs(payload.elapsedMs)}, ${Math.round(payload.opsPerSec / 1000)}k/s)`
+              `${engineTag} (${payload.ops.toLocaleString("en-US")} ops, ${formatExactDurationMs(payload.elapsedMs)}, ${Math.round(payload.opsPerSec / 1000)}k/s)`
             );
             void handleCheck(payload.signatureHex, h);
           }}
@@ -583,7 +583,7 @@ export function ChallengeBench({
                 </span>{" "}
                 in{" "}
                 <span className="font-semibold text-moss tabular">
-                  {formatDurationMs(rhoSolved.elapsedMs)}
+                  {formatExactDurationMs(rhoSolved.elapsedMs)}
                 </span>{" "}
                 · ECDSA signature verified locally
               </div>
@@ -655,7 +655,7 @@ export function ChallengeBench({
                   {acceptedSubmit.submission.computeMs != null && (
                     <span className="text-ink-secondary">
                       {" "}
-                      · self-reported compute: {formatDurationMs(acceptedSubmit.submission.computeMs)}
+                      · self-reported compute: {formatExactDurationMs(acceptedSubmit.submission.computeMs)}
                     </span>
                   )}
                 </div>

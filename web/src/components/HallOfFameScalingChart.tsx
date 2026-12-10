@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Download } from "@/components/icons";
 import { Sup } from "@/components/MathText";
 import { isStagingEnvironment } from "@/components/StagingBanner";
-import { formatCompactDurationMs, formatDurationMs } from "@/lib/format";
+import { formatCompactDurationMs, formatDurationMs, formatExactDurationMs } from "@/lib/format";
 import { CURVE_PRESENTATION } from "@/lib/humanCopy";
 import {
   computeTextBox,
@@ -620,7 +620,10 @@ export function HallOfFameScalingChart({
       bits: 63,
       bestSec: best.sec,
       bestEntry: best.entry,
-      durationLabel: formatCompactDurationMs(Math.round(best.sec * 1000)),
+      durationLabel:
+        effectiveBasis === "compute"
+          ? formatExactDurationMs(Math.round(best.sec * 1000))
+          : formatCompactDurationMs(Math.round(best.sec * 1000)),
       accent: "var(--accent-crimson)",
     };
   }, [isPairing, recordsById, effectiveBasis]);
@@ -1190,7 +1193,11 @@ export function HallOfFameScalingChart({
                   63b rho vs.{" "}
                   <span
                     className="font-semibold text-crimson"
-                    title={`Exact ${effectiveBasis}: ${formatDurationMs(Math.round(activeShortcut.bestSec * 1000))}`}
+                    title={
+                      effectiveBasis === "compute"
+                        ? `Self-reported compute: ${formatExactDurationMs(Math.round(activeShortcut.bestSec * 1000))}`
+                        : `Elapsed since 00:00 UTC: ${formatDurationMs(Math.round(activeShortcut.bestSec * 1000))}`
+                    }
                   >
                     {activeShortcut.durationLabel}
                   </span>{" "}
@@ -1229,9 +1236,15 @@ export function HallOfFameScalingChart({
                 <span className="text-ink-faint">·</span>
                 <span
                   className="font-semibold text-ink"
-                  title={`Exact ${effectiveBasis}: ${formatDurationMs(Math.round(shownSolved.bestSec * 1000))}`}
+                  title={
+                    effectiveBasis === "compute"
+                      ? `Self-reported compute: ${formatExactDurationMs(Math.round(shownSolved.bestSec * 1000))}`
+                      : `Elapsed since 00:00 UTC: ${formatDurationMs(Math.round(shownSolved.bestSec * 1000))}`
+                  }
                 >
-                  {formatCompactDurationMs(Math.round(shownSolved.bestSec * 1000))}
+                  {effectiveBasis === "compute"
+                    ? formatExactDurationMs(Math.round(shownSolved.bestSec * 1000))
+                    : formatCompactDurationMs(Math.round(shownSolved.bestSec * 1000))}
                 </span>
                 <span>by {shownSolved.bestEntry.handle}</span>
                 {shownSolved.isOutlier && (

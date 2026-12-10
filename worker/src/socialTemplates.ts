@@ -1,4 +1,5 @@
 import { ALL_CURVES, formatWorkAscii, getCurveMeta, type CurveId } from "./curves";
+import { formatExactDurationMs } from "./durationFormat";
 import { formatNotifyDurationMs } from "./notify";
 
 export interface HistoricalBenchmarkContext {
@@ -1015,7 +1016,7 @@ export function buildSubmissionTemplateVars(opts: {
     solveMs: opts.solveMs,
     computeNote:
       opts.computeMs !== null
-        ? ` (self-reported compute: ${formatNotifyDurationMs(opts.computeMs)})`
+        ? ` (self-reported compute: ${formatExactDurationMs(opts.computeMs)})`
         : "",
     prevStr,
     prevMs,

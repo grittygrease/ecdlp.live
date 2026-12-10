@@ -1,4 +1,5 @@
 import { getCurveMeta, type CurveId } from "./curves";
+import { formatDurationMs, formatExactDurationMs } from "./durationFormat";
 import { getSpecialKeySpec, type SpecialKeySlug } from "./specialKeys";
 
 export const NOTIFY_FROM = {
@@ -24,18 +25,7 @@ export interface SolutionNotificationPayload {
 }
 
 export function formatNotifyDurationMs(ms: number): string {
-  if (!Number.isFinite(ms) || ms < 0) return "0ms";
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  const totalSec = Math.floor(ms / 1000);
-  const remMs = Math.floor(ms % 1000);
-  const h = Math.floor(totalSec / 3600);
-  const m = Math.floor((totalSec % 3600) / 60);
-  const s = totalSec % 60;
-  const pad2 = (n: number) => String(n).padStart(2, "0");
-  const pad3 = (n: number) => String(n).padStart(3, "0");
-  if (h > 0) return `${h}h ${pad2(m)}m ${pad2(s)}s`;
-  if (m > 0) return `${m}m ${pad2(s)}.${pad3(remMs)}s`;
-  return `${s}.${pad3(remMs)}s`;
+  return formatDurationMs(ms);
 }
 
 function escapeHtml(value: string): string {
@@ -65,7 +55,7 @@ export function buildSolutionEmail(
   const meta = getCurveMeta(payload.curveId);
   const solveStr = formatNotifyDurationMs(payload.solveMs);
   const computeStr =
-    payload.computeMs !== null ? formatNotifyDurationMs(payload.computeMs) : "not reported";
+    payload.computeMs !== null ? formatExactDurationMs(payload.computeMs) : "not reported";
   const isStaging = (opts.environment ?? "production") !== "production";
   const origin = (opts.publicOrigin || "https://ecdlp.live").replace(/\/+$/, "");
   const envPrefix = isStaging ? "[STAGING] " : "";
@@ -382,7 +372,7 @@ export function buildPendingValidationEmail(
   const submittedIso = new Date(payload.submittedAtMs).toISOString();
   const solveStr = payload.solveMs !== null ? formatNotifyDurationMs(payload.solveMs) : null;
   const computeStr =
-    payload.computeMs !== null ? formatNotifyDurationMs(payload.computeMs) : "not reported";
+    payload.computeMs !== null ? formatExactDurationMs(payload.computeMs) : "not reported";
   const location =
     [payload.country, payload.colo ? `colo ${payload.colo}` : null]
       .filter(Boolean)

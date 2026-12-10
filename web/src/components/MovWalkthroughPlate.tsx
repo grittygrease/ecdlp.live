@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, RotateCcw } from "@/components/icons";
 import { Sub, Sup } from "@/components/MathText";
-import { cn, formatCompactOps, formatDurationMs } from "@/lib/format";
+import { cn, formatCompactOps, formatExactDurationMs } from "@/lib/format";
 import {
   decompressSupersingularPoint,
   formatShortHex,
@@ -914,7 +914,7 @@ export function MovWalkthroughPlate({
                   {elapsedMs > 0 && (
                     <>
                       <span className="mx-1.5 text-ink/25">·</span>
-                      <span className="text-ink font-medium">{formatDurationMs(elapsedMs)}</span>
+                      <span className="text-ink font-medium">{formatExactDurationMs(elapsedMs)}</span>
                     </>
                   )}
                 </>

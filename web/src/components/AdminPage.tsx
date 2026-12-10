@@ -32,7 +32,7 @@ import {
   type AdminSubmissionsResponse,
   type AdminXPostsResponse,
 } from "@/lib/api";
-import { cn, formatDurationMs, middleTruncate } from "@/lib/format";
+import { cn, formatExactDurationMs, middleTruncate } from "@/lib/format";
 import { useCopyFeedback } from "@/lib/useCopyFeedback";
 import { useProofAudit } from "@/lib/useProofAudit";
 import { ALL_CURVES, getActiveCurves, isCurveActiveOnDate, todayUtcDate, type CurveId } from "@worker/curves";
@@ -509,7 +509,7 @@ export function AdminPage() {
                         <td className="py-3 px-3 font-mono whitespace-nowrap tabular">
                           <div className="text-ink">{submittedIso}</div>
                           <div className="text-[11px] text-moss">
-                            +{formatDurationMs(row.solveMs)}
+                            +{formatExactDurationMs(row.solveMs)}
                           </div>
                         </td>
                         <td className="py-3 px-3 whitespace-nowrap">
@@ -639,12 +639,12 @@ export function AdminPage() {
                                 <dd className="text-ink">{row.verifiedBy ?? "server"}</dd>
                                 <dt className="text-ink-faint">Elapsed (UTC)</dt>
                                 <dd className="text-moss tabular">
-                                  {formatDurationMs(row.solveMs)} ({row.solveMs} ms)
+                                  {formatExactDurationMs(row.solveMs)} ({row.solveMs} ms)
                                 </dd>
                                 <dt className="text-ink-faint">Compute (self-reported)</dt>
                                 <dd className="text-ink tabular">
                                   {row.computeMs !== null
-                                    ? `${formatDurationMs(row.computeMs)} (${row.computeMs} ms)`
+                                    ? `${formatExactDurationMs(row.computeMs)} (${row.computeMs} ms)`
                                     : "-"}
                                 </dd>
                                 <dt className="text-ink-faint">Client Meta</dt>

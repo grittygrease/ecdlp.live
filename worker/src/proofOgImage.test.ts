@@ -60,9 +60,25 @@ describe("Custom per-proof OG preview PNG renderer", () => {
     });
     expect(svg).toContain("Hatted_Magi");
     expect(svg).toContain("ECDLP-64");
-    expect(svg).toContain("9.380s");
+    expect(svg).toContain("9.4s");
+    expect(svg).not.toContain("9.380s");
     expect(svg).not.toContain("<script>");
     expect(svg).not.toContain("PRODUCTION CANARY BREACHED");
+
+    const subSecondSvg = buildProofOgSvg({
+      proofId: 43,
+      curveId: "ecdlp-36",
+      handle: "fast_solver",
+      utcDate: "2026-12-08",
+      round: 34657012,
+      solveMs: 412,
+      computeMs: 185,
+      publicKeyHex: "02abcdef0123456789",
+      signatureHex: "11223344556677889900aabbccddeeff",
+    });
+    expect(subSecondSvg).toContain("&lt;1s");
+    expect(subSecondSvg).not.toContain("412ms");
+    expect(subSecondSvg).toContain("185ms");
   });
 
   it("renders valid 1200x630 PNGs across prime, pairing, and production-breach proofs via @resvg/resvg-wasm", async () => {
@@ -175,7 +191,8 @@ describe("Custom per-solver OG preview PNG renderer", () => {
     expect(svg).toContain("grittygrease");
     expect(svg).toContain("SS-192");
     expect(svg).toContain("Record");
-    expect(svg).toContain("15.14s");
+    expect(svg).toContain("15.1s");
+    expect(svg).not.toContain("15.14s");
     expect(svg).not.toContain("<script>");
     expect(svg).not.toContain("PRODUCTION CANARY BREACHED");
 

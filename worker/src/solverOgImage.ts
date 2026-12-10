@@ -5,6 +5,7 @@ import {
   type CurveId,
 } from "./curves";
 import type { SolverCurveBest } from "./db/reads";
+import { formatCompactDurationMs as formatCompactDuration } from "./durationFormat";
 import {
   CURVE_VISUALS,
   escapeXml,
@@ -35,18 +36,6 @@ export interface SolverOgCardInput {
   curveBests: SolverCurveBest[];
   publicOrigin?: string;
   totalCurves?: number;
-}
-
-function formatCompactDuration(ms: number): string {
-  if (!Number.isFinite(ms) || ms < 0) return "0ms";
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  const totalSec = Math.floor(ms / 1000);
-  const h = Math.floor(totalSec / 3600);
-  const m = Math.floor((totalSec % 3600) / 60);
-  const s = totalSec % 60;
-  if (h > 0) return `${h}h ${String(m).padStart(2, "0")}m`;
-  if (m > 0) return `${m}m ${String(s).padStart(2, "0")}s`;
-  return `${(ms / 1000).toFixed(2)}s`;
 }
 
 function formatDateSpan(firstUtc: string, lastUtc: string): string {

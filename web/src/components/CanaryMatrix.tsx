@@ -8,6 +8,7 @@ import {
   cn,
   formatCompactDurationMs,
   formatDurationMs,
+  formatExactDurationMs,
   formatReadableUtcDate,
 } from "@/lib/format";
 import {
@@ -75,7 +76,7 @@ export function CanaryMatrix({
         : `Online and cold-start classical work: 2^${p.log2Work} ops on /${SHARED_LOG2_SCALE_MAX} log2 scale (curves >= 2^${SHARED_LOG2_SCALE_MAX} fill the bar).`;
 
     const bestTooltip = best
-      ? `Wall-clock since 00:00 UTC: ${formatDurationMs(best.solveMs)}${best.computeMs !== null ? ` · self-reported compute: ${formatDurationMs(best.computeMs)}` : ""}`
+      ? `Wall-clock since 00:00 UTC: ${formatDurationMs(best.solveMs)}${best.computeMs !== null ? ` · self-reported compute: ${formatExactDurationMs(best.computeMs)}` : ""}`
       : undefined;
 
     const washStyle = {

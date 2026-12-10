@@ -23,6 +23,7 @@ import {
   cn,
   formatCompactDurationMs,
   formatDurationMs,
+  formatExactDurationMs,
   formatReadableUtcDate,
 } from "@/lib/format";
 import { CURVE_PRESENTATION, sortCurvesByOnlineLadder } from "@/lib/humanCopy";
@@ -505,7 +506,7 @@ export function HomePage({
                         {isBreachedProd && best ? (
                           <>
                             <div
-                              title={`Wall-clock since 00:00 UTC: ${formatDurationMs(best.solveMs)}${best.computeMs !== null ? ` · self-reported compute: ${formatDurationMs(best.computeMs)}` : ""}`}
+                              title={`Wall-clock since 00:00 UTC: ${formatDurationMs(best.solveMs)}${best.computeMs !== null ? ` · self-reported compute: ${formatExactDurationMs(best.computeMs)}` : ""}`}
                               className="text-xs font-semibold text-crimson tabular whitespace-nowrap"
                             >
                               Breached · {formatCompactDurationMs(best.solveMs)}
@@ -517,7 +518,7 @@ export function HomePage({
                         ) : best ? (
                           <>
                             <div
-                              title={`Wall-clock since 00:00 UTC: ${formatDurationMs(best.solveMs)}${best.computeMs !== null ? ` · self-reported compute: ${formatDurationMs(best.computeMs)}` : ""}`}
+                              title={`Wall-clock since 00:00 UTC: ${formatDurationMs(best.solveMs)}${best.computeMs !== null ? ` · self-reported compute: ${formatExactDurationMs(best.computeMs)}` : ""}`}
                               className="text-sm leading-[1.25] font-semibold text-ink tabular whitespace-nowrap"
                             >
                               {formatCompactDurationMs(best.solveMs)}

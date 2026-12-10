@@ -8,6 +8,11 @@ import { sha512 } from "@noble/hashes/sha512";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils";
 import { ALL_CURVES, DRAND_QUICKNET, type CurveId } from "./curves";
 import {
+  formatCompactDurationMs,
+  formatDurationMs,
+  formatExactDurationMs,
+} from "./durationFormat";
+import {
   derivePublicKey,
   parsePublicKeyHex,
   verifyDrandQuicknetBeacon,
@@ -443,5 +448,39 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
     );
     expect(src).not.toMatch(/[\u2070-\u2089\u00B2\u00B3\u00B9]/);
     expect(src).not.toContain("—");
+  });
+});
+
+describe("Wall-clock <1s / 0.1s tenths vs exact local compute formatting", () => {
+  it("formats all sub-second wall-clock solves as <1s and >=1s in tenths while preserving exact local compute", () => {
+    for (const ms of [0, 1, 206, 412, 748, 848, 999, 999.6]) {
+      expect(formatDurationMs(ms)).toBe("<1s");
+      expect(formatCompactDurationMs(ms)).toBe("<1s");
+    }
+
+    expect(formatDurationMs(1_000)).toBe("1.0s");
+    expect(formatDurationMs(1_242)).toBe("1.2s");
+    expect(formatDurationMs(9_960)).toBe("10.0s");
+    expect(formatDurationMs(32_084)).toBe("32.1s");
+    expect(formatDurationMs(59_949)).toBe("59.9s");
+    expect(formatDurationMs(59_960)).toBe("1m 00.0s");
+    expect(formatDurationMs(91_361)).toBe("1m 31.4s");
+    expect(formatDurationMs(3_599_960)).toBe("1h 00m 00s");
+    expect(formatDurationMs(6_176_126)).toBe("1h 42m 56s");
+
+    expect(formatCompactDurationMs(1_000)).toBe("1.0s");
+    expect(formatCompactDurationMs(1_242)).toBe("1.2s");
+    expect(formatCompactDurationMs(9_960)).toBe("10.0s");
+    expect(formatCompactDurationMs(32_084)).toBe("32.1s");
+    expect(formatCompactDurationMs(59_949)).toBe("59.9s");
+    expect(formatCompactDurationMs(59_960)).toBe("1m");
+    expect(formatCompactDurationMs(91_361)).toBe("1m 31s");
+    expect(formatCompactDurationMs(4_915_000)).toBe("1h 22m");
+    expect(formatCompactDurationMs(187_200_000)).toBe("2d 4h");
+
+    expect(formatExactDurationMs(278)).toBe("278ms");
+    expect(formatExactDurationMs(999.6)).toBe("1.000s");
+    expect(formatExactDurationMs(4_200)).toBe("4.200s");
+    expect(formatExactDurationMs(91_361)).toBe("1m 31.361s");
   });
 });

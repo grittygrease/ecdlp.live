@@ -6,6 +6,7 @@ import {
   RFC9380_SPECS,
   type CurveId,
 } from "./curves";
+import { formatDurationMs, formatExactDurationMs } from "./durationFormat";
 import { escapeXml } from "./xml";
 
 export { escapeXml };
@@ -299,21 +300,6 @@ export function formatReadableUtcDate(utcDate: string): string {
   return `${mon} ${Number(m[3])}, ${m[1]}`;
 }
 
-function formatDurationMs(ms: number): string {
-  if (!Number.isFinite(ms) || ms < 0) return "0ms";
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  const totalSec = Math.floor(ms / 1000);
-  const remMs = Math.floor(ms % 1000);
-  const h = Math.floor(totalSec / 3600);
-  const m = Math.floor((totalSec % 3600) / 60);
-  const s = totalSec % 60;
-  const pad2 = (n: number) => String(n).padStart(2, "0");
-  const pad3 = (n: number) => String(n).padStart(3, "0");
-  if (h > 0) return `${h}h ${pad2(m)}m ${pad2(s)}s`;
-  if (m > 0) return `${m}m ${pad2(s)}.${pad3(remMs)}s`;
-  return `${s}.${pad3(remMs)}s`;
-}
-
 function middleTruncate(hex: string, head = 12, tail = 8): string {
   if (hex.length <= head + tail + 3) return hex;
   return `${hex.slice(0, head)}\u2026${hex.slice(-tail)}`;
@@ -369,7 +355,7 @@ export function buildProofOgSvg(input: ProofOgCardInput): string {
   const accent = isBreach ? "#961524" : visual.accentHex;
   const readableDate = formatReadableUtcDate(input.utcDate);
   const solveStr = formatDurationMs(input.solveMs);
-  const computeStr = input.computeMs !== null ? formatDurationMs(input.computeMs) : null;
+  const computeStr = input.computeMs !== null ? formatExactDurationMs(input.computeMs) : null;
   const roundStr = `#${formatRoundCommas(input.round)} \u00B7 quicknet`;
 
   const cleanOrigin = (input.publicOrigin || "https://ecdlp.live")

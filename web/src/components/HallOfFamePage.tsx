@@ -20,6 +20,7 @@ import {
   cn,
   formatCompactDurationMs,
   formatDurationMs,
+  formatExactDurationMs,
   formatReadableUtcDate,
 } from "@/lib/format";
 import {
@@ -373,7 +374,7 @@ export function HallOfFamePage({
                 >
                   <Link
                     to={`/proof/${entry.id}`}
-                    title={`#${rowIdx + 1} · Proof #${entry.id} · ${entry.handle} · Exact ${formatDurationMs(entry.solveMs)} · ${formatReadableUtcDate(entry.utcDate)} UTC${entry.computeMs !== null ? ` · self-reported compute ${formatDurationMs(entry.computeMs)}` : ""}`}
+                    title={`#${rowIdx + 1} · Proof #${entry.id} · ${entry.handle} · Elapsed ${formatDurationMs(entry.solveMs)} · ${formatReadableUtcDate(entry.utcDate)} UTC${entry.computeMs !== null ? ` · self-reported compute ${formatExactDurationMs(entry.computeMs)}` : ""}`}
                     className={cn(
                       "block text-ink hover:text-oxblood transition-colors tabular tracking-[-0.02em] whitespace-nowrap leading-tight truncate",
                       rowIdx === 0 ? "text-xs font-semibold" : "text-[11px] font-medium"
@@ -1123,7 +1124,7 @@ export function HallOfFamePage({
 
                             <div className="inline-flex items-center gap-2 shrink-0">
                               <span
-                                title={`Exact elapsed: ${formatDurationMs(first.solveMs)}`}
+                                title={`Elapsed since 00:00 UTC: ${formatDurationMs(first.solveMs)}`}
                                 className="text-sm font-semibold text-ink tabular whitespace-nowrap"
                               >
                                 {formatCompactDurationMs(first.solveMs)}
@@ -1195,7 +1196,7 @@ export function HallOfFamePage({
                                     </div>
                                     <Link
                                       to={`/proof/${entry.id}`}
-                                      title={`Exact elapsed: ${formatDurationMs(entry.solveMs)}`}
+                                      title={`Elapsed since 00:00 UTC: ${formatDurationMs(entry.solveMs)}`}
                                       className={cn(
                                         "tabular whitespace-nowrap shrink-0 text-ink hover:text-oxblood",
                                         idx === 0 ? "font-semibold" : "font-medium"

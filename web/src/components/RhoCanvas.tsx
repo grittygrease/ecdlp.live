@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { RotateCcw } from "@/components/icons";
 import { MovWalkthroughPlate } from "@/components/MovWalkthroughPlate";
-import { cn, formatCompactOps, formatDurationMs } from "@/lib/format";
+import { cn, formatCompactOps, formatExactDurationMs } from "@/lib/format";
 import { getCanvasThemePalette, subscribeThemeChange } from "@/lib/solarTheme";
 import type {
   MovTransferTelemetry,
@@ -629,7 +629,7 @@ export function RhoCanvas({
                       {elapsedMs > 0 && (
                         <>
                           <span className="mx-1.5 text-ink/25">·</span>
-                          <span className="text-ink font-medium">{formatDurationMs(elapsedMs)}</span>
+                          <span className="text-ink font-medium">{formatExactDurationMs(elapsedMs)}</span>
                           {wasSlowReplayed && (
                             <span className="ml-1 font-editorial italic text-ink-muted">
                               (slow-motion replay)

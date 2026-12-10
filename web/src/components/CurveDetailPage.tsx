@@ -128,7 +128,7 @@ function HistoricalTrendChart({
                   fontSize="11"
                   fontFamily="Archivo, sans-serif"
                 >
-                  {formatCompactDurationMs(Math.round(maxSolveMs * frac))}
+                  {frac === 0 ? "0s" : formatCompactDurationMs(Math.round(maxSolveMs * frac))}
                 </text>
               </g>
             );
@@ -586,7 +586,7 @@ export function CurveDetailPage({
                 {bestAllTime ? (
                   <>
                     <dd
-                      title={`Exact elapsed: ${formatDurationMs(bestAllTime.solveMs)}`}
+                      title={`Elapsed since 00:00 UTC: ${formatDurationMs(bestAllTime.solveMs)}`}
                       className="mt-1 text-sm font-semibold text-ink leading-snug tabular"
                     >
                       {formatCompactDurationMs(bestAllTime.solveMs)}

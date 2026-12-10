@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { AlertCircle, ArrowUpRight, CheckCircle2, ChevronDown, ChevronUp } from "@/components/icons";
 import { CurveGlyph } from "@/components/CurveGlyph";
 import type { LeaderboardEntry } from "@/lib/api";
-import { cn, formatDurationMs, formatReadableUtcDate, formatSolverMetaCaption } from "@/lib/format";
+import { cn, formatDurationMs, formatExactDurationMs, formatReadableUtcDate, formatSolverMetaCaption } from "@/lib/format";
 import { CURVE_PRESENTATION } from "@/lib/humanCopy";
 import { useProofAudit } from "@/lib/useProofAudit";
 import type { CurveId } from "@worker/curves";
@@ -95,7 +95,7 @@ export function ProofLedgerTable({
                       title="Self-reported local compute time (unverified); ranking uses verifiable elapsed time since 00:00 UTC drand drop"
                       className="text-xs text-ink-muted tabular whitespace-nowrap"
                     >
-                      self-reported compute {formatDurationMs(entry.computeMs)}
+                      self-reported compute {formatExactDurationMs(entry.computeMs)}
                     </div>
                   )}
                 </div>
@@ -242,7 +242,7 @@ export function ProofLedgerTable({
                         title="Self-reported local compute time (unverified); ranking uses verifiable elapsed time since 00:00 UTC drand drop"
                         className="mt-0.5 font-normal text-xs text-ink-muted tabular"
                       >
-                        self-reported compute {formatDurationMs(entry.computeMs)}
+                        self-reported compute {formatExactDurationMs(entry.computeMs)}
                       </div>
                     )}
                   </td>
