@@ -1171,7 +1171,7 @@ export function HallOfFameScalingChart({
           </h2>
         </div>
 
-        <div className="inline-flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs shrink-0">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs min-w-0 max-w-full sm:shrink-0">
           {onTrackChange && (
             <div
               role="group"
