@@ -119,7 +119,7 @@ COFACTORS: dict[str, int] = {
     "bls24-509": 0x15B5152C000000000000000000,
 }
 
-# Independent canonical compressed public keys for all 12 Vault (Famous Public Key) targets
+# Independent canonical compressed public keys for all 13 Vault (Famous Public Key) targets
 SPECIAL_KEY_EXPECTED_COMPRESSED_HEX: dict[str, str] = {
     "ppot-bn254-tau": "03163aecdcf5be147d51e37468e14ee9e017226cb5a4ad2a1e084e30dcbe31bb9b",
     "drand-loe-default": "02068f005eb8e6e4ca0a47c8a77ceaa5309a47978a7c71bc5cce96366b5d7a569937c529eeda66c7293784a9402801af31",
@@ -132,6 +132,7 @@ SPECIAL_KEY_EXPECTED_COMPRESSED_HEX: dict[str, str] = {
     "com-dnssec-ksk": "03b71f0465101ddbe2bf0c9455d12fa16c1cda44f4bf1ba2553418ad1f3aa9b069",
     "cloudflare-nimbus2027": "0362377f8c4d04a0084d05b7dc361ad36fb174c75d0a64af2bd920e3c7519d8c9e",
     "digicert-root-g3": "02dda7d9bb8ab80bfb0b7f21d2f0bebe73f3335d1abc34eadec69bbcd095f6f0ccd00bba615b51467e9e2d9fee8e630c17",
+    "aws-nitro-enclaves-root-g1": "02fc0254eba608c1f36870e29ada90be46383292736e894bfff672d989444b5051e534a4b1f6dbe3c0bc581a32b7b17607",
     "isrg-root-x2": "02cd9bd59f80830aec094af3164a3e5ccf77acde67050d1d07b6dc16fb5a8b14dbe27160c4ba459511898eea06dff72a16",
 }
 

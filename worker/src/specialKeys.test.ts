@@ -260,8 +260,8 @@ function signSpecialMessage(
 }
 
 describe("Famous Public Keys cryptographic catalog & provenance", () => {
-  it("parses, validates, and sorts all 12 real famous public keys in ascending difficulty order", () => {
-    expect(SPECIAL_KEYS).toHaveLength(12);
+  it("parses, validates, and sorts all 13 real famous public keys in ascending difficulty order", () => {
+    expect(SPECIAL_KEYS).toHaveLength(13);
 
     const difficultyRank: Record<string, number> = {
       bn254: 100,
@@ -300,6 +300,8 @@ describe("Famous Public Keys cryptographic catalog & provenance", () => {
         "0362377f8c4d04a0084d05b7dc361ad36fb174c75d0a64af2bd920e3c7519d8c9e",
       "digicert-root-g3":
         "02dda7d9bb8ab80bfb0b7f21d2f0bebe73f3335d1abc34eadec69bbcd095f6f0ccd00bba615b51467e9e2d9fee8e630c17",
+      "aws-nitro-enclaves-root-g1":
+        "02fc0254eba608c1f36870e29ada90be46383292736e894bfff672d989444b5051e534a4b1f6dbe3c0bc581a32b7b17607",
       "isrg-root-x2":
         "02cd9bd59f80830aec094af3164a3e5ccf77acde67050d1d07b6dc16fb5a8b14dbe27160c4ba459511898eea06dff72a16",
     };
@@ -415,7 +417,7 @@ describe("Migration 0016 & Famous Public Keys end-to-end API, canary flip, banne
       "ethereum-kzg-tau",
     ];
 
-    // Before any break: /api/special shows all 12 unbroken
+    // Before any break: /api/special shows all 13 unbroken
     const beforeList = await app.fetch(new Request("https://ecdlp.live/api/special"), env);
     expect(beforeList.status).toBe(200);
     const beforeData = (await beforeList.json()) as {
@@ -423,7 +425,7 @@ describe("Migration 0016 & Famous Public Keys end-to-end API, canary flip, banne
       keys: Array<{ slug: string; solveCount: number }>;
     };
     expect(beforeData.breachedSpecialKeys).toEqual([]);
-    expect(beforeData.keys).toHaveLength(12);
+    expect(beforeData.keys).toHaveLength(13);
 
     for (const slug of sampleSlugs) {
       const spec = SPECIAL_KEYS.find((k) => k.slug === slug)!;
@@ -617,7 +619,7 @@ describe("Migration 0016 & Famous Public Keys end-to-end API, canary flip, banne
     expect(bannerHtml).toContain("auditor_1");
     expect(bannerHtml).toContain(`/api/special/proof/${ov.breachedSpecialKeys[0].id}/bundle`);
 
-    // Hall of Fame API includes all 12 specialKeyRecords + auxiliary flags on curveRecords
+    // Hall of Fame API includes all 13 specialKeyRecords + auxiliary flags on curveRecords
     const hofResp = await app.fetch(new Request("https://ecdlp.live/api/hall-of-fame"), env);
     expect(hofResp.status).toBe(200);
     const hofJson = (await hofResp.json()) as {

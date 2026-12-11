@@ -13,7 +13,7 @@
 - [ECDLP Algorithms & Interactive Pollard's Rho](https://ecdlp.live/algorithms): Generic ECDLP algorithms (Brute force, Baby-Step Giant-Step, Pollard's rho, Pollard's Kangaroo, Shor's quantum algorithm), GLV / 4D GLV-GLS automorphisms, and two-front pairing attacks (MOV / Frey-Rück and exTNFS).
 - [drand Beacon History](https://ecdlp.live/history): Historical UTC days with verifiable League of Entropy drand quicknet BLS12-381 beacons and derived daily public keys across all 40 curves.
 - [Hall of Fame](https://ecdlp.live/hall-of-fame): Fastest verified breaks across every curve (Prime and Pairing-friendly tracks), ranked by elapsed time since challenge published.
-- [The Vault: Famous Public Keys](https://ecdlp.live/vault): 12 famous real-world elliptic curve public keys tracked below the Production Use Line (ordered from easiest to hardest), held for independent offline validation before publishing.
+- [The Vault: Famous Public Keys](https://ecdlp.live/vault): 13 famous real-world elliptic curve public keys tracked below the Production Use Line (ordered from easiest to hardest), held for independent offline validation before publishing.
 - [Full Technical Reference (Markdown)](https://ecdlp.live/llms-full.txt): Complete self-contained specification of all 40 curves, The Vault, RFC 9380 suites, wire formats, API endpoints, and offline verification commands.
 
 ## Prime & Extension-Field Track (20 Curves: 18 Main Ladder + 2 Auxiliary)
@@ -75,6 +75,7 @@
 - [.com DNSSEC KSK](https://ecdlp.live/vault/com-dnssec-ksk): P-256 (2^128 ops), Highest ECDSA key in the DNSSEC hierarchy (tag 19718).
 - [Cloudflare Nimbus2027 CT Log](https://ecdlp.live/vault/cloudflare-nimbus2027): P-256 (2^128 ops), Browser-trusted Certificate Transparency log (2027 shard).
 - [DigiCert Global Root G3](https://ecdlp.live/vault/digicert-root-g3): P-384 (2^192 ops), Web PKI ECC root CA (valid through 2038).
+- [AWS Nitro Enclaves Root G1](https://ecdlp.live/vault/aws-nitro-enclaves-root-g1): P-384 (2^192 ops), Attestation root CA for every AWS Nitro Enclave (valid through 2049).
 - [ISRG Root X2](https://ecdlp.live/vault/isrg-root-x2): P-384 (2^192 ops), Let's Encrypt ECC root certificate authority.
 
 ## Public Read/Verify API & Open Source

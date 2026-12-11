@@ -452,7 +452,7 @@ export const SPEC_TLOG_SEAL_ALGO = `# 10.1 Bucketized SEAL Public Snapshots (dra
 # Protocol ID:  ecdlp.live/transparency-log/v1
 # Inner Hash:   LH(x) = SHA-384(x)  (48B wide-chaining digest)
 # Public KDF:   KDF_pub(label, info) = HKDF-SHA384(ikm="", salt=UTF8("ecdlp.live/transparency-log/v1:" || label), info, L=48)
-# Bucket keys:  "curve:<YYYY-MM-DD>:<curve_id>" (40 canonical curve slots) | "vault:<slug>" (12 Vault slots)
+# Bucket keys:  "curve:<YYYY-MM-DD>:<curve_id>" (40 canonical curve slots) | "vault:<slug>" (${SPECIAL_KEYS.length} Vault slots)
 
 1. Canonical proof digest input (UTF-8):
    curve:   "ecdlp.live:leaf:v1:curve|"   || curve_id || "|" || round || "|" || handle || "|" || binding || "|" || pk_hex || "|" || sig_hex

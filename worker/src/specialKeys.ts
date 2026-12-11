@@ -12,6 +12,7 @@ export type SpecialKeySlug =
   | "com-dnssec-ksk"
   | "cloudflare-nimbus2027"
   | "digicert-root-g3"
+  | "aws-nitro-enclaves-root-g1"
   | "isrg-root-x2";
 
 export type SpecialKeyNature = "operational_key" | "no_private_key" | "alleged_trapdoor";
@@ -264,6 +265,27 @@ export const SPECIAL_KEYS: readonly SpecialKeySpec[] = [
     nativeEncodingLabel: "X.509 certificate SHA-256",
     nativeEncodingValue:
       "31:AD:66:48:F8:10:41:38:C7:38:F3:9E:A4:32:01:33:39:3E:3A:18:CC:02:29:6E:F9:7C:2A:C9:EF:67:31:D0",
+  },
+  {
+    slug: "aws-nitro-enclaves-root-g1",
+    name: "AWS Nitro Enclaves Root G1",
+    curveId: "p384",
+    year: "2019",
+    keyNature: "operational_key",
+    shortContext: "Attestation root CA for every AWS Nitro Enclave (valid through 2049)",
+    provenanceSummary:
+      "The P-384 root certificate used by every AWS Nitro Enclave attestation. Client must pin this certificate to validate the certificate chain, before as part of Remote Attestation validation. A valid signature proves a P-384 break or offline root CA key compromise.",
+    breachInterpretation:
+      "Proves either a P-384 discrete-log break or compromise of the AWS Nitro Enclaves root CA key.",
+    sourceLabel: "X.509 SHA-256 64:1A:03:21…79:BB:5B",
+    sourceUrl: "https://docs.aws.amazon.com/enclaves/latest/user/verify-root.html",
+    verifyCommand:
+      "curl -fsS https://aws-nitro-enclaves.amazonaws.com/AWS_NitroEnclaves_Root-G1.zip | funzip | openssl x509 -pubkey -noout | openssl pkey -pubin -text -noout",
+    rawPublicKeyHex:
+      "04fc0254eba608c1f36870e29ada90be46383292736e894bfff672d989444b5051e534a4b1f6dbe3c0bc581a32b7b176070ede12d69a3fea211b66e752cf7dd1dd095f6f1370f4170843d9dc100121e4cf63012809664487c9796284304dc53ff4",
+    nativeEncodingLabel: "X.509 certificate SHA-256",
+    nativeEncodingValue:
+      "64:1A:03:21:A3:E2:44:EF:E4:56:46:31:95:D6:06:31:7E:D7:CD:CC:3C:17:56:E0:98:93:F3:C6:8F:79:BB:5B",
   },
   {
     slug: "isrg-root-x2",
