@@ -3,7 +3,7 @@ import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, Calendar, ChevronLeft, ChevronRight, Clock, RefreshCw } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ChallengeBench } from "@/components/ChallengeBench";
-import { DailyDropBanner } from "@/components/CountdownWhisper";
+import { CountdownWhisper } from "@/components/CountdownWhisper";
 import { CurveGlyph } from "@/components/CurveGlyph";
 import { isStagingEnvironment } from "@/components/StagingBanner";
 import { Pow2, renderMathInline } from "@/components/MathText";
@@ -556,25 +556,36 @@ export function CurveDetailPage({
         ) : detail ? (
           /* Editorial Masthead & 4-Column Vital Spec Strip */
           <section className="space-y-4">
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <CurveGlyph
-                curveId={detail.curve.id}
-                color={pres.accent}
-                size={24}
-              />
-              <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-[1.08]">
-                {pres.curveName}
-              </h1>
-              <span
-                style={{ color: pres.accent }}
-                className="text-xs font-medium translate-y-[2px]"
-              >
-                {pres.bandLabel}
-              </span>
-              {staticMeta.auxiliary && (
-                <span className="text-xs text-ink-muted translate-y-[2px]">
-                  · Auxiliary
+            <div className="flex flex-col md:flex-row md:items-baseline md:justify-between gap-x-4 gap-y-1.5">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+                <CurveGlyph
+                  curveId={detail.curve.id}
+                  color={pres.accent}
+                  size={24}
+                />
+                <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-[1.08]">
+                  {pres.curveName}
+                </h1>
+                <span
+                  style={{ color: pres.accent }}
+                  className="text-xs font-medium translate-y-[2px]"
+                >
+                  {pres.bandLabel}
                 </span>
+                {staticMeta.auxiliary && (
+                  <span className="text-xs text-ink-muted translate-y-[2px]">
+                    · Auxiliary
+                  </span>
+                )}
+              </div>
+              {!isHistorical && detail.nextDropSec !== null && (
+                <div className="min-h-[24px] flex items-baseline shrink-0">
+                  <CountdownWhisper
+                    nextDropSec={detail.nextDropSec}
+                    countdown={dropCountdown}
+                    variant="curve"
+                  />
+                </div>
               )}
             </div>
 
@@ -709,8 +720,6 @@ export function CurveDetailPage({
 
       {detail && (
         <>
-          <DailyDropBanner countdown={dropCountdown} curveName={pres.curveName} />
-
           {/* Unified Challenge Workbench (Q + Solver/CLI/Submit) -> Verified Proofs */}
           <ChallengeBench
             curve={detail.curve}

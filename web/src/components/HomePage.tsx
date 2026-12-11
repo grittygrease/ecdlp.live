@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { ArrowRight, ChevronDown, ChevronUp, RefreshCw } from "@/components/icons";
 import { CanaryMatrix } from "@/components/CanaryMatrix";
 import { ComplexityMeter } from "@/components/ComplexityMeter";
-import { CountdownWhisper, DailyDropBanner } from "@/components/CountdownWhisper";
+import { CountdownWhisper, UpcomingDayBanner } from "@/components/CountdownWhisper";
 import { CurveGlyph } from "@/components/CurveGlyph";
 import { ProductionUseLineRule } from "@/components/ProductionUseLineRule";
 import { isStagingEnvironment } from "@/components/StagingBanner";
@@ -161,11 +161,6 @@ export function HomePage({
     onRollover: handleDropRollover,
   });
 
-  const showDropBanner =
-    Boolean(dropCountdown.meta) &&
-    dropCountdown.phase !== "quiet" &&
-    !(dropCountdown.phase === "live" && dropCountdown.liveDismissed);
-
   const upcomingBannerLabel =
     isUpcomingDayRoute && requestedDate
       ? upcomingChallengeNum !== null
@@ -234,9 +229,21 @@ export function HomePage({
           elliptic curve key recovery challenges
         </h1>
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs leading-[1.35] text-ink-muted">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 sm:gap-x-4 gap-y-1 min-h-[24px] text-xs leading-[1.35] text-ink-muted">
           <span
-            className="font-medium text-ink"
+            className={cn(
+              "font-medium transition-colors",
+              !isArchiveDayRoute &&
+                !isUpcomingDayRoute &&
+                dropCountdown.phase === "live" &&
+                !dropCountdown.isPreview
+                ? "text-moss"
+                : !isArchiveDayRoute &&
+                    !isUpcomingDayRoute &&
+                    dropCountdown.phase === "syncing"
+                  ? "text-ink-muted"
+                  : "text-ink"
+            )}
             title={
               !isArchiveDayRoute && !isUpcomingDayRoute
                 ? formatReadableUtcDate(effectiveDate)
@@ -245,9 +252,11 @@ export function HomePage({
           >
             {requestedChallengeNum !== null && isArchiveDayRoute
               ? `Challenge #${requestedChallengeNum} · ${formatReadableUtcDate(effectiveDate)}`
-              : isArchiveDayRoute || isUpcomingDayRoute
+              : isArchiveDayRoute
                 ? formatReadableUtcDate(effectiveDate)
-                : `${formatReadableUtcDate(effectiveDate).replace(/,\s*\d{4}$/, "")} keys live`}
+                : isUpcomingDayRoute
+                  ? `Showing ${formatReadableUtcDate(effectiveDate).replace(/,\s*\d{4}$/, "")} keys`
+                  : `${formatReadableUtcDate(effectiveDate).replace(/,\s*\d{4}$/, "")} keys live`}
           </span>
 
           {isArchiveDayRoute ? (
@@ -258,41 +267,28 @@ export function HomePage({
                 View today →
               </Link>
             </span>
-          ) : isUpcomingDayRoute && requestedDate ? (
-            <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-ink-muted">
-              <span>
-                {upcomingChallengeNum !== null
-                  ? `Challenge #${upcomingChallengeNum} (${formatReadableUtcDate(requestedDate)})`
-                  : formatReadableUtcDate(requestedDate)}
-              </span>
-              {overview && !showDropBanner && (
-                <>
-                  <span>·</span>
-                  <CountdownWhisper
-                    nextDropSec={overview.nextDropSec}
-                    countdown={dropCountdown}
-                    onReadyRefresh={() => void loadOverview(todayUtcDate(), { explicitDate: true }).catch(() => {})}
-                    className="text-ink-muted"
-                  />
-                </>
-              )}
-            </span>
-          ) : overview && !showDropBanner ? (
+          ) : isUpcomingDayRoute ? (
+            <Link to="/" className="editorial-link text-oxblood">
+              View today →
+            </Link>
+          ) : overview ? (
             <CountdownWhisper
               nextDropSec={overview.nextDropSec}
               countdown={dropCountdown}
+              variant="home"
               onReadyRefresh={() => void loadOverview(todayUtcDate(), { explicitDate: true }).catch(() => {})}
-              className="text-ink-muted"
             />
           ) : null}
         </div>
       </section>
 
-      <DailyDropBanner
-        countdown={dropCountdown}
-        upcomingRouteLabel={upcomingBannerLabel}
-        className="mb-4"
-      />
+      {isUpcomingDayRoute && upcomingBannerLabel && (
+        <UpcomingDayBanner
+          countdown={dropCountdown}
+          upcomingRouteLabel={upcomingBannerLabel}
+          className="mb-4"
+        />
+      )}
 
       {/* Parallel Track Switcher: active oxblood underline floats directly on paper */}
       <div
