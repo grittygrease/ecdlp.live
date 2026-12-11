@@ -59,5 +59,6 @@
   <url><loc>https://ecdlp.live/vault/com-dnssec-ksk</loc><lastmod>2026-12-08</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://ecdlp.live/vault/cloudflare-nimbus2027</loc><lastmod>2026-12-08</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://ecdlp.live/vault/digicert-root-g3</loc><lastmod>2026-12-08</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://ecdlp.live/vault/aws-nitro-enclaves-root-g1</loc><lastmod>2026-12-11</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://ecdlp.live/vault/isrg-root-x2</loc><lastmod>2026-12-08</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
 </urlset>

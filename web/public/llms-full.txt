@@ -97,7 +97,7 @@ Competitors prove they solved `Q = [d]G` by signing a handle-bound message witho
 
 ## The Vault: Famous Public Keys (`/vault`)
 
-`ecdlp.live/vault` tracks 12 famous real-world public keys ordered by ascending classical difficulty (`BN254 ~2^100` -> `BLS12-381 ~2^124` -> `Ed25519 2^126` -> `secp256k1 2^128` -> `P-256 2^128` -> `P-384 2^192`):
+`ecdlp.live/vault` tracks 13 famous real-world public keys ordered by ascending classical difficulty (`BN254 ~2^100` -> `BLS12-381 ~2^124` -> `Ed25519 2^126` -> `secp256k1 2^128` -> `P-256 2^128` -> `P-384 2^192`):
 - `ppot-bn254-tau` (Perpetual Powers of Tau [τ]G₁, BN254)
 - `drand-loe-default` (drand League of Entropy Key, BLS12-381)
 - `ethereum-kzg-tau` (Ethereum KZG Ceremony [τ]G₁, BLS12-381)
@@ -109,6 +109,7 @@ Competitors prove they solved `Q = [d]G` by signing a handle-bound message witho
 - `com-dnssec-ksk` (.com DNSSEC KSK, P-256)
 - `cloudflare-nimbus2027` (Cloudflare Nimbus2027 CT Log, P-256)
 - `digicert-root-g3` (DigiCert Global Root G3, P-384)
+- `aws-nitro-enclaves-root-g1` (AWS Nitro Enclaves Root G1, P-384)
 - `isrg-root-x2` (ISRG Root X2, P-384)
 
 - **Canonical Vault message:** `ecdlp.live|v1|special|<slug>|<handle>` (or `ecdlp.live|v1|special|<slug>|<handle>|<binding>` when optional `binding` is supplied; domain-separated so it cannot be replayed on Bitcoin, TLS, DNSSEC, SSH, or drand).
