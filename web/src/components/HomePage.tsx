@@ -652,9 +652,13 @@ export function HomePage({
           const workSuffix = item.curve.expectedRhoOps.split(" ").slice(1).join(" ") || "ops";
           const isCanaryBreach = kind === "primary" && item.curve.belowProductionLine;
           const isImpressive = kind === "impressive";
-          const showOutsideNote = item.zone.outsidePredictedZone && !isCanaryBreach;
+          const isSubgeneric = item.zone.belowPrecompFrontier;
+          const isPrecomp = item.zone.inPrecompFrontier;
+          const showRegimeNote = (isSubgeneric || isPrecomp) && !isCanaryBreach;
           const label = isImpressive
-            ? "Most impressive"
+            ? isSubgeneric
+              ? "Most impressive"
+              : "Precomputation break"
             : isCanaryBreach
               ? "Canary breach"
               : activeTrack === "pairing"
@@ -671,9 +675,11 @@ export function HomePage({
                 "group block border-b px-3 sm:px-3.5 py-2.5 sm:py-3 transition-colors cursor-pointer",
                 isCanaryBreach
                   ? "border-crimson/35 bg-crimson/[0.05] hover:bg-crimson/[0.09]"
-                  : isImpressive || showOutsideNote
+                  : isSubgeneric
                     ? "border-crimson/25 bg-crimson/[0.035] hover:bg-crimson/[0.07]"
-                    : "border-ink/12 hover:bg-linen/45"
+                    : isPrecomp
+                      ? "border-ochre/30 bg-ochre/[0.045] hover:bg-ochre/[0.08]"
+                      : "border-ink/12 hover:bg-linen/45"
               )}
             >
               <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-x-4 gap-y-1">
@@ -681,9 +687,11 @@ export function HomePage({
                   <span
                     className={cn(
                       "font-editorial italic text-sm transition-colors shrink-0",
-                      isCanaryBreach || isImpressive
+                      isCanaryBreach || (isImpressive && isSubgeneric)
                         ? "text-crimson font-medium"
-                        : "text-ink group-hover:text-oxblood"
+                        : isImpressive && isPrecomp
+                          ? "text-ochre font-medium"
+                          : "text-ink group-hover:text-oxblood"
                     )}
                   >
                     {label}
@@ -717,15 +725,22 @@ export function HomePage({
                       exp={pres.log2Work}
                       suffix={workSuffix}
                     />
-                    {showOutsideNote && (
+                    {showRegimeNote && (
                       <>
                         {" "}
                         ·{" "}
                         <span
-                          className="text-crimson font-medium"
-                          title={`Faster than the predicted scaling cone floor (~${formatFloorHint(item.zone.predictedFloorSec)})`}
+                          className={cn(
+                            "font-medium",
+                            isSubgeneric ? "text-crimson" : "text-ochre"
+                          )}
+                          title={
+                            isSubgeneric
+                              ? `Faster than the asymptotic precomputation frontier (~${formatFloorHint(item.zone.precompFloorSec)})`
+                              : `Faster than the cold-start scaling cone (~${formatFloorHint(item.zone.predictedFloorSec)}), within the precomputation frontier`
+                          }
                         >
-                          outside predicted zone
+                          {isSubgeneric ? "below precomputation frontier" : "precomputation frontier"}
                         </span>
                       </>
                     )}{" "}
