@@ -3,6 +3,7 @@ import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, Calendar, ChevronLeft, ChevronRight, Clock, RefreshCw } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ChallengeBench } from "@/components/ChallengeBench";
+import { DailyDropBanner } from "@/components/CountdownWhisper";
 import { CurveGlyph } from "@/components/CurveGlyph";
 import { isStagingEnvironment } from "@/components/StagingBanner";
 import { Pow2, renderMathInline } from "@/components/MathText";
@@ -23,6 +24,7 @@ import {
 } from "@/lib/format";
 import { CURVE_DOSSIER } from "@/lib/curveDossier";
 import { CURVE_PRESENTATION } from "@/lib/humanCopy";
+import { useDropCountdown } from "@/lib/useDropCountdown";
 import {
   DRAND_QUICKNET,
   getCurveMeta,
@@ -193,7 +195,7 @@ export function CurveDetailPage({
   const [searchParams, setSearchParams] = useSearchParams();
   const dateInputRef = useRef<HTMLInputElement | null>(null);
 
-  const todayDate = todayUtcDate();
+  const [todayDate, setTodayDate] = useState<string>(() => todayUtcDate());
   const includeScheduled = isStagingEnvironment();
   const validCurveId =
     rawCurveId &&
@@ -270,11 +272,47 @@ export function CurveDetailPage({
     return () => controller.abort();
   }, [loadDetail]);
 
+  const isHistorical = utcDate !== todayDate;
+
+  const handleCurveDropRollover = useCallback(
+    async (targetUtcDate: string, ctx: { preview: boolean }): Promise<boolean> => {
+      if (!validCurveId) return false;
+      if (ctx.preview) {
+        const res = await fetchCurveDetail(curveId, utcDate);
+        setDetail(res);
+        onBreachedCanaries?.(res.breachedCanaries ?? []);
+        onBreachedSpecialKeys?.(res.breachedSpecialKeys ?? []);
+        return true;
+      }
+      const res = await fetchCurveDetail(curveId, targetUtcDate, undefined, {
+        explicitDate: true,
+      });
+      if (res.beacon.utcDate !== targetUtcDate) return false;
+      setTodayDate(targetUtcDate);
+      setDetail(res);
+      if (!userChoseTabRef.current) {
+        setTab(
+          res.dailyEntries.length === 0 && res.allTimeEntries.length > 0
+            ? "alltime"
+            : "daily"
+        );
+      }
+      onBreachedCanaries?.(res.breachedCanaries ?? []);
+      onBreachedSpecialKeys?.(res.breachedSpecialKeys ?? []);
+      return true;
+    },
+    [curveId, validCurveId, utcDate, onBreachedCanaries, onBreachedSpecialKeys]
+  );
+
+  const dropCountdown = useDropCountdown({
+    nextDropSec: detail?.nextDropSec ?? null,
+    disabled: !validCurveId || isHistorical,
+    onRollover: handleCurveDropRollover,
+  });
+
   if (!validCurveId) {
     return <Navigate to="/" replace />;
   }
-
-  const isHistorical = utcDate !== todayDate;
 
   function shiftUtcDate(daysDelta: number) {
     const [y, m, d] = utcDate.split("-").map(Number);
@@ -671,6 +709,8 @@ export function CurveDetailPage({
 
       {detail && (
         <>
+          <DailyDropBanner countdown={dropCountdown} curveName={pres.curveName} />
+
           {/* Unified Challenge Workbench (Q + Solver/CLI/Submit) -> Verified Proofs */}
           <ChallengeBench
             curve={detail.curve}

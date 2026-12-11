@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { ArrowRight, ChevronDown, ChevronUp, RefreshCw } from "@/components/icons";
 import { CanaryMatrix } from "@/components/CanaryMatrix";
 import { ComplexityMeter } from "@/components/ComplexityMeter";
-import { CountdownWhisper } from "@/components/CountdownWhisper";
+import { CountdownWhisper, DailyDropBanner } from "@/components/CountdownWhisper";
 import { CurveGlyph } from "@/components/CurveGlyph";
 import { ProductionUseLineRule } from "@/components/ProductionUseLineRule";
 import { isStagingEnvironment } from "@/components/StagingBanner";
@@ -29,6 +29,7 @@ import {
 import { CURVE_PRESENTATION, sortCurvesByOnlineLadder } from "@/lib/humanCopy";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { selectHomeHighlights, type RankedHomeHighlight } from "@/lib/predictedZone";
+import { useDropCountdown } from "@/lib/useDropCountdown";
 import {
   dailyAnchorForDate,
   DRAND_QUICKNET,
@@ -68,10 +69,10 @@ export function HomePage({
   onBreachedSpecialKeys,
 }: HomePageProps) {
   const navigate = useNavigate();
-  const today = todayUtcDate();
-  const isUpcomingDayRoute = Boolean(requestedDate && requestedDate > today);
-  const isArchiveDayRoute = Boolean(requestedDate && requestedDate < today);
-  const queryDate = requestedDate && requestedDate <= today ? requestedDate : today;
+  const [liveToday, setLiveToday] = useState<string>(() => todayUtcDate());
+  const isUpcomingDayRoute = Boolean(requestedDate && requestedDate > liveToday);
+  const isArchiveDayRoute = Boolean(requestedDate && requestedDate < liveToday);
+  const queryDate = requestedDate && requestedDate <= liveToday ? requestedDate : liveToday;
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [overviewError, setOverviewError] = useState<string | null>(null);
   const [loadingOverview, setLoadingOverview] = useState<boolean>(true);
@@ -91,32 +92,38 @@ export function HomePage({
   }, [activeTrack]);
 
   const loadOverview = useCallback(
-    async (targetDate: string) => {
+    async (targetDate: string, opts?: { explicitDate?: boolean; silent?: boolean }) => {
       overviewAbortRef.current?.abort();
       const ac = new AbortController();
       overviewAbortRef.current = ac;
-      setLoadingOverview(true);
+      if (!opts?.silent) setLoadingOverview(true);
       setOverviewError(null);
       try {
-        const data = await fetchOverview(targetDate, ac.signal);
-        if (ac.signal.aborted) return;
+        const data = await fetchOverview(targetDate, ac.signal, {
+          explicitDate: opts?.explicitDate,
+        });
+        if (ac.signal.aborted) return null;
         setOverview(data);
         onBreachedCanaries(data.breachedCanaries);
         onBreachedSpecialKeys?.(data.breachedSpecialKeys ?? []);
+        return data;
       } catch (err) {
-        if (ac.signal.aborted) return;
-        setOverviewError(
-          err instanceof Error ? err.message : "Could not load today's challenges"
-        );
+        if (ac.signal.aborted) return null;
+        if (!opts?.silent) {
+          setOverviewError(
+            err instanceof Error ? err.message : "Could not load today's challenges"
+          );
+        }
+        throw err;
       } finally {
-        if (!ac.signal.aborted) setLoadingOverview(false);
+        if (!ac.signal.aborted && !opts?.silent) setLoadingOverview(false);
       }
     },
     [onBreachedCanaries, onBreachedSpecialKeys]
   );
 
   useEffect(() => {
-    void loadOverview(queryDate);
+    void loadOverview(queryDate).catch(() => {});
     return () => {
       overviewAbortRef.current?.abort();
     };
@@ -128,6 +135,43 @@ export function HomePage({
     isUpcomingDayRoute && requestedDate ? challengeDayNumber(requestedDate) : null;
   const requestedChallengeNum = requestedDate ? challengeDayNumber(requestedDate) : null;
   void dailyAnchorForDate;
+
+  const handleDropRollover = useCallback(
+    async (targetUtcDate: string, ctx: { preview: boolean }): Promise<boolean> => {
+      if (ctx.preview) {
+        const refreshed = await loadOverview(effectiveDate, { silent: true });
+        return Boolean(refreshed);
+      }
+      const data = await fetchOverview(targetUtcDate, undefined, { explicitDate: true });
+      if (data.beacon.utcDate !== targetUtcDate) return false;
+      setOverview(data);
+      setLiveToday(targetUtcDate);
+      onBreachedCanaries(data.breachedCanaries);
+      onBreachedSpecialKeys?.(data.breachedSpecialKeys ?? []);
+      return true;
+    },
+    [effectiveDate, loadOverview, onBreachedCanaries, onBreachedSpecialKeys]
+  );
+
+  const dropCountdown = useDropCountdown({
+    nextDropSec: overview?.nextDropSec ?? null,
+    explicitTargetDate: isUpcomingDayRoute ? requestedDate : undefined,
+    alwaysActive: isUpcomingDayRoute,
+    disabled: isArchiveDayRoute,
+    onRollover: handleDropRollover,
+  });
+
+  const showDropBanner =
+    Boolean(dropCountdown.meta) &&
+    dropCountdown.phase !== "quiet" &&
+    !(dropCountdown.phase === "live" && dropCountdown.liveDismissed);
+
+  const upcomingBannerLabel =
+    isUpcomingDayRoute && requestedDate
+      ? upcomingChallengeNum !== null
+        ? `Challenge #${upcomingChallengeNum}`
+        : formatReadableUtcDate(requestedDate)
+      : null;
 
   useEffect(() => {
     if (!ledgerOpen) return;
@@ -221,26 +265,34 @@ export function HomePage({
                   ? `Challenge #${upcomingChallengeNum} (${formatReadableUtcDate(requestedDate)})`
                   : formatReadableUtcDate(requestedDate)}
               </span>
-              {overview && (
+              {overview && !showDropBanner && (
                 <>
                   <span>·</span>
                   <CountdownWhisper
                     nextDropSec={overview.nextDropSec}
-                    onReadyRefresh={() => void loadOverview(todayUtcDate())}
+                    countdown={dropCountdown}
+                    onReadyRefresh={() => void loadOverview(todayUtcDate(), { explicitDate: true }).catch(() => {})}
                     className="text-ink-muted"
                   />
                 </>
               )}
             </span>
-          ) : overview ? (
+          ) : overview && !showDropBanner ? (
             <CountdownWhisper
               nextDropSec={overview.nextDropSec}
-              onReadyRefresh={() => void loadOverview(todayUtcDate())}
+              countdown={dropCountdown}
+              onReadyRefresh={() => void loadOverview(todayUtcDate(), { explicitDate: true }).catch(() => {})}
               className="text-ink-muted"
             />
           ) : null}
         </div>
       </section>
+
+      <DailyDropBanner
+        countdown={dropCountdown}
+        upcomingRouteLabel={upcomingBannerLabel}
+        className="mb-4"
+      />
 
       {/* Parallel Track Switcher: active oxblood underline floats directly on paper */}
       <div

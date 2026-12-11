@@ -459,14 +459,66 @@ export function proofOgImageUrl(
   return `/api/proof/${proofId}/og.png?v=2${dl}`;
 }
 
+let latestClockOffsetMs = 0;
+let hasServerClockSync = false;
+
+/** Best estimate of (authoritative UTC ms - client Date.now()). */
+export function getServerClockOffsetMs(): number {
+  return latestClockOffsetMs;
+}
+
+/** True once at least one API response has synchronized the client clock against Cloudflare/origin UTC. */
+export function isServerClockSynced(): boolean {
+  return hasServerClockSync;
+}
+
+function recordServerClockSample(
+  resp: Response,
+  t0Ms: number,
+  t1Ms: number,
+  originServerNowMs?: number
+): void {
+  const midpointMs = Math.round((t0Ms + t1Ms) / 2);
+  const rawAge = resp.headers.get("Age");
+  const ageSec = rawAge !== null ? Number(rawAge) : 0;
+  const isFreshOrigin =
+    typeof originServerNowMs === "number" &&
+    Number.isFinite(originServerNowMs) &&
+    (!Number.isFinite(ageSec) || ageSec <= 1);
+
+  if (isFreshOrigin) {
+    latestClockOffsetMs = originServerNowMs - midpointMs;
+    hasServerClockSync = true;
+    return;
+  }
+
+  const dateHeader = resp.headers.get("Date");
+  if (dateHeader) {
+    const parsedMs = Date.parse(dateHeader);
+    if (Number.isFinite(parsedMs)) {
+      // HTTP Date header has 1-second resolution (truncated); +500ms centers the quantization error.
+      latestClockOffsetMs = parsedMs + 500 - midpointMs;
+      hasServerClockSync = true;
+    }
+  }
+}
+
 export async function fetchOverview(
   utcDate?: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  opts?: { explicitDate?: boolean }
 ): Promise<OverviewResponse> {
   const today = todayUtcDate();
-  const qs = utcDate && utcDate !== today ? `?date=${encodeURIComponent(utcDate)}` : "";
-  const resp = await fetch(`/api/overview${qs}`, { signal });
+  const useDateParam = Boolean(utcDate && (opts?.explicitDate || utcDate !== today));
+  const qs = useDateParam && utcDate ? `?date=${encodeURIComponent(utcDate)}` : "";
+  const t0 = Date.now();
+  const resp = await fetch(`/api/overview${qs}`, {
+    signal,
+    ...(opts?.explicitDate ? { cache: "no-store" as const } : {}),
+  });
+  const t1 = Date.now();
   const data = (await resp.json()) as OverviewResponse & { error?: string; retryAfterSec?: number };
+  recordServerClockSample(resp, t0, t1, data.serverNowMs);
   if (!resp.ok) {
     throw new ApiError(data.error || `HTTP ${resp.status}`, {
       status: resp.status,
@@ -482,15 +534,23 @@ export async function fetchOverview(
 export async function fetchCurveDetail(
   curveId: CurveId,
   utcDate?: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  opts?: { explicitDate?: boolean }
 ): Promise<CurveDetailResponse> {
   const today = todayUtcDate();
-  const qs = utcDate && utcDate !== today ? `?date=${encodeURIComponent(utcDate)}` : "";
-  const resp = await fetch(`/api/curve/${encodeURIComponent(curveId)}${qs}`, { signal });
+  const useDateParam = Boolean(utcDate && (opts?.explicitDate || utcDate !== today));
+  const qs = useDateParam && utcDate ? `?date=${encodeURIComponent(utcDate)}` : "";
+  const t0 = Date.now();
+  const resp = await fetch(`/api/curve/${encodeURIComponent(curveId)}${qs}`, {
+    signal,
+    ...(opts?.explicitDate ? { cache: "no-store" as const } : {}),
+  });
+  const t1 = Date.now();
   const data = (await resp.json()) as CurveDetailResponse & {
     error?: string;
     retryAfterSec?: number;
   };
+  recordServerClockSample(resp, t0, t1, data.serverNowMs);
   if (!resp.ok) {
     throw new ApiError(data.error || `HTTP ${resp.status}`, {
       status: resp.status,

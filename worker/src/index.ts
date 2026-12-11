@@ -705,6 +705,7 @@ export function createApp(options: AppOptions = {}) {
       return c.json({
         beacon,
         nextDropSec: anchor.midnightSec + 86400,
+        serverNowMs: nowMs,
         totalVerifiedBreaks,
         breachedCanaries,
         breachedSpecialKeys,
@@ -774,6 +775,7 @@ export function createApp(options: AppOptions = {}) {
 
       return c.json({
         nextDropSec: anchor.midnightSec + 86400,
+        serverNowMs: nowMs,
         ...detail,
       });
     } catch (err) {
