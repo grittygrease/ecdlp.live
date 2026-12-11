@@ -25,7 +25,8 @@ Each curve ranks submissions by elapsed wall-clock time from the `00:00:00 UTC` 
 
 - **`crates/ecdlp-core`**: Pure-Rust 40-curve crypto engine, full RFC 9380 hash-to-curve keygen (`h2c.rs`, `ed448.rs`, `fourq.rs`), canonical non-malleable verifier + RFC 6979/8032/SchnorrQ signers, Crandall-batched negation-map Pollard's rho (`rho.rs`), and supersingular $k=2$ Tate pairing + conjugation-map $G_T$ MOV solver (`mov.rs`).
 - **`crates/ecdlp-wasm`**: Slim WebAssembly browser module (`default-features = false`, 36/52/64-bit prime & supersingular curves only) for verification, Pollard's rho, and live Tate pairing MOV telemetry.
-- **`crates/ecdlp-solver`**: Multi-threaded native CLI solver & offline 40-curve BLS12-381 proof verifier (`ecdlp-solver solve --curve ecdlp-52 --handle <you> --submit https://ecdlp.live` and `ecdlp-solver verify --bundle proof.json`).
+- **`crates/d6-kangaroo-bridge`**: Safe Rust FFI bridge wrapping portable C11 hexagonal $D_6$ GLV-ball, 1D Galbraith-Ruprai, and 1D van Oorschot-Wiener Kangaroo solvers across 10 built-in curves up to 381-bit `BLS12-381` plus custom curve parameters.
+- **`crates/ecdlp-solver`**: Multi-threaded native CLI solver, bounded-range Kangaroo bench (`ecdlp-solver kangaroo --curve secp256k1 --mode d6-2d --bits 32 --json`), & offline 40-curve BLS12-381 proof verifier (`ecdlp-solver solve --curve ecdlp-52 --handle <you> --submit https://ecdlp.live` and `ecdlp-solver verify --bundle proof.json`).
 - **`worker/`**: Cloudflare Worker (Hono + Static Assets + D1 SQLite + Workers Cache + Rate Limiting + Cron) with authoritative server-side BLS12-381, 40-curve anti-malleable verification, offline quarantine (`pending_validations`), Clause 10 Ordered Transparency Log (beta, `/api/tlog/*`), and `/api/history` daily `drand` + `h2c` archive.
 - **`web/`**: Vite + React 19 + TypeScript + Tailwind CSS v4 archival-minimalist interface (`/`, `/curve/:id`, `/solver/:handle`, `/history`, `/log`, `/how-it-works`, `/protocol`, `/algorithms`, `/pairings`, `/hall-of-fame`, `/vault`).
 
@@ -69,6 +70,9 @@ cargo test --release
 
 # Solve today's 52-bit curve directly from the repo
 cargo run --release -p ecdlp-solver -- solve --curve ecdlp-52 --handle your_handle --submit https://ecdlp.live
+
+# Run the bounded-range hexagonal D6 GLV-ball Kangaroo solver across 10 curves (secp256k1 .. bls12-381)
+cargo run --release -p ecdlp-solver -- kangaroo --curve secp256k1 --mode d6-2d --bits 32 --json
 
 # Build WASM + frontend + run 4-tier cached verification (typecheck, fast, crypto-core, e2e-quarantine)
 npm install
