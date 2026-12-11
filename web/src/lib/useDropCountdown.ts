@@ -9,8 +9,8 @@ export const DROP_APPROACHING_WINDOW_MS = 10 * 60 * 1000;
 export const DROP_FINAL_MINUTE_MS = 60 * 1000;
 /** Final 10 seconds: 10 Hz tenths (`00:09.4`) unless prefers-reduced-motion is active. */
 export const DROP_IMMINENT_MS = 10 * 1000;
-/** Duration to display the calm moss confirmation strip once new daily keys load. */
-export const DROP_LIVE_BANNER_TTL_MS = 15 * 1000;
+/** Duration to display the calm moss confirmation once new daily keys load. */
+export const DROP_LIVE_BANNER_TTL_MS = 1800;
 
 export type DropCountdownPhase =
   | "quiet"
