@@ -34,12 +34,9 @@ import {
   CLIENT_META_MAX_LEN,
   dailyAnchorForDate,
   DRAND_QUICKNET,
-  getActiveAuxiliaryCurves,
   getActiveCurves,
   getActivePairingCurves,
-  getActivePairingLadderCurves,
   getActivePrimeCurves,
-  getActivePrimeLadderCurves,
   H2C_DERIVATION_VERSION,
   isBelowProductionLine,
   isCurveActiveOnDate,
@@ -169,9 +166,6 @@ export function HowItWorksPage({ initialTab }: HowItWorksPageProps) {
   const activeCurves = getActiveCurves(today, includeScheduled);
   const activePrimeCurves = getActivePrimeCurves(today, includeScheduled);
   const activePairingCurves = getActivePairingCurves(today, includeScheduled);
-  const activePrimeLadder = getActivePrimeLadderCurves(today, includeScheduled);
-  const activePairingLadder = getActivePairingLadderCurves(today, includeScheduled);
-  const activeAuxiliary = getActiveAuxiliaryCurves(today, includeScheduled);
 
   const hasFourQ = isCurveActiveOnDate("fourq", today, includeScheduled);
   const hasCurve125 = isCurveActiveOnDate("curve125", today, includeScheduled);
@@ -185,27 +179,10 @@ export function HowItWorksPage({ initialTab }: HowItWorksPageProps) {
     ...(hasSs512 ? ["SS-512"] : []),
   ];
 
-  const hardestPrimeName =
-    activePrimeLadder[activePrimeLadder.length - 1]?.displayName ?? "P-521";
-  const hardestPairingName =
-    activePairingLadder[activePairingLadder.length - 1]?.displayName ?? "BLS24-509";
   const weierstrassCount = activeCurves.filter(
     (c) => c.id !== "ed25519" && c.id !== "ed448" && c.id !== "fourq"
   ).length;
   const todayRound = dailyAnchorForDate(today).round;
-
-  const auxListNodes = activeAuxiliary.map((c, idx) => (
-    <Fragment key={c.id}>
-      {idx > 0 ? ", " : null}
-      {c.id === "fourq" ? (
-        <>
-          FourQ over GF((2<Sup>127</Sup> − 1)<Sup>2</Sup>)
-        </>
-      ) : (
-        c.displayName
-      )}
-    </Fragment>
-  ));
 
   const activeDerivationVectors = PROTOCOL_GOLDEN_VECTORS.derivationRound.curves.filter((v) =>
     isCurveActiveOnDate(v.curveId, today, includeScheduled)
@@ -507,9 +484,9 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
             How it works
           </h1>
           <p className="text-sm text-ink-secondary max-w-[66ch]">
-            Daily drand challenges, the{" "}
-            <code className="font-mono text-xs text-ink">ecdlp.live-v1</code> specification, and the
-            public REST API.
+            A plain-English guide to the daily encryption canary, alongside the{" "}
+            <code className="font-mono text-xs text-ink">ecdlp.live-v1</code> protocol
+            specification and public API.
           </p>
         </div>
 
@@ -592,57 +569,47 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
       {/* TAB 1: EXPLANATION                                                    */}
       {/* ===================================================================== */}
       {activeTab === "explanation" && (
-        <div role="tabpanel" className="space-y-12">
-          {/* Overview & purpose, with the watchful canary filling the right column */}
+        <div role="tabpanel" className="space-y-11">
+          {/* Section 1: What the site is and why it exists, alongside the perched canary */}
           <section
             id="overview"
             className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_224px] gap-8 md:gap-10 items-start scroll-mt-20"
           >
-            <div className="order-2 md:order-1 space-y-4 max-w-[66ch] text-sm leading-[1.7] text-ink-body">
+            <div className="order-2 md:order-1 space-y-4 max-w-[62ch] text-sm leading-[1.75] text-ink-body">
               <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
-                The daily challenge
+                What ecdlp.live measures
               </h2>
 
               <p>
-                At 00:00 UTC daily, <span className="font-medium text-ink">ecdlp.live</span>{" "}
-                publishes {activeCurves.length} fresh public keys Q: {activePrimeLadder.length}{" "}
-                prime-field curves (ECDLP-36 to {hardestPrimeName}), {activePairingLadder.length}{" "}
+                Most HTTPS websites, SSH logins, and Bitcoin or Ethereum transactions rely on a
+                one-way mathematical lock. Turning a secret number into a public key takes a
+                fraction of a millisecond. Working backward from the public key to the secret is
+                the elliptic curve discrete logarithm problem (ECDLP). Modern security bets that
+                this reverse trip is impossible at real-world key sizes.
+              </p>
+
+              <p>
+                Nobody can prove how close attackers or future quantum computers really are to
+                breaking those locks. So{" "}
+                <span className="font-medium text-ink">ecdlp.live</span> tests the assumption out
+                in the open every day. Think of it as a daily canary in the coal mine for modern
+                encryption.
+              </p>
+
+              <p>
+                Each midnight UTC, the site publishes {activeCurves.length} fresh public keys
+                arranged from easiest to hardest. Each key lives on a specific elliptic curve, a
+                mathematical setup with its own key size and rules. The list starts with tiny toy
+                keys your own web browser can crack in under a second and runs down to the exact
+                curves guarding HTTPS and Bitcoin today (
+                <code className="font-mono text-xs text-ink">P-256</code> and{" "}
+                <code className="font-mono text-xs text-ink">secp256k1</code>). It also tracks
+                specialized{" "}
                 <Link to="/pairings" className="editorial-link text-oxblood">
                   pairing-friendly curves
                 </Link>{" "}
-                (SS-36 to {hardestPairingName})
-                {activeAuxiliary.length > 0 && (
-                  <>
-                    , and {activeAuxiliary.length} auxiliary{" "}
-                    {activeAuxiliary.length === 1 ? "challenge" : "challenges"} ({auxListNodes})
-                  </>
-                )}
-                .
-              </p>
-
-              <p>
-                Given generator G and target Q = [d]G, recovering d is the Elliptic Curve Discrete
-                Logarithm Problem (ECDLP). Prove knowledge of d without revealing it by signing{" "}
-                <code className="bg-paper-lift/80 px-1.5 py-0.5 font-mono text-xs text-oxblood [overflow-wrap:anywhere]">
-                  ecdlp.live|v1|&lt;curve_id&gt;|&lt;round&gt;|&lt;handle&gt;
-                </code>
-                ; binding your handle prevents front-running in transit.
-              </p>
-
-              <p>
-                Verified breaks establish empirical wall-clock upper bounds, never lower bounds or
-                asymptotic complexity. An unsolved curve only means no solution has been submitted,
-                not that no fast attack exists.
-              </p>
-
-              <p>
-                Alongside the daily ladders,{" "}
-                <Link to="/vault" className="editorial-link text-oxblood">
-                  The Vault
-                </Link>{" "}
-                monitors {SPECIAL_KEYS.length} famous real-world public keys, from Satoshi&apos;s
-                Genesis Block #0 and Dual_EC_DRBG Q to root CAs, DNSSEC, SSH, and Ethereum KZG
-                ceremony keys.
+                used in digital privacy proofs and newer blockchains, whose extra mathematical
+                structure gives attackers different angles to test.
               </p>
             </div>
 
@@ -676,44 +643,180 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
             </figure>
           </section>
 
-          {/* Fairness & independent verification */}
-          <section id="fairness" className="space-y-4 scroll-mt-20">
+          {/* Section 2: Three-step open-paper lifecycle + trust guarantees in one place */}
+          <section id="lifecycle" className="space-y-4 scroll-mt-20">
             <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
-              Fairness and independent verification
+              How a daily drop works
             </h2>
 
-            <div className="max-w-[66ch] space-y-4 text-sm leading-[1.7] text-ink-body">
+            <ol className="border-y border-ink/12 py-5 grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-7">
+              <li className="space-y-1.5">
+                <div className="flex items-baseline gap-2">
+                  <span className="font-mono text-xs text-oxblood tabular">01</span>
+                  <h3 className="font-editorial italic text-base font-medium text-ink">
+                    Unpredictable midnight keys
+                  </h3>
+                </div>
+                <p className="text-sm leading-[1.68] text-ink-body">
+                  At midnight UTC, an independent public randomness network (drand) broadcasts a
+                  fresh, unpredictable number. Today&apos;s puzzle keys are built straight from it,
+                  so nobody, not even the site&apos;s operators, ever starts with or knows the
+                  secret number behind a key.
+                </p>
+              </li>
+
+              <li className="space-y-1.5">
+                <div className="flex items-baseline gap-2">
+                  <span className="font-mono text-xs text-oxblood tabular">02</span>
+                  <h3 className="font-editorial italic text-base font-medium text-ink">
+                    Recover and sign
+                  </h3>
+                </div>
+                <p className="text-sm leading-[1.68] text-ink-body">
+                  Just as a Bitcoin owner signs a transaction, a solver who finds a key&apos;s
+                  secret number uses it to digitally sign their own username. Anyone can check that
+                  signature against the public key, blocking credit theft while keeping the secret
+                  and the solving method private.
+                </p>
+              </li>
+
+              <li className="space-y-1.5">
+                <div className="flex items-baseline gap-2">
+                  <span className="font-mono text-xs text-oxblood tabular">03</span>
+                  <h3 className="font-editorial italic text-base font-medium text-ink">
+                    Verify independently
+                  </h3>
+                </div>
+                <p className="text-sm leading-[1.68] text-ink-body">
+                  Your browser fetches the day&apos;s randomness on its own and rebuilds every
+                  puzzle key on your device, confirming the site did not rig the drop. Anyone can
+                  also download a published proof and check the math offline, without trusting this
+                  site.
+                </p>
+              </li>
+            </ol>
+          </section>
+
+          {/* Section 3: The Production Use Line, the canary, and The Vault */}
+          <section id="canary" className="space-y-4 scroll-mt-20">
+            <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
+              The Production Use Line and the canary
+            </h2>
+
+            <div className="max-w-[62ch] space-y-4 text-sm leading-[1.75] text-ink-body">
               <p>
-                Daily targets derive from the League of Entropy&apos;s 00:00 UTC drand quicknet
-                beacon via RFC 9380{" "}
-                <code className="font-mono text-xs text-ink">hash_to_curve</code>. Because beacon
-                output is unpredictable before midnight and Q is hashed directly onto each
-                prime-order subgroup, nobody (including the operator) can precompute solutions.
+                A crimson line divides the ladder in two. Above it sit warm-up toys, research
+                stepping stones, and retired curves from the 1990s that solvers actively race to
+                crack. Below it sit the curves guarding live internet infrastructure.
               </p>
 
               <p>
-                Your browser checks the drand{" "}
-                <Link to="/pairings" className="editorial-link text-oxblood">
-                  BLS12-381
-                </Link>{" "}
-                signature and re-derives every Q locally. Published breaks expose standalone JSON
-                bundles verifiable offline via the Rust CLI or zero-dependency Python script.
+                Perched on that line is a crimson canary. As long as every production curve stays
+                unbroken, the bird remains upright. If anyone ever submits a verified break below
+                the line, the canary flips upside down across the site.
               </p>
 
               <p>
-                Proofs below <Pow2 exp={OFFLINE_VALIDATION_MIN_SECURITY_BITS} /> publish on receipt.
-                Submissions at or above <Pow2 exp={OFFLINE_VALIDATION_MIN_SECURITY_BITS} />, below
-                the Production Use Line, or targeting{" "}
+                Alongside the rotating daily puzzles,{" "}
                 <Link to="/vault" className="editorial-link text-oxblood">
                   The Vault
                 </Link>{" "}
-                are server-timestamped (HTTP 202) and quarantined privately until offline audit
-                approves publication or flips the canary. Signers can also bypass the server
-                entirely and pass a minimal JSON bundle directly for{" "}
+                watches {SPECIAL_KEYS.length} famous real-world public keys that never change. They
+                include the key in Bitcoin&apos;s Genesis Block, keys behind major web root
+                certificates, and a foundational key from Ethereum&apos;s public setup ceremony.
+              </p>
+            </div>
+          </section>
+
+          {/* Section 4: High-stakes handling + honest interpretation of results */}
+          <section id="fairness" className="border-t border-ink/12 pt-8 space-y-8 scroll-mt-20">
+            <div className="space-y-4 max-w-[62ch] text-sm leading-[1.75] text-ink-body">
+              <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
+                How high-stakes breaks are handled
+              </h2>
+
+              <p>
+                Easy puzzles appear on the leaderboard right away. Claims on high-difficulty
+                curves, anything below the Production Use Line, and all keys in{" "}
+                <Link to="/vault" className="editorial-link text-oxblood">
+                  The Vault
+                </Link>{" "}
+                are timestamped on arrival. They remain private during an independent check before
+                the result is published or the canary flips.
+              </p>
+
+              <p>
+                Solvers who prefer not to contact our server at all can generate a small,
+                self-contained proof file and pass it straight to any third party for{" "}
                 <Link to="/protocol#spec-9" className="editorial-link text-oxblood">
                   direct offline verification
                 </Link>
                 .
+              </p>
+            </div>
+
+            <div className="space-y-3.5 max-w-[62ch] text-sm leading-[1.75] text-ink-body">
+              <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
+                What results do and do not prove
+              </h2>
+
+              <p>
+                A verified solve is a concrete speed record. It proves someone cracked a fresh key
+                on a curve of that size in that elapsed time, whether through faster hardware,
+                reusable advance work built for that curve, or a sharper algorithm.
+              </p>
+
+              <p>
+                An unbroken curve is not a proof of safety. Silence only means nobody has publicly
+                submitted a break yet.
+              </p>
+            </div>
+          </section>
+
+          {/* Section 5: Calm 3-door signposting for different kinds of visitors */}
+          <section
+            aria-label="Where to go next"
+            className="border-t border-ink/12 pt-7 grid grid-cols-1 sm:grid-cols-3 gap-6 text-sm"
+          >
+            <div className="space-y-1.5">
+              <Link
+                to="/curve/ecdlp-36"
+                className="inline-flex items-center gap-1.5 font-editorial italic text-base font-medium text-oxblood hover:underline underline-offset-4"
+              >
+                <span>Try a toy curve</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+              <p className="text-xs leading-relaxed text-ink-muted">
+                Watch your own browser crack today&apos;s smallest 36-bit toy key (ECDLP-36) live
+                in under a second.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <Link
+                to="/algorithms"
+                className="inline-flex items-center gap-1.5 font-editorial italic text-base font-medium text-oxblood hover:underline underline-offset-4"
+              >
+                <span>See how breaking works</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+              <p className="text-xs leading-relaxed text-ink-muted">
+                Walk through elliptic curve math and key-recovery algorithms interactively on the
+                Algorithms page.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <Link
+                to="/protocol"
+                className="inline-flex items-center gap-1.5 font-editorial italic text-base font-medium text-oxblood hover:underline underline-offset-4"
+              >
+                <span>Read the full spec</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+              <p className="text-xs leading-relaxed text-ink-muted">
+                Find exact curve equations, byte layouts, offline verification, and test vectors in
+                the Protocol and API tabs.
               </p>
             </div>
           </section>

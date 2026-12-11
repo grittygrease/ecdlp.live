@@ -1285,8 +1285,10 @@ describe("HowItWorksPage 3-tab archival layout & formal ecdlp.live-v1 protocol s
     // Tab 1: Explanation
     const expHtml = renderRoute("/how-it-works");
     expect(expHtml).not.toContain("—");
-    expect(expHtml).toContain("The daily challenge");
-    expect(expHtml).toContain("Fairness and independent verification");
+    expect(expHtml).toContain("What ecdlp.live measures");
+    expect(expHtml).toContain("How a daily drop works");
+    expect(expHtml).toContain("The Production Use Line and the canary");
+    expect(expHtml).toContain("How high-stakes breaks are handled");
     expect(expHtml).toContain('href="/protocol"');
     expect(expHtml).toContain('href="/protocol#spec-9"');
     expect(expHtml).not.toContain("1. Scope, notation, and identifiers");
