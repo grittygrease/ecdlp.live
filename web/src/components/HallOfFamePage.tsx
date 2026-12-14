@@ -891,7 +891,7 @@ export function HallOfFamePage({
             <div className="mx-auto w-full max-w-[920px] px-5 sm:px-8">
               <p className="text-xs text-ink-secondary max-w-[66ch]">
                 Historical, specialized, and secondary curves tracked alongside the main Prime and
-                Pairing ladders. Every active auxiliary curve also appears on its track&apos;s{" "}
+                Pairing ladders. Every active NUMS auxiliary curve also appears on its track&apos;s{" "}
                 <Link to="/history#scaling" className="editorial-link text-oxblood">
                   scaling chart
                 </Link>

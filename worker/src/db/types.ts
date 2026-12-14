@@ -186,6 +186,7 @@ export const CURVE_BITMASK: Readonly<Record<CurveId, number>> = {
   "ss-512": 549755813888,
   "ss-68": 1099511627776,
   "ss-224": 2199023255552,
+  "ss-512-trapdoor": 4398046511104,
 };
 
 export function curveBit(curveId: CurveId): number {

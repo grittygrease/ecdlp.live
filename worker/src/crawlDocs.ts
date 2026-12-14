@@ -248,11 +248,13 @@ export function buildLlmsFullTxt(
   const hasP521 = isCurveActiveOnDate("p521", utcDate, ignoreStartDate);
   const hasBls24509 = isCurveActiveOnDate("bls24-509", utcDate, ignoreStartDate);
   const hasSs512 = isCurveActiveOnDate("ss-512", utcDate, ignoreStartDate);
+  const hasSs512Trapdoor = isCurveActiveOnDate("ss-512-trapdoor", utcDate, ignoreStartDate);
   const hasCurve125 = isCurveActiveOnDate("curve125", utcDate, ignoreStartDate);
   const sha512EcdsaCurves = [
     ...(hasP521 ? ["`P-521`"] : []),
     ...(hasBls24509 ? ["`BLS24-509`"] : []),
     ...(hasSs512 ? ["`SS-512`"] : []),
+    ...(hasSs512Trapdoor ? ["`SS-512-Trapdoor`"] : []),
   ];
   const sha512EcdsaClause =
     sha512EcdsaCurves.length === 0

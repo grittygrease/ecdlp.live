@@ -76,6 +76,8 @@ pub enum CurveId {
     Bn128,
     #[serde(rename = "ss-512")]
     Ss512,
+    #[serde(rename = "ss-512-trapdoor")]
+    Ss512Trapdoor,
     #[serde(rename = "mnt4-298")]
     Mnt4298,
     #[serde(rename = "bls12-256")]
@@ -128,6 +130,7 @@ impl CurveId {
             CurveId::Bls12184 => "bls12-184",
             CurveId::Bn128 => "bn-128",
             CurveId::Ss512 => "ss-512",
+            CurveId::Ss512Trapdoor => "ss-512-trapdoor",
             CurveId::Mnt4298 => "mnt4-298",
             CurveId::Bls12256 => "bls12-256",
             CurveId::Bn254 => "bn254",
@@ -175,6 +178,7 @@ impl CurveId {
             "bls12-184" => Some(CurveId::Bls12184),
             "bn-128" => Some(CurveId::Bn128),
             "ss-512" => Some(CurveId::Ss512),
+            "ss-512-trapdoor" => Some(CurveId::Ss512Trapdoor),
             "mnt4-298" => Some(CurveId::Mnt4298),
             "bls12-256" => Some(CurveId::Bls12256),
             "bn254" => Some(CurveId::Bn254),
@@ -797,6 +801,20 @@ pub const ALL_CURVES: &[CurveSpec] = &[
         browser_solvable: false,
         webcrypto_native: false,
         usage_note: "Supersingular k=2 (1,024-bit GF(p^2), Boneh-Franklin scale)",
+    },
+    CurveSpec {
+        id: CurveId::Ss512Trapdoor,
+        display_name: "SS-512-Trapdoor",
+        alias: "Supersingular k=2 (opaque non-NUMS 512-bit p)",
+        tier: "stepping",
+        bits: 489,
+        coord_bytes: 64,
+        sig_bytes: 124,
+        sig_scheme: "ECDSA-SHA512",
+        expected_rho_ops: "~2^70 NFS",
+        browser_solvable: false,
+        webcrypto_native: false,
+        usage_note: "Opaque non-NUMS trapdoor demo (1,024-bit GF(p^2), paired with NUMS SS-512)",
     },
 ];
 

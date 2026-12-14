@@ -477,6 +477,23 @@ impl BigWeierstrassCurve {
                 gx: BigUint::from(9u32),
                 gy: from_hex("0024213b934383fa702f5693c9bf645702d72c4e1e2f67ae112c36e72cdb42cdd644ea31e57a9f3624eccd5f936e25b6ab426976a0b32571bfd59ba6c1c95498"),
             }),
+            // Opaque non-NUMS 512-bit supersingular k=2 trapdoor demonstration curve (y^2 = x^3 + x,
+            // 512b p = 3 mod 8, 489b prime subgroup n, h = 11577260, 1,024b GF(p^2))
+            CurveId::Ss512Trapdoor => Some(Self {
+                id,
+                coord_bytes: 64,
+                scalar_bytes: 62,
+                h2c_map: H2cMapKind::SvdwSha512,
+                z_signed: 4,
+                h2c_l_bytes: 96,
+                p: from_hex("bbe964628f889b0348e7a03116afdc5c9c938672609c1e5b3a5aa9273535fcfd795b3325fdbe3144b353e36985c6b0e98b521d035f63468c900cf6f188c4492b"),
+                a: BigUint::one(),
+                b: BigUint::zero(),
+                n: from_hex("0110500d62f8b146394371ae2312a1a9498b6ec51946d4435843ad65310345b4d3e5491ac66931d5ef80831c6b7b01cbc668b23212e21311c49887d14121"),
+                h: BigUint::from(11577260u32),
+                gx: from_hex("7397ed30b8dc4902a3c6acb885251332372bb9a71e813fc6b20bdd0b37f056b42a25043d3a0e37a1d4547053f1538c6ad8c0ed1d2cacc6702c4d7971adfed54a"),
+                gy: from_hex("a67acfc97a57ad21cae84a1e1847b08c622a8bcb7f911732d03f13c303ea16e812a0c23f419e93682a383ded34476d0232c1bd3fc3b5412e7cfeb78ed1057402"),
+            }),
             // Mini-BLS12 k=12 stepping stone: SHA-256 NUMS u = 0x73310b6c, y^2 = x^3 + 4, 184b p, 124b r
             CurveId::Bls12184 => Some(Self {
                 id,
@@ -753,7 +770,7 @@ impl BigWeierstrassCurve {
     }
 
     pub fn hash_to_scalar(&self, msg: &[u8]) -> BigUint {
-        if matches!(self.id, CurveId::P521 | CurveId::Bls24509 | CurveId::Ss512) {
+        if matches!(self.id, CurveId::P521 | CurveId::Bls24509 | CurveId::Ss512 | CurveId::Ss512Trapdoor) {
             let digest = Sha512::digest(msg);
             bits2int(&digest, self.n.bits() as usize) % &self.n
         } else {
@@ -854,6 +871,7 @@ mod tests {
             (CurveId::Bls12184, 0x7418529630fedcbau64),
             (CurveId::Bn128, 0x987654321fedcba9u64),
             (CurveId::Ss512, 0x6543210fedcba987u64),
+            (CurveId::Ss512Trapdoor, 0x543210fedcba9871u64),
             (CurveId::Mnt4298, 0x718293a4b5c6d7e9u64),
             (CurveId::Bls12256, 0x8293a4b5c6d7e8f1u64),
             (CurveId::Bn254, 0x0fedcba987654321u64),
@@ -875,6 +893,7 @@ mod tests {
                     | CurveId::Ss320
                     | CurveId::Ss384
                     | CurveId::Ss512
+                    | CurveId::Ss512Trapdoor
             ) {
                 assert!(c.is_on_curve(&BigUint::zero(), &BigUint::zero()));
                 assert!(!c.is_in_subgroup(&BigUint::zero(), &BigUint::zero()));

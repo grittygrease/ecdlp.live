@@ -1481,4 +1481,32 @@ describe("X (Twitter) OAuth 1.0a signing, composition & posting pipeline", () =>
       s.trim().toLowerCase().replace(/[^a-z0-9\s]+/g, " ").split(/\s+/).slice(0, 2).join(" ");
     expect(opener(second)).not.toBe(opener(first));
   });
+
+  it("uses dedicated non-NUMS trapdoor demo templates for ss-512-trapdoor without conflating it with NUMS SS-512", () => {
+    const trapdoorPost = composeSubmissionTweet(
+      "first_ever",
+      {
+        submissionId: 5120,
+        curveId: "ss-512-trapdoor",
+        round: 34801012,
+        utcDate: "2026-12-14",
+        handle: "demo_solver",
+        solveMs: 4200,
+        computeMs: null,
+        dailyRank: 1,
+        isFirstBlood: true,
+        isFirstEver: true,
+        isAllTimeRecord: true,
+        previousRecordSolveMs: null,
+        isProductionBreach: false,
+      },
+      "https://staging.ecdlp.live",
+      { currentUtcDate: "2026-12-14" }
+    );
+    expect(trapdoorPost).toContain("Non-NUMS trapdoor demo");
+    expect(trapdoorPost).toContain("SS-512-Trapdoor");
+    expect(trapdoorPost).toContain("NUMS SS-512");
+    expect(trapdoorPost).toContain("https://staging.ecdlp.live/proof/5120");
+    expect(xWeightedLength(trapdoorPost)).toBeLessThanOrEqual(X_MAX_WEIGHTED_CHARS);
+  });
 });

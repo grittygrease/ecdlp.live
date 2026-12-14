@@ -32,7 +32,7 @@ export interface CurvePresentation {
   /** Concise secondary use-case / domain context */
   useCase: string;
   /** Short complexity band label */
-  bandLabel: "Warm-up" | "Sprint" | "Marathon" | "Legacy" | "Production";
+  bandLabel: "Warm-up" | "Sprint" | "Marathon" | "Legacy" | "Production" | "Trapdoor demo";
   /** Theme-aware CSS variable for WCAG AA mineral-pigment accent (day + night) */
   accent: string;
   /** Concrete daytime archival hex (matching server-side PNG share card `GET /api/proof/:id/og.png` in `worker/src/proofOgImage.ts`) */
@@ -617,6 +617,24 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
       groupBits: 255,
       targetBits: 70,
       targetLabel: "NFS on 1,024-bit GF(p²)",
+    },
+  },
+  "ss-512-trapdoor": {
+    curveName: "SS-512-Trapdoor",
+    specAlias: "Non-NUMS trapdoor demo",
+    useCase: "Non-NUMS trapdoor-prime demo · 1,024-bit field (paired with NUMS SS-512)",
+    mobileSummary: "Non-NUMS trapdoor demo · 1,024-bit field",
+    bandLabel: "Trapdoor demo",
+    ...toneTokens("ochre"),
+    rhoShort: "2⁴⁷",
+    log2Work: 47,
+    noPrecompLog2: 70,
+    embeddingDegree: 2,
+    secondaryFrontLabel: "Opaque non-NUMS 512-bit prime (nominal 244-bit curve subgroup / 70-bit NUMS NFS scale); fresh drand point Q",
+    pairingComparison: {
+      groupBits: 244,
+      targetBits: 70,
+      targetLabel: "Nominal 1,024-bit GF(p²) (non-NUMS prime)",
     },
   },
   "mnt4-298": {

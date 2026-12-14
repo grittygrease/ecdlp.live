@@ -597,7 +597,9 @@ export function CurveDetailPage({
               </div>
 
               <div className="min-w-0">
-                <dt className="text-xs text-ink-muted">Expected work</dt>
+                <dt className="text-xs text-ink-muted">
+                  {staticMeta.nonNumsTrapdoor ? "Nominal NUMS scale" : "Expected work"}
+                </dt>
                 <dd
                   style={{ color: pres.accent }}
                   className="mt-1 text-sm font-semibold leading-snug tabular"
@@ -608,7 +610,9 @@ export function CurveDetailPage({
                   />
                 </dd>
                 <dd className="mt-0.5 text-xs text-ink-muted tabular">
-                  {pres.noPrecompLog2 > pres.log2Work ? (
+                  {staticMeta.nonNumsTrapdoor ? (
+                    "Opaque non-NUMS prime"
+                  ) : pres.noPrecompLog2 > pres.log2Work ? (
                     <>
                       <Pow2 exp={pres.noPrecompLog2} /> cold-start
                     </>

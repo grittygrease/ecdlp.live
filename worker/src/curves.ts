@@ -36,6 +36,7 @@ export type CurveId =
   | "bls12-184"
   | "bn-128"
   | "ss-512"
+  | "ss-512-trapdoor"
   | "mnt4-298"
   | "bls12-256"
   | "bn254"
@@ -56,6 +57,8 @@ export interface CurveMetadata {
   belowProductionLine: boolean;
   /** True for extra/specialized curves displayed in the quiet Auxiliary Challenges section below The Vault. */
   auxiliary?: boolean;
+  /** True for opaque non-NUMS trapdoor-prime demonstration curves (immediate HTTP 201 publish; excluded from NUMS frontier highlights and scaling fits). */
+  nonNumsTrapdoor?: boolean;
   /** Inclusive UTC start date (YYYY-MM-DD); curve stays completely hidden and inactive prior to 00:00 UTC on this date. */
   startDate?: string;
   /** Prime subgroup order bit length (log2 r). */
@@ -820,6 +823,30 @@ export const ALL_CURVES: readonly CurveMetadata[] = [
     usageNote: "Supersingular k=2 · 1,024-bit field",
   },
   {
+    id: "ss-512-trapdoor",
+    displayName: "SS-512-Trapdoor",
+    alias: "Supersingular k=2 (opaque non-NUMS 512-bit p)",
+    track: "pairing",
+    tier: "stepping",
+    belowProductionLine: false,
+    auxiliary: true,
+    nonNumsTrapdoor: true,
+    startDate: "2026-12-14",
+    bits: 489,
+    effectiveSecurityBits: 70,
+    coordBytes: 64,
+    sigBytes: 124,
+    sigScheme: "ECDSA-SHA512",
+    expectedRhoOps: "~2⁷⁰ NFS",
+    embeddingDegree: 2,
+    fieldBits: 512,
+    targetFieldBits: 1024,
+    limitingFront: "GT",
+    browserSolvable: false,
+    webcryptoNative: false,
+    usageNote: "Opaque non-NUMS trapdoor demo · 1,024-bit field",
+  },
+  {
     id: "mnt4-298",
     displayName: "MNT4-298",
     alias: "Retired libsnark / ark-mnt4-298 (k=4)",
@@ -950,7 +977,12 @@ export const PAIRING_LADDER_CURVES: readonly CurveMetadata[] = PAIRING_CURVES.fi
 /** Extra/specialized curves surfaced quietly below The Vault, ordered by ascending effective work. */
 export const AUXILIARY_CURVES: readonly CurveMetadata[] = ALL_CURVES.filter(
   (c) => Boolean(c.auxiliary)
-).sort((a, b) => a.effectiveSecurityBits - b.effectiveSecurityBits || a.bits - b.bits);
+).sort(
+  (a, b) =>
+    a.effectiveSecurityBits - b.effectiveSecurityBits ||
+    Number(Boolean(a.nonNumsTrapdoor)) - Number(Boolean(b.nonNumsTrapdoor)) ||
+    a.bits - b.bits
+);
 
 export function isAuxiliaryCurve(id: CurveId): boolean {
   return Boolean(getCurveMeta(id).auxiliary);
@@ -1035,7 +1067,12 @@ export function getActiveAuxiliaryCurves(
 }
 
 export const DIFFICULTY_ORDER: readonly CurveId[] = [...ALL_CURVES]
-  .sort((a, b) => a.effectiveSecurityBits - b.effectiveSecurityBits || a.bits - b.bits)
+  .sort(
+    (a, b) =>
+      a.effectiveSecurityBits - b.effectiveSecurityBits ||
+      Number(Boolean(a.nonNumsTrapdoor)) - Number(Boolean(b.nonNumsTrapdoor)) ||
+      a.bits - b.bits
+  )
   .map((c) => c.id);
 
 export const PRODUCTION_CURVE_IDS: readonly CurveId[] = ALL_CURVES.filter(
@@ -1097,6 +1134,7 @@ export type BigIntWeierstrassCurveId =
   | "bls12-184"
   | "bn-128"
   | "ss-512"
+  | "ss-512-trapdoor"
   | "mnt4-298"
   | "bls12-256"
   | "bn254"
@@ -1539,6 +1577,22 @@ export const SMALL_AND_112_PARAMS: Record<
     h: 4n,
     gx: 9n,
     gy: 0x0024213b934383fa702f5693c9bf645702d72c4e1e2f67ae112c36e72cdb42cdd644ea31e57a9f3624eccd5f936e25b6ab426976a0b32571bfd59ba6c1c95498n,
+    h2cMap: "svdw-sha512",
+  },
+  // Opaque non-NUMS 512-bit supersingular k=2 trapdoor demonstration curve (y^2 = x^3 + x,
+  // 512b p = 3 mod 8, 489b prime subgroup n, h = 11577260, 1,024b GF(p^2)), paired beside SHA-512 NUMS SS-512.
+  "ss-512-trapdoor": {
+    id: "ss-512-trapdoor",
+    bits: 489,
+    coordBytes: 64,
+    scalarBytes: 62,
+    p: 0xbbe964628f889b0348e7a03116afdc5c9c938672609c1e5b3a5aa9273535fcfd795b3325fdbe3144b353e36985c6b0e98b521d035f63468c900cf6f188c4492bn,
+    a: 1n,
+    b: 0n,
+    n: 0x0110500d62f8b146394371ae2312a1a9498b6ec51946d4435843ad65310345b4d3e5491ac66931d5ef80831c6b7b01cbc668b23212e21311c49887d14121n,
+    h: 11577260n,
+    gx: 0x7397ed30b8dc4902a3c6acb885251332372bb9a71e813fc6b20bdd0b37f056b42a25043d3a0e37a1d4547053f1538c6ad8c0ed1d2cacc6702c4d7971adfed54an,
+    gy: 0xa67acfc97a57ad21cae84a1e1847b08c622a8bcb7f911732d03f13c303ea16e812a0c23f419e93682a383ded34476d0232c1bd3fc3b5412e7cfeb78ed1057402n,
     h2cMap: "svdw-sha512",
   },
   // Canonical retired libsnark / ark-mnt4-298 pairing-friendly cycle curve (Ben-Sasson et al. 2014, k=4)
@@ -2033,6 +2087,15 @@ export const RFC9380_SPECS: Record<CurveId, Rfc9380SuiteSpec> = {
     zSigned: -3,
     rfcSection: "RFC 9380 §6.6.1",
   },
+  "ss-512-trapdoor": {
+    suiteId: "SS512TRAPDOOR_XMD:SHA-512_SVDW_RO_",
+    dst: "ECDLP.LIVE-V1-with-SS512TRAPDOOR_XMD:SHA-512_SVDW_RO_",
+    hash: "SHA-512",
+    map: "SVDW",
+    L: 96,
+    zSigned: 4,
+    rfcSection: "RFC 9380 §6.6.1",
+  },
   "mnt4-298": {
     suiteId: "MNT4298G1_XMD:SHA-256_SSWU_RO_",
     dst: "ECDLP.LIVE-V1-with-MNT4298G1_XMD:SHA-256_SSWU_RO_",
@@ -2277,6 +2340,7 @@ export const OFFLINE_VALIDATION_MIN_SECURITY_BITS = 60;
  */
 export function requiresOfflineValidation(curveId: CurveId): boolean {
   const meta = getCurveMeta(curveId);
+  if (meta.nonNumsTrapdoor) return false;
   return (
     meta.belowProductionLine ||
     meta.effectiveSecurityBits >= OFFLINE_VALIDATION_MIN_SECURITY_BITS

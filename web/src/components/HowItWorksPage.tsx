@@ -173,10 +173,12 @@ export function HowItWorksPage({ initialTab }: HowItWorksPageProps) {
   const hasP521 = isCurveActiveOnDate("p521", today, includeScheduled);
   const hasBls24509 = isCurveActiveOnDate("bls24-509", today, includeScheduled);
   const hasSs512 = isCurveActiveOnDate("ss-512", today, includeScheduled);
+  const hasSs512Trapdoor = isCurveActiveOnDate("ss-512-trapdoor", today, includeScheduled);
   const sha512EcdsaList = [
     ...(hasP521 ? ["P-521"] : []),
     ...(hasBls24509 ? ["BLS24-509"] : []),
     ...(hasSs512 ? ["SS-512"] : []),
+    ...(hasSs512Trapdoor ? ["SS-512-Trapdoor"] : []),
   ];
 
   const weierstrassCount = activeCurves.filter(
@@ -208,7 +210,7 @@ export function HowItWorksPage({ initialTab }: HowItWorksPageProps) {
     },
     {
       label: `ECDSA signatures (${weierstrassCount} curves)`,
-      spec: "Fixed-width IEEE P1363 I2OSP(r, scalarBytes) || I2OSP(s, scalarBytes) (2 * scalarBytes, BE). Note scalarBytes != coordBytes on p160 (21 vs 20), cp3-240 (15 vs 30), bls12-184 (16 vs 23), bls12-256 (22 vs 32), bls12-381 (32 vs 48), and bls24-509 (52 vs 64). ASN.1 DER MUST be rejected. Low-s 1 <= s <= floor(n / 2). Random or RFC 6979 nonces accepted.",
+      spec: `Fixed-width IEEE P1363 I2OSP(r, scalarBytes) || I2OSP(s, scalarBytes) (2 * scalarBytes, BE). Note scalarBytes != coordBytes on p160 (21 vs 20), cp3-240 (15 vs 30), bls12-184 (16 vs 23), bls12-256 (22 vs 32), bls12-381 (32 vs 48), bls24-509 (52 vs 64)${hasSs512Trapdoor ? ", and ss-512-trapdoor (62 vs 64)" : ""}. ASN.1 DER MUST be rejected. Low-s 1 <= s <= floor(n / 2). Random or RFC 6979 nonces accepted.`,
     },
     {
       label: hasFourQ ? "EdDSA & SchnorrQ signatures" : "EdDSA signatures",

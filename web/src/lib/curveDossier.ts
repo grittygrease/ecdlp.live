@@ -202,6 +202,11 @@ export const CURVE_DOSSIER: Record<CurveId, CurveDossier> = {
     whereUsed: "Boneh-Franklin IBE and PBC Type-A benchmark scale (512-bit p, 1,024-bit GF(p^2)*) historically deployed in early pairing libraries.",
     weaknesses: "MOV transfer collapses 255-bit G_1 rho down to 2^70 cold NFS work (2^47 online descent) in 1,024-bit GF(p^2)*, rendering classic 512-bit Type-A parameters obsolete.",
   },
+  "ss-512-trapdoor": {
+    category: "Pairing-friendly · Supersingular non-NUMS trapdoor demo (y^2 = x^3 + x, k = 2, h = 11577260)",
+    origin: "Opaque non-NUMS 512-bit prime demonstration paired beside verifiable SHA-512 NUMS SS-512. While daily target points Q remain freshly derived via drand and RFC 9380, the prime modulus p intentionally lacks verifiable NUMS provenance.",
+    weaknesses: "Demonstrates why rigid verifiable prime generation matters: an opaque modulus with no public generation transcript can conceal a prime-level trapdoor (analogous to hidden-SNFS prime-field trapdoors) while matching standard 1,024-bit GF(p^2)* dimensions on paper. Excluded from NUMS frontier highlights and scaling curves.",
+  },
   "mnt4-298": {
     category: "Pairing-friendly · Ordinary MNT4 (k = 4, h = 1)",
     whereUsed: "Retired libsnark / BCTV14 recursive zk-SNARK cycle curve (paired with MNT6-298 in early Zcash and Coda prototypes).",

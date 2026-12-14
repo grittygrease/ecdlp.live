@@ -449,7 +449,7 @@ describe("Offline validation quarantine lifecycle & independent Python audit", (
     expect(pyOut).toContain("VERDICT: INDEPENDENT VAULT AUDIT PASSED.");
   });
 
-  it("verifies curve125, eccp-131, secp144k1, fourq, ed448, p521, brainpoolp256r1, ss-68, ss-224, cp3-240, mnt6-159, bls12-184, ss-512, mnt4-298, and bls12-256 bundles independently through scripts/independent-verify-bundle.py", async () => {
+  it("verifies curve125, eccp-131, secp144k1, fourq, ed448, p521, brainpoolp256r1, ss-68, ss-224, cp3-240, mnt6-159, bls12-184, ss-512, ss-512-trapdoor, mnt4-298, and bls12-256 bundles independently through scripts/independent-verify-bundle.py", async () => {
     const { d1, rawDb } = createSqliteTestD1({ applyAllMigrations: true });
     // Seed 2026-12-06 beacon (round 34570612 matching Rust vectors)
     const round = 34570612;
@@ -468,7 +468,7 @@ describe("Offline validation quarantine lifecycle & independent Python audit", (
       );
 
     const rustVecs: Record<
-      "curve125" | "eccp-131" | "secp144k1" | "fourq" | "ed448" | "p521" | "brainpoolp256r1" | "ss-68" | "ss-224" | "cp3-240" | "mnt6-159" | "bls12-184" | "ss-512" | "mnt4-298" | "bls12-256" | "mnt6-124" | "bls24-509",
+      "curve125" | "eccp-131" | "secp144k1" | "fourq" | "ed448" | "p521" | "brainpoolp256r1" | "ss-68" | "ss-224" | "cp3-240" | "mnt6-159" | "bls12-184" | "ss-512" | "ss-512-trapdoor" | "mnt4-298" | "bls12-256" | "mnt6-124" | "bls24-509",
       { pubHex: string; sigHex: string; drandDerivedHex: string; expectedStatus: 201 | 202; cofactor: bigint }
     > = {
       curve125: {
@@ -576,6 +576,13 @@ describe("Offline validation quarantine lifecycle & independent Python audit", (
         expectedStatus: 202,
         cofactor: 4n,
       },
+      "ss-512-trapdoor": {
+        pubHex: "022ccc1a780b2fe36c8168836ca2f40cce30819399683ec0a6320ef485d596d1dfedc8a53b485aeb59bd59b8b5fd387021e77b9130e466ffeb5369fa49a25bfdc5",
+        sigHex: "0107b5ba406a5d60cd54013ca1a86d808bb01785c9ac91f6ee4f8328d7146863c391132ce561b388e8c4f2c555cba07c5f61c53952db11abb6b55103de9300371288c064cb490d8a059963d760be58266738c13883f5f57b57ec37e20436c338daf1c9257d498eda27d28c1f6a89e2fde36696fc29be398adba351fb",
+        drandDerivedHex: "036253660d6f150a0aa2e38879fab9073f9a4e0e533fe8563f98ddcd0fa53973cee09aa1049b1d1023621ea055922b93bbf13fa9740e25782a757156e6abc8cc83",
+        expectedStatus: 201,
+        cofactor: 11577260n,
+      },
       "ss-68": {
         pubHex: "0207fa8a3623c8b4f47c",
         sigHex: "086bba9071c2e6090001ee1e9ce5748d",
@@ -621,6 +628,7 @@ describe("Offline validation quarantine lifecycle & independent Python audit", (
       "mnt6-124",
       "bls24-509",
       "ss-512",
+      "ss-512-trapdoor",
       "ss-68",
       "ss-224",
     ] as const) {

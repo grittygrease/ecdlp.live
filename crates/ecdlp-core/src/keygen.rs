@@ -319,8 +319,8 @@ mod tests {
     use crate::curves::ALL_CURVES;
 
     #[test]
-    fn test_derive_all_42_curves_rfc9380_for_live_beacon() {
-        assert_eq!(ALL_CURVES.len(), 42);
+    fn test_derive_all_43_curves_rfc9380_for_live_beacon() {
+        assert_eq!(ALL_CURVES.len(), 43);
         let rand: [u8; 32] = hex::decode(
             "d4d4d8ddd26e605073576945d3d7601fe0fd1030a640502b3d7f777345f6bfe1",
         )
@@ -470,6 +470,31 @@ mod tests {
                 assert_eq!(
                     pk.uncompressed_hex.as_deref(),
                     Some("048cc72b163d5cafb965a4a43865282206141a4664285d21aa1f477a3bbf734fd9ab786092dcf8c0c5777ff5dc429c6fe7e1b6192427c746c77203db9206ff618e0824e9f12256c41057431081f7ce4e6909d363f77fdc1992b1c49fa2c9c1786d848e404838ba6610611197e6d6a5b0392cf2ad8d15a2eeea3814c84834bbb9a9")
+                );
+            }
+            if spec.id == CurveId::Ss512Trapdoor {
+                assert_eq!(
+                    pk.compressed_hex,
+                    "036253660d6f150a0aa2e38879fab9073f9a4e0e533fe8563f98ddcd0fa53973cee09aa1049b1d1023621ea055922b93bbf13fa9740e25782a757156e6abc8cc83"
+                );
+                assert_eq!(
+                    pk.uncompressed_hex.as_deref(),
+                    Some("046253660d6f150a0aa2e38879fab9073f9a4e0e533fe8563f98ddcd0fa53973cee09aa1049b1d1023621ea055922b93bbf13fa9740e25782a757156e6abc8cc8313a9e74071b2ed39371f294a20f73e5cee8442ba82b10e0997a1b60aaa3b03a98a64964d413b89fb9786879a8ebab98a8656f749d0f726f47bbaf3727312c66f")
+                );
+                let live_rand: [u8; 32] = hex::decode(
+                    "dabd2c1536ab5ad28df47ab24c139eb5eaad64de4b4bff2e1a4fd5620c7868f6",
+                )
+                .unwrap()
+                .try_into()
+                .unwrap();
+                let live_pk = derive_public_key(CurveId::Ss512Trapdoor, 34801012, &live_rand).unwrap();
+                assert_eq!(
+                    live_pk.compressed_hex,
+                    "0288004807b7d3bd1e07fa51c9c5e3aaba08ff4c54b2aabd7a3e37d61973238f602a364f65ecb534b21726f97aa1da0c3edc5d63a0f6755b9bf7338b90bf749082"
+                );
+                assert_eq!(
+                    live_pk.uncompressed_hex.as_deref(),
+                    Some("0488004807b7d3bd1e07fa51c9c5e3aaba08ff4c54b2aabd7a3e37d61973238f602a364f65ecb534b21726f97aa1da0c3edc5d63a0f6755b9bf7338b90bf74908242820c43130dd65f894f1a0ea966623d691f25f9a7283e3fc0491a6df23e5ac94a9037288a82c0a51101deeaaa9706032961c795429258043f620ebe3b6bef64")
                 );
             }
         }

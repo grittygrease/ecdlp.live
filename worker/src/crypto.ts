@@ -997,7 +997,9 @@ function verifySmallOr112(
   if (r <= 0n || r >= c.n || s <= 0n || s > (c.n >> 1n)) return false;
   const qlen = c.n.toString(2).length;
   const digest =
-    c.id === "bls24-509" || c.id === "ss-512" ? sha512(msgBytes) : sha256(msgBytes);
+    c.id === "bls24-509" || c.id === "ss-512" || c.id === "ss-512-trapdoor"
+      ? sha512(msgBytes)
+      : sha256(msgBytes);
   const z = bits2intBigInt(digest, qlen) % c.n;
   const w = modInv(s, c.n);
   if (w === null) return false;
@@ -1113,7 +1115,7 @@ export async function verifySignatureWithPublicKey(
       verifiedBy: "bigint-weierstrass",
       error: valid
         ? undefined
-        : `${curveId} ${c.id === "bls24-509" || c.id === "ss-512" ? "ECDSA-SHA512" : "ECDSA-SHA256"} verification failed`,
+        : `${curveId} ${c.id === "bls24-509" || c.id === "ss-512" || c.id === "ss-512-trapdoor" ? "ECDSA-SHA512" : "ECDSA-SHA256"} verification failed`,
     };
   }
 

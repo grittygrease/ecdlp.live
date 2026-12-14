@@ -341,7 +341,7 @@ return (x, y)                                  # caller adds Q0 + Q1 then multip
 
 export const SPEC_H2C_SVDW_ALGO = `# Path B: Shallue-van de Woestijne (RFC 9380 §6.6.1)
 # Used by: secp144k1 (a=0, b=7), SS-36/52/128/192/224/256/320/384 (SHA-256, h=4),
-#          SS-68 (SHA-256, h=216), SS-512 (SHA-512, h=4), BN-96/128/254 (h=1),
+#          SS-68 (SHA-256, h=216), SS-512 (SHA-512, h=4), SS-512-Trapdoor (SHA-512, non-NUMS), BN-96/128/254 (h=1),
 #          BLS12-184/256 (h>1), BLS24-509 (SHA-512, h>1).
 # Precomputed per-curve constants from Z = zSigned mod p and g(x) = x^3 + A*x + B:
 c1 = g(Z) mod p
@@ -399,7 +399,7 @@ Inputs: curve (p, a, b, n, h, G, coordBytes, scalarBytes, hashAlg), Q, msg_bytes
    if h > 1: assert [n]Q == O                           # prime-order subgroup check
 3. Hash & FIPS 186-4 bits2int:
    digest = SHA-384(msg_bytes)  if curve == p384
-          | SHA-512(msg_bytes)  if curve in {p521, bls24-509, ss-512}
+          | SHA-512(msg_bytes)  if curve in {p521, bls24-509, ss-512, ss-512-trapdoor}
           | SHA-256(msg_bytes)  otherwise
    qlen   = bitlen(n)
    blen   = 8 * len(digest)
@@ -785,10 +785,12 @@ export function buildPlainTextProtocolSpec(
   const hasP521 = isCurveActiveOnDate("p521", utcDate, includeScheduled);
   const hasBls24509 = isCurveActiveOnDate("bls24-509", utcDate, includeScheduled);
   const hasSs512 = isCurveActiveOnDate("ss-512", utcDate, includeScheduled);
+  const hasSs512Trapdoor = isCurveActiveOnDate("ss-512-trapdoor", utcDate, includeScheduled);
   const sha512EcdsaCurves = [
     ...(hasP521 ? ["P-521"] : []),
     ...(hasBls24509 ? ["BLS24-509"] : []),
     ...(hasSs512 ? ["SS-512"] : []),
+    ...(hasSs512Trapdoor ? ["SS-512-Trapdoor"] : []),
   ];
 
   const suiteLines = activeCurves.map((c) => {

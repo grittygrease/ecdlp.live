@@ -73,7 +73,7 @@ describe("ecdlp.live-v1 self-contained protocol specification & golden vectors",
     }
   });
 
-  it("exposes complete domain parameters including generator G for all 42 curves in JSON and Markdown", () => {
+  it("exposes complete domain parameters including generator G for all 43 curves in JSON and Markdown", () => {
     const jsonRaw = buildActiveCurveRegistryJson("2026-12-10", true);
     const parsed = JSON.parse(jsonRaw) as {
       spec: string;
@@ -311,6 +311,18 @@ describe("Hall of Fame stathead highlights selector", () => {
           totalSolves: 4,
           fastestRecord: mkEntry(2992, "mnt4-126", "forwardsecrecy", 91361, "2026-12-10"),
           firstEverBreak: mkEntry(2787, "mnt4-126", "Raullen", 6176126, "2026-12-09"),
+        },
+        {
+          curveId: "ss-512-trapdoor",
+          displayName: "SS-512-Trapdoor",
+          alias: "512b",
+          track: "pairing",
+          tier: "stepping",
+          bits: 489,
+          effectiveSecurityBits: 70,
+          totalSolves: 1,
+          fastestRecord: mkEntry(3999, "ss-512-trapdoor", "demo_solver", 4200, "2026-12-14"),
+          firstEverBreak: mkEntry(3999, "ss-512-trapdoor", "demo_solver", 4200, "2026-12-14"),
         },
       ],
       topSolvers: [
@@ -560,7 +572,7 @@ describe("Wall-clock <1s / 0.1s tenths vs exact local compute formatting", () =>
     const llmsFull = buildLlmsFullTxt("https://ecdlp.live", "2026-12-10", true);
     const llmsTxt = buildLlmsTxt("https://ecdlp.live", "2026-12-10", true);
     const mdSpec = buildPlainTextProtocolSpec("2026-12-10", true);
-    expect(llmsFull).toContain("SHA-512 on `P-521`, `BLS24-509` and `SS-512`");
+    expect(llmsFull).toContain("SHA-512 on `P-521`, `BLS24-509`, `SS-512` and `SS-512-Trapdoor`");
     expect(llmsFull).toContain("/api/tlog/status");
     expect(llmsFull).toContain("/log");
     expect(llmsFull.toLowerCase()).toContain("beta");

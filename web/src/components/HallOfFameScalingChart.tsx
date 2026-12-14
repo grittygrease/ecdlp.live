@@ -543,7 +543,7 @@ export function HallOfFameScalingChart({
     const all = isPairing
       ? getActivePairingCurves(today, includeScheduled)
       : getActivePrimeCurves(today, includeScheduled);
-    return all.filter((c) => c.effectiveSecurityBits >= minChartBits);
+    return all.filter((c) => !c.nonNumsTrapdoor && c.effectiveSecurityBits >= minChartBits);
   }, [isPairing, today, includeScheduled, minChartBits]);
 
   const hasComputeData = useMemo(() => {
