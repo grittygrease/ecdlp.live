@@ -1,6 +1,7 @@
-import type { CurveId } from "./curves";
+import type { CurveId, VaultOnlyCurveId } from "./curves";
 
 export type SpecialKeySlug =
+  | "robinson-1"
   | "ppot-bn254-tau"
   | "drand-loe-default"
   | "ethereum-kzg-tau"
@@ -19,12 +20,16 @@ export type SpecialKeyNature = "operational_key" | "no_private_key" | "alleged_t
 export interface SpecialKeySpec {
   slug: SpecialKeySlug;
   name: string;
-  curveId: Extract<
-    CurveId,
-    "ed25519" | "secp256k1" | "p256" | "p384" | "bn254" | "bls12-381"
-  >;
+  curveId:
+    | VaultOnlyCurveId
+    | Extract<
+        CurveId,
+        "ed25519" | "secp256k1" | "p256" | "p384" | "bn254" | "bls12-381"
+      >;
   year: string;
   keyNature: SpecialKeyNature;
+  /** True for opaque non-NUMS trapdoor-prime demonstration keys (immediate HTTP 201 publish; never flips the global production canary). */
+  nonNumsTrapdoor?: boolean;
   shortContext: string;
   provenanceSummary: string;
   breachInterpretation: string;
@@ -39,11 +44,33 @@ export interface SpecialKeySpec {
 }
 
 /**
- * Ordered from easiest to hardest by classical discrete-log difficulty
- * (BN254 ~2^100 -> BLS12-381 ~2^124 -> Ed25519 2^126 -> secp256k1 2^128 [GLV] -> P-256 2^128 -> P-384 2^192),
+ * Ordered from easiest to hardest by nominal classical discrete-log difficulty
+ * (SS-512 (j=0) ~2^70 non-NUMS demo -> BN254 ~2^100 -> BLS12-381 ~2^124 -> Ed25519 2^126 -> secp256k1 2^128 [GLV] -> P-256 2^128 -> P-384 2^192),
  * and chronologically within each curve tier.
  */
 export const SPECIAL_KEYS: readonly SpecialKeySpec[] = [
+  {
+    slug: "robinson-1",
+    name: "Robinson-1",
+    curveId: "ss-512-j0",
+    year: "2026",
+    keyNature: "alleged_trapdoor",
+    nonNumsTrapdoor: true,
+    shortContext: "Opaque non-NUMS 512-bit supersingular k=2 trapdoor demo (y^2 = x^3 + 1)",
+    provenanceSummary:
+      "A static challenge key on an opaque non-NUMS 512-bit supersingular elliptic curve (y^2 = x^3 + 1, j = 0, k = 2, 1,024-bit GF(p^2)) with a 495-bit prime subgroup (h = 115,422). Target Q is verifiably derived via RFC 9380 hash_to_curve (SVDW, SHA-512, Z = -2, L = 96) from \"ecdlp.live:v1:vault:robinson-1:Q\", while the prime modulus p intentionally lacks NUMS provenance.",
+    breachInterpretation:
+      "Demonstrates discrete-log recovery on an opaque non-NUMS 512-bit k=2 prime; does not affect verifiable NUMS ladders or production elliptic curves.",
+    sourceLabel: "RFC 9380 §6.6.1 · SVDW SHA-512 (Z = -2, L = 96)",
+    sourceUrl: "https://www.rfc-editor.org/rfc/rfc9380#section-6.6.1",
+    verifyCommand:
+      "curl -fsS https://ecdlp.live/api/special/robinson-1 | jq '{curve: .specialKey.curve.parametersHex, Q: .specialKey.publicKey.compressedHex}'",
+    rawPublicKeyHex:
+      "04445d89db83b414b2e8edb1f958aa0b8c94420b2f7f178a28c3a583ce3241a37803b9f8342b9ecc7a87a8d34bbf3e8bb68e208c7c0aa02f6ec521403aa8a9c485b8aa6fd8c72dedef2154fdbc2b0bfe95602bc4479f13f4d88d436c112ad4a8396987e08c9578b5cd4e57eb6ed69b3499699ad3fdf6867710697a80fb8274b756",
+    nativeEncodingLabel: "RFC 9380 SVDW derivation (DST & input message)",
+    nativeEncodingValue:
+      "DST=ECDLP.LIVE-V1-with-ROBINSON1_XMD:SHA-512_SVDW_RO_ | msg=ecdlp.live:v1:vault:robinson-1:Q | Z=-2 | L=96 | h=115422",
+  },
   {
     slug: "ppot-bn254-tau",
     name: "Perpetual Powers of Tau [τ]G₁",
@@ -320,9 +347,9 @@ export function specialCanonicalMessage(
 }
 
 /**
- * Every Vault (Famous Public Key) submission enters offline validation quarantine
- * before publishing or flipping the global canary.
+ * Production Vault (Famous Public Key) submissions enter offline validation quarantine
+ * before publishing or flipping the global canary; non-NUMS trapdoor demonstrations publish immediately (HTTP 201).
  */
-export function requiresSpecialOfflineValidation(_slug: SpecialKeySlug): boolean {
-  return true;
+export function requiresSpecialOfflineValidation(slug: SpecialKeySlug): boolean {
+  return !getSpecialKeySpec(slug).nonNumsTrapdoor;
 }

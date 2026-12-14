@@ -9,6 +9,7 @@ import {
   isCurveActiveOnDate,
   OFFLINE_VALIDATION_MIN_SECURITY_BITS,
   todayUtcDate,
+  type AnyCurveId,
   type CurveId,
 } from "./curves";
 import { getSpecialKeySpec, type SpecialKeySlug } from "./specialKeys";
@@ -1003,7 +1004,7 @@ export async function dispatchXPost(
   params: {
     dedupeKey: string;
     kind: XPostKind;
-    curveId?: CurveId | null;
+    curveId?: AnyCurveId | null;
     round?: number | null;
     submissionId?: number | null;
     text: string;
@@ -1186,11 +1187,17 @@ export function composeSpecialKeyBreachTweet(
   const origin = publicOrigin.replace(/\/+$/, "");
   const keyUrl = `${origin}/vault/${spec.slug}`;
   const mention = formatXHandleMention(input.handle);
-  const candidates = [
-    `Canary alert: ${mention} submitted a validated ${meta.displayName} signature for ${spec.name} on ecdlp.live. ${spec.breachInterpretation} Verify offline: ${keyUrl}`,
-    `Canary alert: ${mention} submitted a validated ${meta.displayName} signature for ${spec.name} on ecdlp.live. Proof #${input.proofId}: ${keyUrl}`,
-    `Canary alert: validated ${meta.displayName} signature recorded for ${spec.name} (${mention}). ${keyUrl}`,
-  ];
+  const candidates = spec.nonNumsTrapdoor
+    ? [
+        `Non-NUMS Vault trapdoor demo solved: ${mention} submitted a validated ${meta.displayName} signature for ${spec.name} on ecdlp.live. ${spec.breachInterpretation} Verify offline: ${keyUrl}`,
+        `Non-NUMS Vault trapdoor demo: ${mention} solved ${spec.name} (${meta.displayName}) on ecdlp.live. Proof #${input.proofId}: ${keyUrl}`,
+        `Non-NUMS Vault trapdoor demo: validated ${meta.displayName} signature recorded for ${spec.name} (${mention}). ${keyUrl}`,
+      ]
+    : [
+        `Canary alert: ${mention} submitted a validated ${meta.displayName} signature for ${spec.name} on ecdlp.live. ${spec.breachInterpretation} Verify offline: ${keyUrl}`,
+        `Canary alert: ${mention} submitted a validated ${meta.displayName} signature for ${spec.name} on ecdlp.live. Proof #${input.proofId}: ${keyUrl}`,
+        `Canary alert: validated ${meta.displayName} signature recorded for ${spec.name} (${mention}). ${keyUrl}`,
+      ];
   return fitTweetCandidates(candidates);
 }
 
@@ -1210,7 +1217,9 @@ export async function queueSpecialKeyBreachXDraft(
 ): Promise<XDispatchResult> {
   const spec = getSpecialKeySpec(input.slug);
   const text = composeSpecialKeyBreachTweet(input, cfg.publicOrigin);
-  const holdReason = `Held for independent offline verification (famous public key ${spec.slug} on ${spec.curveId}). Audit /api/special/proof/${input.proofId}/bundle before clicking Post now.`;
+  const holdReason = spec.nonNumsTrapdoor
+    ? `Held for manual review (non-NUMS Vault trapdoor demo ${spec.slug} on ${spec.curveId}). Audit /api/special/proof/${input.proofId}/bundle before clicking Post now.`
+    : `Held for independent offline verification (famous public key ${spec.slug} on ${spec.curveId}). Audit /api/special/proof/${input.proofId}/bundle before clicking Post now.`;
   return dispatchXPost(
     db,
     cfg,

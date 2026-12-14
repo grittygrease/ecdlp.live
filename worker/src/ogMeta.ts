@@ -304,11 +304,11 @@ export async function resolveRouteMetaTags(
     return applyEnvironmentMeta(
       {
         title: "The Vault: Famous Public Keys | ecdlp.live",
-        description: `Tracking ${SPECIAL_KEYS.length} notable real-world elliptic curve public keys across BN254, BLS12-381, Ed25519, secp256k1, P-256, and P-384. Valid signatures enter offline validation before publishing or flipping the global canary.`,
+        description: `Tracking ${SPECIAL_KEYS.length} static elliptic curve public keys (real-world production keys and non-NUMS trapdoor demonstrations). Production Vault keys enter offline validation before publishing or flipping the global canary.`,
         canonicalUrl: `${origin}/vault`,
         heading: "The Vault: Famous Public Keys",
         imageUrl: `${origin}${OG_PRIME_IMAGE_PATH}`,
-        imageAlt: `The Vault on ecdlp.live tracking ${SPECIAL_KEYS.length} famous real-world elliptic curve public keys below the Production Use Line.`,
+        imageAlt: `The Vault on ecdlp.live tracking ${SPECIAL_KEYS.length} static elliptic curve public keys.`,
       },
       opts
     );

@@ -30,7 +30,7 @@ import {
   type TlogWindowEntryItem,
 } from "@/lib/api";
 import { formatDurationMs, formatReadableUtcDate } from "@/lib/format";
-import { CURVE_PRESENTATION } from "@/lib/humanCopy";
+import { getCurvePresentation } from "@/lib/humanCopy";
 import type { BrowserTlogVerification } from "@/lib/tlogVerify";
 import { useCopyFeedback } from "@/lib/useCopyFeedback";
 import {
@@ -40,6 +40,7 @@ import {
   getCurveMeta,
   isCurveId,
   todayUtcDate,
+  type AnyCurveId,
   type CurveId,
 } from "@worker/curves";
 import {
@@ -125,8 +126,8 @@ function WindowEntryRow({ entry }: { entry: TlogWindowEntryItem }) {
     entry.scope === "vault" && isSpecialKeySlug(entry.targetId)
       ? getSpecialKeySpec(entry.targetId)
       : null;
-  const effectiveCurveId: CurveId | null = curveId ?? specialSpec?.curveId ?? null;
-  const pres = effectiveCurveId ? CURVE_PRESENTATION[effectiveCurveId] : null;
+  const effectiveCurveId: AnyCurveId | null = curveId ?? specialSpec?.curveId ?? null;
+  const pres = effectiveCurveId ? getCurvePresentation(effectiveCurveId) : null;
   const curveMeta = curveId ? getCurveMeta(curveId) : null;
 
   const bucketPath =
@@ -685,8 +686,8 @@ export function TransparencyLogPage({ mode }: TransparencyLogPageProps) {
       !isCurve && bucket && isSpecialKeySlug(bucket.targetId)
         ? getSpecialKeySpec(bucket.targetId)
         : null;
-    const effectiveCurveId: CurveId | null = curveId ?? specialSpec?.curveId ?? null;
-    const pres = effectiveCurveId ? CURVE_PRESENTATION[effectiveCurveId] : null;
+    const effectiveCurveId: AnyCurveId | null = curveId ?? specialSpec?.curveId ?? null;
+    const pres = effectiveCurveId ? getCurvePresentation(effectiveCurveId) : null;
     const curveMeta = curveId ? getCurveMeta(curveId) : null;
 
     const prevPath = isCurve

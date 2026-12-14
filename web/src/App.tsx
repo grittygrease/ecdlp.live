@@ -13,6 +13,7 @@ import {
   ALL_CURVES,
   dailyAnchorForDate,
   DRAND_QUICKNET,
+  getCurveMeta,
   isCurveActiveOnDate,
   isCurveId,
   todayUtcDate,
@@ -177,7 +178,7 @@ export function App() {
           : pathname.slice("/special/".length);
       if (isSpecialKeySlug(seg)) {
         const spec = getSpecialKeySpec(seg);
-        const curveLabel = ALL_CURVES.find((c) => c.id === spec.curveId)?.displayName ?? spec.curveId;
+        const curveLabel = getCurveMeta(spec.curveId).displayName;
         document.title = `${prefix}${spec.name} (${curveLabel}) | The Vault | ecdlp.live`;
       } else {
         document.title = `${prefix}${seg} | The Vault | ecdlp.live`;

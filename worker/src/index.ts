@@ -26,6 +26,7 @@ import {
   SMALL_AND_112_PARAMS,
   todayUtcDate,
   validateHandle,
+  type AnyCurveId,
   type CurveId,
 } from "./curves";
 import { buildLlmsFullTxt, buildLlmsTxt, buildSitemapXml } from "./crawlDocs";
@@ -207,7 +208,7 @@ export interface AppOptions {
   /** Override ONLY in automated verification tests to inject known test keypairs. */
   derivePublicKeyFn?: typeof derivePublicKey;
   /** Override ONLY in automated verification tests to inject known test keypairs for famous keys. */
-  resolveSpecialPublicKeyFn?: (slug: SpecialKeySlug) => DerivedPublicKey;
+  resolveSpecialPublicKeyFn?: (slug: SpecialKeySlug) => DerivedPublicKey<AnyCurveId>;
   /** Override ONLY in automated verification tests to stub outbound X API calls. */
   xFetchFn?: typeof fetch;
   /** Override ONLY in automated verification tests to supply local OG TTF buffers without ASSETS. */
@@ -1386,7 +1387,7 @@ export function createApp(options: AppOptions = {}) {
       canonicalUrl: `${params.publicOrigin}/vault/${spec.slug}`,
       exportedAtUtc: verifiedIso,
       isSpecialKeyBreach: true,
-      isProductionCanaryBreach: true,
+      isProductionCanaryBreach: !spec.nonNumsTrapdoor,
       ...(params.validation ? { validation: params.validation } : {}),
       publicKeyEncoding: pubkeyEncoding,
       specialKey: {
@@ -2670,7 +2671,7 @@ export function createApp(options: AppOptions = {}) {
 
       const publicKey = resolveSpecialPkFn(slugRaw);
       if (pubKeyRaw) {
-        let suppliedPk: DerivedPublicKey;
+        let suppliedPk: DerivedPublicKey<AnyCurveId>;
         try {
           suppliedPk = parsePublicKeyHex(spec.curveId, pubKeyRaw, 0);
         } catch (err) {

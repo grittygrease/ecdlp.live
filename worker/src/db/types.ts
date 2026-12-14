@@ -1,4 +1,4 @@
-import { ALL_CURVES, type CurveId } from "../curves";
+import { ALL_CURVES, type AnyCurveId, type CurveId } from "../curves";
 import type { SpecialKeyNature, SpecialKeySlug } from "../specialKeys";
 
 /**
@@ -89,7 +89,7 @@ export interface BreachedSpecialKeyAlert {
   id: number;
   slug: SpecialKeySlug;
   name: string;
-  curveId: CurveId;
+  curveId: AnyCurveId;
   keyNature: SpecialKeyNature;
   breachInterpretation: string;
   handle: string;
@@ -113,7 +113,7 @@ export interface SpecialSubmissionRow {
 export interface PublicSpecialSubmissionEntry {
   id: number;
   slug: SpecialKeySlug;
-  curveId: CurveId;
+  curveId: AnyCurveId;
   handle: string;
   binding?: string | null;
   signatureHex: string;

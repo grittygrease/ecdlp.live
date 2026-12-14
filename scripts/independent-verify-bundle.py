@@ -116,14 +116,16 @@ COFACTORS: dict[str, int] = {
     "ss-384": 4,
     "ss-512": 4,
     "ss-512-trapdoor": 11577260,
+    "ss-512-j0": 115422,
     "bls12-184": 0x1147088D2B281F93,
     "bls12-256": 0x12A2659915788374EF9A0C,
     "bls12-381": 0x396C8C005555E1568C00AAAB0000AAAB,
     "bls24-509": 0x15B5152C000000000000000000,
 }
 
-# Independent canonical compressed public keys for all 12 Vault (Famous Public Key) targets
+# Independent canonical compressed public keys for all 13 Vault (Famous Public Key) targets
 SPECIAL_KEY_EXPECTED_COMPRESSED_HEX: dict[str, str] = {
+    "robinson-1": "02445d89db83b414b2e8edb1f958aa0b8c94420b2f7f178a28c3a583ce3241a37803b9f8342b9ecc7a87a8d34bbf3e8bb68e208c7c0aa02f6ec521403aa8a9c485",
     "ppot-bn254-tau": "03163aecdcf5be147d51e37468e14ee9e017226cb5a4ad2a1e084e30dcbe31bb9b",
     "drand-loe-default": "02068f005eb8e6e4ca0a47c8a77ceaa5309a47978a7c71bc5cce96366b5d7a569937c529eeda66c7293784a9402801af31",
     "ethereum-kzg-tau": "030d3eb50121139aa34db1d545093ac9374ab7bca2c0f3bf28e27c8dcd8fc7cb42d25926fc0c97b336e9f0fb35e5a04c81",

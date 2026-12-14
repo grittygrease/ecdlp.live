@@ -966,4 +966,87 @@ mod tests {
             "03002f89a1677b28054b50d15e1f81ed6669b5a2158211118ebdef8a6efc77f8ccaa528f698214e4340155abc1fa08f8f613ef14a043717503d57e267d57155cf784a4"
         );
     }
+
+    #[test]
+    fn test_robinson_1_vault_svdw_sha512_p1mod4_parity() {
+        use crate::big_weierstrass::{BigPoint, BigWeierstrassCurve, H2cMapKind};
+        // Vault-only non-NUMS 512-bit k=2 supersingular curve (y^2 = x^3 + 1, p = 1 mod 8)
+        let curve = BigWeierstrassCurve {
+            id: CurveId::Ss512Trapdoor, // SHA-512 ECDSA dispatch
+            coord_bytes: 64,
+            scalar_bytes: 62,
+            h2c_map: H2cMapKind::SvdwSha512,
+            z_signed: -2,
+            h2c_l_bytes: 96,
+            p: BigUint::parse_bytes(
+                b"d718623cbc0795598df2254cb82b0e63e1ecf89acb3f3e749fafcf3b32d8d5f872938fdef924d5760082eef0bcaf33a7cd0922b8febf22961ca833c625cd1219",
+                16,
+            )
+            .unwrap(),
+            a: BigUint::from(0u32),
+            b: BigUint::from(1u32),
+            n: BigUint::parse_bytes(
+                b"007a2143eb6d27363dbbf78c4df736ff424a34b0dfce99a5ab362a92f359c7ab22285d9d67ce93bc7fbcb90ba557365eb94358070be18847e91a75e7d68743",
+                16,
+            )
+            .unwrap(),
+            h: BigUint::from(115422u32),
+            gx: BigUint::parse_bytes(
+                b"1e498d5edfa0528b6c5a962cb56ad85d6765941588c914a1f021bd73bc924c97a87fe5493c59fb9034d5f57fb7c0ee2eabdc7a79d4db497cae977f07d65b3e61",
+                16,
+            )
+            .unwrap(),
+            gy: BigUint::parse_bytes(
+                b"271618a0b2b2d16e36493c4e4d93184ddd57d8d9b9c4bb5235abbee9fc1dad583ab6c5bee4768dc4f7753273fc94f916d9a5b05ba0b5700d875cc7fed3af0f48",
+                16,
+            )
+            .unwrap(),
+        };
+        assert!(curve.is_in_subgroup(&curve.gx, &curve.gy));
+        let dst = b"ECDLP.LIVE-V1-with-ROBINSON1_XMD:SHA-512_SVDW_RO_";
+        let (qx, qy) =
+            hash_to_curve_big_svdw_with_hash(&curve, b"ecdlp.live:v1:vault:robinson-1:Q", dst, true)
+                .unwrap();
+        assert!(curve.is_in_subgroup(&qx, &qy));
+        assert_eq!(curve.scalar_mul(&BigPoint::Affine(qx.clone(), qy.clone()), &curve.n), BigPoint::Inf);
+        let xb = curve.encode_coord(&qx);
+        let yb = curve.encode_coord(&qy);
+        let mut comp = vec![if qy.bit(0) { 0x03u8 } else { 0x02u8 }];
+        comp.extend_from_slice(&xb);
+        assert_eq!(
+            hex::encode(&comp),
+            "02445d89db83b414b2e8edb1f958aa0b8c94420b2f7f178a28c3a583ce3241a37803b9f8342b9ecc7a87a8d34bbf3e8bb68e208c7c0aa02f6ec521403aa8a9c485"
+        );
+        let mut uncomp = vec![0x04u8];
+        uncomp.extend_from_slice(&xb);
+        uncomp.extend_from_slice(&yb);
+        assert_eq!(
+            hex::encode(&uncomp),
+            "04445d89db83b414b2e8edb1f958aa0b8c94420b2f7f178a28c3a583ce3241a37803b9f8342b9ecc7a87a8d34bbf3e8bb68e208c7c0aa02f6ec521403aa8a9c485b8aa6fd8c72dedef2154fdbc2b0bfe95602bc4479f13f4d88d436c112ad4a8396987e08c9578b5cd4e57eb6ed69b3499699ad3fdf6867710697a80fb8274b756"
+        );
+        // Verify Tonelli-Shanks sqrt_mod_p on p = 1 mod 8 recovers qy from qx^3 + 1
+        let rhs = BigWeierstrassCurve::add_mod(
+            &BigWeierstrassCurve::mul_mod(&BigWeierstrassCurve::mul_mod(&qx, &qx, &curve.p), &qx, &curve.p),
+            &curve.b,
+            &curve.p,
+        );
+        let y_sqrt = curve.sqrt_mod_p(&rhs).expect("sqrt_mod_p on p = 1 mod 8 must succeed");
+        let y_rec = if y_sqrt.bit(0) == qy.bit(0) {
+            y_sqrt
+        } else {
+            &curve.p - &y_sqrt
+        };
+        assert_eq!(y_rec, qy);
+        // Verify ECDSA-SHA512 roundtrip
+        let sk = BigUint::from(0x123456789abcdef1u64);
+        let pk = match curve.scalar_mul(&curve.generator(), &sk) {
+            BigPoint::Affine(px, py) => (px, py),
+            BigPoint::Inf => panic!("unexpected infinity"),
+        };
+        let msg = b"ecdlp.live|v1|special|robinson-1|sig_test";
+        let (r, s) = curve.sign(&sk, msg).unwrap();
+        assert_eq!(curve.encode_scalar(&r).len(), 62);
+        assert_eq!(curve.encode_scalar(&s).len(), 62);
+        assert!(curve.verify(&pk.0, &pk.1, msg, &r, &s));
+    }
 }

@@ -1,4 +1,4 @@
-import { canonicalMessage, type CurveId } from "@worker/curves";
+import { canonicalMessage, type AnyCurveId, type CurveId } from "@worker/curves";
 import { specialCanonicalMessage, type SpecialKeySlug } from "@worker/specialKeys";
 import {
   derivePublicKey as derivePublicKeyTs,
@@ -203,7 +203,7 @@ export async function checkSignatureInBrowser(
  */
 export async function checkSpecialSignatureInBrowser(
   slug: SpecialKeySlug,
-  curveId: CurveId,
+  curveId: AnyCurveId,
   publicKeyHex: string,
   handle: string,
   signatureHex: string,

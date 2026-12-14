@@ -11,6 +11,7 @@ import {
   roundToUtcDateAnchor,
   validateBinding,
   validateHandle,
+  type AnyCurveId,
   type CurveId,
 } from "@worker/curves";
 import {
@@ -69,7 +70,7 @@ export interface OfflineBundleVerificationReport {
   valid: boolean;
   kind: "daily_curve" | "vault_special" | "unknown";
   schema: string | null;
-  curveId: CurveId | null;
+  curveId: AnyCurveId | null;
   curveName: string | null;
   slug: SpecialKeySlug | null;
   vaultName: string | null;
@@ -1313,6 +1314,7 @@ async function verifySpecialBundle(
   const slug: SpecialKeySlug = slugRaw;
   const spec = getSpecialKeySpec(slug);
   const meta = getCurveMeta(spec.curveId);
+  const isVaultProdCanary = !spec.nonNumsTrapdoor;
 
   const claimedCurveId = asString(curveObj?.id) ?? asString(proofObj?.curveId);
   if (claimedCurveId && claimedCurveId !== spec.curveId) {
@@ -1331,7 +1333,7 @@ async function verifySpecialBundle(
         curveName: meta.displayName,
         slug,
         vaultName: spec.name,
-        isProductionCanary: true,
+        isProductionCanary: isVaultProdCanary,
         isMinimalBilateral,
       },
       checks,
@@ -1356,7 +1358,7 @@ async function verifySpecialBundle(
         slug,
         vaultName: spec.name,
         handle: handleRaw,
-        isProductionCanary: true,
+        isProductionCanary: isVaultProdCanary,
         isMinimalBilateral,
       },
       checks,
@@ -1383,7 +1385,7 @@ async function verifySpecialBundle(
           slug,
           vaultName: spec.name,
           handle: handleRaw,
-          isProductionCanary: true,
+          isProductionCanary: isVaultProdCanary,
           isMinimalBilateral,
         },
         checks,
@@ -1424,7 +1426,7 @@ async function verifySpecialBundle(
         vaultName: spec.name,
         handle: handleRaw,
         publicKeyCompressedHex: pinnedPk.compressedHex,
-        isProductionCanary: true,
+        isProductionCanary: isVaultProdCanary,
         isMinimalBilateral,
       },
       checks,
@@ -1433,7 +1435,7 @@ async function verifySpecialBundle(
   }
 
   if (claimedProofPk) {
-    let parsedClaimed: DerivedPublicKey;
+    let parsedClaimed: DerivedPublicKey<AnyCurveId>;
     try {
       parsedClaimed = parsePublicKeyHex(spec.curveId, claimedProofPk, 0);
     } catch {
@@ -1454,7 +1456,7 @@ async function verifySpecialBundle(
           vaultName: spec.name,
           handle: handleRaw,
           publicKeyCompressedHex: pinnedPk.compressedHex,
-          isProductionCanary: true,
+          isProductionCanary: isVaultProdCanary,
           isMinimalBilateral,
         },
         checks,
@@ -1479,7 +1481,7 @@ async function verifySpecialBundle(
           vaultName: spec.name,
           handle: handleRaw,
           publicKeyCompressedHex: pinnedPk.compressedHex,
-          isProductionCanary: true,
+          isProductionCanary: isVaultProdCanary,
           isMinimalBilateral,
         },
         checks,
@@ -1518,7 +1520,7 @@ async function verifySpecialBundle(
         binding,
         canonicalMessage: expectedMsg,
         publicKeyCompressedHex: pinnedPk.compressedHex,
-        isProductionCanary: true,
+        isProductionCanary: isVaultProdCanary,
         isMinimalBilateral,
       },
       checks,
@@ -1565,7 +1567,7 @@ async function verifySpecialBundle(
         canonicalMessage: expectedMsg,
         publicKeyCompressedHex: pinnedPk.compressedHex,
         normalizedSignatureHex: verRes.normalizedSignatureHex || null,
-        isProductionCanary: true,
+        isProductionCanary: isVaultProdCanary,
         isMinimalBilateral,
         engineLabel: engine,
       },
@@ -1610,7 +1612,7 @@ async function verifySpecialBundle(
         canonicalMessage: expectedMsg,
         publicKeyCompressedHex: pinnedPk.compressedHex,
         normalizedSignatureHex: verRes.normalizedSignatureHex,
-        isProductionCanary: true,
+        isProductionCanary: isVaultProdCanary,
         isMinimalBilateral,
         engineLabel: engine,
       },
@@ -1634,7 +1636,7 @@ async function verifySpecialBundle(
     canonicalMessage: expectedMsg,
     publicKeyCompressedHex: pinnedPk.compressedHex,
     normalizedSignatureHex: verRes.normalizedSignatureHex,
-    isProductionCanary: true,
+    isProductionCanary: isVaultProdCanary,
     isMinimalBilateral,
     engineLabel: engine,
     elapsedMs: Math.max(1, Math.round(performance.now() - t0)),

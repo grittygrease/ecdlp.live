@@ -1,6 +1,7 @@
 import {
   ALL_CURVES,
   todayUtcDate,
+  type AnyCurveId,
   type CurveId,
   type CurveMetadata,
   type CurveTrack,
@@ -25,7 +26,7 @@ export interface BreachedSpecialKeyAlert {
   id: number;
   slug: SpecialKeySlug;
   name: string;
-  curveId: CurveId;
+  curveId: AnyCurveId;
   keyNature: SpecialKeyNature;
   breachInterpretation: string;
   handle: string;
@@ -147,9 +148,10 @@ export interface HallOfFameSolver {
 export interface HallOfFameSpecialKeyRecord {
   slug: SpecialKeySlug;
   name: string;
-  curveId: CurveId;
+  curveId: AnyCurveId;
   year: string;
   keyNature: SpecialKeyNature;
+  nonNumsTrapdoor?: boolean;
   shortContext: string;
   totalSolves: number;
   pendingValidationCount: number;
@@ -1095,12 +1097,13 @@ export async function fetchProofBundle(
 export interface SpecialKeySummaryItem {
   slug: SpecialKeySlug;
   name: string;
-  curveId: CurveId;
+  curveId: AnyCurveId;
   curveDisplayName: string;
   effectiveSecurityBits: number;
   expectedRhoOps: string;
   year: string;
   keyNature: SpecialKeyNature;
+  nonNumsTrapdoor?: boolean;
   shortContext: string;
   sourceLabel: string;
   publicKeyHex: string;
@@ -1123,7 +1126,7 @@ export interface SpecialKeysListResponse {
 export interface SpecialProofEntry {
   id: number;
   slug: SpecialKeySlug;
-  curveId: CurveId;
+  curveId: AnyCurveId;
   handle: string;
   binding?: string | null;
   signatureHex: string;
@@ -1139,9 +1142,10 @@ export interface SpecialKeyDetailResponse {
   specialKey: {
     slug: SpecialKeySlug;
     name: string;
-    curveId: CurveId;
+    curveId: AnyCurveId;
     year: string;
     keyNature: SpecialKeyNature;
+    nonNumsTrapdoor?: boolean;
     shortContext: string;
     provenanceSummary: string;
     breachInterpretation: string;
@@ -1150,10 +1154,20 @@ export interface SpecialKeyDetailResponse {
     verifyCommand: string;
     nativeEncodingLabel: string | null;
     nativeEncodingValue: string | null;
+    rfc9380?: {
+      suiteId: string;
+      dst: string;
+      hash: string;
+      map: string;
+      L: number;
+      zSigned: number | string;
+      message: string;
+      rfcSection: string;
+    };
     canonicalMessageTemplate: string;
-    publicKey: DerivedPublicKey;
+    publicKey: DerivedPublicKey<AnyCurveId>;
     curve: {
-      id: CurveId;
+      id: AnyCurveId;
       displayName: string;
       alias: string;
       bits: number;
@@ -1162,6 +1176,15 @@ export interface SpecialKeyDetailResponse {
       sigScheme: string;
       sigBytes: number;
       track: CurveTrack;
+      parametersHex?: {
+        p: string;
+        a: string;
+        b: string;
+        n: string;
+        h?: string;
+        gx: string;
+        gy: string;
+      };
     };
     solveCount: number;
     pendingValidationCount?: number;
@@ -1181,7 +1204,7 @@ export type SpecialSubmitResponse =
       submission: {
         id: number;
         slug: SpecialKeySlug;
-        curveId: CurveId;
+        curveId: AnyCurveId;
         handle: string;
         binding?: string | null;
         signatureHex: string;

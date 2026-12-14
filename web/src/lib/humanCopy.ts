@@ -1,4 +1,4 @@
-import type { CurveId } from "@worker/curves";
+import type { AnyCurveId, CurveId, VaultOnlyCurveId } from "@worker/curves";
 
 export type CurveTone =
   | "teal"
@@ -728,6 +728,34 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     },
   },
 };
+
+export const VAULT_CURVE_PRESENTATION: Record<VaultOnlyCurveId, CurvePresentation> = {
+  "ss-512-j0": {
+    curveName: "SS-512 (j=0)",
+    specAlias: "Non-NUMS trapdoor demo",
+    useCase: "Non-NUMS supersingular k=2 · y^2 = x^3 + 1 · 1,024-bit field",
+    mobileSummary: "Non-NUMS k=2 · y^2 = x^3 + 1",
+    bandLabel: "Trapdoor demo",
+    ...toneTokens("ochre"),
+    rhoShort: "2⁴⁷",
+    log2Work: 47,
+    noPrecompLog2: 70,
+    embeddingDegree: 2,
+    secondaryFrontLabel: "Opaque non-NUMS 512-bit prime (nominal 247-bit subgroup / 70-bit NUMS NFS scale)",
+    pairingComparison: {
+      groupBits: 247,
+      targetBits: 70,
+      targetLabel: "Nominal 1,024-bit GF(p²) (non-NUMS prime)",
+    },
+  },
+};
+
+export function getCurvePresentation(curveId: AnyCurveId): CurvePresentation {
+  return (
+    (CURVE_PRESENTATION as Partial<Record<AnyCurveId, CurvePresentation>>)[curveId] ??
+    VAULT_CURVE_PRESENTATION[curveId as VaultOnlyCurveId]
+  );
+}
 
 /**
  * Sorts ladder curves by ascending online precomputation complexity (log2Work),

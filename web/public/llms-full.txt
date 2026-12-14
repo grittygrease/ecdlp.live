@@ -98,9 +98,10 @@ Competitors prove they solved `Q = [d]G` by signing a handle-bound message witho
 - **Ledger scaling policy:** The cross-curve Verified Proof Ledger (`/api/leaderboard`) returns only the single fastest verified proof per curve for `<= 32`-bit effective work curves (`ecdlp-36`, `ecdlp-52`, `ecdlp-64`, `ss-36`, `ss-52`, `ss-68`) and all verified breaks for `> 32`-bit effective work curves (with isolated `LIMIT 100` buckets per stepping stone and optional `?track=prime|pairing` filtering).
 - **Optional client telemetry:** `POST /api/submissions` accepts an optional `compute_ms` field explicitly labeled as self-reported (unverified) in the UI, emails, feed, and offline proof bundles; official ranking always uses verifiable elapsed wall-clock time (`solveMs`) since the `00:00 UTC` drand anchor.
 
-## The Vault: Famous Public Keys (`/vault`)
+## The Vault: Static Public Keys (`/vault`)
 
-`ecdlp.live/vault` tracks 12 famous real-world public keys ordered by ascending classical difficulty (`BN254 ~2^100` -> `BLS12-381 ~2^124` -> `Ed25519 2^126` -> `secp256k1 2^128` -> `P-256 2^128` -> `P-384 2^192`):
+`ecdlp.live/vault` tracks 13 static public keys ordered by ascending nominal classical difficulty (`SS-512 (j=0) ~2^70 non-NUMS demo` -> `BN254 ~2^100` -> `BLS12-381 ~2^124` -> `Ed25519 2^126` -> `secp256k1 2^128` -> `P-256 2^128` -> `P-384 2^192`):
+- `robinson-1` (Robinson-1, SS-512 (j=0), non-NUMS trapdoor demo)
 - `ppot-bn254-tau` (Perpetual Powers of Tau [τ]G₁, BN254)
 - `drand-loe-default` (drand League of Entropy Key, BLS12-381)
 - `ethereum-kzg-tau` (Ethereum KZG Ceremony [τ]G₁, BLS12-381)
@@ -115,7 +116,7 @@ Competitors prove they solved `Q = [d]G` by signing a handle-bound message witho
 - `isrg-root-x2` (ISRG Root X2, P-384)
 
 - **Canonical Vault message:** `ecdlp.live|v1|special|<slug>|<handle>` (or `ecdlp.live|v1|special|<slug>|<handle>|<binding>` when optional `binding` is supplied; domain-separated so it cannot be replayed on Bitcoin, TLS, DNSSEC, SSH, or drand).
-- **Offline validation gate:** Every Vault submission returns `202 Accepted` (`status: "pending_validation"`) with a locked receipt timestamp and private `receiptToken`. Public state shows only an anonymous `Pending validation` indicator (canary upright, banner off, signature private) until confirmed offline via `scripts/independent-verify-bundle.py`.
+- **Offline validation gate:** Production Vault submissions return `202 Accepted` (`status: "pending_validation"`) with a locked receipt timestamp and private `receiptToken`. Public state shows only an anonymous `Pending validation` indicator (canary upright, banner off, signature private) until confirmed offline via `scripts/independent-verify-bundle.py`. Non-NUMS trapdoor demonstrations (`robinson-1`) publish immediately (`201 Created`) without flipping the global production canary.
 
 ## Disclosure & Privacy Properties (`ecdlp.live-v1` Clause 9)
 

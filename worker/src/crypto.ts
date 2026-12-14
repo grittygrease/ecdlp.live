@@ -10,6 +10,7 @@ import { shake256 } from "@noble/hashes/sha3";
 import { sha384, sha512 } from "@noble/hashes/sha512";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils";
 import {
+  AnyCurveId,
   canonicalMessage,
   CurveId,
   getWeierstrassBigIntParams,
@@ -37,8 +38,8 @@ export interface VerifiedBeacon {
   blsVerified: boolean;
 }
 
-export interface DerivedPublicKey {
-  curveId: CurveId;
+export interface DerivedPublicKey<T extends AnyCurveId = CurveId> {
+  curveId: T;
   round: number;
   derivationVersion?: string;
   counter: number;
@@ -49,14 +50,14 @@ export interface DerivedPublicKey {
   x25519UHex: string | null;
 }
 
-export interface VerificationResult {
+export interface VerificationResult<T extends AnyCurveId = AnyCurveId> {
   valid: boolean;
-  curveId: CurveId;
+  curveId: T;
   round: number;
   handle: string;
   message: string;
   normalizedSignatureHex: string;
-  publicKey: DerivedPublicKey;
+  publicKey: DerivedPublicKey<T>;
   verifiedBy:
     | "webcrypto"
     | "noble-nist"
@@ -673,11 +674,11 @@ export function derivePublicKey(
  * uncompressed 04) or RFC 8032 Ed25519 public key hex string for any of the 10 curves.
  * Enforces on-curve validation and prime-order subgroup membership (cofactorless / torsion-free).
  */
-export function parsePublicKeyHex(
-  curveId: CurveId,
+export function parsePublicKeyHex<T extends AnyCurveId>(
+  curveId: T,
   publicKeyHex: string,
   round = 0
-): DerivedPublicKey {
+): DerivedPublicKey<T> {
   const bytes = cleanHexBytes(publicKeyHex);
 
   const bigParams = getWeierstrassBigIntParams(curveId);
@@ -997,7 +998,7 @@ function verifySmallOr112(
   if (r <= 0n || r >= c.n || s <= 0n || s > (c.n >> 1n)) return false;
   const qlen = c.n.toString(2).length;
   const digest =
-    c.id === "bls24-509" || c.id === "ss-512" || c.id === "ss-512-trapdoor"
+    c.id === "bls24-509" || c.id === "ss-512" || c.id === "ss-512-trapdoor" || c.id === "ss-512-j0"
       ? sha512(msgBytes)
       : sha256(msgBytes);
   const z = bits2intBigInt(digest, qlen) % c.n;
@@ -1039,14 +1040,14 @@ function verifySmallOr112(
  *   and FIPS 186-4 / RFC 6979 bits2int hash truncation.
  * - Ed25519: strict RFC 8032 §5.1.7 canonical encoding (S < L, canonical R, cofactorless verification).
  */
-export async function verifySignatureWithPublicKey(
-  curveId: CurveId,
+export async function verifySignatureWithPublicKey<T extends AnyCurveId>(
+  curveId: T,
   round: number,
-  pk: DerivedPublicKey,
+  pk: DerivedPublicKey<T>,
   handle: string,
   signatureHex: string,
   messageOverride?: string
-): Promise<VerificationResult> {
+): Promise<VerificationResult<T>> {
   if (!validateHandle(handle)) {
     throw new Error("Handle must match ^[A-Za-z0-9_]{1,15}$");
   }
@@ -1115,7 +1116,7 @@ export async function verifySignatureWithPublicKey(
       verifiedBy: "bigint-weierstrass",
       error: valid
         ? undefined
-        : `${curveId} ${c.id === "bls24-509" || c.id === "ss-512" || c.id === "ss-512-trapdoor" ? "ECDSA-SHA512" : "ECDSA-SHA256"} verification failed`,
+        : `${curveId} ${c.id === "bls24-509" || c.id === "ss-512" || c.id === "ss-512-trapdoor" || c.id === "ss-512-j0" ? "ECDSA-SHA512" : "ECDSA-SHA256"} verification failed`,
     };
   }
 

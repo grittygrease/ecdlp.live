@@ -7,6 +7,7 @@ import {
   getActivePairingLadderCurves,
   getActivePrimeCurves,
   getActivePrimeLadderCurves,
+  getCurveMeta,
   isCurveActiveOnDate,
   RFC9380_SPECS,
   todayUtcDate,
@@ -169,7 +170,7 @@ export function buildLlmsTxt(
     `- [ECDLP Algorithms & Interactive Pollard's Rho](${origin}/algorithms): Generic ECDLP algorithms (Brute force, Baby-Step Giant-Step, Pollard's rho, Pollard's Kangaroo, Shor's quantum algorithm)${hasGlv ? ", GLV" + (hasFourQ ? " / 4D GLV-GLS" : "") + " automorphisms" : ""}, and two-front pairing attacks (MOV / Frey-Rück and exTNFS).`,
     `- [drand Beacon History](${origin}/history): Historical UTC days with verifiable League of Entropy drand quicknet BLS12-381 beacons and derived daily public keys across all ${activeCurves.length} curves.`,
     `- [Hall of Fame](${origin}/hall-of-fame): Fastest verified breaks across every curve (Prime and Pairing-friendly tracks), ranked by elapsed time since challenge published.`,
-    `- [The Vault: Famous Public Keys](${origin}/vault): ${SPECIAL_KEYS.length} famous real-world elliptic curve public keys tracked below the Production Use Line (ordered from easiest to hardest), held for independent offline validation before publishing.`,
+    `- [The Vault: Static Public Keys](${origin}/vault): ${SPECIAL_KEYS.length} static elliptic curve public keys (real-world production keys below the Production Use Line plus non-NUMS trapdoor demonstrations, ordered from easiest to hardest).`,
     `- [Full Technical Reference (Markdown)](${origin}/llms-full.txt): Complete self-contained specification of all ${activeCurves.length} curves, The Vault, RFC 9380 suites, wire formats, API endpoints, and offline verification commands.`,
     "",
     `## ${hasFourQ ? "Prime & Extension-Field Track" : "Prime-Field Track"} (${primeCurves.length} Curves: ${primeLadder.length} Main Ladder${primeAuxCount > 0 ? ` + ${primeAuxCount} Auxiliary` : ""})`,
@@ -180,11 +181,11 @@ export function buildLlmsTxt(
     "",
     ...pairingCurves.map((m) => formatCurveSummaryLine(origin, m)),
     "",
-    `## The Vault: Famous Public Keys (${SPECIAL_KEYS.length} Real-World Keys)`,
+    `## The Vault: Static Public Keys (${SPECIAL_KEYS.length} Tracked Keys)`,
     "",
     ...SPECIAL_KEYS.map((spec) => {
-      const m = activeCurves.find((c) => c.id === spec.curveId);
-      const curveLabel = m ? `${m.displayName} (${formatWorkAscii(m)})` : spec.curveId;
+      const m = getCurveMeta(spec.curveId);
+      const curveLabel = `${m.displayName} (${formatWorkAscii(m)})`;
       return `- [${spec.name}](${origin}/vault/${spec.slug}): ${curveLabel}, ${spec.shortContext}.`;
     }),
     "",
@@ -358,14 +359,14 @@ export function buildLlmsFullTxt(
     "",
     "## The Vault: Famous Public Keys (`/vault`)",
     "",
-    `\`ecdlp.live/vault\` tracks ${SPECIAL_KEYS.length} famous real-world public keys ordered by ascending classical difficulty (\`BN254 ~2^100\` -> \`BLS12-381 ~2^124\` -> \`Ed25519 2^126\` -> \`secp256k1 2^128\` -> \`P-256 2^128\` -> \`P-384 2^192\`):`,
+    `\`ecdlp.live/vault\` tracks ${SPECIAL_KEYS.length} static public keys ordered by ascending nominal classical difficulty (\`SS-512 (j=0) ~2^70 non-NUMS demo\` -> \`BN254 ~2^100\` -> \`BLS12-381 ~2^124\` -> \`Ed25519 2^126\` -> \`secp256k1 2^128\` -> \`P-256 2^128\` -> \`P-384 2^192\`):`,
     ...SPECIAL_KEYS.map((spec) => {
-      const m = activeCurves.find((c) => c.id === spec.curveId);
-      return `- \`${spec.slug}\` (${spec.name}, ${m?.displayName ?? spec.curveId})`;
+      const m = getCurveMeta(spec.curveId);
+      return `- \`${spec.slug}\` (${spec.name}, ${m.displayName})`;
     }),
     "",
     "- **Canonical Vault message:** `ecdlp.live|v1|special|<slug>|<handle>` (or `ecdlp.live|v1|special|<slug>|<handle>|<binding>` when optional `binding` is supplied; domain-separated so it cannot be replayed on Bitcoin, TLS, DNSSEC, SSH, or drand).",
-    "- **Offline validation gate:** Every Vault submission returns `202 Accepted` (`status: \"pending_validation\"`) with a locked receipt timestamp and private `receiptToken`. Public state shows only an anonymous `Pending validation` indicator (canary upright, banner off, signature private) until confirmed offline via `scripts/independent-verify-bundle.py`.",
+    "- **Offline validation gate:** Production Vault submissions return `202 Accepted` (`status: \"pending_validation\"`) with a locked receipt timestamp and private `receiptToken`. Public state shows only an anonymous `Pending validation` indicator (canary upright, banner off, signature private) until confirmed offline via `scripts/independent-verify-bundle.py`. Non-NUMS trapdoor demonstrations (`robinson-1`) publish immediately (`201 Created`) without flipping the global production canary.",
     "",
     "## Disclosure & Privacy Properties (`ecdlp.live-v1` Clause 9)",
     "",

@@ -1,4 +1,4 @@
-import { isCurveId, todayUtcDate } from "../curves";
+import { isAnyCurveId, todayUtcDate } from "../curves";
 import type { DbClient, SubmitterTelemetry } from "./types";
 
 const DEFAULT_FORENSICS_RETENTION_DAYS = 90;
@@ -12,7 +12,7 @@ export async function recordFailedAttempt(
   reason: string
 ): Promise<void> {
   const utcDate = todayUtcDate();
-  const safeCurve = isCurveId(curveId) ? curveId : "unknown";
+  const safeCurve = isAnyCurveId(curveId) ? curveId : "unknown";
   const now = Date.now();
   try {
     await db

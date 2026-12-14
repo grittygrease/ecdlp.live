@@ -29,6 +29,7 @@ import {
 } from "@/lib/hallOfFameHighlights";
 import {
   CURVE_PRESENTATION,
+  getCurvePresentation,
   SHARED_LOG2_SCALE_MAX,
   sortCurvesByOnlineLadder,
 } from "@/lib/humanCopy";
@@ -39,6 +40,7 @@ import {
   getCurveMeta,
   isBelowProductionLine,
   todayUtcDate,
+  type AnyCurveId,
   type CurveId,
   type CurveMetadata,
 } from "@worker/curves";
@@ -51,12 +53,12 @@ interface HallOfFamePageProps {
   onBreachedSpecialKeys?: (breaches: BreachedSpecialKeyAlert[]) => void;
 }
 
-function shortColumnName(curveId: CurveId): string {
+function shortColumnName(curveId: AnyCurveId): string {
   if (curveId === "ed25519") return "Ed25519";
   if (curveId === "ed448") return "Ed448";
   if (curveId === "fourq") return "FourQ";
   if (curveId === "brainpoolp256r1") return "BP256r1";
-  return CURVE_PRESENTATION[curveId].curveName;
+  return getCurvePresentation(curveId).curveName;
 }
 
 /** Order-of-magnitude decimal exponent for 2^log2Work (e.g. 2^56 -> 10^17, 2^128 -> 10^39). */
@@ -172,6 +174,7 @@ export function HallOfFamePage({
           curveId: spec.curveId,
           year: spec.year,
           keyNature: spec.keyNature,
+          ...(spec.nonNumsTrapdoor ? { nonNumsTrapdoor: true } : {}),
           shortContext: spec.shortContext,
           totalSolves: 0,
           pendingValidationCount: 0,
@@ -244,8 +247,12 @@ export function HallOfFamePage({
   const trackTotalSolves = columns.reduce((sum, c) => sum + c.totalSolves, 0);
   const trackSolvedCurves = solvedColumns.length;
 
-  const vaultBrokenCount = specialRecords.filter((s) => s.totalSolves > 0).length;
-  const vaultTotalSolves = specialRecords.reduce((sum, s) => sum + s.totalSolves, 0);
+  const prodSpecialRecords = specialRecords.filter((s) => !s.nonNumsTrapdoor);
+  const vaultProdBrokenCount = prodSpecialRecords.filter((s) => s.totalSolves > 0).length;
+  const vaultDemoSolvedCount = specialRecords.filter(
+    (s) => Boolean(s.nonNumsTrapdoor) && s.totalSolves > 0
+  ).length;
+  const vaultTotalSolves = prodSpecialRecords.reduce((sum, s) => sum + s.totalSolves, 0);
   const vaultPendingCount = specialRecords.reduce((sum, s) => sum + s.pendingValidationCount, 0);
 
   const isAuxTab = activeTab === "auxiliary";
@@ -488,25 +495,30 @@ export function HallOfFamePage({
                 <span className="hidden sm:inline text-ink-faint">·</span>
                 {isVaultTab ? (
                   <span className="tabular">
-                    {vaultBrokenCount > 0 ? (
+                    {vaultProdBrokenCount > 0 ? (
                       <>
                         <span className="font-medium text-crimson">
                           {vaultTotalSolves.toLocaleString("en-US")}
                         </span>{" "}
                         verified {vaultTotalSolves === 1 ? "break" : "breaks"} across{" "}
                         <span className="font-medium text-crimson">
-                          {vaultBrokenCount} of {specialRecords.length}
+                          {vaultProdBrokenCount} of {prodSpecialRecords.length}
                         </span>{" "}
-                        famous public keys
+                        production Vault keys
                       </>
                     ) : vaultPendingCount > 0 ? (
                       <span className="font-medium text-ochre">
-                        {vaultPendingCount} pending offline validation across {specialRecords.length} famous public keys
+                        {vaultPendingCount} pending offline validation across {prodSpecialRecords.length} production Vault keys
                       </span>
                     ) : (
                       <>
-                        <span className="font-medium text-ink">0 of {specialRecords.length}</span>{" "}
-                        famous public keys broken
+                        <span className="font-medium text-ink">
+                          0 of {prodSpecialRecords.length}
+                        </span>{" "}
+                        production Vault keys broken
+                        {vaultDemoSolvedCount > 0
+                          ? ` · ${vaultDemoSolvedCount} non-NUMS demo solved`
+                          : ""}
                       </>
                     )}
                   </span>
@@ -767,23 +779,27 @@ export function HallOfFamePage({
 
             <ul className="space-y-[2px]" data-testid="hof-vault-list">
               {specialRecords.map((item) => {
-                const pres = CURVE_PRESENTATION[item.curveId];
+                const pres = getCurvePresentation(item.curveId);
                 const meta = getCurveMeta(item.curveId);
                 const decExp = decimalOrderExp(pres.noPrecompLog2);
                 const scalePct = Math.min(
                   100,
                   Math.max(8, Math.round((pres.noPrecompLog2 / SHARED_LOG2_SCALE_MAX) * 100))
                 );
+                const isTrapdoorDemo = Boolean(item.nonNumsTrapdoor);
                 const isBreached = item.totalSolves > 0 && item.firstBreak !== null;
                 const firstDate = item.firstBreak
                   ? new Date(item.firstBreak.verifiedAtMs).toISOString().slice(0, 10)
                   : null;
+                const solvedAccentVar = isTrapdoorDemo
+                  ? "var(--accent-ochre)"
+                  : "var(--accent-crimson)";
                 const washStyle = {
                   "--row-wash": isBreached
-                    ? `linear-gradient(90deg, color-mix(in srgb, var(--accent-crimson) 18%, var(--bg-paper-lift)) 0%, color-mix(in srgb, var(--accent-crimson) 7%, var(--bg-paper-lift)) 100%)`
+                    ? `linear-gradient(90deg, color-mix(in srgb, ${solvedAccentVar} 18%, var(--bg-paper-lift)) 0%, color-mix(in srgb, ${solvedAccentVar} 7%, var(--bg-paper-lift)) 100%)`
                     : pres.rowWash,
                   "--row-wash-hover": isBreached
-                    ? `color-mix(in srgb, var(--accent-crimson) 22%, var(--bg-paper-lift))`
+                    ? `color-mix(in srgb, ${solvedAccentVar} 22%, var(--bg-paper-lift))`
                     : pres.rowWashHover,
                 } as CSSProperties;
 
@@ -845,8 +861,14 @@ export function HallOfFamePage({
                         <div className="min-w-0">
                           {isBreached && item.firstBreak && firstDate ? (
                             <>
-                              <div className="text-xs font-semibold text-crimson whitespace-nowrap">
-                                Breached · {item.firstBreak.handle}
+                              <div
+                                className={
+                                  isTrapdoorDemo
+                                    ? "text-xs font-semibold text-ochre whitespace-nowrap"
+                                    : "text-xs font-semibold text-crimson whitespace-nowrap"
+                                }
+                              >
+                                {isTrapdoorDemo ? "Solved" : "Breached"} · {item.firstBreak.handle}
                               </div>
                               <div className="text-[11px] text-ink-body tabular whitespace-nowrap">
                                 {formatReadableUtcDate(firstDate)}

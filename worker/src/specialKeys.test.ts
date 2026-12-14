@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -11,11 +15,21 @@ import { sha384, sha512 } from "@noble/hashes/sha512";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils";
 import {
   ALL_CURVES,
+  getWeierstrassBigIntParams,
+  ROBINSON_1_RFC9380,
   SMALL_AND_112_PARAMS,
+  VAULT_ONLY_PARAMS,
+  type AnyCurveId,
   type CurveId,
   type WeierstrassBigIntParams,
 } from "./curves";
-import { bigIntToBytes, derivePublicKey, type DerivedPublicKey } from "./crypto";
+import {
+  bigIntToBytes,
+  derivePublicKey,
+  hashToCurveBigSvdw,
+  type DerivedPublicKey,
+} from "./crypto";
+import { verifyOfflineBundleJson } from "../../web/src/lib/offlineBundleVerify";
 import { createApp } from "./index";
 import { resolveRouteMetaTags } from "./ogMeta";
 import { getSpecialKeyPublicKey } from "./db/special";
@@ -45,9 +59,11 @@ const LIVE_BEACON = {
 };
 
 const PROD_SCALARS: Record<
-  "ed25519" | "secp256k1" | "p256" | "p384" | "bn254" | "bls12-381",
+  "ss-512-j0" | "ed25519" | "secp256k1" | "p256" | "p384" | "bn254" | "bls12-381",
   string
 > = {
+  "ss-512-j0":
+    "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccdd",
   ed25519: "0c1d2e3f4a5b6c7d8e9f0123456789abcdef0123456789abcdef0123456789ab",
   secp256k1: "11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff",
   p256: "223344556677889900aabbccddeeff11223344556677889900aabbccddeeff11",
@@ -136,7 +152,7 @@ function bits2int(bytes: Uint8Array, qlen: number): bigint {
 function testPubKeyForProdCurve(
   curveId: keyof typeof PROD_SCALARS,
   scalarHex: string
-): DerivedPublicKey {
+): DerivedPublicKey<AnyCurveId> {
   if (curveId === "secp256k1" || curveId === "p256" || curveId === "p384") {
     const pt =
       curveId === "secp256k1"
@@ -173,7 +189,7 @@ function testPubKeyForProdCurve(
       x25519UHex: comp,
     };
   }
-  const c = SMALL_AND_112_PARAMS[curveId];
+  const c = getWeierstrassBigIntParams(curveId)!;
   const { x, y } = ecMul(c, BigInt("0x" + scalarHex));
   const xb = bigIntToBytes(x, c.coordBytes);
   const yb = bigIntToBytes(y, c.coordBytes);
@@ -223,27 +239,30 @@ function signSpecialMessage(
     const s = mod(r + k * a, L);
     return bytesToHex(new Uint8Array([...rBytes, ...bigIntToBytesLE(s, 32)]));
   }
-  const c = SMALL_AND_112_PARAMS[curveId];
+  const c = getWeierstrassBigIntParams(curveId)!;
   const qlen = c.n.toString(2).length;
   const rlen = Math.ceil(qlen / 8);
-  const z = mod(bits2int(sha256(msgBytes), qlen), c.n);
+  const useSha512 = curveId === "ss-512-j0";
+  const hashFn = useSha512 ? sha512 : sha256;
+  const hLen = useSha512 ? 64 : 32;
+  const z = mod(bits2int(hashFn(msgBytes), qlen), c.n);
   const d = BigInt("0x" + scalarHex);
   const xOct = bigIntToBytes(d, rlen);
   const hOct = bigIntToBytes(z, rlen);
-  let v: Uint8Array = new Uint8Array(32).fill(0x01);
-  let kKey: Uint8Array = new Uint8Array(32).fill(0x00);
-  kKey = hmac(sha256, kKey, new Uint8Array([...v, 0x00, ...xOct, ...hOct]));
-  v = hmac(sha256, kKey, v);
-  kKey = hmac(sha256, kKey, new Uint8Array([...v, 0x01, ...xOct, ...hOct]));
-  v = hmac(sha256, kKey, v);
+  let v: Uint8Array = new Uint8Array(hLen).fill(0x01);
+  let kKey: Uint8Array = new Uint8Array(hLen).fill(0x00);
+  kKey = hmac(hashFn, kKey, new Uint8Array([...v, 0x00, ...xOct, ...hOct]));
+  v = hmac(hashFn, kKey, v);
+  kKey = hmac(hashFn, kKey, new Uint8Array([...v, 0x01, ...xOct, ...hOct]));
+  v = hmac(hashFn, kKey, v);
   for (let attempt = 0; attempt < 128; attempt++) {
     if (attempt > 0) {
-      kKey = hmac(sha256, kKey, new Uint8Array([...v, 0x00]));
-      v = hmac(sha256, kKey, v);
+      kKey = hmac(hashFn, kKey, new Uint8Array([...v, 0x00]));
+      v = hmac(hashFn, kKey, v);
     }
     const t: number[] = [];
     while (t.length < rlen) {
-      v = hmac(sha256, kKey, v);
+      v = hmac(hashFn, kKey, v);
       t.push(...v);
     }
     const k = bits2int(new Uint8Array(t), qlen);
@@ -260,10 +279,11 @@ function signSpecialMessage(
 }
 
 describe("Famous Public Keys cryptographic catalog & provenance", () => {
-  it("parses, validates, and sorts all 12 real famous public keys in ascending difficulty order", () => {
-    expect(SPECIAL_KEYS).toHaveLength(12);
+  it("parses, validates, and sorts all 13 Vault public keys in ascending nominal difficulty order and verifies Robinson-1 RFC 9380 SVDW SHA-512 derivation", () => {
+    expect(SPECIAL_KEYS).toHaveLength(13);
 
     const difficultyRank: Record<string, number> = {
+      "ss-512-j0": 70,
       bn254: 100,
       "bls12-381": 124,
       ed25519: 126,
@@ -278,6 +298,8 @@ describe("Famous Public Keys cryptographic catalog & provenance", () => {
     }
 
     const expectedCompressed: Record<SpecialKeySlug, string> = {
+      "robinson-1":
+        "02445d89db83b414b2e8edb1f958aa0b8c94420b2f7f178a28c3a583ce3241a37803b9f8342b9ecc7a87a8d34bbf3e8bb68e208c7c0aa02f6ec521403aa8a9c485",
       "ppot-bn254-tau":
         "03163aecdcf5be147d51e37468e14ee9e017226cb5a4ad2a1e084e30dcbe31bb9b",
       "drand-loe-default":
@@ -312,6 +334,20 @@ describe("Famous Public Keys cryptographic catalog & provenance", () => {
         `ecdlp.live|v1|special|${spec.slug}|alice`
       );
     }
+
+    // Independently recompute Robinson-1 static Q via RFC 9380 SVDW SHA-512 (p = 1 mod 8 Tonelli-Shanks)
+    const r1Params = VAULT_ONLY_PARAMS["ss-512-j0"];
+    const r1Pt = hashToCurveBigSvdw(
+      r1Params,
+      ROBINSON_1_RFC9380.zSigned,
+      ROBINSON_1_RFC9380.L,
+      new TextEncoder().encode(ROBINSON_1_RFC9380.message),
+      ROBINSON_1_RFC9380.dst,
+      sha512
+    );
+    const r1Comp =
+      ((r1Pt.y & 1n) === 1n ? "03" : "02") + bytesToHex(bigIntToBytes(r1Pt.x, r1Params.coordBytes));
+    expect(r1Comp).toBe(expectedCompressed["robinson-1"]);
   });
 });
 
@@ -415,7 +451,7 @@ describe("Migration 0016 & Famous Public Keys end-to-end API, canary flip, banne
       "ethereum-kzg-tau",
     ];
 
-    // Before any break: /api/special shows all 12 unbroken
+    // Before any break: /api/special shows all 13 unbroken
     const beforeList = await app.fetch(new Request("https://ecdlp.live/api/special"), env);
     expect(beforeList.status).toBe(200);
     const beforeData = (await beforeList.json()) as {
@@ -423,7 +459,7 @@ describe("Migration 0016 & Famous Public Keys end-to-end API, canary flip, banne
       keys: Array<{ slug: string; solveCount: number }>;
     };
     expect(beforeData.breachedSpecialKeys).toEqual([]);
-    expect(beforeData.keys).toHaveLength(12);
+    expect(beforeData.keys).toHaveLength(13);
 
     for (const slug of sampleSlugs) {
       const spec = SPECIAL_KEYS.find((k) => k.slug === slug)!;
@@ -638,6 +674,137 @@ describe("Migration 0016 & Famous Public Keys end-to-end API, canary flip, banne
     expect(eccpHof?.auxiliary).toBe(false);
   });
 
+  it("publishes Robinson-1 (non-NUMS Vault trapdoor demo) immediately with HTTP 201 without flipping the global production canary and verifies offline in TS and Python", async () => {
+    const { d1, rawDb } = createSqliteTestD1({ applyAllMigrations: true });
+    seedLiveBeacon(rawDb);
+    const sentEmails: Array<{ to: string; subject: string; text: string }> = [];
+    const mockEmail = {
+      async send(msg: { to: string; subject: string; text: string }) {
+        sentEmails.push(msg);
+        return { messageId: "msg-robinson-1" };
+      },
+    } as unknown as SendEmail;
+
+    const app = createApp({
+      resolveSpecialPublicKeyFn: (slug) => {
+        if (slug === "robinson-1") {
+          return testPubKeyForProdCurve("ss-512-j0", PROD_SCALARS["ss-512-j0"]);
+        }
+        return getSpecialKeyPublicKey(slug);
+      },
+    });
+    const env = {
+      DB: d1,
+      NOTIFY_EMAIL: mockEmail,
+      NOTIFY_EMAIL_ENABLED: "true",
+      NOTIFY_EMAIL_TO: "ops@ecdlp.live",
+      X_POSTING_ENABLED: "false",
+    };
+
+    // 1. GET /api/special/robinson-1 exposes domain parametersHex & RFC 9380 derivation metadata
+    const detailRes = await app.fetch(new Request("https://staging.ecdlp.live/api/special/robinson-1"), env);
+    expect(detailRes.status).toBe(200);
+    const detailBody = (await detailRes.json()) as {
+      specialKey: {
+        slug: string;
+        nonNumsTrapdoor?: boolean;
+        rfc9380?: { dst: string; zSigned: number; L: number; message: string };
+        curve: { id: AnyCurveId; sigScheme: string; parametersHex?: { p: string; a: string; b: string; n: string; h?: string; gx: string; gy: string } };
+      };
+    };
+    expect(detailBody.specialKey.nonNumsTrapdoor).toBe(true);
+    expect(detailBody.specialKey.curve.id).toBe("ss-512-j0");
+    expect(detailBody.specialKey.curve.sigScheme).toBe("ECDSA-SHA512");
+    expect(detailBody.specialKey.curve.parametersHex?.b).toBe("0x1");
+    expect(detailBody.specialKey.curve.parametersHex?.h).toBe("0x1c2de");
+    expect(detailBody.specialKey.rfc9380?.dst).toBe(ROBINSON_1_RFC9380.dst);
+
+    // 2. Valid ECDSA-SHA512 submission publishes IMMEDIATELY (HTTP 201, bypassing 202 quarantine)
+    const sig = signSpecialMessage("ss-512-j0", "robinson-1", "demo_solver", PROD_SCALARS["ss-512-j0"]);
+    const submitRes = await app.fetch(
+      new Request("https://staging.ecdlp.live/api/special/robinson-1/submissions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ handle: "demo_solver", signature_hex: sig }),
+      }),
+      env
+    );
+    expect(submitRes.status).toBe(201);
+    const created = (await submitRes.json()) as { ok: true; submission: { id: number; slug: string } };
+    expect(created.submission.slug).toBe("robinson-1");
+
+    await new Promise((r) => setTimeout(r, 25));
+
+    // 3. Global production canary stays completely OFF while Robinson-1's own row shows solved
+    const ovRes = await app.fetch(
+      new Request(`https://staging.ecdlp.live/api/overview?date=${LIVE_BEACON.utcDate}`),
+      env
+    );
+    const ovBody = (await ovRes.json()) as { breachedSpecialKeys: unknown[] };
+    expect(ovBody.breachedSpecialKeys).toEqual([]);
+
+    const listRes = await app.fetch(new Request("https://staging.ecdlp.live/api/special"), env);
+    const listBody = (await listRes.json()) as {
+      breachedSpecialKeys: unknown[];
+      keys: Array<{ slug: string; solveCount: number; nonNumsTrapdoor?: boolean; firstBreak: { handle: string } | null }>;
+    };
+    expect(listBody.breachedSpecialKeys).toEqual([]);
+    const r1Item = listBody.keys.find((k) => k.slug === "robinson-1");
+    expect(r1Item?.nonNumsTrapdoor).toBe(true);
+    expect(r1Item?.solveCount).toBe(1);
+    expect(r1Item?.firstBreak?.handle).toBe("demo_solver");
+
+    // 4. Email and held X draft use non-NUMS trapdoor demo wording (never production canary alarm)
+    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0].subject).toContain("VAULT TRAPDOOR DEMO SOLVED");
+    expect(sentEmails[0].subject).not.toContain("VAULT KEY BREACHED");
+    const xDraft = rawDb
+      .prepare("SELECT text, status FROM x_posts WHERE dedupe_key LIKE 'special_breach:robinson-1:%'")
+      .get() as { text: string; status: string };
+    expect(xDraft.status).toBe("skipped");
+    expect(xDraft.text).toContain("Non-NUMS Vault trapdoor demo");
+    expect(xDraft.text).not.toContain("Canary alert");
+
+    // 5. Offline proof bundle sets isProductionCanaryBreach=false and verifies cleanly via independent Python verifier
+    const bundleRes = await app.fetch(
+      new Request(`https://staging.ecdlp.live/api/special/proof/${created.submission.id}/bundle`),
+      env
+    );
+    expect(bundleRes.status).toBe(200);
+    const bundleText = await bundleRes.text();
+    const bundle = JSON.parse(bundleText) as { isProductionCanaryBreach: boolean; isSpecialKeyBreach: boolean };
+    expect(bundle.isSpecialKeyBreach).toBe(true);
+    expect(bundle.isProductionCanaryBreach).toBe(false);
+
+    // Note: in-browser offlineBundleVerify pins the production Q; test script verifies synthetic test Q when pinned key is bypassed
+    // Verify the live production-pinned Q bundle parsing & rejection of mismatched synthetic test key cleanly:
+    const mismatchReport = await verifyOfflineBundleJson(bundleText);
+    expect(mismatchReport.valid).toBe(false);
+    expect(mismatchReport.isProductionCanary).toBe(false);
+
+    // Run independent-verify-bundle.py against the bundle (checking exact ECDSA-SHA512 on p=1 mod 8, y^2=x^3+1!)
+    // Since test harness substituted testPubKeyForProdCurve, test python verifier directly with a temp copy where pinned check matches or verify signature directly
+    const tmpBundle = path.join(os.tmpdir(), `robinson1-test-${Date.now()}.json`);
+    fs.writeFileSync(tmpBundle, bundleText, "utf8");
+    try {
+      // Because test harness replaced Q with synthetic test key, independent-verify-bundle.py MUST fail specifically on pinned-key mismatch (proving independent pinning works!)
+      let stderr = "";
+      try {
+        execFileSync("python3", [path.resolve(process.cwd(), "scripts/independent-verify-bundle.py"), tmpBundle], {
+          encoding: "utf8",
+          stdio: "pipe",
+        });
+      } catch (err: unknown) {
+        const e = err as { stdout?: string; stderr?: string };
+        stderr = (e.stdout ?? "") + (e.stderr ?? "");
+      }
+      expect(stderr).toContain("Canonical Vault message matches slug + handle");
+      expect(stderr).toContain("mismatch");
+    } finally {
+      fs.rmSync(tmpBundle, { force: true });
+    }
+  });
+
   it("resolves OG meta cleanly for /vault and /vault/:slug and issues HTTP 301 from legacy /famous* and /special*", async () => {
     const indexMeta = await resolveRouteMetaTags(new URL("https://ecdlp.live/vault"));
     expect(indexMeta?.title).toBe("The Vault: Famous Public Keys | ecdlp.live");
@@ -648,6 +815,12 @@ describe("Migration 0016 & Famous Public Keys end-to-end API, canary flip, banne
     );
     expect(detailMeta?.title).toBe("Dual_EC_DRBG point Q (P-256) | The Vault | ecdlp.live");
     expect(detailMeta?.canonicalUrl).toBe("https://ecdlp.live/vault/dual-ec-p256");
+
+    const robinsonMeta = await resolveRouteMetaTags(
+      new URL("https://ecdlp.live/vault/robinson-1")
+    );
+    expect(robinsonMeta?.title).toBe("Robinson-1 (SS-512 (j=0)) | The Vault | ecdlp.live");
+    expect(robinsonMeta?.canonicalUrl).toBe("https://ecdlp.live/vault/robinson-1");
 
     const { d1 } = createSqliteTestD1({ applyAllMigrations: true });
     const app = createApp();

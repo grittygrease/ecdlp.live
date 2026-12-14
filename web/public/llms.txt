@@ -14,7 +14,7 @@
 - [ECDLP Algorithms & Interactive Pollard's Rho](https://ecdlp.live/algorithms): Generic ECDLP algorithms (Brute force, Baby-Step Giant-Step, Pollard's rho, Pollard's Kangaroo, Shor's quantum algorithm), GLV / 4D GLV-GLS automorphisms, and two-front pairing attacks (MOV / Frey-Rück and exTNFS).
 - [drand Beacon History](https://ecdlp.live/history): Historical UTC days with verifiable League of Entropy drand quicknet BLS12-381 beacons and derived daily public keys across all 43 curves.
 - [Hall of Fame](https://ecdlp.live/hall-of-fame): Fastest verified breaks across every curve (Prime and Pairing-friendly tracks), ranked by elapsed time since challenge published.
-- [The Vault: Famous Public Keys](https://ecdlp.live/vault): 12 famous real-world elliptic curve public keys tracked below the Production Use Line (ordered from easiest to hardest), held for independent offline validation before publishing.
+- [The Vault: Static Public Keys](https://ecdlp.live/vault): 13 static elliptic curve public keys (12 real-world production keys below the Production Use Line plus 1 non-NUMS trapdoor demonstration, ordered from easiest to hardest).
 - [Full Technical Reference (Markdown)](https://ecdlp.live/llms-full.txt): Complete self-contained specification of all 43 curves, The Vault, RFC 9380 suites, wire formats, API endpoints, and offline verification commands.
 
 ## Prime & Extension-Field Track (20 Curves: 18 Main Ladder + 2 Auxiliary)
@@ -66,8 +66,9 @@
 - [BLS12-381](https://ecdlp.live/curve/bls12-381): Production pairing canary (255b r, 4569b GF(p^12), ~2^124 NFS; drand quicknet, Ethereum Consensus, Zcash, Filecoin).
 - [BLS24-509](https://ecdlp.live/curve/bls24-509): Production pairing canary (409b r, 12205b GF(p^24), ~2^185 NFS; High-margin k=24 zk-SNARK pairing curve (~185-bit exTNFS, 12,205-bit GF(p²⁴))).
 
-## The Vault: Famous Public Keys (12 Real-World Keys)
+## The Vault: Static Public Keys (13 Tracked Keys)
 
+- [Robinson-1](https://ecdlp.live/vault/robinson-1): SS-512 (j=0) (~2^70 NFS), Opaque non-NUMS 512-bit supersingular k=2 trapdoor demo (y^2 = x^3 + 1).
 - [Perpetual Powers of Tau [τ]G₁](https://ecdlp.live/vault/ppot-bn254-tau): BN254 (~2^100 NFS), BN254 Groth16 ceremony toxic-waste commitment (80 rounds).
 - [drand League of Entropy Key](https://ecdlp.live/vault/drand-loe-default): BLS12-381 (~2^124 NFS), Threshold randomness beacon group key (BLS12-381 G1).
 - [Ethereum KZG Ceremony [τ]G₁](https://ecdlp.live/vault/ethereum-kzg-tau): BLS12-381 (~2^124 NFS), EIP-4844 proto-danksharding trusted setup (141,416 contributors).
