@@ -567,6 +567,8 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
     expect(subexpHtml).toContain("Shrink the bell curve down one line instead of a branching tree");
     expect(subexpHtml).toContain("Does this threaten deployed 256-bit curves?");
     expect(subexpHtml).toContain("bare √12 (~418b)");
+    expect(subexpHtml).toContain("bare √6 (~188b)");
+    expect(subexpHtml).toContain("Small-CM √6 (secp256k1)");
   });
 });
 
