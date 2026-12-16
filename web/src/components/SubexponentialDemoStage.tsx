@@ -534,8 +534,8 @@ export function SubexponentialDemoStage() {
           { from: 13, to: 2, col: pal.ochre, lbl: "3T -> u=2" },
         ];
         hops.forEach((h, i) => {
-          const hopStart = 0.25 + i * 0.22;
-          const hopFrac = Math.max(0, Math.min(1, (progress - hopStart) / 0.22));
+          const hopStart = 0.18 + i * 0.19;
+          const hopFrac = Math.max(0, Math.min(1, (progress - hopStart) / 0.19));
           if (hopFrac <= 0) return;
           const [x1, y1] = posOf(h.from);
           const [x2, y2] = posOf(h.to);
@@ -961,17 +961,17 @@ export function SubexponentialDemoStage() {
         });
 
         const levels = [
-          { y: barBaseY + 28, lbl: "σ" },
-          { y: barBaseY + 68, lbl: "σ / 2" },
-          { y: barBaseY + 108, lbl: "σ / 4" },
-          { y: barBaseY + 146, lbl: "base (σ ≈ 1)" },
+          { y: barBaseY + 42, lbl: "σ" },
+          { y: barBaseY + 78, lbl: "σ / 2" },
+          { y: barBaseY + 114, lbl: "σ / 4" },
+          { y: barBaseY + 150, lbl: "base (σ ≈ 1)" },
         ];
         if (diveT > 0) {
           const endY = levels[0].y + (levels[3].y - levels[0].y) * diveT;
           ctx.strokeStyle = pal.oxblood;
           ctx.lineWidth = 2.4;
           ctx.beginPath();
-          ctx.moveTo(domCx, levels[0].y);
+          ctx.moveTo(domCx, barBaseY + 22);
           ctx.lineTo(domCx, endY);
           ctx.stroke();
 
@@ -999,8 +999,8 @@ export function SubexponentialDemoStage() {
             if (ch.isDominant) return;
             const bx = rx + idx * (barW + barGap) + barW / 2;
             ctx.beginPath();
-            ctx.moveTo(domCx, barBaseY + 24);
-            ctx.quadraticCurveTo((domCx + bx) / 2, barBaseY + 38, bx, barBaseY + 18);
+            ctx.moveTo(domCx, barBaseY + 22);
+            ctx.quadraticCurveTo((domCx + bx) / 2, barBaseY + 33, bx, barBaseY + 18);
             ctx.stroke();
           });
           ctx.restore();
