@@ -657,54 +657,34 @@ export function AlgorithmsPage() {
         </div>
       </section>
 
-      {/* Compact Dec 2026 Subexponential Teaser linking to dedicated /subexponential visual demo */}
+      {/* Compact Dec 2026 Subexponential Teaser linking to dedicated /subexponential visual plates */}
       <section
         id="subexponential"
-        className="mx-auto w-full max-w-[920px] px-5 sm:px-8 scroll-mt-28 sm:scroll-mt-20"
+        className="mx-auto w-full max-w-[920px] px-5 sm:px-8 scroll-mt-20"
       >
-        <div className="border-t border-t-ink/24 border-b border-b-ink/12 py-5 space-y-3.5">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
+        <div className="border-t border-t-ink/24 border-b border-b-ink/12 py-5 space-y-2.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
               Dec 2026 subexponential preprint (L<Sub>q</Sub>[1/2])
             </h2>
             <Link
               to="/subexponential"
-              className="text-xs font-medium text-oxblood hover:underline whitespace-nowrap"
+              className="editorial-link text-xs text-oxblood whitespace-nowrap"
             >
-              Play the 4-step visual demo →
+              Open the 4-plate visual walkthrough →
             </Link>
           </div>
           <p className="max-w-[68ch] text-sm leading-relaxed text-ink-body">
             Kaiyi Zhang’s December 2026 preprint (currently under independent mathematical review)
-            replaces Pollard’s random walk with binary search over exact algebraic counts, reaching
-            claimed leading time{" "}
+            replaces Pollard’s random walk with binary search over elliptic-net zero tests, claiming
+            leading asymptotic time{" "}
             <code className="font-mono text-xs text-oxblood">
               L<Sub>q</Sub>[1/2, √12]
-            </code>
-            . Concrete lower-order overhead leaves every deployed 64–521-bit curve far below
-            crossover.
+            </code>{" "}
+            on arbitrary curves (and <code className="font-mono text-xs text-ink">√6</code> on
+            restricted families). Omitted lower-order overhead keeps Pollard’s rho faster on every
+            deployed 64–521-bit curve.
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1 font-mono text-[11px] tabular text-ink-body">
-            <div>
-              <span className="text-ink-muted block font-sans">256-bit curves</span>
-              Pollard ρ: <span className="text-ink font-medium">2<Sup>128</Sup></span> vs. tightened
-              model <span className="text-ochre font-medium">~2<Sup>936</Sup></span>
-            </div>
-            <div>
-              <span className="text-ink-muted block font-sans">Modeled crossovers vs. ρ</span>
-              <span className="text-oxblood">~418b</span> bare ·{" "}
-              <span className="text-ochre">~14.4k</span> tightened ·{" "}
-              <span className="text-ink">~647k</span> preprint
-            </div>
-            <div className="sm:text-right self-end">
-              <Link
-                to="/subexponential"
-                className="inline-flex items-center px-3 py-1.5 font-sans text-xs font-medium border border-oxblood text-oxblood bg-oxblood/10 hover:bg-oxblood/15 transition-colors"
-              >
-                Open interactive walkthrough →
-              </Link>
-            </div>
-          </div>
         </div>
       </section>
 

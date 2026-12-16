@@ -1,114 +1,69 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { ArrowLeft, ChevronRight, ExternalLink } from "@/components/icons";
+import { ArrowLeft, ExternalLink } from "@/components/icons";
 import { Pow2, Sub, Sup } from "@/components/MathText";
-import { SubexponentialDemoStage } from "@/components/SubexponentialDemoStage";
-import { SubexponentialSection } from "@/components/SubexponentialSection";
+import { SubexpInteractivePlate } from "@/components/SubexpInteractivePlate";
 import { cn } from "@/lib/format";
+import { LIVE_8CHILD_GRAM, TOY_BINARY_SEARCH_TRACE } from "@/lib/subexpTrace";
 
 type HorizonView = "far" | "deployed";
 
-interface HorizonPreset {
-  bits: number;
-  label: string;
-  tag?: string;
-  plainNote: string;
-}
-
 const SQRT_12 = Math.sqrt(12);
-const NFS_C = Math.cbrt(64 / 9);
-const LN2 = Math.LN2;
+const SQRT_6 = Math.sqrt(6);
 
 function rhoLog2(b: number): number {
   return 0.5 * b;
 }
-function zhangBareLeadLog2(b: number): number {
+
+function zhangGeneralLeadLog2(b: number): number {
   return SQRT_12 * Math.sqrt(b * Math.log2(b));
 }
-function zhangTightenedLog2(b: number): number {
-  return zhangBareLeadLog2(b) + 47 * Math.sqrt(b) + 27;
+
+function zhangSpecialLeadLog2(b: number): number {
+  return SQRT_6 * Math.sqrt(b * Math.log2(b));
 }
-function zhangStrictLog2(b: number): number {
-  return zhangBareLeadLog2(b) + 387 * Math.sqrt(b) + 12;
-}
-function pairingK2NfsLog2(b: number): number {
-  const lnQ = 2 * b * LN2;
-  return (NFS_C / LN2) * Math.cbrt(lnQ) * Math.pow(Math.log(lnQ), 2 / 3);
-}
+
 function shorLogicalLog2(b: number): number {
   return 3 * Math.log2(b) + 8;
 }
 
-const BARE_CROSSOVER_B = 417.94;
-const TIGHT_CROSSOVER_B = 14448.9;
-const STRICT_CROSSOVER_B = 647171.4;
+// Verified crossings of the bare leading asymptotic terms against b/2:
+// sqrt(12) * sqrt(b log2 b) = b/2 at b ≈ 417.94
+// sqrt(6)  * sqrt(b log2 b) = b/2 at b ≈ 187.58
+const GENERAL_LEAD_CROSS_B = 417.94;
+const SPECIAL_LEAD_CROSS_B = 187.58;
 
-const FAR_PRESETS: readonly HorizonPreset[] = [
+interface BitStop {
+  bits: number;
+  label: string;
+  context: string;
+}
+
+const FAR_STOPS: readonly BitStop[] = [
+  { bits: 128, label: "128 bits", context: "Warm-up and legacy range: Pollard’s rho is faster even before counting lower-order overhead." },
+  { bits: 192, label: "192 bits (P-192)", context: "Retired NIST P-192: generic rho stays below the general leading term." },
   {
     bits: 256,
-    label: "256b",
-    tag: "secp256k1 / P-256",
-    plainNote:
-      "Real-world 256-bit keys (Bitcoin, TLS, SSH; Ed25519 uses ceiling b = 253 inside a 255-bit field) sit far left of every crossover. Pollard’s rho remains far cheaper.",
+    label: "256 bits (secp256k1 / P-256)",
+    context:
+      "Production 256-bit curves (Ed25519 has ceiling bit length b = 253 inside a 255-bit field): even the bare general leading term sits above Pollard’s rho before adding lower-order overhead.",
   },
-  {
-    bits: 418,
-    label: "418b",
-    tag: "bare lead",
-    plainNote:
-      "Even dropping all lower-order overhead, the bare leading term only crosses Pollard’s rho near 418 bits; concrete models still exceed log_2(ops) ≈ 1,190.",
-  },
-  {
-    bits: 521,
-    label: "521b",
-    tag: "P-521",
-    plainNote:
-      "Largest standard NIST prime curve: the bare leading term dips 23 below rho, while concrete lower-order models remain over 1,070 higher in log_2(ops).",
-  },
-  {
-    bits: 14449,
-    label: "14.4k",
-    tag: "tightened cross",
-    plainNote:
-      "Illustrative crossover for the tightened lower-order model (~7.2k log_2 ops matching Pollard’s rho); unoptimized preprint constants still sit near ~48k.",
-  },
-  {
-    bits: 647171,
-    label: "647k",
-    tag: "preprint scale",
-    plainNote:
-      "Illustrative crossover for unoptimized preprint constants (~324k log_2 ops); tightened models are already ~6× smaller in exponent.",
-  },
-  {
-    bits: 4194304,
-    label: "4M",
-    tag: "far horizon",
-    plainNote:
-      "Full asymptotic separation: Pollard’s rho climbs to log_2 ≈ 2.1M while all three L_q[1/2] models stay between 33k and 826k.",
-  },
+  { bits: 384, label: "384 bits (P-384)", context: "The bare general leading term nears b/2, while omitted lower-order terms keep Pollard’s rho faster." },
+  { bits: 521, label: "521 bits (P-521)", context: "Largest standard prime curve: the bare leading term dips below b/2, yet concrete lower-order overhead still favors Pollard’s rho." },
+  { bits: 1024, label: "1,024 bits", context: "Hypothetical 1,024-bit prime curve: the sublinear curve separates below b/2." },
+  { bits: 4096, label: "4,096 bits", context: "Far above deployed curve sizes: the √(b log_2 b) line flattens to half the log-log slope of b/2." },
+  { bits: 65536, label: "65,536 bits", context: "Asymptotic regime: both published leading terms sit an order of magnitude below Pollard’s rho in the exponent." },
+  { bits: 1048576, label: "1,048,576 bits", context: "Million-bit asymptotic scale showing why L_q[1/2] beats exponential search in the limit." },
+  { bits: 4194304, label: "4,194,304 bits", context: "Far horizon: Pollard’s rho climbs past 2M in the exponent while the leading L_q[1/2] terms stay near 24k–33k." },
 ];
 
-const DEPLOYED_PRESETS: readonly HorizonPreset[] = [
-  { bits: 128, label: "128b", tag: "ECDLP-128", plainNote: "Pollard’s rho (64) sits ~598 below the tightened model (662)." },
-  { bits: 192, label: "192b", tag: "P-192", plainNote: "Pollard’s rho (96) remains far below concrete overhead (~810)." },
-  {
-    bits: 256,
-    label: "256b",
-    tag: "secp256k1 / P-256",
-    plainNote: "Production 256-bit curves: Pollard’s rho (128) sits 808 below the tightened model (936) in log_2(ops).",
-  },
-  { bits: 384, label: "384b", tag: "P-384", plainNote: "Bare leading term (199) nears rho (192); concrete models stay above 1,140." },
-  { bits: 418, label: "418b", tag: "bare lead", plainNote: "Bare asymptotic leading term meets b/2 at 209; concrete models stay above 1,190." },
-  { bits: 521, label: "521b", tag: "P-521", plainNote: "Largest standard prime curve: concrete overhead keeps rho faster by >1,070 in log_2(ops)." },
-  { bits: 1024, label: "1,024b", plainNote: "Hypothetical 1024-bit curve: sublinear slope bends far below b/2 (512), though concrete overhead is ~1.9k." },
-  { bits: 1536, label: "1,536b", plainNote: "Hypothetical 1536-bit curve: bare lead (442) sits 326 under rho (768); tightened model is ~2.3k." },
-];
+const DEPLOYED_STOPS: readonly BitStop[] = FAR_STOPS.slice(0, 6);
 
 const VB_W = 860;
-const VB_H = 368;
+const VB_H = 356;
 const PAD_L = 56;
-const PAD_R = 176;
-const PAD_T = 28;
+const PAD_R = 192;
+const PAD_T = 26;
 const PAD_B = 44;
 const PLOT_W = VB_W - PAD_L - PAD_R;
 const PLOT_H = VB_H - PAD_T - PAD_B;
@@ -117,6 +72,7 @@ const FAR_LOG_B_MIN = 6;
 const FAR_LOG_B_MAX = 22;
 const FAR_LOG_Y_MIN = 4;
 const FAR_LOG_Y_MAX = 21;
+
 const FAR_X_TICKS = [
   { b: 64, label: "64b" },
   { b: 256, label: "256b" },
@@ -128,6 +84,7 @@ const FAR_X_TICKS = [
   { b: 1048576, label: "1M" },
   { b: 4194304, label: "4M" },
 ] as const;
+
 const FAR_Y_TICKS = [
   { w: 32, label: "32" },
   { w: 128, label: "128" },
@@ -139,21 +96,23 @@ const FAR_Y_TICKS = [
 ] as const;
 
 const DEP_B_MIN = 64;
-const DEP_B_MAX = 1536;
+const DEP_B_MAX = 1024;
 const DEP_Y_MIN = 0;
-const DEP_Y_MAX = 2600;
-const DEP_X_TICKS = [128, 256, 384, 521, 768, 1024, 1536] as const;
-const DEP_Y_TICKS = [0, 500, 1000, 1500, 2000, 2500] as const;
+const DEP_Y_MAX = 600;
+const DEP_X_TICKS = [128, 256, 384, 521, 768, 1024] as const;
+const DEP_Y_TICKS = [0, 128, 256, 384, 512] as const;
 
 function xFar(b: number): number {
   const lb = Math.max(FAR_LOG_B_MIN, Math.min(FAR_LOG_B_MAX, Math.log2(b)));
   return PAD_L + ((lb - FAR_LOG_B_MIN) / (FAR_LOG_B_MAX - FAR_LOG_B_MIN)) * PLOT_W;
 }
-function yFar(expVal: number): number {
-  const ly = Math.max(FAR_LOG_Y_MIN, Math.min(FAR_LOG_Y_MAX, Math.log2(Math.max(16, expVal))));
+
+function yFar(val: number): number {
+  const ly = Math.max(FAR_LOG_Y_MIN, Math.min(FAR_LOG_Y_MAX, Math.log2(Math.max(16, val))));
   return PAD_T + PLOT_H - ((ly - FAR_LOG_Y_MIN) / (FAR_LOG_Y_MAX - FAR_LOG_Y_MIN)) * PLOT_H;
 }
-function buildFarPolyline(fn: (b: number) => number, steps = 112): string {
+
+function buildFarLine(fn: (b: number) => number, steps = 112): string {
   const pts: string[] = [];
   for (let i = 0; i <= steps; i++) {
     const b = Math.pow(2, FAR_LOG_B_MIN + ((FAR_LOG_B_MAX - FAR_LOG_B_MIN) * i) / steps);
@@ -161,179 +120,414 @@ function buildFarPolyline(fn: (b: number) => number, steps = 112): string {
   }
   return pts.join(" ");
 }
+
 function xDep(b: number): number {
   return PAD_L + ((b - DEP_B_MIN) / (DEP_B_MAX - DEP_B_MIN)) * PLOT_W;
 }
-function yDep(expVal: number): number {
-  const c = Math.max(DEP_Y_MIN, Math.min(DEP_Y_MAX, expVal));
+
+function yDep(val: number): number {
+  const c = Math.max(DEP_Y_MIN, Math.min(DEP_Y_MAX, val));
   return PAD_T + PLOT_H - ((c - DEP_Y_MIN) / (DEP_Y_MAX - DEP_Y_MIN)) * PLOT_H;
 }
-function buildDepPolyline(fn: (b: number) => number, steps = 96): string {
+
+function buildDepLine(fn: (b: number) => number, steps = 96): string {
   const pts: string[] = [];
   for (let i = 0; i <= steps; i++) {
     const b = DEP_B_MIN + ((DEP_B_MAX - DEP_B_MIN) * i) / steps;
     const v = fn(b);
-    if (v > DEP_Y_MAX + 40) continue;
+    if (v > DEP_Y_MAX + 20) continue;
     pts.push(`${xDep(b).toFixed(1)},${yDep(v).toFixed(1)}`);
   }
   return pts.join(" ");
 }
 
-function formatExp(val: number): string {
+function fmtExp(val: number): string {
   if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(2)}M`;
   if (val >= 10_000) return `${(val / 1_000).toFixed(1)}k`;
   if (val >= 1_000) return Math.round(val).toLocaleString("en-US");
   return val.toFixed(1);
 }
 
-function formatDelta(d: number): string {
-  const sign = d >= 0 ? "+" : "−";
-  const a = Math.abs(d);
-  if (a < 0.15) return "crossing";
-  if (a >= 1_000_000) return `${sign}${(a / 1_000_000).toFixed(2)}M`;
-  if (a >= 10_000) return `${sign}${(a / 1_000).toFixed(1)}k`;
-  if (a >= 1_000) return `${sign}${Math.round(a).toLocaleString("en-US")}`;
-  return `${sign}${a.toFixed(1)}`;
-}
-
 export function SubexponentialPage() {
+  const [p1, setP1] = useState<number>(0.78);
+  const [p2, setP2] = useState<number>(0.85);
+  const [p3, setP3] = useState<number>(0.8);
+  const [p4, setP4] = useState<number>(0.88);
+
   const [horizonView, setHorizonView] = useState<HorizonView>("far");
-  const [selectedBits, setSelectedBits] = useState<number>(256);
-  const [showMathDrawer, setShowMathDrawer] = useState<boolean>(false);
+  const [stopIdx, setStopIdx] = useState<number>(2); // 256 bits default
 
-  const farPaths = useMemo(
+  const activeStops = horizonView === "far" ? FAR_STOPS : DEPLOYED_STOPS;
+  const clampedIdx = Math.min(stopIdx, activeStops.length - 1);
+  const activeStop = activeStops[clampedIdx] ?? FAR_STOPS[2];
+  const b = activeStop.bits;
+
+  const farLines = useMemo(
     () => ({
-      rho: buildFarPolyline(rhoLog2),
-      bare: buildFarPolyline(zhangBareLeadLog2),
-      tight: buildFarPolyline(zhangTightenedLog2),
-      strict: buildFarPolyline(zhangStrictLog2),
+      rho: buildFarLine(rhoLog2),
+      gen: buildFarLine(zhangGeneralLeadLog2),
+      spec: buildFarLine(zhangSpecialLeadLog2),
     }),
     []
   );
-  const depPaths = useMemo(
+  const depLines = useMemo(
     () => ({
-      rho: buildDepPolyline(rhoLog2),
-      bare: buildDepPolyline(zhangBareLeadLog2),
-      tight: buildDepPolyline(zhangTightenedLog2),
+      rho: buildDepLine(rhoLog2),
+      gen: buildDepLine(zhangGeneralLeadLog2),
+      spec: buildDepLine(zhangSpecialLeadLog2),
     }),
     []
   );
 
-  const presets = horizonView === "far" ? FAR_PRESETS : DEPLOYED_PRESETS;
-  const activePreset =
-    presets.find((p) => p.bits === selectedBits) ??
-    presets.reduce((best, p) =>
-      Math.abs(p.bits - selectedBits) < Math.abs(best.bits - selectedBits) ? p : best
-    );
+  // Live telemetry readouts synchronized to each plate's Play progress
+  const p1RoundIdx = Math.min(
+    TOY_BINARY_SEARCH_TRACE.length - 1,
+    Math.floor(p1 * TOY_BINARY_SEARCH_TRACE.length)
+  );
+  const p1Row = TOY_BINARY_SEARCH_TRACE[p1RoundIdx];
+  const p1Done = p1 >= 0.96;
 
-  const selRho = rhoLog2(selectedBits);
-  const selBare = zhangBareLeadLog2(selectedBits);
-  const selTight = zhangTightenedLog2(selectedBits);
-  const selStrict = zhangStrictLog2(selectedBits);
-  const selNfs2 = pairingK2NfsLog2(selectedBits);
-  const selShor = shorLogicalLog2(selectedBits);
+  const p2S = Math.max(0, 1 - Math.min(1, p2 / 0.65));
+  const p3Freq = ([1, 2, 5, 7] as const)[Math.min(3, Math.floor(p3 * 4))];
+  const p4Recovered = p4 > 0.72;
+
+  const rhoVal = rhoLog2(b);
+  const genVal = zhangGeneralLeadLog2(b);
+  const specVal = zhangSpecialLeadLog2(b);
+  const shorVal = shorLogicalLog2(b);
 
   return (
     <main className="mx-auto w-full max-w-[920px] flex-1 px-5 sm:px-8 pt-7 pb-14 space-y-12">
-      {/* 1. Calm Header & Gentle Plain-English Lead-In */}
-      <header className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      {/* Header aligned strictly to the 920px architectural spine */}
+      <section className="grid grid-cols-1 sm:grid-cols-[auto_1fr] items-center gap-y-3 sm:gap-x-6">
+        <div className="order-1 text-xs">
           <Link
             to="/algorithms"
-            className="inline-flex items-center gap-1.5 py-1 text-ink-secondary hover:text-oxblood transition-colors"
+            className="inline-flex items-center gap-1.5 py-1.5 text-ink-secondary hover:text-oxblood transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to algorithms</span>
           </Link>
-          <a
-            href="https://github.com/kzoacn/math"
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 text-oxblood hover:underline"
-          >
-            <span>Zhang, ec-dlog preprint (Dec 2026)</span>
-            <ExternalLink className="h-3 w-3 shrink-0" />
-          </a>
         </div>
 
-        <div className="max-w-[66ch] space-y-2.5">
+        <div className="order-2 sm:order-3 sm:col-span-2 space-y-2.5 pt-0.5 sm:pt-1 max-w-[68ch]">
           <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-[1.08]">
-            How the Dec 2026 subexponential attack works
+            How the Dec 2026 subexponential elliptic curve attack runs
           </h1>
           <p className="text-sm leading-relaxed text-ink-body">
-            For forty years, every general attack on elliptic curve keys worked like wandering
-            through a maze hoping two random walks collide (Pollard’s{" "}
-            <code className="font-mono text-xs text-ink">ρ</code>). In December 2026, Kaiyi Zhang
-            posted a preprint (currently under independent mathematical review) proposing a
-            different route: play 20 Questions over the key range by asking whether the secret key
-            sits in the left half or the right half.
+            Breaking an elliptic curve key means finding the hidden multiplier{" "}
+            <code className="font-mono text-xs text-ink">d</code> that turns a public base point{" "}
+            <code className="font-mono text-xs text-ink">G</code> into a target point{" "}
+            <code className="font-mono text-xs text-ink">Q = [d]G</code> (the discrete logarithm).
+            For forty years, every general attack relied on wandering randomly through curve points
+            until two trails meet: Pollard’s rho takes roughly{" "}
+            <code className="font-mono text-xs text-ink">√N</code> steps in a group of{" "}
+            <code className="font-mono text-xs text-ink">N</code> points.
           </p>
           <p className="text-sm leading-relaxed text-ink-body">
-            Press <span className="font-medium text-ink">Play demo</span> below to watch all four
-            visual moves on a small 19-point curve, then see where the claimed{" "}
+            In December 2026, Kaiyi Zhang posted a preprint (
+            <a
+              href="https://github.com/kzoacn/math"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-0.5 text-oxblood hover:underline"
+            >
+              <span>ec-dlog</span>
+              <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+            </a>
+            , still under independent review) claiming a subexponential method: its step count
+            grows slower than any fixed fraction of the key length in the exponent, with leading
+            term{" "}
             <code className="font-mono text-xs text-oxblood">
-              L<Sub>q</Sub>[1/2, √12]
+              L<Sub>q</Sub>[1/2, √12] = 2
+              <Sup>
+                (√12 + o(1))√(b log
+                <sub className="text-[0.82em] leading-none relative top-[0.18em] align-baseline">
+                  2
+                </sub>{" "}
+                b)
+              </Sup>
             </code>{" "}
-            scaling sits against real 256-bit keys.
+            for a <code className="font-mono text-xs text-ink">b</code>-bit key over a field of size{" "}
+            <code className="font-mono text-xs text-ink">q</code>.
+          </p>
+          <p className="text-sm leading-relaxed text-ink-body">
+            <span className="font-editorial italic text-ink">Does it run on a toy curve?</span>{" "}
+            Each algebraic step can be checked live on a small 19-point curve below (and Zhang
+            verifies individual pieces on small fields), though running the full algebraic pipeline
+            carries far too much overhead to beat checking 19 points directly. Press{" "}
+            <span className="font-medium text-ink">Play</span> on each plate below to step through
+            all four moves in order.
           </p>
         </div>
 
-        {/* 3-beat plain-English orientation strip (zero jargon wall, zero SaaS cards) */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 border-t border-t-ink/24 border-b border-b-ink/12 py-3.5 text-xs">
-          <div className="space-y-1">
-            <div className="font-editorial italic text-sm text-ink">Old way: random walk</div>
-            <p className="leading-relaxed text-ink-body">
-              Pollard’s ρ treats curve points as opaque dots and waits for a birthday collision (~
-              <Pow2 exp={128} /> ops at 256 bits).
-            </p>
-          </div>
-          <div className="space-y-1">
-            <div className="font-editorial italic text-sm text-oxblood">New idea: exact halving</div>
-            <p className="leading-relaxed text-ink-body">
-              Pinch the curve into a loop so an entire interval can be tested at once via spinning
-              phase sums, cutting the range in half each round.
-            </p>
-          </div>
-          <div className="space-y-1">
-            <div className="font-editorial italic text-sm text-moss">Practical bottom line</div>
-            <p className="leading-relaxed text-ink-body">
-              Faster asymptotically on giant curves, but concrete overhead keeps 64–521-bit
-              production curves far below crossover.
-            </p>
+        <nav
+          aria-label="Page sections"
+          className="order-3 sm:order-2 sm:justify-self-end flex flex-nowrap sm:flex-wrap items-center gap-x-4 gap-y-1 overflow-x-auto max-w-full pt-0.5 sm:pt-0 text-xs text-ink-secondary [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          <a href="#plate-halve" className="hover:text-oxblood whitespace-nowrap shrink-0">
+            I. Halve
+          </a>
+          <a href="#plate-pinch" className="hover:text-oxblood whitespace-nowrap shrink-0">
+            II. Pinch
+          </a>
+          <a href="#plate-arrows" className="hover:text-oxblood whitespace-nowrap shrink-0">
+            III. Arrows
+          </a>
+          <a href="#plate-collapse" className="hover:text-oxblood whitespace-nowrap shrink-0">
+            IV. Collapse
+          </a>
+          <a href="#scaling" className="text-oxblood hover:underline whitespace-nowrap shrink-0">
+            V. Scaling
+          </a>
+        </nav>
+      </section>
+
+      {/* ========================================================================
+          PLATE I: BINARY SEARCH ("20 QUESTIONS") & ZERO TEST
+         ======================================================================== */}
+      <section
+        id="plate-halve"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start pt-6 border-t border-ink/12 scroll-mt-20"
+      >
+        <div className="lg:col-span-7">
+          <SubexpInteractivePlate
+            kind="halve"
+            numeral="I"
+            caption="Binary search on E/𝔽_17 (order N = 19)"
+            ariaLabel="Animated binary search halving the range 0 to 18 on a 19-point elliptic curve to pinpoint d = 13"
+            initialProgress={0.78}
+            onProgressChange={setP1}
+          />
+        </div>
+
+        <div className="lg:col-span-5 space-y-4 lg:pt-7">
+          <h2 className="font-editorial italic text-base font-medium tracking-[-0.01em] text-ink leading-snug">
+            Play 20 Questions instead of walking randomly
+          </h2>
+          <p className="text-sm leading-[1.68] text-ink-body">
+            Instead of testing keys one by one, suppose an oracle answers one question for any
+            range of numbers: does the hidden key sit in the left half or the right half? Cutting
+            the range in half at each round (binary search) pinpoints a key out of 19 candidates in
+            5 questions, or out of a 256-bit group in 256 questions.
+          </p>
+          <p className="text-sm leading-[1.68] text-ink-body">
+            To test a whole half at once, Zhang writes the unknown key as{" "}
+            <code className="font-mono text-xs text-ink">s</code> base-
+            <code className="font-mono text-xs text-ink">B</code> digits (here 3 base-4 digits cover
+            0 to 18) and replaces point equality with a polynomial rule called an{" "}
+            <span className="text-ink font-medium">elliptic net</span>. Its spike function{" "}
+            <code className="font-mono text-xs text-ink">Ω</code> returns{" "}
+            <code className="font-mono text-xs text-ink">0</code> on every wrong key and a nonzero
+            value (<code className="font-mono text-xs text-ink">4 mod 17</code>) on the true key, so
+            summing <code className="font-mono text-xs text-ink">Ω</code> across a half-interval
+            tells you whether the key sits inside.
+          </p>
+          <div className="border-l-2 border-oxblood/45 pl-3.5 py-0.5 font-mono text-[11px] space-y-1 tabular">
+            <div className="text-ink">
+              Toy curve: y<Sup>2</Sup> = x<Sup>3</Sup> + 2x + 2 over 𝔽<Sub>17</Sub> · G = (5, 1), Q
+              = (16, 4)
+            </div>
+            <div className="text-ink-subtle">
+              {p1Done
+                ? "Result: [13, 14) -> d = 13 verified ([13]G = Q)"
+                : `Round ${p1RoundIdx + 1}/5: test [${p1Row.testedHalf[0]}, ${p1Row.testedHalf[1]}) -> count ${p1Row.count}, keep [${p1Row.retained[0]}, ${p1Row.retained[1]})`}
+            </div>
           </div>
         </div>
-      </header>
+      </section>
 
-      {/* 2. HERO PRESS-PLAY 4-ACT VISUAL DEMO */}
-      <SubexponentialDemoStage />
+      {/* ========================================================================
+          PLATE II: PINCHING THE CURVE INTO A CROSSING LOOP (NODAL CURVE)
+         ======================================================================== */}
+      <section
+        id="plate-pinch"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start pt-6 border-t border-ink/12 scroll-mt-20"
+      >
+        <div className="lg:col-span-7">
+          <SubexpInteractivePlate
+            kind="pinch"
+            numeral="II"
+            caption="Deforming smooth E_1 (S = 1) to crossed loop E_0 (S = 0)"
+            ariaLabel="Animated deformation pinching a smooth elliptic curve into a self-crossing nodal loop where point addition matches multiplication modulo 17"
+            initialProgress={0.85}
+            onProgressChange={setP2}
+          />
+        </div>
 
-      {/* 3. VISUAL CONTEXT: DOES THIS THREATEN 256-BIT CURVES? */}
-      <section id="context" className="space-y-5 pt-4 border-t border-ink/18 scroll-mt-28 sm:scroll-mt-20">
+        <div className="lg:col-span-5 space-y-4 lg:pt-7">
+          <h2 className="font-editorial italic text-base font-medium tracking-[-0.01em] text-ink leading-snug">
+            Pinch the smooth curve until adding turns into multiplying
+          </h2>
+          <p className="text-sm leading-[1.68] text-ink-body">
+            Summing an elliptic net over many candidates is hard on a smooth curve because the
+            geometric chord-and-tangent rule for adding points scrambles coordinates. Zhang adds a
+            slider variable <code className="font-mono text-xs text-ink">S</code> that smoothly
+            pinches the curve from the real input (
+            <code className="font-mono text-xs text-ink">S = 1</code>) into a self-crossing loop
+            called a <span className="text-ink font-medium">nodal curve</span> (
+            <code className="font-mono text-xs text-oxblood">S = 0</code>).
+          </p>
+          <p className="text-sm leading-[1.68] text-ink-body">
+            On that pinched loop, adding points turns into ordinary multiplication modulo 17 (shown
+            on the right clock). The 19-point curve does not map directly into the 16-element loop,
+            so the algorithm expands the net as a power series in{" "}
+            <code className="font-mono text-xs text-ink">S</code> (written{" "}
+            <code className="font-mono text-xs text-ink">k[[S]]</code>), multiplies through by the
+            shared denominator to obtain a plain polynomial in{" "}
+            <code className="font-mono text-xs text-ink">S</code>, and evaluates back at{" "}
+            <code className="font-mono text-xs text-ink">S = 1</code> before dividing (avoiding
+            division by zero at the pinched node).
+          </p>
+          <div className="border-l-2 border-oxblood/45 pl-3.5 py-0.5 font-mono text-[11px] space-y-1 tabular">
+            <div className="text-ink">
+              Deformation variable S = {p2S.toFixed(2)}{" "}
+              {p2S < 0.05 ? "(crossed node)" : "(smooth curve)"}
+            </div>
+            <div className="text-ink-subtle">
+              On node: T = (12, 9) ↦ u = 8 · 2T ↦ 8 × 8 ≡ 13 · 3T ↦ 8 × 13 ≡ 2 (mod 17)
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ========================================================================
+          PLATE III: SPINNING ARROWS (BELL-WEIGHTED PHASE SUMS)
+         ======================================================================== */}
+      <section
+        id="plate-arrows"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start pt-6 border-t border-ink/12 scroll-mt-20"
+      >
+        <div className="lg:col-span-7">
+          <SubexpInteractivePlate
+            kind="arrows"
+            numeral="III"
+            caption="Bell-weighted arrows & tip-to-tail cancellation (mod 29)"
+            ariaLabel="Animated spinning bell-weighted complex arrows adding tip-to-tail across frequencies to isolate exact remainders"
+            initialProgress={0.8}
+            onProgressChange={setP3}
+          />
+        </div>
+
+        <div className="lg:col-span-5 space-y-4 lg:pt-7">
+          <h2 className="font-editorial italic text-base font-medium tracking-[-0.01em] text-ink leading-snug">
+            Turn products into spinning arrows that cancel noise
+          </h2>
+          <p className="text-sm leading-[1.68] text-ink-body">
+            Once the pinched curve turns point addition into products, a tiny lookup table of
+            discrete logarithms modulo a small helper prime{" "}
+            <code className="font-mono text-xs text-ink">ℓ</code> (here{" "}
+            <code className="font-mono text-xs text-ink">ℓ = 29</code>) turns those products into
+            angles around a circle. Each candidate gets a smooth{" "}
+            <span className="text-ink font-medium">bell-curve weight</span> (a Gaussian) and a
+            rotation angle quadratic in its digits, forming a{" "}
+            <span className="text-ink font-medium">phase sum</span>.
+          </p>
+          <p className="text-sm leading-[1.68] text-ink-body">
+            Watch the arrows chain tip-to-tail on the right: misaligned angles fold back on
+            themselves and cancel out. Spinning the arrows across several frequencies{" "}
+            <code className="font-mono text-xs text-ink">h</code> and recombining the complex totals
+            yields an exact remainder modulo each small prime{" "}
+            <code className="font-mono text-xs text-ink">ℓ</code>; combining enough small primes
+            (the Chinese Remainder Theorem) recovers the exact integer count.
+          </p>
+          <div className="border-l-2 border-oxblood/45 pl-3.5 py-0.5 font-mono text-[11px] space-y-1 tabular">
+            <div className="text-ink">
+              Active frequency h = {p3Freq} · helper prime ℓ = 29 (28 angle steps)
+            </div>
+            <div className="text-ink-subtle">
+              Bell width σ = 2.4 · outer tails |z| &gt; 4 drop below 10<Sup>−3.8</Sup>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ========================================================================
+          PLATE IV: COLLAPSING THE TREE (SINGLE-CHILD GRAM HALVING)
+         ======================================================================== */}
+      <section
+        id="plate-collapse"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start pt-6 border-t border-ink/12 scroll-mt-20"
+      >
+        <div className="lg:col-span-7">
+          <SubexpInteractivePlate
+            kind="collapse"
+            numeral="IV"
+            caption="Naive 8^k tree vs. single-child Gram halving (s = 3)"
+            ariaLabel="Side-by-side animation contrasting an exponential 8-way branching tree against Gram halving following only the strongest branch 011"
+            initialProgress={0.88}
+            onProgressChange={setP4}
+          />
+        </div>
+
+        <div className="lg:col-span-5 space-y-4 lg:pt-7">
+          <h2 className="font-editorial italic text-base font-medium tracking-[-0.01em] text-ink leading-snug">
+            Shrink the bell curve down one line instead of a branching tree
+          </h2>
+          <p className="text-sm leading-[1.68] text-ink-body">
+            Adding every arrow directly would still take as long as checking every key. Splitting
+            each of the <code className="font-mono text-xs text-ink">s</code> digits into even and
+            odd values halves the bell width (
+            <code className="font-mono text-xs text-ink">σ → σ/2</code>) into{" "}
+            <code className="font-mono text-xs text-ink">
+              2<Sup>s</Sup>
+            </code>{" "}
+            smaller sums (8 pieces for our 3 digits), which naively explodes into an exponential
+            tree (left).
+          </p>
+          <p className="text-sm leading-[1.68] text-ink-body">
+            Zhang’s main step multiplies every piece by every other piece with its angle flipped
+            upside down (its complex conjugate), forming a{" "}
+            <span className="text-ink font-medium">Gram matrix</span>. In each product, the
+            quadratic phase cancels into a linear shift, so all 8 magnitudes can be computed
+            directly without recursing. The algorithm follows only the single largest branch (
+            <code className="font-mono text-xs text-oxblood">
+              {LIVE_8CHILD_GRAM.dominantBits}
+            </code>
+            ) down to base width, then divides its Gram column to recover the other 7 pieces
+            instantly.
+          </p>
+          <div className="border-l-2 border-oxblood/45 pl-3.5 py-0.5 font-mono text-[11px] space-y-1 tabular">
+            <div className="text-ink">
+              Pivot child ε* = {LIVE_8CHILD_GRAM.dominantBits} · algebraic check err{" "}
+              {LIVE_8CHILD_GRAM.parentErr.toExponential(1)}
+            </div>
+            <div className="text-ink-subtle">
+              {p4Recovered
+                ? "Loop closed: Ω-sum = 4 ≠ 0 on [13, 14) -> d = 13 ([13]G = Q)"
+                : "Balancing digit count against base yields leading constant √12 ≈ 3.464"}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ========================================================================
+          PLATE V: ASYMPTOTIC SCALING IN CONTEXT (STRICTLY PUBLIC FORMULAS ONLY)
+         ======================================================================== */}
+      <section id="scaling" className="space-y-5 pt-6 border-t border-t-ink/24 scroll-mt-20">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
           <div className="max-w-[64ch] space-y-1.5">
             <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
-              Does this threaten 256-bit curves?
+              Does this threaten deployed 256-bit curves?
             </h2>
             <p className="text-sm leading-relaxed text-ink-body">
-              Not at deployed sizes. Asymptotically,{" "}
-              <code className="font-mono text-xs text-oxblood">
-                L<Sub>q</Sub>[1/2, √12]
-              </code>{" "}
-              bends below Pollard’s <code className="font-mono text-xs text-ink">b/2</code> line,
-              yet clearing denominators and lattice prefactors push modeled crossovers out to
-              thousands of bits.
+              No. The dashed lines below plot only the{" "}
+              <span className="text-ink font-medium">asymptotic</span> leading terms published in
+              Zhang’s preprint (how cost grows as key size increases without bound), omitting all
+              lower-order polynomial clearing, modular-prime, and lattice overhead. Those omitted
+              terms keep Pollard’s rho faster across every deployed 64–521-bit curve.
             </p>
           </div>
 
           <div
             role="tablist"
             aria-label="Complexity horizon view"
-            className="flex flex-nowrap items-center gap-x-4 overflow-x-auto max-w-full border-b border-ink/12 text-xs shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex flex-nowrap items-center gap-x-5 overflow-x-auto max-w-full border-b border-ink/12 text-xs shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {(
               [
                 ["far", "Far horizon (64b–4M, log-log)"],
-                ["deployed", "Deployed zoom (64b–1,536b, linear)"],
+                ["deployed", "Deployed zoom (64b–1,024b, linear)"],
               ] as const
             ).map(([mode, lbl]) => (
               <button
@@ -343,10 +537,12 @@ export function SubexponentialPage() {
                 aria-selected={horizonView === mode}
                 onClick={() => {
                   setHorizonView(mode);
-                  if (mode === "deployed" && selectedBits > 1536) setSelectedBits(256);
+                  if (mode === "deployed" && stopIdx >= DEPLOYED_STOPS.length) {
+                    setStopIdx(2);
+                  }
                 }}
                 className={cn(
-                  "pb-1.5 -mb-px border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0",
+                  "pb-2 -mb-px border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0",
                   horizonView === mode
                     ? "border-oxblood text-ink font-medium"
                     : "border-transparent text-ink-secondary hover:text-ink"
@@ -358,36 +554,15 @@ export function SubexponentialPage() {
           </div>
         </div>
 
-        {/* Bit-size selector strip */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
-          <span className="font-editorial italic text-ink mr-1">Inspect key size:</span>
-          {presets.map((p) => (
-            <button
-              key={p.bits}
-              type="button"
-              onClick={() => setSelectedBits(p.bits)}
-              className={cn(
-                "px-2 py-0.5 font-mono text-[11px] border transition-colors cursor-pointer tabular",
-                p.bits === activePreset.bits
-                  ? "border-oxblood bg-oxblood/10 text-oxblood font-medium"
-                  : "border-ink/18 text-ink-secondary hover:border-ink/35 hover:text-ink"
-              )}
-            >
-              {p.label}
-              {p.tag ? ` (${p.tag})` : ""}
-            </button>
-          ))}
-        </div>
-
-        {/* Visual Classical-Only Complexity Plot FIRST */}
-        <div className="border-t border-t-ink/24 border-b border-b-ink/12 bg-paper-lift/65 py-2">
+        {/* Engraved open-paper SVG plotting ONLY strictly public formulas */}
+        <div className="border-y border-ink/18 bg-paper-lift py-2">
           <svg
             viewBox={`0 0 ${VB_W} ${VB_H}`}
             role="img"
             aria-label={
               horizonView === "far"
-                ? "Far-horizon log-log comparison of classical Pollard's rho against three Zhang L_q[1/2] models from 64 bits to 4 million bits"
-                : "Deployed-range linear comparison of classical Pollard's rho against Zhang's bare leading term and tightened model from 64 to 1,536 bits"
+                ? "Far-horizon log-log plot comparing Pollard's rho against the published leading asymptotic terms L_q[1/2, sqrt(12)] and L_q[1/2, sqrt(6)] from 64 bits to 4 million bits"
+                : "Linear-scale plot comparing Pollard's rho against the published leading asymptotic terms L_q[1/2, sqrt(12)] and L_q[1/2, sqrt(6)] from 64 to 1,024 bits"
             }
             className="w-full h-auto block"
           >
@@ -446,9 +621,9 @@ export function SubexponentialPage() {
                   </g>
                 ))}
                 <line
-                  x1={xFar(selectedBits)}
+                  x1={xFar(b)}
                   y1={PAD_T}
-                  x2={xFar(selectedBits)}
+                  x2={xFar(b)}
                   y2={PAD_T + PLOT_H}
                   stroke="var(--accent-oxblood)"
                   strokeWidth="1"
@@ -468,42 +643,74 @@ export function SubexponentialPage() {
                 >
                   deployed (64–521b)
                 </text>
-                <polyline points={farPaths.strict} fill="none" stroke="var(--ink-muted)" strokeWidth="1.6" strokeDasharray="2 3" />
-                <polyline points={farPaths.tight} fill="none" stroke="var(--accent-ochre)" strokeWidth="2.1" />
-                <polyline points={farPaths.bare} fill="none" stroke="var(--accent-oxblood)" strokeWidth="1.8" strokeDasharray="6 4" />
-                <polyline points={farPaths.rho} fill="none" stroke="var(--ink-primary)" strokeWidth="2.3" />
-                {[
-                  { b: BARE_CROSSOVER_B, y: rhoLog2(BARE_CROSSOVER_B), col: "var(--accent-oxblood)", lbl: "~418b" },
-                  { b: TIGHT_CROSSOVER_B, y: rhoLog2(TIGHT_CROSSOVER_B), col: "var(--accent-ochre)", lbl: "~14.4k" },
-                  { b: STRICT_CROSSOVER_B, y: rhoLog2(STRICT_CROSSOVER_B), col: "var(--ink-secondary)", lbl: "~647k" },
-                ].map((m) => (
-                  <g key={m.lbl}>
-                    <circle cx={xFar(m.b)} cy={yFar(m.y)} r="4" fill="var(--bg-paper-lift)" stroke={m.col} strokeWidth="2" />
-                    <text
-                      x={xFar(m.b) + 8}
-                      y={yFar(m.y) + 16}
-                      fontSize="11"
-                      fontFamily="IBM Plex Mono, monospace"
-                      fontWeight="600"
-                      fill={m.col}
-                      paintOrder="stroke"
-                      stroke="var(--bg-paper-lift)"
-                      strokeWidth="4"
-                    >
-                      {m.lbl}
-                    </text>
-                  </g>
-                ))}
-                {[
-                  { y: yFar(rhoLog2(4194304)), col: "var(--ink-primary)", txt: "Pollard's ρ (b/2)" },
-                  { y: yFar(zhangStrictLog2(4194304)), col: "var(--ink-secondary)", txt: "Preprint scale (dotted)" },
-                  { y: yFar(zhangTightenedLog2(4194304)), col: "var(--accent-ochre)", txt: "Tightened model" },
-                  { y: yFar(zhangBareLeadLog2(4194304)), col: "var(--accent-oxblood)", txt: "Bare lead √12 (dashed)" },
-                ].map((l) => (
-                  <text key={l.txt} x={PAD_L + PLOT_W + 10} y={l.y + 4} fontSize="11" fontFamily="IBM Plex Mono, monospace" fill={l.col}>
-                    {l.txt}
-                  </text>
-                ))}
+                <polyline
+                  points={farLines.gen}
+                  fill="none"
+                  stroke="var(--accent-oxblood)"
+                  strokeWidth="1.9"
+                  strokeDasharray="6 4"
+                />
+                <polyline
+                  points={farLines.spec}
+                  fill="none"
+                  stroke="var(--accent-ochre)"
+                  strokeWidth="1.7"
+                  strokeDasharray="3 3"
+                />
+                <polyline
+                  points={farLines.rho}
+                  fill="none"
+                  stroke="var(--ink-primary)"
+                  strokeWidth="2.3"
+                />
+                <circle
+                  cx={xFar(GENERAL_LEAD_CROSS_B)}
+                  cy={yFar(rhoLog2(GENERAL_LEAD_CROSS_B))}
+                  r="4"
+                  fill="var(--bg-paper-lift)"
+                  stroke="var(--accent-oxblood)"
+                  strokeWidth="2"
+                />
+                <text
+                  x={xFar(GENERAL_LEAD_CROSS_B) + 8}
+                  y={yFar(rhoLog2(GENERAL_LEAD_CROSS_B)) + 16}
+                  fontSize="11"
+                  fontFamily="IBM Plex Mono, monospace"
+                  fontWeight="600"
+                  fill="var(--accent-oxblood)"
+                  paintOrder="stroke"
+                  stroke="var(--bg-paper-lift)"
+                  strokeWidth="4"
+                >
+                  bare √12 (~418b)
+                </text>
+                <text
+                  x={PAD_L + PLOT_W + 10}
+                  y={yFar(rhoLog2(4194304)) + 4}
+                  fontSize="11"
+                  fontFamily="IBM Plex Mono, monospace"
+                  fill="var(--ink-primary)"
+                >
+                  Pollard’s ρ (b/2)
+                </text>
+                <text
+                  x={PAD_L + PLOT_W + 10}
+                  y={yFar(zhangGeneralLeadLog2(4194304)) - 2}
+                  fontSize="11"
+                  fontFamily="IBM Plex Mono, monospace"
+                  fill="var(--accent-oxblood)"
+                >
+                  General lead √12 (dashed)
+                </text>
+                <text
+                  x={PAD_L + PLOT_W + 10}
+                  y={yFar(zhangSpecialLeadLog2(4194304)) + 12}
+                  fontSize="11"
+                  fontFamily="IBM Plex Mono, monospace"
+                  fill="var(--accent-ochre)"
+                >
+                  Special lead √6 (dotted)
+                </text>
               </>
             ) : (
               <>
@@ -517,22 +724,59 @@ export function SubexponentialPage() {
                 />
                 {DEP_Y_TICKS.map((w) => (
                   <g key={w}>
-                    <line x1={PAD_L} y1={yDep(w)} x2={PAD_L + PLOT_W} y2={yDep(w)} stroke="var(--rule-hairline)" strokeWidth="1" />
-                    <text x={PAD_L - 8} y={yDep(w) + 4} textAnchor="end" fontSize="11" fontFamily="IBM Plex Mono, monospace" fill="var(--ink-muted)">
+                    <line
+                      x1={PAD_L}
+                      y1={yDep(w)}
+                      x2={PAD_L + PLOT_W}
+                      y2={yDep(w)}
+                      stroke="var(--rule-hairline)"
+                      strokeWidth="1"
+                    />
+                    <text
+                      x={PAD_L - 8}
+                      y={yDep(w) + 4}
+                      textAnchor="end"
+                      fontSize="11"
+                      fontFamily="IBM Plex Mono, monospace"
+                      fill="var(--ink-muted)"
+                    >
                       {w}
                     </text>
                   </g>
                 ))}
-                {DEP_X_TICKS.map((b) => (
-                  <g key={b}>
-                    <line x1={xDep(b)} y1={PAD_T} x2={xDep(b)} y2={PAD_T + PLOT_H} stroke="var(--rule-hairline)" strokeWidth="1" />
-                    <text x={xDep(b)} y={PAD_T + PLOT_H + 17} textAnchor="middle" fontSize="11" fontFamily="IBM Plex Mono, monospace" fill="var(--ink-muted)">
-                      {b}b
+                {DEP_X_TICKS.map((tk) => (
+                  <g key={tk}>
+                    <line
+                      x1={xDep(tk)}
+                      y1={PAD_T}
+                      x2={xDep(tk)}
+                      y2={PAD_T + PLOT_H}
+                      stroke="var(--rule-hairline)"
+                      strokeWidth="1"
+                    />
+                    <text
+                      x={xDep(tk)}
+                      y={PAD_T + PLOT_H + 17}
+                      textAnchor="middle"
+                      fontSize="11"
+                      fontFamily="IBM Plex Mono, monospace"
+                      fill="var(--ink-muted)"
+                    >
+                      {tk}b
                     </text>
                   </g>
                 ))}
-                {selectedBits <= DEP_B_MAX && (
-                  <line x1={xDep(selectedBits)} y1={PAD_T} x2={xDep(selectedBits)} y2={PAD_T + PLOT_H} stroke="var(--accent-oxblood)" strokeWidth="1" strokeDasharray="3 3" opacity="0.55" />
+                {b <= DEP_B_MAX && (
+                  <line
+                    x1={xDep(b)}
+                    y1={PAD_T}
+                    x2={xDep(b)}
+                    y2={PAD_T + PLOT_H}
+                    stroke="var(--accent-oxblood)"
+                    strokeWidth="1"
+                    strokeDasharray="3 3"
+                    opacity="0.55"
+                  />
                 )}
                 <text
                   x={(xDep(64) + xDep(521)) / 2}
@@ -547,13 +791,37 @@ export function SubexponentialPage() {
                 >
                   deployed curves (64–521b)
                 </text>
-                <polyline points={depPaths.tight} fill="none" stroke="var(--accent-ochre)" strokeWidth="2.1" />
-                <polyline points={depPaths.bare} fill="none" stroke="var(--accent-oxblood)" strokeWidth="1.8" strokeDasharray="6 4" />
-                <polyline points={depPaths.rho} fill="none" stroke="var(--ink-primary)" strokeWidth="2.3" />
-                <circle cx={xDep(BARE_CROSSOVER_B)} cy={yDep(rhoLog2(BARE_CROSSOVER_B))} r="4" fill="var(--bg-paper-lift)" stroke="var(--accent-oxblood)" strokeWidth="2" />
+                <polyline
+                  points={depLines.gen}
+                  fill="none"
+                  stroke="var(--accent-oxblood)"
+                  strokeWidth="1.9"
+                  strokeDasharray="6 4"
+                />
+                <polyline
+                  points={depLines.spec}
+                  fill="none"
+                  stroke="var(--accent-ochre)"
+                  strokeWidth="1.7"
+                  strokeDasharray="3 3"
+                />
+                <polyline
+                  points={depLines.rho}
+                  fill="none"
+                  stroke="var(--ink-primary)"
+                  strokeWidth="2.3"
+                />
+                <circle
+                  cx={xDep(GENERAL_LEAD_CROSS_B)}
+                  cy={yDep(rhoLog2(GENERAL_LEAD_CROSS_B))}
+                  r="4"
+                  fill="var(--bg-paper-lift)"
+                  stroke="var(--accent-oxblood)"
+                  strokeWidth="2"
+                />
                 <text
-                  x={xDep(BARE_CROSSOVER_B) + 8}
-                  y={yDep(rhoLog2(BARE_CROSSOVER_B)) + 15}
+                  x={xDep(GENERAL_LEAD_CROSS_B) + 8}
+                  y={yDep(rhoLog2(GENERAL_LEAD_CROSS_B)) + 16}
                   fontSize="11"
                   fontFamily="IBM Plex Mono, monospace"
                   fontWeight="600"
@@ -562,23 +830,53 @@ export function SubexponentialPage() {
                   stroke="var(--bg-paper-lift)"
                   strokeWidth="4"
                 >
-                  bare proxy ~418b
+                  bare √12 (~418b)
                 </text>
-                <text x={PAD_L + PLOT_W + 10} y={yDep(zhangTightenedLog2(1536)) + 4} fontSize="11" fontFamily="IBM Plex Mono, monospace" fill="var(--accent-ochre)">
-                  Tightened model
+                <circle
+                  cx={xDep(SPECIAL_LEAD_CROSS_B)}
+                  cy={yDep(rhoLog2(SPECIAL_LEAD_CROSS_B))}
+                  r="3.5"
+                  fill="var(--bg-paper-lift)"
+                  stroke="var(--accent-ochre)"
+                  strokeWidth="1.8"
+                />
+                <text
+                  x={PAD_L + PLOT_W + 10}
+                  y={yDep(rhoLog2(1024)) + 4}
+                  fontSize="11"
+                  fontFamily="IBM Plex Mono, monospace"
+                  fill="var(--ink-primary)"
+                >
+                  Pollard’s ρ (b/2)
                 </text>
-                <text x={PAD_L + PLOT_W + 10} y={yDep(rhoLog2(1536)) + 4} fontSize="11" fontFamily="IBM Plex Mono, monospace" fill="var(--ink-primary)">
-                  Pollard's ρ (b/2)
+                <text
+                  x={PAD_L + PLOT_W + 10}
+                  y={yDep(zhangGeneralLeadLog2(1024)) + 4}
+                  fontSize="11"
+                  fontFamily="IBM Plex Mono, monospace"
+                  fill="var(--accent-oxblood)"
+                >
+                  General lead √12 (dashed)
                 </text>
-                <text x={PAD_L + PLOT_W + 10} y={yDep(zhangBareLeadLog2(1536)) + 4} fontSize="11" fontFamily="IBM Plex Mono, monospace" fill="var(--accent-oxblood)">
-                  Bare lead √12 (dashed)
-                </text>
-                <text x={PAD_L + PLOT_W + 10} y={PAD_T + 14} fontSize="11" fontFamily="IBM Plex Mono, monospace" fill="var(--ink-muted)">
-                  Preprint scale &gt; 4.5k ↑
+                <text
+                  x={PAD_L + PLOT_W + 10}
+                  y={yDep(zhangSpecialLeadLog2(1024)) + 4}
+                  fontSize="11"
+                  fontFamily="IBM Plex Mono, monospace"
+                  fill="var(--accent-ochre)"
+                >
+                  Special lead √6 (dotted)
                 </text>
               </>
             )}
-            <text x={PAD_L + PLOT_W / 2} y={VB_H - 8} textAnchor="middle" fontSize="11" fontFamily="Archivo, sans-serif" fill="var(--ink-secondary)">
+            <text
+              x={PAD_L + PLOT_W / 2}
+              y={VB_H - 8}
+              textAnchor="middle"
+              fontSize="11"
+              fontFamily="Archivo, sans-serif"
+              fill="var(--ink-secondary)"
+            >
               Subgroup bit length b = ⌈log2 N⌉
             </text>
             <text
@@ -590,117 +888,101 @@ export function SubexponentialPage() {
               fill="var(--ink-secondary)"
               transform={`rotate(-90 16 ${PAD_T + PLOT_H / 2})`}
             >
-              Cost exponent log2(ops)
+              Leading exponent log2(ops)
             </text>
           </svg>
         </div>
 
-        {/* Crisp 4-number readout strip for the selected bit size */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-b border-ink/12 pb-3 font-mono text-xs tabular">
-          <div>
-            <div className="font-sans text-[11px] text-ink-muted">Pollard’s ρ (baseline)</div>
-            <div className="text-ink font-semibold">log<Sub>2</Sub> ≈ {formatExp(selRho)}</div>
-          </div>
-          <div>
-            <div className="font-sans text-[11px] text-ink-muted">Bare leading √12</div>
-            <div className="text-oxblood font-semibold">
-              {formatExp(selBare)}{" "}
-              <span className="text-[11px] font-normal text-ink-muted">({formatDelta(selBare - selRho)})</span>
-            </div>
-          </div>
-          <div>
-            <div className="font-sans text-[11px] text-ink-muted">Tightened model</div>
-            <div className="text-ochre font-semibold">
-              {formatExp(selTight)}{" "}
-              <span className="text-[11px] font-normal text-ink-muted">({formatDelta(selTight - selRho)})</span>
-            </div>
-          </div>
-          <div>
-            <div className="font-sans text-[11px] text-ink-muted">Preprint scale</div>
-            <div className="text-ink-secondary font-semibold">
-              {formatExp(selStrict)}{" "}
-              <span className="text-[11px] font-normal text-ink-muted">({formatDelta(selStrict - selRho)})</span>
-            </div>
-          </div>
+        {/* Native archival-range key-size scrub slider (zero off-spec pill bars) */}
+        <div className="flex items-center gap-3.5">
+          <label
+            htmlFor="subexp-bits-slider"
+            className="font-mono text-xs text-ink-subtle tabular shrink-0"
+          >
+            Key size: <span className="text-oxblood font-medium">{activeStop.label}</span>
+          </label>
+          <input
+            id="subexp-bits-slider"
+            type="range"
+            min={0}
+            max={activeStops.length - 1}
+            step={1}
+            value={clampedIdx}
+            onChange={(e) => setStopIdx(Number(e.target.value))}
+            className="archival-range flex-1"
+          />
         </div>
 
-        <p className="text-xs leading-relaxed text-ink-body">{activePreset.plainNote}</p>
-
-        {/* Compact separated strip for Pairing NFS & Shor */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1 text-xs">
-          <div className="border-l-2 border-ochre pl-3 space-y-0.5">
-            <div className="font-medium text-ink">
-              Different assumption: small-k pairing NFS (log<Sub>2</Sub> ≈ {formatExp(selNfs2)} at k = 2)
-            </div>
-            <p className="text-ink-body leading-relaxed">
-              Applies only to pairing-friendly curves with small embedding degree{" "}
-              <code className="font-mono text-[11px] text-ink">k</code> (such as supersingular{" "}
-              <code className="font-mono text-[11px] text-ink">SS-256</code>), not ordinary prime
-              curves like secp256k1 or P-256.
-            </p>
-          </div>
-          <div className="border-l-2 border-moss pl-3 space-y-0.5">
-            <div className="font-medium text-ink">
-              Different hardware: Shor’s algorithm (<Pow2 exp={Math.round(selShor)} approx suffix="logical gates" />)
-            </div>
-            <p className="text-ink-body leading-relaxed">
-              Fault-tolerant quantum model scaling as{" "}
-              <code className="font-mono text-[11px] text-ink">O(b<Sup>3</Sup>)</code> logical gates
-              and ~{(selectedBits * 9).toLocaleString("en-US")} logical qubits before error
-              correction overhead.
-            </p>
-          </div>
+        {/* Clean booktabs table of strictly public formulas */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs border-t border-t-ink/24 border-b border-b-ink/12">
+            <thead>
+              <tr className="border-b border-ink/12 text-[11px] text-ink-muted">
+                <th className="py-2 pr-3 font-medium">Curve / model</th>
+                <th className="py-2 px-3 font-medium">Published formula</th>
+                <th className="py-2 px-3 font-medium text-right">
+                  At b = {b.toLocaleString("en-US")}
+                </th>
+                <th className="py-2 pl-3 font-medium">Scope</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-ink/12 font-mono text-[11px] tabular">
+              <tr>
+                <td className="py-2 pr-3 font-sans font-semibold text-ink">Pollard’s ρ</td>
+                <td className="py-2 px-3 text-ink">b / 2</td>
+                <td className="py-2 px-3 text-right text-ink">{fmtExp(rhoVal)}</td>
+                <td className="py-2 pl-3 font-sans text-ink-body">
+                  Generic group ops; fastest practical attack on 64–521-bit prime curves
+                </td>
+              </tr>
+              <tr>
+                <td className="py-2 pr-3 font-sans font-semibold text-oxblood">
+                  Zhang general lead
+                </td>
+                <td className="py-2 px-3 text-oxblood">
+                  √12 · √(b log<Sub>2</Sub> b)
+                </td>
+                <td className="py-2 px-3 text-right text-oxblood">{fmtExp(genVal)}</td>
+                <td className="py-2 pl-3 font-sans text-ink-body">
+                  Published leading term only (drops + o(1) lower-order overhead)
+                </td>
+              </tr>
+              <tr>
+                <td className="py-2 pr-3 font-sans font-semibold text-ochre">
+                  Zhang special-family lead
+                </td>
+                <td className="py-2 px-3 text-ochre">
+                  √6 · √(b log<Sub>2</Sub> b)
+                </td>
+                <td className="py-2 px-3 text-right text-ochre">{fmtExp(specVal)}</td>
+                <td className="py-2 pl-3 font-sans text-ink-body">
+                  Restricted families in preprint notes (char 2/3, subfields, smooth CM)
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
 
-        {/* Quiet disclosure for exact plotted formulas & caveats */}
-        <details className="border-t border-ink/12 pt-3 text-xs text-ink-body">
-          <summary className="cursor-pointer select-none font-mono text-[11px] text-ink-secondary hover:text-oxblood">
-            Model formulas, units &amp; caveats (illustrative bit-op envelopes vs. group-op baseline)
-          </summary>
-          <div className="mt-2.5 space-y-1.5 font-mono text-[11px] text-ink-body leading-relaxed">
-            <div>• Pollard’s ρ: b/2 generic curve group ops (O(√N)).</div>
-            <div>• Bare leading term: √12·√(b log<Sub>2</Sub> b) claimed leading proxy (crosses b/2 near 418b).</div>
-            <div>• Tightened model: √12·√(b log<Sub>2</Sub> b) + 47√b + 27 heuristic lower-order fit anchored near log<Sub>2</Sub> ≈ 936 at b = 256 (crosses near 14.4k).</div>
-            <div>• Preprint scale: √12·√(b log<Sub>2</Sub> b) + 387√b + 12 heuristic fit anchored near literal preprint constants log<Sub>2</Sub> ≈ 6,361 at b = 256 (crosses near 647k).</div>
-            <div className="text-ink-muted pt-1">
-              Crossings compare bit-operation upper bounds with group-operation counts; they are
-              illustrative scale landmarks rather than measured runtime break-even points.
-            </div>
-          </div>
-        </details>
-      </section>
+        <p className="text-xs leading-relaxed text-ink-body">{activeStop.context}</p>
 
-      {/* 4. PROGRESSIVE DISCLOSURE: FULL EXACT EQUATIONS & WORKED E/F_17 VERIFICATION */}
-      <section id="under-the-hood" className="border-t border-t-ink/24 pt-5 space-y-4">
-        <button
-          type="button"
-          aria-expanded={showMathDrawer}
-          onClick={() => setShowMathDrawer((v) => !v)}
-          className="w-full flex items-center justify-between gap-3 text-left group cursor-pointer"
-        >
-          <div className="space-y-0.5">
-            <div className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink group-hover:text-oxblood transition-colors leading-tight">
-              Under the hood: exact equations &amp; worked 𝔽<Sub>17</Sub> verification
-            </div>
-            <p className="text-xs text-ink-muted">
-              Optional technical deep dive: full 4×4 radix cube, Ω(v) zero-inverter formula, Tate
-              deformation in k[[S]], 3×3 nodal phase matrix, 8-child Gram recovery check, and √12
-              derivation.
-            </p>
-          </div>
-          <span className="inline-flex items-center gap-1 font-mono text-xs text-oxblood shrink-0">
-            <span>{showMathDrawer ? "Hide math" : "Expand math"}</span>
-            <ChevronRight
-              className={cn("h-4 w-4 transition-transform", showMathDrawer && "rotate-90")}
-            />
-          </span>
-        </button>
-
-        {showMathDrawer && (
-          <div className="pt-4">
-            <SubexponentialSection embedded />
-          </div>
-        )}
+        {/* Quiet archival footer note linking to pairing curves & Shor without leaking unrelated metrics */}
+        <div className="border-t border-ink/12 pt-3.5 text-xs text-ink-muted">
+          <p className="max-w-[68ch] leading-relaxed">
+            <span className="font-editorial italic text-ink">Other attack models:</span> on a future
+            fault-tolerant quantum computer, Shor’s algorithm scales as{" "}
+            <code className="font-mono text-[11px] text-ink">
+              O(b<Sup>3</Sup>)
+            </code>{" "}
+            logical gates (<Pow2 exp={Math.round(shorVal)} approx suffix="logical gates" /> at{" "}
+            <code className="font-mono text-[11px] text-ink">b = {b.toLocaleString("en-US")}</code>
+            , before error correction). For pairing-friendly curves whose bilinear map lands in a
+            small extension field (small embedding degree), see{" "}
+            <Link to="/algorithms#pairings" className="editorial-link text-oxblood">
+              pairing attacks on /algorithms
+            </Link>
+            .
+          </p>
+        </div>
       </section>
     </main>
   );

@@ -526,12 +526,11 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
     }
     expect(html).not.toContain("—");
 
-    // Zero raw Unicode superscripts/subscripts or em-dashes in frontier & subexponential source
+    // Zero raw Unicode superscripts/subscripts, em-dashes, or AI tells in frontier & subexponential source
     for (const relPath of [
       "web/src/components/UnbrokenFrontierSection.tsx",
       "web/src/components/SubexponentialPage.tsx",
-      "web/src/components/SubexponentialDemoStage.tsx",
-      "web/src/components/SubexponentialSection.tsx",
+      "web/src/components/SubexpInteractivePlate.tsx",
       "web/src/lib/subexpTrace.ts",
     ]) {
       const src = fs.readFileSync(path.resolve(process.cwd(), relPath), "utf8");
@@ -539,12 +538,12 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
       expect(src).not.toContain("—");
     }
 
-    // /algorithms stays compact and links cleanly to the dedicated /subexponential demo page
+    // /algorithms stays compact and links cleanly to the dedicated /subexponential walkthrough
     expect(html).toContain('id="subexponential"');
     expect(html).toContain('href="/subexponential"');
     expect(html).toContain("Tate-degeneration counting (Zhang, Dec 2026)");
 
-    // Dedicated /subexponential visual Press-Play demo + Far Horizon context page
+    // Dedicated /subexponential 4-plate Play walkthrough + strictly public scaling context
     const subexpHtml = renderToStaticMarkup(
       React.createElement(
         MemoryRouter,
@@ -553,17 +552,17 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
       )
     );
     expect(subexpHtml).not.toContain("—");
-    expect(subexpHtml).toContain("How the Dec 2026 subexponential attack works");
-    expect(subexpHtml).toContain("Play demo");
-    expect(subexpHtml).toContain("Halve the range");
-    expect(subexpHtml).toContain("Pinch the curve");
-    expect(subexpHtml).toContain("Spin the arrows");
-    expect(subexpHtml).toContain("Collapse the tree");
-    expect(subexpHtml).toContain("Does this threaten 256-bit curves?");
-    expect(subexpHtml).toContain("~418b");
-    expect(subexpHtml).toContain("~14.4k");
-    expect(subexpHtml).toContain("~647k");
-    expect(subexpHtml).toContain("Under the hood: exact equations");
+    expect(subexpHtml.toLowerCase()).not.toContain("worked");
+    expect(subexpHtml).not.toContain("936");
+    expect(subexpHtml).not.toContain("6,361");
+    expect(subexpHtml).not.toContain("Small-k pairing NFS");
+    expect(subexpHtml).toContain("How the Dec 2026 subexponential elliptic curve attack runs");
+    expect(subexpHtml).toContain("Play 20 Questions instead of walking randomly");
+    expect(subexpHtml).toContain("Pinch the smooth curve until adding turns into multiplying");
+    expect(subexpHtml).toContain("Turn products into spinning arrows that cancel noise");
+    expect(subexpHtml).toContain("Shrink the bell curve down one line instead of a branching tree");
+    expect(subexpHtml).toContain("Does this threaten deployed 256-bit curves?");
+    expect(subexpHtml).toContain("bare √12 (~418b)");
   });
 });
 
