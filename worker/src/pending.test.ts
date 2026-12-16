@@ -468,7 +468,7 @@ describe("Offline validation quarantine lifecycle & independent Python audit", (
       );
 
     const rustVecs: Record<
-      "curve125" | "eccp-131" | "secp144k1" | "fourq" | "ed448" | "p521" | "brainpoolp256r1" | "ss-68" | "ss-224" | "cp3-240" | "mnt6-159" | "bls12-184" | "ss-512" | "ss-512-trapdoor" | "mnt4-298" | "bls12-256" | "mnt6-124" | "bls24-509",
+      "curve125" | "eccp-131" | "secp144k1" | "fourq" | "ed448" | "p521" | "brainpoolp256r1" | "ss-68" | "ss-224" | "cp3-240" | "mnt6-159" | "bls12-184" | "ss-512" | "ss-512-trapdoor" | "mnt4-298" | "bls12-256" | "mnt6-124" | "bls24-509" | "rfc6509",
       { pubHex: string; sigHex: string; drandDerivedHex: string; expectedStatus: 201 | 202; cofactor: bigint }
     > = {
       curve125: {
@@ -597,6 +597,13 @@ describe("Offline validation quarantine lifecycle & independent Python audit", (
         expectedStatus: 201,
         cofactor: 4n,
       },
+      rfc6509: {
+        pubHex: "032e6439f4ad087d84ef54f224d9a1f113eae87407e6b1d819be946014a21f8ba27501ab928ac815ca5e3f76863f4ca64235e721068e6f8a0ea963591734409bab6fb44a28468b966588048fa8d66f95f8587c543f651465648e4f652b1124b2d51513bcccf276ffdf86c3a434a7cd6b6696356cc3ec6a3d6def51bc19557a4f2b",
+        sigHex: "0ecf5306257a6a8d06c58df1226102400759fb50cdb1f8dbf9c85b4a3c0b3657baedad57ac459e1a5e0ca4150880c0965aeb74942887b43dadb781155801d4cf4dcd5b7be8cfd973cc6b6b4e210a06133120e1d6c94b768a5bbf5b79ff50aee16b4cede0a3547993c4979fc5b80b433b7799516d4f569b8c927453552bf6a5980623ffc920a63a7097a8aa4f7644c99b407781c7acf2b96d5fcad2fe871535c43f76f6f73dbda29fabb556b6c3bc01b28e3886aa263dee718fc4bf0d6852996a6a79d04675f60895a2846a0100cb6300556d71a3412d756ac7c3bd4c1c7bf279b68610bfa9a15b3ef9883c32e32c28473740279d1e322a079fd02a3ded38d851",
+        drandDerivedHex: "028ad0c86269c027e36b6f8677aef7871dea2dff93faac0fcd8f65d22e00805b27790f5be44cdfc591a4a380d70d717796622398675973b53054b4c4802569300a6e51c1657bbe0d517ce4f53cafad2baa193ad0419f3720be3f8d73d9eb6e2881c037cd237851c2ae1bd15d4891c02c83816e0590346d4966a7bf537c0200b759",
+        expectedStatus: 202,
+        cofactor: 4n,
+      },
     };
 
     const app = createApp({
@@ -631,6 +638,7 @@ describe("Offline validation quarantine lifecycle & independent Python audit", (
       "ss-512-trapdoor",
       "ss-68",
       "ss-224",
+      "rfc6509",
     ] as const) {
       const vec = rustVecs[curveId];
       const submitResp = await app.fetch(

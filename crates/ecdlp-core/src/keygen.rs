@@ -319,8 +319,8 @@ mod tests {
     use crate::curves::ALL_CURVES;
 
     #[test]
-    fn test_derive_all_43_curves_rfc9380_for_live_beacon() {
-        assert_eq!(ALL_CURVES.len(), 43);
+    fn test_derive_all_44_curves_rfc9380_for_live_beacon() {
+        assert_eq!(ALL_CURVES.len(), 44);
         let rand: [u8; 32] = hex::decode(
             "d4d4d8ddd26e605073576945d3d7601fe0fd1030a640502b3d7f777345f6bfe1",
         )
@@ -495,6 +495,16 @@ mod tests {
                 assert_eq!(
                     live_pk.uncompressed_hex.as_deref(),
                     Some("0488004807b7d3bd1e07fa51c9c5e3aaba08ff4c54b2aabd7a3e37d61973238f602a364f65ecb534b21726f97aa1da0c3edc5d63a0f6755b9bf7338b90bf74908242820c43130dd65f894f1a0ea966623d691f25f9a7283e3fc0491a6df23e5ac94a9037288a82c0a51101deeaaa9706032961c795429258043f620ebe3b6bef64")
+                );
+            }
+            if spec.id == CurveId::Rfc6509 {
+                assert_eq!(
+                    pk.compressed_hex,
+                    "028ad0c86269c027e36b6f8677aef7871dea2dff93faac0fcd8f65d22e00805b27790f5be44cdfc591a4a380d70d717796622398675973b53054b4c4802569300a6e51c1657bbe0d517ce4f53cafad2baa193ad0419f3720be3f8d73d9eb6e2881c037cd237851c2ae1bd15d4891c02c83816e0590346d4966a7bf537c0200b759"
+                );
+                assert_eq!(
+                    pk.uncompressed_hex.as_deref(),
+                    Some("048ad0c86269c027e36b6f8677aef7871dea2dff93faac0fcd8f65d22e00805b27790f5be44cdfc591a4a380d70d717796622398675973b53054b4c4802569300a6e51c1657bbe0d517ce4f53cafad2baa193ad0419f3720be3f8d73d9eb6e2881c037cd237851c2ae1bd15d4891c02c83816e0590346d4966a7bf537c0200b7597cb2434a4df470fae39234f041edfae34b3a558e7f23df585074ad0c4a3d4bb62d1e575a727e28890554fe07bec00774adfd48b3614ace2fb423e709c3dfbcf38940145da85e3169aab0b148f1b72247c18e355ba59ef34793d8abaff96add84b41e2e802f27b629edfb3e435995e89b692563b382118a02972fd954f37d8ed4")
                 );
             }
         }

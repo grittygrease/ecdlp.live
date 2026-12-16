@@ -217,6 +217,11 @@ export const CURVE_DOSSIER: Record<CurveId, CurveDossier> = {
     origin: "Constructed stepping stone; not used in production. Matches BN254's 3,070-bit target-field width with a smaller 172-bit G_1 subgroup.",
     weaknesses: "Cold-start is curve-limited at 2^85 GLV-6 rho in its 172-bit G_1 subgroup, while one-time 3,070-bit GF(p^12)* STNFS precomputation lowers online descent to 2^73 (Guillevic, ePrint 2019/1371).",
   },
+  rfc6509: {
+    category: "Pairing-friendly · Supersingular (y^2 = x^3 - 3x, k = 2, h = 4)",
+    whereUsed: "IETF RFC 6509 MIKEY-SAKKE Parameter Set 1 (3GPP Mission-Critical Push-To-Talk, UK Emergency Services Network, VoIP IBE key exchange).",
+    weaknesses: "RFC 6508 rated 1,024-bit p at 112-bit security before Conjugation NFS on 2,048-bit GF(p^2)* lowered cold security to ~2^97 (~2^68 online descent after precomputation); the 1,024-bit CESG/GCHQ prime also carries no published NUMS generation seed. Broken by Shor's algorithm.",
+  },
   bn254: {
     category: "Pairing-friendly · Barreto-Naehrig (alt_bn128, k = 12, h = 1)",
     whereUsed: "Ethereum ecPairing precompiles (EIP-196/197), Groth16 and PLONK zk-SNARK verifiers, Tornado, Aztec, and zkSync rollups.",

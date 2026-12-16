@@ -96,6 +96,7 @@ export const CURVE_VISUALS: Record<CurveId, CurveVisualSpec> = {
   "ss-512-trapdoor": { accentHex: "#7A5B00", bandLabel: "Trapdoor demo", family: "supersingular_k2" },
   "mnt4-298": { accentHex: "#9A1920", bandLabel: "Legacy", family: "mnt4_k4" },
   "bls12-256": { accentHex: "#8D1525", bandLabel: "Legacy", family: "bn_bls12" },
+  rfc6509: { accentHex: "#88162B", bandLabel: "Production", family: "supersingular_k2" },
   bn254: { accentHex: "#961524", bandLabel: "Production", family: "bn_bls12" },
   "bls12-381": { accentHex: "#7F1226", bandLabel: "Production", family: "bn_bls12" },
   "bls24-509": { accentHex: "#3D2929", bandLabel: "Production", family: "bn_bls12" },

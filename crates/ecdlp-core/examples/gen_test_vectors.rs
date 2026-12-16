@@ -150,6 +150,10 @@ fn main() {
             CurveId::Bls24509,
             "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233",
         ),
+        (
+            CurveId::Rfc6509,
+            "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+        ),
     ];
     for &(cid, d_hex) in big_cases {
         let c = BigWeierstrassCurve::for_curve(cid).unwrap();

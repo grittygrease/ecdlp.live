@@ -82,6 +82,8 @@ pub enum CurveId {
     Mnt4298,
     #[serde(rename = "bls12-256")]
     Bls12256,
+    #[serde(rename = "rfc6509")]
+    Rfc6509,
     #[serde(rename = "bn254")]
     Bn254,
     #[serde(rename = "bls12-381")]
@@ -133,6 +135,7 @@ impl CurveId {
             CurveId::Ss512Trapdoor => "ss-512-trapdoor",
             CurveId::Mnt4298 => "mnt4-298",
             CurveId::Bls12256 => "bls12-256",
+            CurveId::Rfc6509 => "rfc6509",
             CurveId::Bn254 => "bn254",
             CurveId::Bls12381 => "bls12-381",
             CurveId::Bls24509 => "bls24-509",
@@ -181,6 +184,7 @@ impl CurveId {
             "ss-512-trapdoor" => Some(CurveId::Ss512Trapdoor),
             "mnt4-298" => Some(CurveId::Mnt4298),
             "bls12-256" => Some(CurveId::Bls12256),
+            "rfc6509" => Some(CurveId::Rfc6509),
             "bn254" => Some(CurveId::Bn254),
             "bls12-381" => Some(CurveId::Bls12381),
             "bls24-509" => Some(CurveId::Bls24509),
@@ -815,6 +819,20 @@ pub const ALL_CURVES: &[CurveSpec] = &[
         browser_solvable: false,
         webcrypto_native: false,
         usage_note: "Opaque non-NUMS trapdoor demo (1,024-bit GF(p^2), paired with NUMS SS-512)",
+    },
+    CurveSpec {
+        id: CurveId::Rfc6509,
+        display_name: "RFC 6509",
+        alias: "MIKEY-SAKKE (1,024b p, k=2)",
+        tier: "canary",
+        bits: 1022,
+        coord_bytes: 128,
+        sig_bytes: 256,
+        sig_scheme: "ECDSA-SHA512",
+        expected_rho_ops: "~2^97 NFS",
+        browser_solvable: false,
+        webcrypto_native: false,
+        usage_note: "IETF RFC 6509 (3GPP MCPTT, UK ESN) · opaque 1,024b p, 2,048b GF(p^2)",
     },
 ];
 

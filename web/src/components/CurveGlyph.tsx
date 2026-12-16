@@ -125,6 +125,7 @@ const CURVE_TO_FAMILY: Record<AnyCurveId, CurveFamilyId> = {
   "ss-512-j0": "supersingular_k2",
   "mnt4-298": "mnt4_k4",
   "bls12-256": "bn_bls12",
+  rfc6509: "supersingular_k2",
   bn254: "bn_bls12",
   "bls12-381": "bn_bls12",
   "bls24-509": "bn_bls12",

@@ -39,6 +39,7 @@ export type CurveId =
   | "ss-512-trapdoor"
   | "mnt4-298"
   | "bls12-256"
+  | "rfc6509"
   | "bn254"
   | "bls12-381"
   | "bls24-509";
@@ -903,6 +904,28 @@ export const ALL_CURVES: readonly CurveMetadata[] = [
     usageNote: "Barreto-Lynn-Scott k=12 · 3,070-bit target field",
   },
   {
+    id: "rfc6509",
+    displayName: "RFC 6509",
+    alias: "MIKEY-SAKKE (1,024b p, k=2)",
+    track: "pairing",
+    tier: "canary",
+    belowProductionLine: true,
+    startDate: "2026-12-16",
+    bits: 1022,
+    effectiveSecurityBits: 97,
+    coordBytes: 128,
+    sigBytes: 256,
+    sigScheme: "ECDSA-SHA512",
+    expectedRhoOps: "~2⁹⁷ NFS",
+    embeddingDegree: 2,
+    fieldBits: 1024,
+    targetFieldBits: 2048,
+    limitingFront: "GT",
+    browserSolvable: false,
+    webcryptoNative: false,
+    usageNote: "IETF RFC 6509 (3GPP MCPTT, UK ESN) · opaque 1,024b p, 2,048b GF(p²)",
+  },
+  {
     id: "bn254",
     displayName: "BN254",
     alias: "alt_bn128 (EIP-196/197)",
@@ -1174,6 +1197,7 @@ export type BigIntWeierstrassCurveId =
   | "ss-512-trapdoor"
   | "mnt4-298"
   | "bls12-256"
+  | "rfc6509"
   | "bn254"
   | "bls12-381"
   | "bls24-509";
@@ -1662,6 +1686,22 @@ export const SMALL_AND_112_PARAMS: Record<
     gx: 0x64d3dc3ead5f79cc6e02e79c06fe658eb4b85e0c0f5c2f1f30fbd76d542e14cen,
     gy: 0x9fd73484e8bbd18651dd896f06524e38b2a47de4d204f59a6788592cc394eb0cn,
     h2cMap: "svdw",
+  },
+  // Production RFC 6509 Parameter Set 1 (MIKEY-SAKKE, Feb 2012, CESG/GCHQ):
+  // Supersingular y^2 = x^3 - 3x mod p, k = 2, opaque 1,024b p = 3 mod 8, 1,022b q = (p+1)/4, h = 4, 2,048b GF(p^2)
+  rfc6509: {
+    id: "rfc6509",
+    bits: 1022,
+    coordBytes: 128,
+    scalarBytes: 128,
+    p: 0x997abb1f0a563fda65c61198dad0657a416c0ce19cb48261be9ae358b3e01a2ef40aab27e2fc0f1b228730d531a59cb0e791b39ff7c88a19356d27f4a666a6d0e26c6487326b4cd4512ac5cd65681ce1b6aff4a831852a82a7cf3c521c3c09aa9f94d6af56971f1ffce3e82389857db080c5df10ac7ace87666d807afea85febn,
+    a: 0x997abb1f0a563fda65c61198dad0657a416c0ce19cb48261be9ae358b3e01a2ef40aab27e2fc0f1b228730d531a59cb0e791b39ff7c88a19356d27f4a666a6d0e26c6487326b4cd4512ac5cd65681ce1b6aff4a831852a82a7cf3c521c3c09aa9f94d6af56971f1ffce3e82389857db080c5df10ac7ace87666d807afea85fe8n,
+    b: 0n,
+    n: 0x265eaec7c2958ff69971846636b4195e905b0338672d20986fa6b8d62cf8068bbd02aac9f8bf03c6c8a1cc354c69672c39e46ce7fdf222864d5b49fd2999a9b4389b1921cc9ad335144ab173595a07386dabfd2a0c614aa0a9f3cf14870f026aa7e535abd5a5c7c7ff38fa08e2615f6c203177c42b1eb3a1d99b601ebfaa17fbn,
+    h: 4n,
+    gx: 0x53fc09ee332c29ad0a7990053ed9b52a2b1a2fd60aec69c698b2f204b6ff7cbfb5edb6c0f6ce2308ab10db9030b09e1043d5f22cdb9dfa55718bd9e7406ce8909760af765dd5bccb337c86548b72f2e1a702c3397a60de74a7c1514dba66910dd5cfb4cc80728d87ee9163a5b63f73ec80ec46c4967e0979880dc8abeae63895n,
+    gy: 0x0a8249063f6009f1f9f1f0533634a135d3e82016029906963d778d821e141178f5ea69f4654ec2b9e7f7f5e5f0de55f66b598ccf9a140b2e416cff0ca9e032b970dae117ad547c6ccad696b5b7652fe0ac6f1e80164aa989492d979fc5a4d5f213515ad7e9cb99a980bdad5ad5bb4636adb9b5706a67dcde75573fd71bef16d7n,
+    h2cMap: "svdw-sha512",
   },
   bn254: {
     id: "bn254",
@@ -2183,6 +2223,15 @@ export const RFC9380_SPECS: Record<CurveId, Rfc9380SuiteSpec> = {
     map: "SVDW",
     L: 48,
     zSigned: -3,
+    rfcSection: "RFC 9380 §6.6.1",
+  },
+  rfc6509: {
+    suiteId: "RFC6509_XMD:SHA-512_SVDW_RO_",
+    dst: "ECDLP.LIVE-V1-with-RFC6509_XMD:SHA-512_SVDW_RO_",
+    hash: "SHA-512",
+    map: "SVDW",
+    L: 160,
+    zSigned: 1,
     rfcSection: "RFC 9380 §6.6.1",
   },
   bn254: {

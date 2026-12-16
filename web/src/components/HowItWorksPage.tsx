@@ -174,11 +174,13 @@ export function HowItWorksPage({ initialTab }: HowItWorksPageProps) {
   const hasBls24509 = isCurveActiveOnDate("bls24-509", today, includeScheduled);
   const hasSs512 = isCurveActiveOnDate("ss-512", today, includeScheduled);
   const hasSs512Trapdoor = isCurveActiveOnDate("ss-512-trapdoor", today, includeScheduled);
+  const hasRfc6509 = isCurveActiveOnDate("rfc6509", today, includeScheduled);
   const sha512EcdsaList = [
     ...(hasP521 ? ["P-521"] : []),
     ...(hasBls24509 ? ["BLS24-509"] : []),
     ...(hasSs512 ? ["SS-512"] : []),
     ...(hasSs512Trapdoor ? ["SS-512-Trapdoor"] : []),
+    ...(hasRfc6509 ? ["RFC 6509"] : []),
   ];
 
   const weierstrassCount = activeCurves.filter(

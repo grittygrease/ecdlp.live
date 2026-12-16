@@ -37,6 +37,7 @@ function buildAlgorithms(today: string, includeScheduled: boolean): AlgoEntry[] 
   const hasBls12184 = isCurveActiveOnDate("bls12-184", today, includeScheduled);
   const hasBls12256 = isCurveActiveOnDate("bls12-256", today, includeScheduled);
   const hasBls24509 = isCurveActiveOnDate("bls24-509", today, includeScheduled);
+  const hasRfc6509 = isCurveActiveOnDate("rfc6509", today, includeScheduled);
   const hasFourQ = isCurveActiveOnDate("fourq", today, includeScheduled);
   const hasSs384 = isCurveActiveOnDate("ss-384", today, includeScheduled);
   const hasSs512 = isCurveActiveOnDate("ss-512", today, includeScheduled);
@@ -255,6 +256,7 @@ export function AlgorithmsPage() {
   const hasBls12184 = isCurveActiveOnDate("bls12-184", today, includeScheduled);
   const hasBls12256 = isCurveActiveOnDate("bls12-256", today, includeScheduled);
   const hasBls24509 = isCurveActiveOnDate("bls24-509", today, includeScheduled);
+  const hasRfc6509 = isCurveActiveOnDate("rfc6509", today, includeScheduled);
   const hasSs384 = isCurveActiveOnDate("ss-384", today, includeScheduled);
   const hasSs512 = isCurveActiveOnDate("ss-512", today, includeScheduled);
 
@@ -944,6 +946,41 @@ export function AlgorithmsPage() {
                       className="editorial-link inline-flex items-center gap-0.5 text-ink-secondary hover:text-oxblood"
                     >
                       <span>ePrint 2019/1371</span>
+                      <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+                    </a>
+                    ).
+                  </p>
+                </div>
+              )}
+
+              {hasRfc6509 && (
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                    <CurveGlyph
+                      curveId="rfc6509"
+                      color={CURVE_PRESENTATION.rfc6509.accent}
+                      size={14}
+                    />
+                    <Link to="/curve/rfc6509" className="hover:text-oxblood transition-colors">
+                      RFC 6509 (<Pow2 exp={97} />)
+                    </Link>
+                  </div>
+                  <p className="text-ink-body leading-[1.6]">
+                    Deployed MIKEY-SAKKE{" "}
+                    <code className="font-mono text-[11px]">k = 2</code> supersingular canary
+                    (opaque 1,024-bit{" "}
+                    <code className="font-mono text-[11px]">p</code>, 2,048-bit{" "}
+                    <code className="font-mono text-[11px]">
+                      <FieldStar exp="2" />
+                    </code>
+                    ) sitting near 97-bit cold / 68-bit online Conjugation NFS (
+                    <a
+                      href="https://www.rfc-editor.org/rfc/rfc6509"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="editorial-link inline-flex items-center gap-0.5 text-ink-secondary hover:text-oxblood"
+                    >
+                      <span>RFC 6509</span>
                       <ExternalLink className="h-2.5 w-2.5 shrink-0" />
                     </a>
                     ).

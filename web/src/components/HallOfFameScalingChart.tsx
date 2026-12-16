@@ -719,6 +719,7 @@ export function HallOfFameScalingChart({
         c.id === "bn-128" ||
         c.id === "mnt4-298" ||
         c.id === "bls12-256" ||
+        c.id === "rfc6509" ||
         c.id === "bn254" ||
         c.id === "bls12-381" ||
         c.id === "bls24-509";

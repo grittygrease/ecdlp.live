@@ -106,11 +106,11 @@ describe("drand quicknet daily anchor & BLS12-381 verification", () => {
   });
 });
 
-describe("Rust WASM <-> TypeScript Worker parity & 43-curve coverage", () => {
-  it("derives valid public keys on all 43 curves and matches slim Rust WASM byte-for-byte on 36/52/64-bit prime & supersingular curves", () => {
-    expect(ALL_CURVES.length).toBe(43);
+describe("Rust WASM <-> TypeScript Worker parity & 44-curve coverage", () => {
+  it("derives valid public keys on all 44 curves and matches slim Rust WASM byte-for-byte on 36/52/64-bit prime & supersingular curves", () => {
+    expect(ALL_CURVES.length).toBe(44);
     expect(PRIME_LADDER_CURVES.length).toBe(18);
-    expect(PAIRING_LADDER_CURVES.length).toBe(16);
+    expect(PAIRING_LADDER_CURVES.length).toBe(17);
     expect(AUXILIARY_CURVES.map((c) => c.id)).toEqual([
       "ss-68",
       "ss-224",
@@ -150,6 +150,7 @@ describe("Rust WASM <-> TypeScript Worker parity & 43-curve coverage", () => {
     expect(ALL_CURVES.some((c) => c.id === "mnt6-124")).toBe(true);
     expect(ALL_CURVES.some((c) => c.id === "mnt4-298")).toBe(true);
     expect(ALL_CURVES.some((c) => c.id === "bls12-256")).toBe(true);
+    expect(ALL_CURVES.some((c) => c.id === "rfc6509")).toBe(true);
     expect(ALL_CURVES.some((c) => c.id === "bn254")).toBe(true);
     expect(ALL_CURVES.some((c) => c.id === "bls12-381")).toBe(true);
     expect(ALL_CURVES.some((c) => c.id === "bls24-509")).toBe(true);
@@ -553,6 +554,14 @@ describe("Rust WASM <-> TypeScript Worker parity & 43-curve coverage", () => {
         uncompressedHex: "0408e3d8137179fe2dff360d771d67978f60acabbc38a820c208fcc9219d5edaee905c7240e957fed457c0ea656014dcd44a8c5e6cd98ef95d",
         xHex: "08e3d8137179fe2dff360d771d67978f60acabbc38a820c208fcc921",
         yHex: "9d5edaee905c7240e957fed457c0ea656014dcd44a8c5e6cd98ef95d",
+        x25519UHex: null,
+      },
+      {
+        curveId: "rfc6509" as const,
+        compressedHex: "028ad0c86269c027e36b6f8677aef7871dea2dff93faac0fcd8f65d22e00805b27790f5be44cdfc591a4a380d70d717796622398675973b53054b4c4802569300a6e51c1657bbe0d517ce4f53cafad2baa193ad0419f3720be3f8d73d9eb6e2881c037cd237851c2ae1bd15d4891c02c83816e0590346d4966a7bf537c0200b759",
+        uncompressedHex: "048ad0c86269c027e36b6f8677aef7871dea2dff93faac0fcd8f65d22e00805b27790f5be44cdfc591a4a380d70d717796622398675973b53054b4c4802569300a6e51c1657bbe0d517ce4f53cafad2baa193ad0419f3720be3f8d73d9eb6e2881c037cd237851c2ae1bd15d4891c02c83816e0590346d4966a7bf537c0200b7597cb2434a4df470fae39234f041edfae34b3a558e7f23df585074ad0c4a3d4bb62d1e575a727e28890554fe07bec00774adfd48b3614ace2fb423e709c3dfbcf38940145da85e3169aab0b148f1b72247c18e355ba59ef34793d8abaff96add84b41e2e802f27b629edfb3e435995e89b692563b382118a02972fd954f37d8ed4",
+        xHex: "8ad0c86269c027e36b6f8677aef7871dea2dff93faac0fcd8f65d22e00805b27790f5be44cdfc591a4a380d70d717796622398675973b53054b4c4802569300a6e51c1657bbe0d517ce4f53cafad2baa193ad0419f3720be3f8d73d9eb6e2881c037cd237851c2ae1bd15d4891c02c83816e0590346d4966a7bf537c0200b759",
+        yHex: "7cb2434a4df470fae39234f041edfae34b3a558e7f23df585074ad0c4a3d4bb62d1e575a727e28890554fe07bec00774adfd48b3614ace2fb423e709c3dfbcf38940145da85e3169aab0b148f1b72247c18e355ba59ef34793d8abaff96add84b41e2e802f27b629edfb3e435995e89b692563b382118a02972fd954f37d8ed4",
         x25519UHex: null,
       },
     ];
@@ -1115,6 +1124,16 @@ const RUST_TWELVE_CURVE_TEST_VECTORS = [
     wrongPubComp: "027f307fdf73d9e4a1b6c95dabb109b2fe",
     sigHex: "78e3d4f72575bd0e41afaecc382072de0f2abb6a1b6a97c6c51e9dd00329dd05",
     malSigHex: "78e3d4f72575bd0e41afaecc382072de70d57a1b844d74c8f37146a7160f78bc",
+  },
+  {
+    curveId: "rfc6509" as const,
+    round: 34570612,
+    handle: "sig_test",
+    pubComp: "032e6439f4ad087d84ef54f224d9a1f113eae87407e6b1d819be946014a21f8ba27501ab928ac815ca5e3f76863f4ca64235e721068e6f8a0ea963591734409bab6fb44a28468b966588048fa8d66f95f8587c543f651465648e4f652b1124b2d51513bcccf276ffdf86c3a434a7cd6b6696356cc3ec6a3d6def51bc19557a4f2b",
+    pubUncomp: "042e6439f4ad087d84ef54f224d9a1f113eae87407e6b1d819be946014a21f8ba27501ab928ac815ca5e3f76863f4ca64235e721068e6f8a0ea963591734409bab6fb44a28468b966588048fa8d66f95f8587c543f651465648e4f652b1124b2d51513bcccf276ffdf86c3a434a7cd6b6696356cc3ec6a3d6def51bc19557a4f2b693458ec2febd5cde5321e518f9dd06869cd225cb3e4e663819b94d3d0cedd479d42f3aeda7e5d9048663432c2f7b3a1808672e4d1b832f257589ba0ccf8fa59f06ab5aea11df1b30d789b26cb90076a48fb233f2d1866fcb5ee4326641416e4299829f49a415e3c92ade8677a41dca02f67413ed17582c98aa32b69213de04b",
+    wrongPubComp: "026cfbdf25fbda254ef6e80c9c537117965dd7ff4ef43eec4442b0a358d1cea04e4a81449cebc5a4f77a8abccce3e9aa247764f954482b72507e9730c8e7dd940573593ec67a7ac7f86ab33c4cc34dff44ebf0e2706f034a32677efd2833efe62d75918bc64b2637f7d770415142b37c0198a0623f394df77a749bdbf02dc8235b",
+    sigHex: "0ecf5306257a6a8d06c58df1226102400759fb50cdb1f8dbf9c85b4a3c0b3657baedad57ac459e1a5e0ca4150880c0965aeb74942887b43dadb781155801d4cf4dcd5b7be8cfd973cc6b6b4e210a06133120e1d6c94b768a5bbf5b79ff50aee16b4cede0a3547993c4979fc5b80b433b7799516d4f569b8c927453552bf6a5980623ffc920a63a7097a8aa4f7644c99b407781c7acf2b96d5fcad2fe871535c43f76f6f73dbda29fabb556b6c3bc01b28e3886aa263dee718fc4bf0d6852996a6a79d04675f60895a2846a0100cb6300556d71a3412d756ac7c3bd4c1c7bf279b68610bfa9a15b3ef9883c32e32c28473740279d1e322a079fd02a3ded38d851",
+    malSigHex: "0ecf5306257a6a8d06c58df1226102400759fb50cdb1f8dbf9c85b4a3c0b3657baedad57ac459e1a5e0ca4150880c0965aeb74942887b43dadb781155801d4cf4dcd5b7be8cfd973cc6b6b4e210a06133120e1d6c94b768a5bbf5b79ff50aee16b4cede0a3547993c4979fc5b80b433b7799516d4f569b8c927453552bf6a598203aaefea1ef558601c8da16c06f4fc34fe38170ba3a672b0fdbe5d7a5e2d0c77d8bb3d2bb0161271cec757e88ad6579ababe63dd7b43414bd968aefc1471049ce2148db56a4ca9f71c64772588ea438183e8b86cb33d535e23011c86a930ff0f15f24ec2c046c8905b0bdd5ff353724e8f150270cec899a39cb35e0d2713faa",
   },
   {
     curveId: "bn254" as const,

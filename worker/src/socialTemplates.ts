@@ -157,6 +157,11 @@ export const CURVE_HISTORICAL_BENCHMARKS: Partial<Record<CurveId, HistoricalBenc
     shortBenchmark: "high-assurance NIST P-521 PKI",
     productionScope: "high-assurance NIST P-521 PKI",
   },
+  rfc6509: {
+    benchmarkNote: "RFC 6509 Parameter Set 1 (MIKEY-SAKKE, opaque 1,024-bit supersingular k=2 prime, 2,048-bit F_{p^2}*, ~2^97 Conjugation NFS) is standardized for 3GPP MCPTT and UK ESN voice encryption.",
+    shortBenchmark: "IETF RFC 6509 MIKEY-SAKKE (3GPP MCPTT, UK ESN, 2,048-bit F_{p^2}*)",
+    productionScope: "IETF RFC 6509 MIKEY-SAKKE (3GPP MCPTT and UK ESN)",
+  },
   bn254: {
     benchmarkNote: "BN254 (~2^100 exTNFS in 3,044-bit F_{p^12}*) powers Ethereum EIP-196/197 and Groth16 zk-SNARKs (pairing-specific; distinct from secp256k1/TLS).",
     shortBenchmark: "Ethereum EIP-196/197 and Groth16 (pairing-specific)",

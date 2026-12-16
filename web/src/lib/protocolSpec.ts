@@ -190,7 +190,9 @@ export function getFullCurveDomainSpec(curveId: CurveId): CurveDomainParamSpec {
         big.a === 0n
           ? `y^2 = x^3 + 0x${big.b.toString(16)} over F_p`
           : big.b === 0n
-            ? `y^2 = x^3 + 0x${big.a.toString(16)}*x over F_p`
+            ? big.a === big.p - 3n
+              ? `y^2 = x^3 - 3*x over F_p`
+              : `y^2 = x^3 + 0x${big.a.toString(16)}*x over F_p`
             : `y^2 = x^3 + a*x + b over F_p`,
       coordBytes: big.coordBytes,
       scalarBytes: big.scalarBytes,
@@ -399,7 +401,7 @@ Inputs: curve (p, a, b, n, h, G, coordBytes, scalarBytes, hashAlg), Q, msg_bytes
    if h > 1: assert [n]Q == O                           # prime-order subgroup check
 3. Hash & FIPS 186-4 bits2int:
    digest = SHA-384(msg_bytes)  if curve == p384
-          | SHA-512(msg_bytes)  if curve in {p521, bls24-509, ss-512, ss-512-trapdoor}
+          | SHA-512(msg_bytes)  if curve in {p521, bls24-509, ss-512, ss-512-trapdoor, rfc6509}
           | SHA-256(msg_bytes)  otherwise
    qlen   = bitlen(n)
    blen   = 8 * len(digest)
@@ -786,11 +788,13 @@ export function buildPlainTextProtocolSpec(
   const hasBls24509 = isCurveActiveOnDate("bls24-509", utcDate, includeScheduled);
   const hasSs512 = isCurveActiveOnDate("ss-512", utcDate, includeScheduled);
   const hasSs512Trapdoor = isCurveActiveOnDate("ss-512-trapdoor", utcDate, includeScheduled);
+  const hasRfc6509 = isCurveActiveOnDate("rfc6509", utcDate, includeScheduled);
   const sha512EcdsaCurves = [
     ...(hasP521 ? ["P-521"] : []),
     ...(hasBls24509 ? ["BLS24-509"] : []),
     ...(hasSs512 ? ["SS-512"] : []),
     ...(hasSs512Trapdoor ? ["SS-512-Trapdoor"] : []),
+    ...(hasRfc6509 ? ["RFC 6509"] : []),
   ];
 
   const suiteLines = activeCurves.map((c) => {

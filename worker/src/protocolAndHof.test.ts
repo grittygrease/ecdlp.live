@@ -74,7 +74,7 @@ describe("ecdlp.live-v1 self-contained protocol specification & golden vectors",
     }
   });
 
-  it("exposes complete domain parameters including generator G for all 43 curves in JSON and Markdown", () => {
+  it("exposes complete domain parameters including generator G for all 44 curves in JSON and Markdown", () => {
     const jsonRaw = buildActiveCurveRegistryJson("2026-12-10", true);
     const parsed = JSON.parse(jsonRaw) as {
       spec: string;
@@ -613,7 +613,7 @@ describe("Wall-clock <1s / 0.1s tenths vs exact local compute formatting", () =>
     const llmsFull = buildLlmsFullTxt("https://ecdlp.live", "2026-12-10", true);
     const llmsTxt = buildLlmsTxt("https://ecdlp.live", "2026-12-10", true);
     const mdSpec = buildPlainTextProtocolSpec("2026-12-10", true);
-    expect(llmsFull).toContain("SHA-512 on `P-521`, `BLS24-509`, `SS-512` and `SS-512-Trapdoor`");
+    expect(llmsFull).toContain("SHA-512 on `P-521`, `BLS24-509`, `SS-512`, `SS-512-Trapdoor` and `RFC 6509`");
     expect(llmsFull).toContain("/api/tlog/status");
     expect(llmsFull).toContain("/log");
     expect(llmsFull.toLowerCase()).toContain("beta");
