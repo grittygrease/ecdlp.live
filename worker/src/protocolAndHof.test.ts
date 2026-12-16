@@ -525,13 +525,22 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
     }
     expect(html).not.toContain("—");
 
-    // Zero raw Unicode superscripts/subscripts in UnbrokenFrontierSection JSX
-    const src = fs.readFileSync(
-      path.resolve(process.cwd(), "web/src/components/UnbrokenFrontierSection.tsx"),
-      "utf8"
-    );
-    expect(src).not.toMatch(/[\u2070-\u2089\u00B2\u00B3\u00B9]/);
-    expect(src).not.toContain("—");
+    // Zero raw Unicode superscripts/subscripts in UnbrokenFrontierSection and SubexponentialContextPlate JSX
+    for (const relPath of [
+      "web/src/components/UnbrokenFrontierSection.tsx",
+      "web/src/components/SubexponentialContextPlate.tsx",
+    ]) {
+      const src = fs.readFileSync(path.resolve(process.cwd(), relPath), "utf8");
+      expect(src).not.toMatch(/[\u2070-\u2089\u00B2\u00B3\u00B9]/);
+      expect(src).not.toContain("—");
+    }
+
+    // Dec 2026 subexponential visual explanation in context
+    expect(html).toContain('id="subexponential"');
+    expect(html).toContain('href="#subexponential"');
+    expect(html).toContain("The Dec 2026 subexponential algorithm in context");
+    expect(html).toContain("Tate-degeneration counting (Zhang, Dec 2026)");
+    expect(html).toContain("bare leading crossover (~418b)");
   });
 });
 

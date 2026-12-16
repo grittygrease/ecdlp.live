@@ -5,6 +5,7 @@ import { CurveGlyph } from "@/components/CurveGlyph";
 import { ProductionUseLineRule } from "@/components/ProductionUseLineRule";
 import { isStagingEnvironment } from "@/components/StagingBanner";
 import { EcdlpTutorial } from "@/components/EcdlpTutorial";
+import { SubexponentialContextPlate } from "@/components/SubexponentialContextPlate";
 import { UnbrokenFrontierSection } from "@/components/UnbrokenFrontierSection";
 import { FieldStar, Pow2, Sub, Sup } from "@/components/MathText";
 import { cn } from "@/lib/format";
@@ -150,6 +151,37 @@ function buildAlgorithms(today: string, includeScheduled: boolean): AlgoEntry[] 
           y<Sup>2</Sup> = x<Sup>3</Sup> + b curves (available via{" "}
           <code className="font-mono text-[11px] text-ink">ecdlp-solver kangaroo</code>).
           Inapplicable on ecdlp.live because daily targets are uniform over the full group.
+        </>
+      ),
+    },
+    {
+      name: "Tate-degeneration counting (Zhang, Dec 2026)",
+      time: (
+        <>
+          L<Sub>q</Sub>[1/2, √12]
+        </>
+      ),
+      memory: (
+        <>
+          2<Sup>O(√n)</Sup>
+        </>
+      ),
+      model: "Any curve (deterministic)",
+      notes: (
+        <>
+          Preprint under independent review (
+          <a
+            href="https://github.com/kzoacn/math"
+            target="_blank"
+            rel="noreferrer"
+            className="text-oxblood hover:underline"
+          >
+            ec-dlog
+          </a>
+          ): deforms E over k[[S]] to a nodal cubic, converts search to an elliptic-net zero test,
+          and evaluates the quadratic phase sum via single-child Gaussian doubling (√6 with short
+          endomorphisms on special families). Concrete lower-order overhead leaves 64–521-bit curves
+          far below crossover.
         </>
       ),
     },
@@ -399,8 +431,9 @@ export function AlgorithmsPage() {
             ECDLP algorithms &amp; mathematical notes
           </h1>
           <p className="max-w-[66ch] text-sm leading-relaxed text-ink-body">
-            Interactive group-law plates, classical, pairing, and quantum attack survey, unbroken
-            frontier audit, and the {activeCurves.length}-curve domain parameter ledger.
+            Interactive 5-plate walkthrough (group law through Dec 2026 subexponential Tate
+            degeneration), classical, pairing, and quantum attack survey, unbroken frontier audit,
+            and the {activeCurves.length}-curve domain parameter ledger.
           </p>
         </div>
 
@@ -409,7 +442,10 @@ export function AlgorithmsPage() {
           className="order-3 sm:order-2 sm:justify-self-end flex flex-nowrap sm:flex-wrap items-center gap-x-4 sm:gap-x-5 gap-y-1 overflow-x-auto max-w-full pt-0.5 sm:pt-0 text-xs text-ink-secondary [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           <a href="#ecdlp-tutorial" className="hover:text-oxblood transition-colors whitespace-nowrap shrink-0">
-            Group law &amp; rho
+            Visual plates
+          </a>
+          <a href="#subexponential" className="hover:text-oxblood transition-colors whitespace-nowrap shrink-0">
+            Subexponential L<Sub>q</Sub>[1/2]
           </a>
           <a href="#algorithms" className="hover:text-oxblood transition-colors whitespace-nowrap shrink-0">
             Algorithms
@@ -429,10 +465,13 @@ export function AlgorithmsPage() {
         </nav>
       </section>
 
-      {/* Interactive 4-Plate Mathematical Tutorial aligned to 920px editorial rail */}
+      {/* Interactive 5-Plate Mathematical Tutorial aligned to 920px editorial rail */}
       <div className="mx-auto w-full max-w-[920px] px-5 sm:px-8">
         <EcdlpTutorial />
       </div>
+
+      {/* Dec 2026 Subexponential Algorithm Visual Context Plate (920px rail) */}
+      <SubexponentialContextPlate />
 
       {/* ECDLP Algorithms Survey (editorial prose 920px, comparison table breaks out to 1060px) */}
       <section id="algorithms" className="space-y-6 scroll-mt-20">
@@ -442,15 +481,19 @@ export function AlgorithmsPage() {
               Classical, pairing &amp; quantum algorithms
             </h2>
             <p className="text-sm leading-relaxed text-ink-body">
-              Ordinary prime-order curves have no known classical sub-exponential shortcut:
-              attackers rely on square-root collision search plus constant-factor symmetries
-              (negation and, on{" "}
+              For deployed 64–521-bit prime-order curves, practical classical attacks still rely on
+              square-root collision search plus constant-factor symmetries (negation and, on{" "}
               <code className="font-mono text-xs text-ink">
                 y<Sup>2</Sup> = x<Sup>3</Sup> + b
               </code>
-              , the GLV endomorphism). Small embedding degree{" "}
-              <code className="font-mono text-xs text-ink">k</code> opens a sub-exponential
-              finite-field front in{" "}
+              , the GLV endomorphism). Zhang’s December 2026 preprint proposes a deterministic{" "}
+              <code className="font-mono text-xs text-oxblood">
+                L<Sub>q</Sub>[1/2, √12]
+              </code>{" "}
+              subexponential bound asymptotically across all curves (under review), while small
+              embedding degree <code className="font-mono text-xs text-ink">k</code> opens a
+              concrete{" "}
+              <code className="font-mono text-xs text-ink">L[1/3]</code> finite-field front in{" "}
               <code className="font-mono text-xs text-ink">
                 <FieldStar exp="k" />
               </code>{" "}
@@ -599,6 +642,15 @@ export function AlgorithmsPage() {
               >
                 <span>Dallaire-Demers, Doyle &amp; Foo, Quantum ECDLP ladder (arXiv:2508.14011)</span>
                 <ExternalLink className="inline-block align-baseline ml-1 h-2.5 w-2.5 shrink-0" />
+              </a>
+              <a
+                href="https://github.com/kzoacn/math"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-ink-secondary hover:text-oxblood hover:underline"
+              >
+                <span>Zhang, Deterministic subexponential ECDLP preprint (Dec 2026)</span>
+                <ExternalLink className="h-2.5 w-2.5 shrink-0" />
               </a>
             </div>
           </div>
