@@ -1371,9 +1371,9 @@ function SubexpScalingSection() {
                 />
               )}
               <text
-                x={(xDep(64) + xDep(521)) / 2}
-                y={PAD_T + 14}
-                textAnchor="middle"
+                x={xDep(514)}
+                y={PAD_T + PLOT_H - 9}
+                textAnchor="end"
                 fontSize="11"
                 fontFamily="Newsreader, Georgia, serif"
                 fontStyle="italic"
@@ -1506,9 +1506,9 @@ function SubexpScalingSection() {
                   (lowerCoeffK === 0 && b >= 380 && b <= 460);
                 const lx = anchorRight ? cx - 12 : cx + 12;
                 const ly = isOffScale
-                  ? PAD_T + 34
+                  ? PAD_T + 26
                   : placeBelow
-                    ? Math.max(cyTarget + 21, PAD_T + 34)
+                    ? Math.max(cyTarget + 21, PAD_T + 26)
                     : cyTarget - 13;
                 const prefix = selectedCurve
                   ? selectedCurve.name
