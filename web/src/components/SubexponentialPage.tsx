@@ -52,6 +52,7 @@ function solveCrossoverBits(leadC: number, k: number): number {
 }
 
 function depYConfig(k: number): { yMax: number; ticks: readonly number[]; mobTicks: readonly number[] } {
+  if (k === 0) return { yMax: 360, ticks: [0, 90, 180, 270, 360], mobTicks: [0, 180, 360] };
   if (k <= 20) return { yMax: 800, ticks: [0, 200, 400, 600, 800], mobTicks: [0, 400, 800] };
   if (k <= 40) return { yMax: 1400, ticks: [0, 350, 700, 1050, 1400], mobTicks: [0, 700, 1400] };
   return { yMax: 2000, ticks: [0, 500, 1000, 1500, 2000], mobTicks: [0, 1000, 2000] };
@@ -1279,26 +1280,26 @@ export function SubexponentialPage() {
                       opacity={isCmActive ? 0.095 : 0.075}
                     />
                     {lowerCoeffK >= 10 && (() => {
-                      const bandB = b >= 360 ? 176 : 456;
+                      const bandOnLeft = b >= 360;
+                      const bandB = bandOnLeft ? 130 : 610;
                       const leadC = isCmActive ? SQRT_6 : SQRT_12;
-                      const midVal =
-                        0.5 *
-                        (leadC * Math.sqrt(bandB * Math.log2(bandB)) +
-                          zhangWithOverheadLog2(bandB, leadC, lowerCoeffK));
+                      const bareAtBand = leadC * Math.sqrt(bandB * Math.log2(bandB));
+                      const shiftedAtBand = zhangWithOverheadLog2(bandB, leadC, lowerCoeffK);
+                      const midVal = 0.45 * bareAtBand + 0.55 * shiftedAtBand;
                       return (
                         <text
-                          x={xDep(bandB)}
+                          x={bandOnLeft ? xDep(76) : xDep(630)}
                           y={yDep(midVal, depYMax) + 4}
-                          textAnchor="middle"
+                          textAnchor={bandOnLeft ? "start" : "end"}
                           fontSize="11"
                           fontFamily="IBM Plex Mono, monospace"
                           fill={isCmActive ? "var(--accent-ochre)" : "var(--accent-oxblood)"}
-                          opacity="0.88"
+                          opacity="0.9"
                           paintOrder="stroke"
                           stroke="var(--bg-paper-lift)"
                           strokeWidth="3.5"
                         >
-                          {`+${lowerCoeffK}√b lower-order band`}
+                          {`+${lowerCoeffK}√b overhead`}
                         </text>
                       );
                     })()}
@@ -1532,10 +1533,13 @@ export function SubexponentialPage() {
                   const targetVal = isCm ? specVal : genVal;
                   const cyTarget = yDep(targetVal, depYMax);
                   const col = isCm ? "var(--accent-ochre)" : "var(--accent-oxblood)";
-                  const anchorRight = cx > PAD_L + PLOT_W * 0.56;
-                  const placeBelow = isCm || cyTarget < PAD_T + 30;
+                  const anchorRight = cx > PAD_L + PLOT_W * 0.54;
+                  const placeBelow =
+                    isCm ||
+                    cyTarget < PAD_T + 30 ||
+                    (lowerCoeffK === 0 && b >= 380 && b <= 460);
                   const lx = anchorRight ? cx - 12 : cx + 12;
-                  const ly = placeBelow ? cyTarget + 19 : cyTarget - 13;
+                  const ly = placeBelow ? cyTarget + 21 : cyTarget - 13;
                   return (
                     <text
                       x={lx}
