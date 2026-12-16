@@ -869,7 +869,7 @@ export function SubexponentialPage() {
               Pivot child ε* = {LIVE_8CHILD_GRAM.dominantBits} (1.096 ∠ +92.2°) · identity residual{" "}
               {LIVE_8CHILD_GRAM.parentErr.toExponential(1)}
             </div>
-            <div className="text-ink-subtle">
+            <div className={p4Recovered ? "text-ink-subtle" : "font-sans text-xs text-ink-subtle"}>
               {p4Recovered
                 ? `Parent sum S = ${LIVE_8CHILD_GRAM.parentRe.toFixed(2)} + ${LIVE_8CHILD_GRAM.parentIm.toFixed(2)}i (|S| = ${LIVE_8CHILD_GRAM.parentMag.toFixed(2)})`
                 : "Balancing digit count against base yields leading constant √12 ≈ 3.464"}
@@ -958,7 +958,7 @@ export function SubexponentialPage() {
           aria-label="Inspect deployed curves on the scaling chart"
           className="flex flex-nowrap items-center gap-x-4 overflow-x-auto max-w-full border-b border-ink/12 text-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          <span className="pb-2 font-mono text-[11px] text-ink-muted whitespace-nowrap shrink-0">
+          <span className="pb-2 font-sans text-xs text-ink-muted whitespace-nowrap shrink-0">
             Click curve:
           </span>
           {DEPLOYED_CURVES.map((c) => {
@@ -972,7 +972,7 @@ export function SubexponentialPage() {
                 aria-selected={active}
                 onClick={() => selectDeployedCurve(c, horizonView === "far")}
                 className={cn(
-                  "pb-2 -mb-px border-b-2 font-mono text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0",
+                  "pb-2 -mb-px border-b-2 font-sans text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0",
                   active
                     ? isCm
                       ? "border-ochre text-ochre font-semibold"
@@ -982,7 +982,7 @@ export function SubexponentialPage() {
               >
                 {c.name}
                 {isCm && (
-                  <span className="ml-1 text-[11px] text-ochre font-normal">(√6)</span>
+                  <span className="ml-1 font-mono text-[11px] text-ochre font-normal">(√6)</span>
                 )}
               </button>
             );
@@ -1078,7 +1078,8 @@ export function SubexponentialPage() {
                   y={PAD_T + 14}
                   textAnchor="middle"
                   fontSize="11"
-                  fontFamily="IBM Plex Mono, monospace"
+                  fontFamily="Newsreader, Georgia, serif"
+                  fontStyle="italic"
                   fill="var(--accent-oxblood)"
                   paintOrder="stroke"
                   stroke="var(--bg-paper-lift)"
@@ -1140,7 +1141,7 @@ export function SubexponentialPage() {
                   y={yFar(rhoLog2(specCrossB)) + 16}
                   textAnchor="start"
                   fontSize="11"
-                  fontFamily="IBM Plex Mono, monospace"
+                  fontFamily="Archivo, sans-serif"
                   fontWeight="600"
                   fill="var(--accent-ochre)"
                   paintOrder="stroke"
@@ -1165,7 +1166,7 @@ export function SubexponentialPage() {
                   y={yFar(rhoLog2(genCrossB)) - 11}
                   textAnchor={lowerCoeffK === 0 ? "start" : "end"}
                   fontSize="11"
-                  fontFamily="IBM Plex Mono, monospace"
+                  fontFamily="Archivo, sans-serif"
                   fontWeight="600"
                   fill="var(--accent-oxblood)"
                   paintOrder="stroke"
@@ -1210,7 +1211,8 @@ export function SubexponentialPage() {
                     x={PAD_L + PLOT_W + 10}
                     y={it.y}
                     fontSize="11"
-                    fontFamily="IBM Plex Mono, monospace"
+                    fontFamily="Archivo, sans-serif"
+                    fontWeight={it.id === "rho" ? "600" : "500"}
                     fill={it.fill}
                   >
                     {it.label}
@@ -1292,9 +1294,10 @@ export function SubexponentialPage() {
                           y={yDep(midVal, depYMax) + 4}
                           textAnchor={bandOnLeft ? "start" : "end"}
                           fontSize="11"
-                          fontFamily="IBM Plex Mono, monospace"
+                          fontFamily="Newsreader, Georgia, serif"
+                          fontStyle="italic"
                           fill={isCmActive ? "var(--accent-ochre)" : "var(--accent-oxblood)"}
-                          opacity="0.9"
+                          opacity="0.92"
                           paintOrder="stroke"
                           stroke="var(--bg-paper-lift)"
                           strokeWidth="3.5"
@@ -1322,7 +1325,8 @@ export function SubexponentialPage() {
                   y={PAD_T + 14}
                   textAnchor="middle"
                   fontSize="11"
-                  fontFamily="IBM Plex Mono, monospace"
+                  fontFamily="Newsreader, Georgia, serif"
+                  fontStyle="italic"
                   fill="var(--accent-oxblood)"
                   paintOrder="stroke"
                   stroke="var(--bg-paper-lift)"
@@ -1386,7 +1390,7 @@ export function SubexponentialPage() {
                       y={yDep(rhoLog2(SPECIAL_LEAD_CROSS_B), depYMax) + 21}
                       textAnchor="middle"
                       fontSize="11"
-                      fontFamily="IBM Plex Mono, monospace"
+                      fontFamily="Archivo, sans-serif"
                       fontWeight="600"
                       fill="var(--accent-ochre)"
                       paintOrder="stroke"
@@ -1408,7 +1412,7 @@ export function SubexponentialPage() {
                       y={yDep(rhoLog2(GENERAL_LEAD_CROSS_B), depYMax) - 12}
                       textAnchor="end"
                       fontSize="11"
-                      fontFamily="IBM Plex Mono, monospace"
+                      fontFamily="Archivo, sans-serif"
                       fontWeight="600"
                       fill="var(--accent-oxblood)"
                       paintOrder="stroke"
@@ -1434,7 +1438,7 @@ export function SubexponentialPage() {
                         y={yDep(rhoLog2(specCrossB), depYMax) + 18}
                         textAnchor="end"
                         fontSize="11"
-                        fontFamily="IBM Plex Mono, monospace"
+                        fontFamily="Archivo, sans-serif"
                         fontWeight="600"
                         fill="var(--accent-ochre)"
                         paintOrder="stroke"
@@ -1546,7 +1550,7 @@ export function SubexponentialPage() {
                       y={ly}
                       textAnchor={anchorRight ? "end" : "start"}
                       fontSize="11"
-                      fontFamily="IBM Plex Mono, monospace"
+                      fontFamily="Archivo, sans-serif"
                       fontWeight="600"
                       fill={col}
                       paintOrder="stroke"
@@ -1566,7 +1570,8 @@ export function SubexponentialPage() {
                     x={PAD_L + PLOT_W + 10}
                     y={it.y}
                     fontSize="11"
-                    fontFamily="IBM Plex Mono, monospace"
+                    fontFamily="Archivo, sans-serif"
+                    fontWeight={it.id === "rho" ? "600" : "500"}
                     fill={it.fill}
                   >
                     {it.label}
@@ -1579,7 +1584,7 @@ export function SubexponentialPage() {
               y={PAD_T - 8}
               textAnchor="end"
               fontSize="11"
-              fontFamily="IBM Plex Mono, monospace"
+              fontFamily="Archivo, sans-serif"
               fill="var(--ink-muted)"
             >
               {lowerCoeffK > 0
@@ -1622,7 +1627,7 @@ export function SubexponentialPage() {
                 y={14}
                 textAnchor="end"
                 fontSize="11"
-                fontFamily="IBM Plex Mono, monospace"
+                fontFamily="Archivo, sans-serif"
                 fill="var(--ink-muted)"
               >
                 {lowerCoeffK > 0
@@ -1736,7 +1741,7 @@ export function SubexponentialPage() {
                         y={yMobDep(rhoLog2(SPECIAL_LEAD_CROSS_B), depYMax) + 19}
                         textAnchor="middle"
                         fontSize="11"
-                        fontFamily="IBM Plex Mono, monospace"
+                        fontFamily="Archivo, sans-serif"
                         fontWeight="600"
                         fill="var(--accent-ochre)"
                         paintOrder="stroke"
@@ -1750,7 +1755,7 @@ export function SubexponentialPage() {
                         y={yMobDep(rhoLog2(GENERAL_LEAD_CROSS_B), depYMax) - 10}
                         textAnchor="end"
                         fontSize="11"
-                        fontFamily="IBM Plex Mono, monospace"
+                        fontFamily="Archivo, sans-serif"
                         fontWeight="600"
                         fill="var(--accent-oxblood)"
                         paintOrder="stroke"
@@ -1828,8 +1833,8 @@ export function SubexponentialPage() {
               </text>
             </svg>
             {/* Stacked readable HTML legend below mobile SVG */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 pb-1 font-mono text-[11px]">
-              <span className="text-ink">━ Pollard’s ρ (b/2)</span>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 pb-1 font-sans text-[11px]">
+              <span className="text-ink font-medium">━ Pollard’s ρ (b/2)</span>
               <span className="text-oxblood">
                 {lowerCoeffK > 0 ? `━ √12 + ${lowerCoeffK}√b` : "╌ Bare √12"}
               </span>
@@ -1846,7 +1851,7 @@ export function SubexponentialPage() {
           <div className="space-y-1.5">
             <label
               htmlFor="subexp-bits-slider"
-              className="block font-mono text-xs text-ink-subtle tabular"
+              className="block font-sans text-xs text-ink-subtle"
             >
               Key size:{" "}
               <span className="text-oxblood font-medium">
@@ -1871,14 +1876,19 @@ export function SubexponentialPage() {
           </div>
 
           <div className="space-y-1.5">
-            <div className="flex items-baseline justify-between gap-2 font-mono text-xs tabular">
-              <label htmlFor="subexp-coeff-slider" className="text-ink-subtle">
+            <div className="flex items-baseline justify-between gap-2 text-xs">
+              <label htmlFor="subexp-coeff-slider" className="font-sans text-ink-subtle">
                 Lower-order{" "}
-                <span className="text-ink font-medium">
-                  {lowerCoeffK === 0 ? "k = 0 (bare floor)" : `+${lowerCoeffK}√b`}
-                </span>
+                {lowerCoeffK === 0 ? (
+                  <>
+                    <span className="font-mono text-ink font-medium tabular">k = 0</span>{" "}
+                    <span className="text-ink-muted">(bare floor)</span>
+                  </>
+                ) : (
+                  <span className="font-mono text-ink font-medium tabular">+{lowerCoeffK}√b</span>
+                )}
               </label>
-              <div className="flex items-center gap-2 text-[11px]">
+              <div className="flex items-center gap-2 font-mono text-[11px] tabular">
                 {LOWER_COEFF_PRESETS.map((preset) => (
                   <button
                     key={preset}
@@ -1990,30 +2000,30 @@ export function SubexponentialPage() {
                   With the illustrative{" "}
                   <code className="font-mono text-[11px] text-ink">+{lowerCoeffK}√b</code> term, its
                   modeled exponent is{" "}
-                  <code className="font-mono text-[11px] text-ink">
+                  <span className="font-medium text-ink tabular">
                     {fmtExp(isCmActive ? specVal : genVal)}
-                  </code>
+                  </span>
                   , up from the{" "}
-                  <code className="font-mono text-[11px] text-ink">
+                  <span className="font-medium text-ink tabular">
                     {fmtExp(isCmActive ? bareSpecVal : bareGenVal)}
-                  </code>{" "}
+                  </span>{" "}
                   bare floor, versus{" "}
-                  <code className="font-mono text-[11px] text-ink">{fmtExp(rhoVal)}</code> for
+                  <span className="font-medium text-ink tabular">{fmtExp(rhoVal)}</span> for
                   generic Pollard’s rho. That pushes the crossover past{" "}
-                  <code className="font-mono text-[11px] text-ink">
+                  <span className="font-medium text-ink tabular">
                     {fmtBitsShort(isCmActive ? specCrossB : genCrossB)}
-                  </code>{" "}
+                  </span>{" "}
                   bits before adding polynomial bit-time factors.
                 </>
               ) : (
                 <>
                   Setting <code className="font-mono text-[11px] text-ink">k = 0</code> plots only
                   the bare asymptotic floor (
-                  <code className="font-mono text-[11px] text-ink">
+                  <span className="font-medium text-ink tabular">
                     {fmtExp(isCmActive ? bareSpecVal : bareGenVal)}
-                  </code>{" "}
-                  versus <code className="font-mono text-[11px] text-ink">{fmtExp(rhoVal)}</code>{" "}
-                  for Pollard’s rho) and omits the{" "}
+                  </span>{" "}
+                  versus <span className="font-medium text-ink tabular">{fmtExp(rhoVal)}</span> for
+                  Pollard’s rho) and omits the{" "}
                   <code className="font-mono text-[11px] text-ink">
                     2<Sup>O(√b)</Sup>
                   </code>{" "}
@@ -2022,7 +2032,7 @@ export function SubexponentialPage() {
               )}{" "}
               <Link
                 to={`/curve/${selectedCurve.id}`}
-                className="font-mono text-[11px] text-oxblood hover:underline whitespace-nowrap"
+                className="font-sans text-xs font-medium text-oxblood hover:underline whitespace-nowrap"
               >
                 Inspect live {selectedCurve.name} challenge →
               </Link>

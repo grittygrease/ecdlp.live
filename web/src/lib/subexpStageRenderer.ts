@@ -4,7 +4,7 @@
  * four individually playable, directly manipulable deep-dive specimen plates.
  *
  * Strictly honors ecdlp.live's archival monograph palette (Day rag-paper / Night charcoal-folio),
- * locked 11px/12px IBM Plex Mono + Newsreader engraving typography, and 0-overlap responsive layout.
+ * locked 11px/12px Archivo + Newsreader + IBM Plex Mono engraving typography, and 0-overlap responsive layout.
  */
 import type { CanvasThemePalette } from "@/lib/solarTheme";
 import {
@@ -139,6 +139,10 @@ function project3D(
   };
 }
 
+function sans(sz: number, weight = "400"): string {
+  return `${weight} ${sz}px "Archivo", sans-serif`;
+}
+
 function mono(sz: number, weight = "400"): string {
   return `${weight} ${sz}px "IBM Plex Mono", monospace`;
 }
@@ -268,7 +272,7 @@ function renderStageHalve(
       };
 
   // Top Header
-  ctx.font = mono(11, "600");
+  ctx.font = sans(12, "600");
   ctx.fillStyle = revealT > 0.4 ? pal.moss : pal.inkPrimary;
   ctx.textAlign = "left";
   const headerMsg =
@@ -515,7 +519,7 @@ function renderStageHalve(
   const fulcrumY = balTopY + balH * 0.56;
   const beamHalf = Math.min(82, rightBox.w * 0.34);
 
-  ctx.font = mono(11);
+  ctx.font = sans(11, "500");
   ctx.fillStyle = pal.inkFaint;
   ctx.textAlign = "center";
   ctx.fillText(
@@ -717,7 +721,7 @@ function renderStageHalve(
   });
 
   // Footer caption
-  ctx.font = mono(11);
+  ctx.font = sans(11);
   ctx.fillStyle = pal.inkFaint;
   ctx.textAlign = "left";
   ctx.fillText(
@@ -750,7 +754,7 @@ function renderStagePinch(
   const bodyH = bodyBottom - bodyTop;
 
   // Header
-  ctx.font = mono(11, "600");
+  ctx.font = sans(12, "600");
   ctx.fillStyle = returnT > 0.5 ? pal.moss : pinched ? pal.oxblood : pal.inkPrimary;
   ctx.textAlign = "left";
   const hdr =
@@ -948,7 +952,7 @@ function renderStagePinch(
     ctx.lineWidth = 1.4;
     ctx.stroke();
     if (pinched) {
-      ctx.font = mono(11, "600");
+      ctx.font = sans(11, "600");
       ctx.fillStyle = pal.oxblood;
       ctx.textAlign = "left";
       ctx.fillText("node", node3D.x + 8, node3D.y + 4);
@@ -1300,7 +1304,7 @@ function renderStagePinch(
     railY - 8
   );
 
-  ctx.font = mono(11);
+  ctx.font = sans(11);
   ctx.fillStyle = pal.inkFaint;
   ctx.textAlign = "center";
   ctx.fillText(
@@ -1335,7 +1339,7 @@ function renderStageArrows(
   // Header
   const imSign = phasor.totalIm >= 0 ? "+" : "-";
   const complexStr = `${phasor.totalRe.toFixed(2)} ${imSign} ${Math.abs(phasor.totalIm).toFixed(2)}i`;
-  ctx.font = mono(11, "600");
+  ctx.font = sans(12, "600");
   ctx.fillStyle = locked7 ? pal.moss : pal.inkPrimary;
   ctx.textAlign = "left";
   ctx.fillText(
@@ -1634,7 +1638,7 @@ function renderStageArrows(
     });
   });
 
-  ctx.font = mono(11);
+  ctx.font = sans(11);
   ctx.fillStyle = pal.inkFaint;
   ctx.textAlign = "left";
   ctx.fillText(
@@ -1677,7 +1681,7 @@ function renderStageCollapse(
   // Header (honest computed parent sum, never hardcoded [13]G = Q)
   const pImSign = LIVE_8CHILD_GRAM.parentIm >= 0 ? "+" : "-";
   const parentStr = `${LIVE_8CHILD_GRAM.parentRe.toFixed(2)} ${pImSign} ${Math.abs(LIVE_8CHILD_GRAM.parentIm).toFixed(2)}i`;
-  ctx.font = mono(11, "600");
+  ctx.font = sans(12, "600");
   ctx.fillStyle = lockT > 0.5 ? pal.moss : pal.inkPrimary;
   ctx.textAlign = "left";
   const hdr = opts.unlockGramTest
@@ -1899,7 +1903,7 @@ function renderStageCollapse(
 
     // Crisp label on dominant pivot 011 placed cleanly outside the azimuth ring stroke
     if (ch.isDominant && closeT < 0.5) {
-      ctx.font = mono(11, "600");
+      ctx.font = sans(11, "600");
       ctx.fillStyle = lockT > 0.55 ? pal.moss : pal.oxblood;
       if (lockT > 0.65) {
         ctx.textAlign = "left";
@@ -2008,7 +2012,7 @@ function renderStageCollapse(
   }
   ctx.restore();
 
-  ctx.font = mono(11);
+  ctx.font = sans(11);
   ctx.fillStyle = pal.inkFaint;
   ctx.textAlign = "left";
   const resTxt = LIVE_8CHILD_GRAM.parentErr.toExponential(1);
