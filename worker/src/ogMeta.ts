@@ -30,6 +30,7 @@ import type { SolarThemeResolution } from "./solar";
 export const OG_PRIME_IMAGE_PATH = "/og-image.png?v=5.0.0";
 export const OG_PAIRING_IMAGE_PATH = "/og-pairings.png?v=5.0.0";
 export const OG_SUBEXPONENTIAL_IMAGE_PATH = "/og-subexponential.png?v=5.0.0";
+export const OG_CUBE_ROOT_IMAGE_PATH = "/og-cube-root.png?v=5.0.0";
 export const PROOF_OG_IMAGE_VERSION = packageJson.version;
 export const SOLVER_OG_IMAGE_VERSION = packageJson.version;
 
@@ -518,6 +519,21 @@ export async function resolveRouteMetaTags(
         heading: "How the Dec 2026 Subexponential Elliptic Curve Attack Works",
         imageUrl: `${origin}${OG_SUBEXPONENTIAL_IMAGE_PATH}`,
         imageAlt: "Interactive visual plates illustrating nodal curve pinching and single-child Gram halving on ecdlp.live.",
+      },
+      opts
+    );
+  }
+
+  if (pathname === "/cube-root" || pathname === "/pairing-cube-root") {
+    return applyEnvironmentMeta(
+      {
+        title: "How the Dec 2026 Cube-Root Pairing Attack Works | ecdlp.live",
+        description:
+          "Interactive 4-act walkthrough of Gautam Botrel's unconditional O~(r^(1/3)) Gaussian-period rational-series attack on smooth-(r-1) pairing curves (BLS12-381, BN254, BLS24-509), live on a 97-point supersingular curve.",
+        canonicalUrl: `${origin}/cube-root`,
+        heading: "How the Dec 2026 Cube-Root Pairing Attack Works",
+        imageUrl: `${origin}${OG_CUBE_ROOT_IMAGE_PATH}`,
+        imageAlt: "Interactive 4-act visual walkthrough of the Dec 2026 cube-root pairing attack and Work vs. RAM exposure across deployed curves on ecdlp.live.",
       },
       opts
     );

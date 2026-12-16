@@ -455,6 +455,9 @@ export function AlgorithmsPage() {
           <Link to="/subexponential" className="text-oxblood hover:underline transition-colors whitespace-nowrap shrink-0">
             Subexponential demo →
           </Link>
+          <Link to="/cube-root" className="text-oxblood hover:underline transition-colors whitespace-nowrap shrink-0">
+            Cube-root pairing demo →
+          </Link>
           <a href="#pairings" className="hover:text-oxblood transition-colors whitespace-nowrap shrink-0">
             Pairing attacks
           </a>
@@ -686,6 +689,31 @@ export function AlgorithmsPage() {
             on arbitrary curves (and <code className="font-mono text-xs text-ink">√6</code> on
             restricted families). Omitted lower-order overhead keeps Pollard’s rho faster on every
             deployed 64–521-bit curve.
+          </p>
+        </div>
+
+        <div id="cube-root" className="border-b border-b-ink/12 py-5 space-y-2.5 scroll-mt-20">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
+              Dec 2026 cube-root pairing attack (Õ(r<Sup>1/3</Sup>))
+            </h2>
+            <Link
+              to="/cube-root"
+              className="editorial-link text-xs text-oxblood whitespace-nowrap"
+            >
+              Open the 4-act interactive walkthrough →
+            </Link>
+          </div>
+          <p className="max-w-[68ch] text-sm leading-relaxed text-ink-body">
+            Gautam Botrel’s December 2026 unconditional attack uses field addition inside a
+            pairing’s target field <FieldStar exp="k" /> to fold smooth{" "}
+            <code className="font-mono text-xs text-ink">r - 1</code> orbits into base-field
+            Gaussian periods and stream collisions from a rational fraction{" "}
+            <code className="font-mono text-xs text-ink">N(X)/D(X)</code>. It lowers total
+            arithmetic work on BLS12-381 to roughly <Pow2 exp={92.5} />–<Pow2 exp={95.9} /> with
+            zero heuristics and no auxiliary powers, while remaining blocked in practice by{" "}
+            <code className="font-mono text-xs text-ink">Ω(r<Sup>1/3</Sup>)</code> RAM (~
+            <Pow2 exp={96} /> B).
           </p>
         </div>
       </section>

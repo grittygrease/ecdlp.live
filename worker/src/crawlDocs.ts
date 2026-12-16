@@ -58,6 +58,7 @@ export function buildSitemapXml(
     { path: "/protocol", lastmod: "2026-12-08", changefreq: "monthly", priority: "0.8" },
     { path: "/algorithms", lastmod: "2026-12-06", changefreq: "monthly", priority: "0.7" },
     { path: "/subexponential", lastmod: "2026-12-16", changefreq: "monthly", priority: "0.7" },
+    { path: "/cube-root", lastmod: "2026-12-16", changefreq: "monthly", priority: "0.7" },
     { path: "/pairings", lastmod: utcDate, changefreq: "daily", priority: "0.9" },
   ];
 
@@ -173,6 +174,7 @@ export function buildLlmsTxt(
     `- [Ordered Transparency Log (Beta)](${origin}/log): Browseable time-bucket checkpoints signed with \`ML-DSA-65-MTL-SHAKE-192\`, per-curve Bucketized SEAL Snapshot proofs, and forward/back bucket navigation.`,
     `- [Public REST API Reference](${origin}/how-it-works?tab=api): Public read, stateless verify, submission, Vault, and pending-receipt endpoints, rate limits, HTTP status codes, and curl quickstart.`,
     `- [ECDLP Algorithms & Interactive Pollard's Rho](${origin}/algorithms): Generic ECDLP algorithms (Brute force, Baby-Step Giant-Step, Pollard's rho, Pollard's Kangaroo, Shor's quantum algorithm)${hasGlv ? ", GLV" + (hasFourQ ? " / 4D GLV-GLS" : "") + " automorphisms" : ""}, and two-front pairing attacks (MOV / Frey-Rück and exTNFS).`,
+    `- [Dec 2026 Cube-Root Pairing Attack Walkthrough](${origin}/cube-root): Live 4-act visual explainer of the unconditional O~(r^(1/3)) Gaussian-period rational-series attack on smooth-(r-1) pairing curves (BLS12-381, BN254, BLS24-509) and its physical RAM wall.`,
     `- [drand Beacon History](${origin}/history): Historical UTC days with verifiable League of Entropy drand quicknet BLS12-381 beacons and derived daily public keys across all ${activeCurves.length} curves.`,
     `- [Hall of Fame](${origin}/hall-of-fame): Fastest verified breaks across every curve (Prime and Pairing-friendly tracks), ranked by elapsed time since challenge published.`,
     `- [The Vault: Static Public Keys](${origin}/vault): ${activeSpecialKeys.length} static elliptic curve public keys (${vaultTrapdoorCount > 0 ? `${vaultProdCount} production keys below the Production Use Line and ${vaultTrapdoorCount} non-NUMS trapdoor ${vaultTrapdoorCount === 1 ? "demo" : "demos"}` : "real-world production keys below the Production Use Line"}, ordered from easiest to hardest).`,
