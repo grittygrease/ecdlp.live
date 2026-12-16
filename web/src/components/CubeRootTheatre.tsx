@@ -664,7 +664,7 @@ function ActRationalTreeSvg({
           const y = levelY[lvl];
           const isSelected = selectedNode.level === lvl && selectedNode.index === idx;
           const isRoot = lvl === 3;
-          const w = lvl === 0 ? 78 : lvl === 1 ? 136 : lvl === 2 ? 196 : 340;
+          const w = lvl === 0 ? 78 : lvl === 1 ? 148 : lvl === 2 ? 196 : 340;
           const h = lvl === 0 || isRoot ? 38 : 30;
           const strokeColor = node.inBaseField ? "var(--accent-oxblood)" : "var(--tone-ochre-accent)";
           const fillTint = node.inBaseField ? "var(--bg-paper-lift)" : "var(--tone-ochre-bg)";
@@ -752,7 +752,7 @@ function ActRationalTreeSvg({
                   fontSize="11"
                   className="font-mono"
                 >
-                  {node.label} · F_1163[X]
+                  {lvl === 1 ? node.label : `${node.label} · F_1163[X]`}
                 </text>
               )}
             </g>
@@ -1516,18 +1516,23 @@ export function CubeRootTheatre({
       </div>
 
       {/* Concise live equation + interactive node readout below the SVG */}
-      <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2 text-xs border-b border-ink/12 pb-3">
+      <div
+        className={cn(
+          "flex flex-col gap-1.5 text-xs border-b border-ink/12 pb-3",
+          activeAct !== 1 && "sm:flex-row sm:items-baseline sm:justify-between"
+        )}
+      >
         <div className="font-mono text-ink-secondary overflow-x-auto whitespace-nowrap">
           {actMeta.formula}
         </div>
         {activeAct === 1 && (
-          <div className="font-mono text-[11px] text-ink-muted truncate">
-            {inspectedTreeNode.label}:{" "}
+          <div className="font-mono text-[11px] text-ink-muted overflow-x-auto whitespace-nowrap">
+            Selected node ({inspectedTreeNode.label}):{" "}
             {inspectedTreeNode.inBaseField
               ? `D(X) = ${formatPolyPreview(
                   inspectedTreeNode.den.map((c) => c.re),
                   4
-                )} (mod 1163)`
+                )} (mod 1163, all Im = 0)`
               : `leaf in F_1163^2[X]`}
           </div>
         )}

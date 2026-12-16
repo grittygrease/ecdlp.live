@@ -29,6 +29,17 @@ describe("Cube-root pairing Gaussian-period rational-series engine (cubeRootTrac
 
     // Subproduct tree collapses into F_1163[X] from Level 1 onward and root D(X) is palindromic
     expect(sample.treeA).toHaveLength(4);
+    expect(sample.treeA[1].map((n) => n.label)).toEqual([
+      "pair {1, 96}",
+      "pair {33, 64}",
+      "pair {22, 75}",
+      "pair {47, 50}",
+    ]);
+    for (const row of sample.treeA) {
+      for (const node of row) {
+        expect(node.label).not.toContain("undefined");
+      }
+    }
     for (let lvl = 1; lvl < sample.treeA.length; lvl++) {
       for (const node of sample.treeA[lvl]) {
         expect(node.inBaseField).toBe(true);

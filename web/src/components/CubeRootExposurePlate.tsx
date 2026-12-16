@@ -277,16 +277,18 @@ export const CubeRootExposurePlate = memo(function CubeRootExposurePlate() {
                   />
                 )}
 
-                {/* Pollard's rho vertical tick */}
-                <line
-                  x1={rhoX}
-                  y1={y - 5}
-                  x2={rhoX}
-                  y2={y + 5}
-                  stroke="var(--ink-muted)"
-                  strokeWidth="1.8"
-                  strokeOpacity="0.65"
-                />
+                {/* Pollard's rho vertical tick (omitted when off-scale > WORK_MAX) */}
+                {c.rhoLog2 <= WORK_MAX && (
+                  <line
+                    x1={rhoX}
+                    y1={y - 5}
+                    x2={rhoX}
+                    y2={y + 5}
+                    stroke="var(--ink-muted)"
+                    strokeWidth="1.8"
+                    strokeOpacity="0.65"
+                  />
+                )}
 
                 {/* Cold STNFS / NFS diamond */}
                 {nfsX !== null && (

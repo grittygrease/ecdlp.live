@@ -124,7 +124,9 @@ export function CubeRootPairingPage() {
           </div>
           <div>
             <dt className="text-ink-muted">Affected curves</dt>
-            <dd className="mt-0.5 text-ink font-medium">Pairing curves with smooth r - 1</dd>
+            <dd className="mt-0.5 text-ink font-medium">
+              Pairing curves with smooth <span className="whitespace-nowrap">r - 1</span>
+            </dd>
           </div>
         </dl>
       </header>

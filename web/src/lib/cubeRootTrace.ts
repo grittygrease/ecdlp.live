@@ -265,7 +265,7 @@ function buildSubproductTree(u: Fp2, v: Fp2): SubproductTreeNode[][] {
       const inBaseField = num.every((c) => c.im === 0) && den.every((c) => c.im === 0);
       const label =
         lvl === 1
-          ? `pair {${H[i * 2]}, ${H[i * 2 + 1]}}`
+          ? `pair {${H[i]}, ${H[i + 1]}}`
           : lvl === 2
             ? i === 0
               ? "quad 0..3"
