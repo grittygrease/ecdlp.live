@@ -1,4 +1,4 @@
-import type { CurveId, VaultOnlyCurveId } from "./curves";
+import { todayUtcDate, type CurveId, type VaultOnlyCurveId } from "./curves";
 
 export type SpecialKeySlug =
   | "robinson-1"
@@ -30,6 +30,8 @@ export interface SpecialKeySpec {
   keyNature: SpecialKeyNature;
   /** True for opaque non-NUMS trapdoor-prime demonstration keys (immediate HTTP 201 publish; never flips the global production canary). */
   nonNumsTrapdoor?: boolean;
+  /** Inclusive UTC start date (YYYY-MM-DD); key stays hidden and inactive on production prior to 00:00 UTC on this date. */
+  startDate?: string;
   shortContext: string;
   provenanceSummary: string;
   breachInterpretation: string;
@@ -56,11 +58,12 @@ export const SPECIAL_KEYS: readonly SpecialKeySpec[] = [
     year: "2026",
     keyNature: "alleged_trapdoor",
     nonNumsTrapdoor: true,
-    shortContext: "Opaque non-NUMS 512-bit supersingular k=2 trapdoor demo (y^2 = x^3 + 1)",
+    startDate: "2026-12-17",
+    shortContext: "512-bit supersingular k=2 trapdoor demo with an opaque prime (y^2 = x^3 + 1)",
     provenanceSummary:
-      "A static challenge key on an opaque non-NUMS 512-bit supersingular elliptic curve (y^2 = x^3 + 1, j = 0, k = 2, 1,024-bit GF(p^2)) with a 495-bit prime subgroup (h = 115,422). Target Q is verifiably derived via RFC 9380 hash_to_curve (SVDW, SHA-512, Z = -2, L = 96) from \"ecdlp.live:v1:vault:robinson-1:Q\", while the prime modulus p intentionally lacks NUMS provenance.",
+      "Static challenge on the 512-bit supersingular elliptic curve y^2 = x^3 + 1 (j = 0, k = 2, 1,024-bit GF(p^2), 495-bit prime subgroup, h = 115,422). Target Q derives via RFC 9380 SVDW SHA-512 (Z = -2, L = 96) from \"ecdlp.live:v1:vault:robinson-1:Q\", while the prime modulus p carries no NUMS generation transcript.",
     breachInterpretation:
-      "Demonstrates discrete-log recovery on an opaque non-NUMS 512-bit k=2 prime; does not affect verifiable NUMS ladders or production elliptic curves.",
+      "Shows discrete-log recovery on an opaque 512-bit k=2 prime. Does not affect verifiable NUMS ladders or production elliptic curves.",
     sourceLabel: "RFC 9380 §6.6.1 · SVDW SHA-512 (Z = -2, L = 96)",
     sourceUrl: "https://www.rfc-editor.org/rfc/rfc9380#section-6.6.1",
     verifyCommand:
@@ -329,6 +332,30 @@ export function getSpecialKeySpec(slug: SpecialKeySlug): SpecialKeySpec {
     throw new Error(`Unknown special key slug: ${slug}`);
   }
   return spec;
+}
+
+/**
+ * Returns true if the Vault key is active on `utcDate` (YYYY-MM-DD).
+ * Keys with a `startDate` remain hidden and inactive on production before 00:00 UTC on `startDate`.
+ * Pass `ignoreStartDate = true` on staging to preview scheduled keys ahead of debut.
+ */
+export function isSpecialKeyActiveOnDate(
+  slug: SpecialKeySlug,
+  utcDate: string = todayUtcDate(),
+  ignoreStartDate = false
+): boolean {
+  if (ignoreStartDate) return true;
+  const spec = getSpecialKeySpec(slug);
+  return !spec.startDate || utcDate >= spec.startDate;
+}
+
+/** Active Vault keys on `utcDate` in canonical display order. */
+export function getActiveSpecialKeys(
+  utcDate: string = todayUtcDate(),
+  ignoreStartDate = false
+): readonly SpecialKeySpec[] {
+  if (ignoreStartDate) return SPECIAL_KEYS;
+  return SPECIAL_KEYS.filter((k) => !k.startDate || utcDate >= k.startDate);
 }
 
 /**

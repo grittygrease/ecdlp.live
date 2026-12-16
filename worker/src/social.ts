@@ -12,7 +12,7 @@ import {
   type AnyCurveId,
   type CurveId,
 } from "./curves";
-import { getSpecialKeySpec, type SpecialKeySlug } from "./specialKeys";
+import { getSpecialKeySpec, SPECIAL_KEYS, type SpecialKeySlug } from "./specialKeys";
 import {
   buildSubmissionTemplateVars,
   DAILY_DROP_MILESTONE_TEMPLATES,
@@ -556,10 +556,19 @@ function buildUpcomingTemplateVars(opts: {
   const origin = opts.publicOrigin.replace(/\/+$/, "");
   const nextActiveCurves = getActiveCurves(opts.nextUtcDate);
   const debutCurves = ALL_CURVES.filter((c) => c.startDate === opts.nextUtcDate);
-  const debutNote =
-    debutCurves.length > 0
-      ? `, including ${debutCurves.length} new ${debutCurves.length === 1 ? "curve" : "curves"}`
-      : "";
+  const debutSpecialKeys = SPECIAL_KEYS.filter((k) => k.startDate === opts.nextUtcDate);
+  const debutParts: string[] = [];
+  if (debutCurves.length > 0) {
+    debutParts.push(
+      `${debutCurves.length} new ${debutCurves.length === 1 ? "curve" : "curves"}`
+    );
+  }
+  if (debutSpecialKeys.length > 0) {
+    debutParts.push(
+      `${debutSpecialKeys.length} Vault ${debutSpecialKeys.length === 1 ? "key" : "keys"}`
+    );
+  }
+  const debutNote = debutParts.length > 0 ? `, including ${debutParts.join(" and ")}` : "";
   const nextUnsolved = opts.unsolvedCurveIds.filter((id) =>
     isCurveActiveOnDate(id, opts.nextUtcDate)
   );

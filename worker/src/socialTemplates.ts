@@ -106,7 +106,7 @@ export const CURVE_HISTORICAL_BENCHMARKS: Partial<Record<CurveId, HistoricalBenc
     shortBenchmark: "1,024-bit F_{p^2}* Boneh-Franklin / PBC Type-A scale (~2^70 NFS)",
   },
   "ss-512-trapdoor": {
-    benchmarkNote: "Opaque non-NUMS 512-bit supersingular k=2 trapdoor demonstration curve (1,024-bit F_{p^2}*), paired beside SHA-512 NUMS SS-512 to show why verifiable prime provenance matters.",
+    benchmarkNote: "Non-NUMS 512-bit supersingular k=2 trapdoor demo (1,024-bit F_{p^2}*), paired beside SHA-512 NUMS SS-512 and separate from the verifiable NUMS ladders.",
     shortBenchmark: "non-NUMS 512-bit trapdoor demo (1,024-bit F_{p^2}*, distinct from NUMS SS-512)",
   },
   "mnt4-298": {

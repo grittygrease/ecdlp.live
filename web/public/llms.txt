@@ -59,7 +59,7 @@
 - [BLS12-184](https://ecdlp.live/curve/bls12-184): k=12 pairing curve (124b r, 2208b GF(p^12), ~2^61 ops; Mini-BLS12 k=12 · 2,208-bit field).
 - [BN-128](https://ecdlp.live/curve/bn-128): k=12 pairing curve (128b r, 1536b GF(p^12), 2^64 ops; Barreto-Naehrig k=12 · 1,536-bit target field).
 - [SS-512](https://ecdlp.live/curve/ss-512): Auxiliary; k=2 pairing curve (510b r, 1024b GF(p^2), ~2^70 NFS; Supersingular k=2 · 1,024-bit field).
-- [SS-512-Trapdoor](https://ecdlp.live/curve/ss-512-trapdoor): Auxiliary non-NUMS trapdoor demo; k=2 pairing curve (489b r, 1024b GF(p^2); opaque non-NUMS 512-bit prime paired beside NUMS SS-512).
+- [SS-512-Trapdoor](https://ecdlp.live/curve/ss-512-trapdoor): Auxiliary non-NUMS trapdoor demo; k=2 pairing curve (489b r, 1024b GF(p^2); opaque 512-bit prime paired beside NUMS SS-512).
 - [MNT4-298](https://ecdlp.live/curve/mnt4-298): k=4 pairing curve (298b r, 1192b GF(p^4), ~2^75 NFS; Retired libsnark recursive-SNARK curve (BCTV14) · 1,192-bit GF(p⁴)).
 - [BLS12-256](https://ecdlp.live/curve/bls12-256): k=12 pairing curve (172b r, 3070b GF(p^12), ~2^85 ops; Barreto-Lynn-Scott k=12 · 3,070-bit target field).
 - [RFC 6509](https://ecdlp.live/curve/rfc6509): Production pairing canary (1022b r, 2048b GF(p^2), ~2^97 NFS; IETF RFC 6509 (3GPP MCPTT, UK ESN) · opaque 1,024b p, 2,048b GF(p²)).
@@ -69,7 +69,7 @@
 
 ## The Vault: Static Public Keys (13 Tracked Keys)
 
-- [Robinson-1](https://ecdlp.live/vault/robinson-1): SS-512 (j=0) (~2^70 NFS), Opaque non-NUMS 512-bit supersingular k=2 trapdoor demo (y^2 = x^3 + 1).
+- [Robinson-1](https://ecdlp.live/vault/robinson-1): SS-512 (j=0) (~2^70 NFS), 512-bit supersingular k=2 trapdoor demo with an opaque prime (y^2 = x^3 + 1).
 - [Perpetual Powers of Tau [τ]G₁](https://ecdlp.live/vault/ppot-bn254-tau): BN254 (~2^100 NFS), BN254 Groth16 ceremony toxic-waste commitment (80 rounds).
 - [drand League of Entropy Key](https://ecdlp.live/vault/drand-loe-default): BLS12-381 (~2^124 NFS), Threshold randomness beacon group key (BLS12-381 G1).
 - [Ethereum KZG Ceremony [τ]G₁](https://ecdlp.live/vault/ethereum-kzg-tau): BLS12-381 (~2^124 NFS), EIP-4844 proto-danksharding trusted setup (141,416 contributors).

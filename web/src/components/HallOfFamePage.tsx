@@ -44,7 +44,7 @@ import {
   type CurveId,
   type CurveMetadata,
 } from "@worker/curves";
-import { SPECIAL_KEYS } from "@worker/specialKeys";
+import { getActiveSpecialKeys } from "@worker/specialKeys";
 
 type HallOfFameTab = "prime" | "pairing" | "auxiliary" | "vault";
 
@@ -150,6 +150,7 @@ export function HallOfFamePage({
   const activePrimeLadder = getActivePrimeLadderCurves(today, includeScheduled);
   const activePairingLadder = getActivePairingLadderCurves(today, includeScheduled);
   const activeAuxiliary = getActiveAuxiliaryCurves(today, includeScheduled);
+  const activeSpecialKeys = getActiveSpecialKeys(today, includeScheduled);
 
   const byId = new Map<CurveId, HallOfFameCurveRecord>(
     (data?.curveRecords ?? []).map((r) => [r.curveId, r])
@@ -168,7 +169,7 @@ export function HallOfFamePage({
   const specialRecords: HallOfFameSpecialKeyRecord[] =
     data?.specialKeyRecords && data.specialKeyRecords.length > 0
       ? data.specialKeyRecords
-      : SPECIAL_KEYS.map((spec) => ({
+      : activeSpecialKeys.map((spec) => ({
           slug: spec.slug,
           name: spec.name,
           curveId: spec.curveId,
@@ -724,7 +725,7 @@ export function HallOfFamePage({
               )}
             >
               <span>The Vault</span>
-              <span className="text-xs text-ink-muted tabular">({SPECIAL_KEYS.length})</span>
+              <span className="text-xs text-ink-muted tabular">({activeSpecialKeys.length})</span>
             </button>
           </div>
 

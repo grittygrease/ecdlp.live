@@ -33,6 +33,7 @@ import {
   type SpecialKeyDetailResponse,
   type SpecialSubmitResponse,
 } from "@/lib/api";
+import { isStagingEnvironment } from "@/components/StagingBanner";
 import { checkSpecialSignatureInBrowser, type BrowserCheckResult } from "@/lib/crypto";
 import { cn, formatReadableUtcDate, middleTruncate } from "@/lib/format";
 import { getCurvePresentation } from "@/lib/humanCopy";
@@ -41,11 +42,13 @@ import {
   BINDING_MAX_LEN,
   getPublicKeyEncodingSpec,
   isCurveId,
+  todayUtcDate,
   validateBinding,
   validateHandle,
 } from "@worker/curves";
 import { parsePublicKeyHex } from "@worker/crypto";
 import {
+  isSpecialKeyActiveOnDate,
   isSpecialKeySlug,
   specialCanonicalMessage,
   type SpecialKeySlug,
@@ -61,9 +64,12 @@ export function FamousKeyDetailPage({
   onBreachedSpecialKeys,
 }: FamousKeyDetailPageProps) {
   const { slug: rawSlug } = useParams<{ slug: string }>();
+  const normalizedSlug = rawSlug ? rawSlug.toLowerCase() : "";
   const validSlug: SpecialKeySlug | null =
-    rawSlug && isSpecialKeySlug(rawSlug.toLowerCase())
-      ? (rawSlug.toLowerCase() as SpecialKeySlug)
+    normalizedSlug &&
+    isSpecialKeySlug(normalizedSlug) &&
+    isSpecialKeyActiveOnDate(normalizedSlug, todayUtcDate(), isStagingEnvironment())
+      ? normalizedSlug
       : null;
 
   const [detail, setDetail] = useState<SpecialKeyDetailResponse | null>(null);

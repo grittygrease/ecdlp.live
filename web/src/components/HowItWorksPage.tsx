@@ -44,7 +44,7 @@ import {
   RFC9380_SPECS,
   todayUtcDate,
 } from "@worker/curves";
-import { SPECIAL_KEYS } from "@worker/specialKeys";
+import { getActiveSpecialKeys } from "@worker/specialKeys";
 
 export type HowItWorksTab = "explanation" | "protocol" | "api";
 
@@ -166,6 +166,9 @@ export function HowItWorksPage({ initialTab }: HowItWorksPageProps) {
   const activeCurves = getActiveCurves(today, includeScheduled);
   const activePrimeCurves = getActivePrimeCurves(today, includeScheduled);
   const activePairingCurves = getActivePairingCurves(today, includeScheduled);
+  const activeSpecialKeys = getActiveSpecialKeys(today, includeScheduled);
+  const prodVaultCount = activeSpecialKeys.filter((k) => !k.nonNumsTrapdoor).length;
+  const trapdoorVaultCount = activeSpecialKeys.length - prodVaultCount;
 
   const hasFourQ = isCurveActiveOnDate("fourq", today, includeScheduled);
   const hasCurve125 = isCurveActiveOnDate("curve125", today, includeScheduled);
@@ -349,7 +352,7 @@ python3 scripts/independent-verify-bundle.py https://ecdlp.live/api/proof/2407/b
     {
       method: "GET",
       path: "/api/special",
-      summary: `All ${SPECIAL_KEYS.length} Vault public keys with breach and pending-validation counts.`,
+      summary: `All ${activeSpecialKeys.length} Vault public keys with breach and pending-validation counts.`,
     },
     {
       method: "GET",
@@ -725,8 +728,11 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                 <Link to="/vault" className="editorial-link text-oxblood">
                   The Vault
                 </Link>{" "}
-                watches {SPECIAL_KEYS.length} famous real-world public keys that never change. They
-                include the key in Bitcoin&apos;s Genesis Block, keys behind major web root
+                watches {prodVaultCount} famous real-world public keys that never change
+                {trapdoorVaultCount > 0
+                  ? ` (plus ${trapdoorVaultCount} non-NUMS trapdoor ${trapdoorVaultCount === 1 ? "demo" : "demos"})`
+                  : ""}
+                . They include the key in Bitcoin&apos;s Genesis Block, keys behind major web root
                 certificates, and a foundational key from Ethereum&apos;s public setup ceremony.
               </p>
             </div>
@@ -741,7 +747,7 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
 
               <p>
                 Easy puzzles appear on the leaderboard right away. Claims on high-difficulty
-                curves, anything below the Production Use Line, and all keys in{" "}
+                curves, anything below the Production Use Line, and production keys in{" "}
                 <Link to="/vault" className="editorial-link text-oxblood">
                   The Vault
                 </Link>{" "}
@@ -892,7 +898,7 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
               <div className="min-w-0">
                 <dt className="text-[11px] text-ink-muted">Active registry</dt>
                 <dd className="font-mono text-ink mt-0.5 tabular">
-                  {activeCurves.length} curves · {SPECIAL_KEYS.length} Vault
+                  {activeCurves.length} curves · {activeSpecialKeys.length} Vault
                 </dd>
               </div>
             </dl>
@@ -950,7 +956,7 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
               <span className="font-medium text-ink">MAY</span> are interpreted as described in RFC
               2119. This specification defines every primitive, domain parameter, byte layout, and
               rejection rule required to implement an independent solver, verifier, or offline
-              auditor across all {activeCurves.length} curves and {SPECIAL_KEYS.length} Vault keys.
+              auditor across all {activeCurves.length} curves and {activeSpecialKeys.length} Vault keys.
             </p>
             <div className="sm:overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs border-t border-t-ink/24 border-b border-b-ink/12">
@@ -1725,12 +1731,15 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                   <code className="font-mono text-xs text-ink">
                     effectiveSecurityBits &gt;= {OFFLINE_VALIDATION_MIN_SECURITY_BITS}
                   </code>
-                  , all curves below the Production Use Line, and all {SPECIAL_KEYS.length} Vault
-                  keys. Locks <code className="font-mono text-xs text-ink">verifiedAtMs</code> and{" "}
-                  <code className="font-mono text-xs text-ink">solveMs</code>, issues an opaque{" "}
+                  , all curves below the Production Use Line, and all {prodVaultCount} production
+                  Vault keys. Locks <code className="font-mono text-xs text-ink">verifiedAtMs</code>{" "}
+                  and <code className="font-mono text-xs text-ink">solveMs</code>, issues an opaque{" "}
                   <code className="font-mono text-xs text-ink">receiptToken</code>, withholds
                   handle/signature/bundle, and keeps the global canary upright until independent
                   offline audit approves publication.
+                  {trapdoorVaultCount > 0
+                    ? " Non-NUMS trapdoor demonstrations publish immediately (HTTP 201) without flipping the global canary."
+                    : ""}
                 </li>
               </ul>
             </div>
@@ -1825,9 +1834,9 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                 <code className="font-mono text-xs text-ink">d</code>, source code, precomputation
                 tables, or hardware details. Curves below{" "}
                 <Pow2 exp={OFFLINE_VALIDATION_MIN_SECURITY_BITS} /> effective work publish
-                immediately on receipt (HTTP 201); curves at or above{" "}
-                <Pow2 exp={OFFLINE_VALIDATION_MIN_SECURITY_BITS} />, production curves, and Vault
-                keys do not.
+                immediately on receipt (HTTP 201); NUMS curves at or above{" "}
+                <Pow2 exp={OFFLINE_VALIDATION_MIN_SECURITY_BITS} />, production curves, and
+                production Vault keys do not.
               </p>
             </div>
 
@@ -1836,9 +1845,10 @@ curl -sS -X POST https://ecdlp.live/api/submissions \\
                 9.2 Server-side quarantine (HTTP 202)
               </h4>
               <p>
-                Submitting a curve at or above{" "}
+                Submitting a NUMS curve at or above{" "}
                 <Pow2 exp={OFFLINE_VALIDATION_MIN_SECURITY_BITS} /> effective work, any curve below
-                the Production Use Line, or any of the {SPECIAL_KEYS.length} Vault keys through{" "}
+                the Production Use Line, or any of the {prodVaultCount} production Vault keys
+                through{" "}
                 <code className="font-mono text-xs text-ink">POST /api/submissions</code> (or{" "}
                 <code className="font-mono text-xs text-ink">
                   POST /api/special/&lt;slug&gt;/submissions

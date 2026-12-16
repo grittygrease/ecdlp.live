@@ -20,7 +20,12 @@ import {
   type CurveId,
   type CurveTrack,
 } from "@worker/curves";
-import { getSpecialKeySpec, isSpecialKeySlug, type SpecialKeySlug } from "@worker/specialKeys";
+import {
+  getSpecialKeySpec,
+  isSpecialKeyActiveOnDate,
+  isSpecialKeySlug,
+  type SpecialKeySlug,
+} from "@worker/specialKeys";
 
 const HowItWorksPage = lazyWithRetry(() =>
   import("@/components/HowItWorksPage").then((m) => ({ default: m.HowItWorksPage }))
@@ -181,7 +186,10 @@ export function App() {
         : pathname.startsWith("/famous/")
           ? pathname.slice("/famous/".length)
           : pathname.slice("/special/".length);
-      if (isSpecialKeySlug(seg)) {
+      if (
+        isSpecialKeySlug(seg) &&
+        isSpecialKeyActiveOnDate(seg, todayUtcDate(), isStagingEnvironment())
+      ) {
         const spec = getSpecialKeySpec(seg);
         const curveLabel = getCurveMeta(spec.curveId).displayName;
         document.title = `${prefix}${spec.name} (${curveLabel}) | The Vault | ecdlp.live`;

@@ -2,10 +2,12 @@ import {
   getCurveMeta,
   getWeierstrassBigIntParams,
   ROBINSON_1_RFC9380,
+  todayUtcDate,
   type AnyCurveId,
 } from "../curves";
 import { parsePublicKeyHex, type DerivedPublicKey } from "../crypto";
 import {
+  getActiveSpecialKeys,
   getSpecialKeySpec,
   isSpecialKeySlug,
   SPECIAL_KEYS,
@@ -154,7 +156,9 @@ export interface HallOfFameSpecialKeyRecord {
  */
 export async function queryHallOfFameSpecialKeyRecords(
   db: DbClient,
-  pendingSpecialCounts: Map<string, number>
+  pendingSpecialCounts: Map<string, number>,
+  utcDate: string = todayUtcDate(),
+  ignoreStartDate = false
 ): Promise<HallOfFameSpecialKeyRecord[]> {
   let countRows: Array<{ slug: string; solve_count: number }> = [];
   let rankedRows: Array<{
@@ -204,7 +208,7 @@ export async function queryHallOfFameSpecialKeyRecords(
     topBySlug.set(row.slug, list);
   }
 
-  return SPECIAL_KEYS.map((spec) => {
+  return getActiveSpecialKeys(utcDate, ignoreStartDate).map((spec) => {
     const topRecords = topBySlug.get(spec.slug) ?? [];
     return {
       slug: spec.slug,
@@ -224,7 +228,9 @@ export async function queryHallOfFameSpecialKeyRecords(
 
 export async function listSpecialKeyStatuses(
   db: DbClient,
-  resolvePublicKeyFn: (slug: SpecialKeySlug) => DerivedPublicKey<AnyCurveId> = getSpecialKeyPublicKey
+  resolvePublicKeyFn: (slug: SpecialKeySlug) => DerivedPublicKey<AnyCurveId> = getSpecialKeyPublicKey,
+  utcDate: string = todayUtcDate(),
+  ignoreStartDate = false
 ) {
   let countRows: Array<{ slug: string; solve_count: number }> = [];
   let rawBreachRows: RawSpecialBreachRow[] = [];
@@ -253,7 +259,7 @@ export async function listSpecialKeyStatuses(
   const allFirstBreaks = mapSpecialBreachRows(rawBreachRows, { includeTrapdoorDemo: true });
   const firstBySlug = new Map(allFirstBreaks.map((b) => [b.slug, b]));
 
-  const keys = SPECIAL_KEYS.map((spec) => {
+  const keys = getActiveSpecialKeys(utcDate, ignoreStartDate).map((spec) => {
     const pk = resolvePublicKeyFn(spec.slug);
     const meta = getCurveMeta(spec.curveId);
     const first = firstBySlug.get(spec.slug) ?? null;

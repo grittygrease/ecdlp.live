@@ -203,9 +203,9 @@ export const CURVE_DOSSIER: Record<CurveId, CurveDossier> = {
     weaknesses: "MOV transfer collapses 255-bit G_1 rho down to 2^70 cold NFS work (2^47 online descent) in 1,024-bit GF(p^2)*, rendering classic 512-bit Type-A parameters obsolete.",
   },
   "ss-512-trapdoor": {
-    category: "Pairing-friendly · Supersingular non-NUMS trapdoor demo (y^2 = x^3 + x, k = 2, h = 11577260)",
-    origin: "Opaque non-NUMS 512-bit prime demonstration paired beside verifiable SHA-512 NUMS SS-512. While daily target points Q remain freshly derived via drand and RFC 9380, the prime modulus p intentionally lacks verifiable NUMS provenance.",
-    weaknesses: "Demonstrates why rigid verifiable prime generation matters: an opaque modulus with no public generation transcript can conceal a prime-level trapdoor (analogous to hidden-SNFS prime-field trapdoors) while matching standard 1,024-bit GF(p^2)* dimensions on paper. Excluded from NUMS frontier highlights and scaling curves.",
+    category: "Pairing-friendly · Supersingular trapdoor demo (y^2 = x^3 + x, k = 2, h = 11577260)",
+    origin: "Non-NUMS 512-bit prime paired beside SHA-512 NUMS SS-512. Daily target points Q derive fresh from drand via RFC 9380, while the prime modulus p carries no public generation transcript.",
+    weaknesses: "An opaque modulus can match standard 1,024-bit GF(p^2)* dimensions on paper while hiding prime-level structure (analogous to hidden-SNFS trapdoors). Excluded from NUMS frontier highlights and scaling fits.",
   },
   "mnt4-298": {
     category: "Pairing-friendly · Ordinary MNT4 (k = 4, h = 1)",
@@ -219,8 +219,8 @@ export const CURVE_DOSSIER: Record<CurveId, CurveDossier> = {
   },
   rfc6509: {
     category: "Pairing-friendly · Supersingular (y^2 = x^3 - 3x, k = 2, h = 4)",
-    whereUsed: "IETF RFC 6509 MIKEY-SAKKE Parameter Set 1 (3GPP Mission-Critical Push-To-Talk, UK Emergency Services Network, VoIP IBE key exchange).",
-    weaknesses: "RFC 6508 rated 1,024-bit p at 112-bit security before Conjugation NFS on 2,048-bit GF(p^2)* lowered cold security to ~2^97 (~2^68 online descent after precomputation); the 1,024-bit CESG/GCHQ prime also carries no published NUMS generation seed. Broken by Shor's algorithm.",
+    whereUsed: "IETF RFC 6509 MIKEY-SAKKE Parameter Set 1 (3GPP Mission-Critical Push-To-Talk, UK Emergency Services Network, and VoIP IBE key exchange).",
+    weaknesses: "RFC 6508 rated 1,024-bit p at 112-bit security before Conjugation NFS on 2,048-bit GF(p^2)* lowered cold work to ~2^97 (~2^68 online descent after precomputation). The 1,024-bit CESG/GCHQ prime carries no published NUMS seed, and the curve is broken by Shor's algorithm.",
   },
   bn254: {
     category: "Pairing-friendly · Barreto-Naehrig (alt_bn128, k = 12, h = 1)",

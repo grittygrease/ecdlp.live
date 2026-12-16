@@ -72,6 +72,8 @@ export interface BuildDangerZonePlateOptions {
   dateLabel?: string;
   /** Optional raw CSS string (e.g. embedded base64 @font-face rules) injected into <defs> */
   embeddedFontCss?: string;
+  /** Optional allowlist of active curve IDs (used in browser studio to hide scheduled curves before startDate). */
+  activeCurveIds?: ReadonlySet<string>;
 }
 
 interface ThemePalette {
@@ -1160,7 +1162,13 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
   // === 4. CURVES & CURATED LANDMARKS ===
   const minBits = startBits <= 36 ? 18 : isPairing ? 34 : 40;
   const catalog = isPairing ? PAIRING_CURVES : PRIME_CURVES;
-  const activeCurves = catalog.filter((c) => c.bits >= minBits);
+  const activeCurves = catalog.filter(
+    (c) =>
+      c.bits >= minBits &&
+      (!opts.activeCurveIds ||
+        opts.activeCurveIds.has(c.id) ||
+        Boolean(c.clusterIds?.some((cid) => opts.activeCurveIds!.has(cid))))
+  );
 
   // Curated landmark IDs labeled on small screens so zero text turns into soup
   const primeLandmarks = isChat
@@ -2404,7 +2412,13 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
   // === 4. CURVES & LIVE SOLVED DATA ===
   const minBits = startBits <= 36 ? 18 : isPairing ? 34 : 40;
   const catalog = isPairing ? PAIRING_CURVES : PRIME_CURVES;
-  const activeCurves = catalog.filter((c) => c.bits >= minBits);
+  const activeCurves = catalog.filter(
+    (c) =>
+      c.bits >= minBits &&
+      (!opts.activeCurveIds ||
+        opts.activeCurveIds.has(c.id) ||
+        Boolean(c.clusterIds?.some((cid) => opts.activeCurveIds!.has(cid))))
+  );
 
   const solvedItems: Array<CurveCatalogItem & { displayLabel: string; accent: string; sec: number; others: number[] }> = [];
   const unbrokenItems: Array<CurveCatalogItem & { displayLabel: string; accent: string }> = [];

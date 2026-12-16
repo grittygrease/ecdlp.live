@@ -414,6 +414,7 @@ describe("Migration 0016 & Famous Public Keys end-to-end API, canary flip, banne
     } as unknown as SendEmail;
 
     const app = createApp({
+      ignoreCurveStartDate: true,
       resolveSpecialPublicKeyFn: (slug) => {
         const spec = SPECIAL_KEYS.find((k) => k.slug === slug)!;
         return testPubKeyForProdCurve(spec.curveId, PROD_SCALARS[spec.curveId]);
@@ -686,6 +687,7 @@ describe("Migration 0016 & Famous Public Keys end-to-end API, canary flip, banne
     } as unknown as SendEmail;
 
     const app = createApp({
+      ignoreCurveStartDate: true,
       resolveSpecialPublicKeyFn: (slug) => {
         if (slug === "robinson-1") {
           return testPubKeyForProdCurve("ss-512-j0", PROD_SCALARS["ss-512-j0"]);
@@ -817,7 +819,9 @@ describe("Migration 0016 & Famous Public Keys end-to-end API, canary flip, banne
     expect(detailMeta?.canonicalUrl).toBe("https://ecdlp.live/vault/dual-ec-p256");
 
     const robinsonMeta = await resolveRouteMetaTags(
-      new URL("https://ecdlp.live/vault/robinson-1")
+      new URL("https://ecdlp.live/vault/robinson-1"),
+      undefined,
+      { todayDate: "2026-12-17" }
     );
     expect(robinsonMeta?.title).toBe("Robinson-1 (SS-512 (j=0)) | The Vault | ecdlp.live");
     expect(robinsonMeta?.canonicalUrl).toBe("https://ecdlp.live/vault/robinson-1");

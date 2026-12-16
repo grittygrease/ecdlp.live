@@ -11,9 +11,10 @@ import {
   type SpecialKeysListResponse,
 } from "@/lib/api";
 import { formatReadableUtcDate } from "@/lib/format";
+import { isStagingEnvironment } from "@/components/StagingBanner";
 import { getCurvePresentation } from "@/lib/humanCopy";
-import type { AnyCurveId } from "@worker/curves";
-import { SPECIAL_KEYS } from "@worker/specialKeys";
+import { todayUtcDate, type AnyCurveId } from "@worker/curves";
+import { getActiveSpecialKeys } from "@worker/specialKeys";
 
 function shortCurveName(curveId: AnyCurveId): string {
   if (curveId === "ed25519") return "Ed25519";
@@ -32,6 +33,9 @@ export function FamousKeysPage({
   const [data, setData] = useState<SpecialKeysListResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const activeSpecialKeys = getActiveSpecialKeys(todayUtcDate(), isStagingEnvironment());
+  const trapdoorCount = activeSpecialKeys.filter((k) => k.nonNumsTrapdoor).length;
+  const prodVaultCount = activeSpecialKeys.length - trapdoorCount;
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -75,9 +79,9 @@ export function FamousKeysPage({
         </h1>
 
         <p className="text-sm text-ink-secondary leading-relaxed max-w-[66ch]">
-          {SPECIAL_KEYS.length} static elliptic curve public keys (real-world production keys and
-          non-NUMS trapdoor demonstrations), easiest to hardest. Production keys enter offline
-          audit before publication.
+          {trapdoorCount > 0
+            ? `${activeSpecialKeys.length} static elliptic curve public keys, easiest to hardest: ${prodVaultCount} real-world keys below the Production Use Line and ${trapdoorCount} non-NUMS trapdoor ${trapdoorCount === 1 ? "demo" : "demos"}. Production keys enter offline audit before publication.`
+            : `${activeSpecialKeys.length} famous real-world public keys below the Production Use Line, easiest to hardest. Valid submissions enter offline audit before publication.`}
         </p>
       </section>
 
@@ -93,7 +97,7 @@ export function FamousKeysPage({
 
       {loading && !data ? (
         <div className="space-y-[2px]" aria-label="Loading famous public keys">
-          {Array.from({ length: SPECIAL_KEYS.length }, (_, idx) => (
+          {Array.from({ length: activeSpecialKeys.length }, (_, idx) => (
             <div key={idx} className="h-[58px] bg-linen/28 animate-pulse" />
           ))}
         </div>

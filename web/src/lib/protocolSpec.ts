@@ -14,7 +14,7 @@ import {
   type CurveId,
 } from "@worker/curves";
 import { FOURQ_COFACTOR, FOURQ_D, FOURQ_G, FOURQ_N, FOURQ_P } from "@worker/fourq";
-import { SPECIAL_KEYS } from "@worker/specialKeys";
+import { getActiveSpecialKeys } from "@worker/specialKeys";
 
 export interface CurveDomainParamSpec {
   id: CurveId;
@@ -782,6 +782,13 @@ export function buildPlainTextProtocolSpec(
   const activeCurves = getActiveCurves(utcDate, includeScheduled);
   const activePrime = getActivePrimeCurves(utcDate, includeScheduled);
   const activePairing = getActivePairingCurves(utcDate, includeScheduled);
+  const activeSpecialKeys = getActiveSpecialKeys(utcDate, includeScheduled);
+  const prodVaultCount = activeSpecialKeys.filter((k) => !k.nonNumsTrapdoor).length;
+  const trapdoorVaultCount = activeSpecialKeys.length - prodVaultCount;
+  const trapdoorVaultClause =
+    trapdoorVaultCount > 0
+      ? " Non-NUMS trapdoor demonstrations publish immediately (`201 Created`) without flipping the global canary."
+      : "";
   const hasFourQ = isCurveActiveOnDate("fourq", utcDate, includeScheduled);
   const hasEd448 = isCurveActiveOnDate("ed448", utcDate, includeScheduled);
   const hasP521 = isCurveActiveOnDate("p521", utcDate, includeScheduled);
@@ -830,7 +837,7 @@ export function buildPlainTextProtocolSpec(
     `- Derivation Version: ${H2C_DERIVATION_VERSION}`,
     `- Entropy Anchor: League of Entropy drand quicknet (bls-unchained-g1-rfc9380)`,
     `- Bundle Schema: ecdlp.live/offline-verification-bundle/v1`,
-    `- Active Curves (${utcDate} UTC): ${activeCurves.length} (${activePrime.length} prime/extension, ${activePairing.length} pairing-friendly) + ${SPECIAL_KEYS.length} Vault keys`,
+    `- Active Curves (${utcDate} UTC): ${activeCurves.length} (${activePrime.length} prime/extension, ${activePairing.length} pairing-friendly) + ${activeSpecialKeys.length} Vault keys`,
     "",
     "This specification is self-contained: an independent engineer can implement a conforming",
     "drand verifier, public-key deriver, solver signer, and offline bundle auditor for every",
@@ -954,7 +961,7 @@ export function buildPlainTextProtocolSpec(
     "- Transport limits: max POST body 4,096 bytes (HTTP 413); write/verify rate limit 20 requests per 60 seconds (HTTP 429, `Retry-After: 60`).",
     "- Uniqueness: at most one accepted proof per `(curve_id, round, handle)` (exact handle string), per `(curve_id, round, signature_hex)`, and per `(curve_id, round, nonce_r_hex)`.",
     "- Default ledger tiers: curves at `<= 32`-bit effective work (`ECDLP-36`, `ECDLP-52`, `ECDLP-64`, `SS-36`, `SS-52`) surface only the fastest verified proof per day in cross-curve views; curves `> 32`-bit retain all proofs.",
-    `- Offline validation quarantine (HTTP 202 \`pending_validation\`): mandatory for all curves with \`effectiveSecurityBits >= ${OFFLINE_VALIDATION_MIN_SECURITY_BITS}\`, all curves below the Production Use Line, and all ${SPECIAL_KEYS.length} Vault keys. Locks \`verifiedAtMs\` and \`solveMs\` on receipt, issues an opaque \`receiptToken\`, keeps handle/signature/bundle private, and leaves the global canary upright until independent offline verification and operator approval.`,
+    `- Offline validation quarantine (HTTP 202 \`pending_validation\`): mandatory for all NUMS curves with \`effectiveSecurityBits >= ${OFFLINE_VALIDATION_MIN_SECURITY_BITS}\`, all curves below the Production Use Line, and all ${prodVaultCount} production Vault keys. Locks \`verifiedAtMs\` and \`solveMs\` on receipt, issues an opaque \`receiptToken\`, keeps handle/signature/bundle private, and leaves the global canary upright until independent offline verification and operator approval.${trapdoorVaultClause}`,
     "",
     "## 8. Offline Verification Bundle (ecdlp.live/offline-verification-bundle/v1)",
     "",
@@ -980,10 +987,10 @@ export function buildPlainTextProtocolSpec(
     "The protocol provides four independent mechanisms controlling what a proof reveals, whether it publishes on receipt, and whether verification touches `ecdlp.live` at all:",
     "",
     "### 9.1 Proof Without Method Disclosure",
-    "Every proof is a standard digital signature under a derived public key `Q`. Submissions never include the recovered private scalar `d`, source code, precomputation tables, or hardware details. Curves below `2^60` effective work publish immediately on receipt (`201 Created`). Curves at or above `2^60`, production curves, and Vault keys do not publish immediately.",
+    `Every proof is a standard digital signature under a derived public key \`Q\`. Submissions never include the recovered private scalar \`d\`, source code, precomputation tables, or hardware details. Curves below \`2^60\` effective work publish immediately on receipt (\`201 Created\`). NUMS curves at or above \`2^60\`, production curves, and production Vault keys do not publish immediately.${trapdoorVaultClause}`,
     "",
     "### 9.2 Server-Side Quarantine (HTTP 202)",
-    `Submitting a curve with \`effectiveSecurityBits >= ${OFFLINE_VALIDATION_MIN_SECURITY_BITS}\`, any curve below the Production Use Line, or any of the ${SPECIAL_KEYS.length} Vault keys to \`POST /api/submissions\` (or \`/api/special/<slug>/submissions\`) places the proof in offline-validation quarantine (\`HTTP 202 Accepted\`, \`status: "pending_validation"\`). The server locks \`verifiedAtMs\` and \`solveMs\`, returns an opaque \`receiptToken\` for private status polling, and exposes only an anonymous pending count publicly. Handle, signature, and proof bundle remain withheld until independent offline verification completes.`,
+    `Submitting a NUMS curve with \`effectiveSecurityBits >= ${OFFLINE_VALIDATION_MIN_SECURITY_BITS}\`, any curve below the Production Use Line, or any of the ${prodVaultCount} production Vault keys to \`POST /api/submissions\` (or \`/api/special/<slug>/submissions\`) places the proof in offline-validation quarantine (\`HTTP 202 Accepted\`, \`status: "pending_validation"\`). The server locks \`verifiedAtMs\` and \`solveMs\`, returns an opaque \`receiptToken\` for private status polling, and exposes only an anonymous pending count publicly. Handle, signature, and proof bundle remain withheld until independent offline verification completes.`,
     "",
     "### 9.3 Direct Offline Verification (Zero Server Contact)",
     "Because every daily key `Q` is determined purely from the public `drand quicknet` beacon and Section 3 of this specification, no contact with `ecdlp.live` is required. A signer can sign `ecdlp.live|v1|<curve_id>|<round>|<handle>` (with optional `|<binding>`) offline against any `drand` round and pass a minimal JSON bundle (`schema`, `drand.{round,randomnessHex,signatureHex}`, `curve.id`, `proof.{handle,binding?,signatureHex}`) directly to any verifier. That verifier checks the `drand` BLS12-381 signature, re-derives `Q`, and checks the curve signature locally with zero network traffic.",
