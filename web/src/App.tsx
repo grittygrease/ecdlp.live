@@ -28,6 +28,9 @@ const HowItWorksPage = lazyWithRetry(() =>
 const AlgorithmsPage = lazyWithRetry(() =>
   import("@/components/AlgorithmsPage").then((m) => ({ default: m.AlgorithmsPage }))
 );
+const SubexponentialPage = lazyWithRetry(() =>
+  import("@/components/SubexponentialPage").then((m) => ({ default: m.SubexponentialPage }))
+);
 const HallOfFamePage = lazyWithRetry(() =>
   import("@/components/HallOfFamePage").then((m) => ({ default: m.HallOfFamePage }))
 );
@@ -151,6 +154,8 @@ export function App() {
       document.title = `${prefix}How ecdlp.live works | ecdlp.live`;
     } else if (pathname === "/algorithms" || pathname === "/algo") {
       document.title = `${prefix}ECDLP Algorithms & Visual Deep Dive | ecdlp.live`;
+    } else if (pathname === "/subexponential" || pathname === "/subexp") {
+      document.title = `${prefix}How the Dec 2026 Subexponential ECDLP Attack Works | ecdlp.live`;
     } else if (pathname === "/pairings" || pathname === "/pairing-friendly" || pathname === "/bls12-381") {
       document.title = `${prefix}Pairing-Friendly Curves | ecdlp.live`;
     } else if (pathname === "/history" || pathname === "/drand" || pathname === "/drand-history") {
@@ -368,6 +373,8 @@ export function App() {
             <Route path="/about" element={<Navigate to="/how-it-works" replace />} />
             <Route path="/algorithms" element={<AlgorithmsPage />} />
             <Route path="/algo" element={<Navigate to="/algorithms" replace />} />
+            <Route path="/subexponential" element={<SubexponentialPage />} />
+            <Route path="/subexp" element={<Navigate to="/subexponential" replace />} />
             <Route
               path="/pairings"
               element={

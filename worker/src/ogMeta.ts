@@ -481,6 +481,21 @@ export async function resolveRouteMetaTags(
     );
   }
 
+  if (pathname === "/subexponential" || pathname === "/subexp") {
+    return applyEnvironmentMeta(
+      {
+        title: "How the Dec 2026 Subexponential ECDLP Attack Works | ecdlp.live",
+        description:
+          "Interactive 4-step press-play visual walkthrough of Kaiyi Zhang's December 2026 L_q[1/2, sqrt(12)] elliptic curve discrete log preprint, plus far-horizon complexity comparison against 256-bit curves.",
+        canonicalUrl: `${origin}/subexponential`,
+        heading: "How the Dec 2026 Subexponential ECDLP Attack Works",
+        imageUrl: `${origin}${OG_PRIME_IMAGE_PATH}`,
+        imageAlt: "Interactive visual demo of the December 2026 subexponential elliptic curve discrete log algorithm on ecdlp.live.",
+      },
+      opts
+    );
+  }
+
   if (
     pathname === "/pairings" ||
     pathname === "/pairing-friendly" ||

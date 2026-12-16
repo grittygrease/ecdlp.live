@@ -42,6 +42,7 @@ import {
 import { DrandHistoryPage } from "../../web/src/components/DrandHistoryPage";
 import { HallOfFameScalingChart } from "../../web/src/components/HallOfFameScalingChart";
 import { AlgorithmsPage } from "../../web/src/components/AlgorithmsPage";
+import { SubexponentialPage } from "../../web/src/components/SubexponentialPage";
 import { UNBROKEN_FRONTIER_MATRIX } from "../../web/src/components/UnbrokenFrontierSection";
 import type { HallOfFameCurveRecord, HallOfFameResponse } from "../../web/src/lib/api";
 
@@ -528,6 +529,8 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
     // Zero raw Unicode superscripts/subscripts or em-dashes in frontier & subexponential source
     for (const relPath of [
       "web/src/components/UnbrokenFrontierSection.tsx",
+      "web/src/components/SubexponentialPage.tsx",
+      "web/src/components/SubexponentialDemoStage.tsx",
       "web/src/components/SubexponentialSection.tsx",
       "web/src/lib/subexpTrace.ts",
     ]) {
@@ -536,22 +539,31 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
       expect(src).not.toContain("—");
     }
 
-    // Unified Dec 2026 subexponential monograph & reproducible context plate (Far Horizon default)
+    // /algorithms stays compact and links cleanly to the dedicated /subexponential demo page
     expect(html).toContain('id="subexponential"');
-    expect(html).toContain('href="#subexponential"');
-    expect(html).toContain('id="subexp-step-1"');
-    expect(html).toContain('id="subexp-step-2"');
-    expect(html).toContain('id="subexp-step-3"');
-    expect(html).toContain('id="subexp-step-4"');
-    expect(html).toContain('id="subexp-context"');
-    expect(html).toContain("Inside the Dec 2026 subexponential algorithm");
+    expect(html).toContain('href="/subexponential"');
     expect(html).toContain("Tate-degeneration counting (Zhang, Dec 2026)");
-    expect(html).toContain("~418b");
-    expect(html).toContain("~14.4k");
-    expect(html).toContain("~647k");
-    // Exact running-example nodal & Gram values rendered on first paint
-    expect(html).toContain("8 · 8 ≡ 13 (mod 17)");
-    expect(html).toContain("Account for all 8 children");
+
+    // Dedicated /subexponential visual Press-Play demo + Far Horizon context page
+    const subexpHtml = renderToStaticMarkup(
+      React.createElement(
+        MemoryRouter,
+        { initialEntries: ["/subexponential"] },
+        React.createElement(SubexponentialPage)
+      )
+    );
+    expect(subexpHtml).not.toContain("—");
+    expect(subexpHtml).toContain("How the Dec 2026 subexponential attack works");
+    expect(subexpHtml).toContain("Play demo");
+    expect(subexpHtml).toContain("Halve the range");
+    expect(subexpHtml).toContain("Pinch the curve");
+    expect(subexpHtml).toContain("Spin the arrows");
+    expect(subexpHtml).toContain("Collapse the tree");
+    expect(subexpHtml).toContain("Does this threaten 256-bit curves?");
+    expect(subexpHtml).toContain("~418b");
+    expect(subexpHtml).toContain("~14.4k");
+    expect(subexpHtml).toContain("~647k");
+    expect(subexpHtml).toContain("Under the hood: exact equations");
   });
 });
 

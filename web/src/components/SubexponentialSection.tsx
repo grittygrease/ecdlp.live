@@ -75,42 +75,42 @@ const FAR_PRESETS: readonly HorizonPreset[] = [
     label: "256b",
     tag: "secp256k1 / P-256",
     curveNote:
-      "secp256k1 and P-256 have b = 256 (Ed25519 uses a 252-bit prime subgroup inside a 255-bit field). All three L_q[1/2] models sit above Pollard's rho.",
+      "secp256k1 and P-256 have b = 256 (Ed25519 has ceiling bit length b = 253, conventionally described as a 252-bit subgroup inside a 255-bit field). All three L_q[1/2] models sit above Pollard's rho.",
   },
   {
     bits: 418,
     label: "418b",
     tag: "bare-lead proxy",
     curveNote:
-      "Bare leading term √12·√(b log_2 b) crosses b/2 near 418 bits (209b), while both concrete models remain above 1,190 bit-ops.",
+      "Bare leading term √12·√(b log_2 b) crosses b/2 near 418 bits (log_2 ops ≈ 209), while both illustrative concrete envelopes exceed log_2(bit-ops) ≈ 1,190.",
   },
   {
     bits: 521,
     label: "521b",
     tag: "P-521",
     curveNote:
-      "Top deployed NIST curve: bare leading term (238b) sits 23b below Pollard's rho (260.5b), while tightened (~1.3k) and strict (~9.1k) stay far higher.",
+      "Top deployed NIST curve: bare leading term (log_2 ≈ 238) sits 23 below Pollard's rho (260.5), while tightened (~1,337) and unoptimized preprint scale (~9,083) stay far higher.",
   },
   {
     bits: 14449,
     label: "14.4k",
     tag: "tightened cross",
     curveNote:
-      "Model crossover for the tightened concrete envelope (~7.2k bit-ops matching Pollard's rho); strict paper constants (~48k) still trail.",
+      "Illustrative model crossing for the tightened envelope (log_2 ≈ 7.2k matching Pollard's rho); unoptimized preprint scale (~48k) still trails.",
   },
   {
     bits: 647171,
     label: "647k",
-    tag: "strict cross",
+    tag: "preprint-scale cross",
     curveNote:
-      "Model crossover for the literal strict paper envelope (~324k bit-ops matching Pollard's rho); tightened concrete (~50k) is far below.",
+      "Illustrative model crossing for the unoptimized preprint scale (log_2 ≈ 324k matching Pollard's rho); tightened envelope (~50k) is far below.",
   },
   {
     bits: 4194304,
     label: "4M",
     tag: "far horizon",
     curveNote:
-      "Full asymptotic separation: Pollard's rho reaches 2.1M bit-ops while all three L_q[1/2] models sit between 33k and 826k.",
+      "Full asymptotic separation: Pollard's rho reaches log_2 ≈ 2.1M while all three L_q[1/2] models sit between 33k and 826k.",
   },
 ];
 
@@ -120,54 +120,54 @@ const DEPLOYED_PRESETS: readonly HorizonPreset[] = [
     label: "128b",
     tag: "ECDLP-128",
     curveNote:
-      "Legacy/stepping-stone range: Pollard's rho (64b) beats tightened concrete (~662b) by ~598 bits of exponent.",
+      "Stepping-stone range: Pollard's rho (log_2 = 64) sits ~598 below the tightened illustrative envelope (log_2 ≈ 662).",
   },
   {
     bits: 192,
     label: "192b",
     tag: "P-192",
     curveNote:
-      "Retired NIST P-192: Pollard's rho (96b) remains far below tightened concrete (~810b) and strict paper (~5.5k).",
+      "Retired NIST P-192: Pollard's rho (log_2 = 96) stays far below the tightened envelope (~810) and unoptimized preprint scale (~5.5k).",
   },
   {
     bits: 256,
     label: "256b",
     tag: "secp256k1 / P-256",
     curveNote:
-      "Production 256-bit curves (Ed25519 has 252-bit subgroup order inside a 255-bit field): tightened concrete sits +808 bits above Pollard's rho.",
+      "Production 256-bit curves (Ed25519 has ceiling b = 253, ~252-bit subgroup inside a 255-bit field): tightened envelope sits +808 in log_2(ops) above Pollard's rho.",
   },
   {
     bits: 384,
     label: "384b",
     tag: "P-384",
     curveNote:
-      "Bare leading term (199b) nears Pollard's rho (192b), while concrete lower-order overhead stays above 1,140 bit-ops.",
+      "Bare leading term (log_2 ≈ 199) nears Pollard's rho (192), while illustrative concrete envelopes exceed log_2(bit-ops) ≈ 1,140.",
   },
   {
     bits: 418,
     label: "418b",
     tag: "bare-lead proxy",
     curveNote:
-      "Asymptotic proxy crossing where √12·√(b log_2 b) equals b/2 at 209 bits; concrete models still exceed 1,190 bit-ops.",
+      "Asymptotic proxy crossing where √12·√(b log_2 b) equals b/2 at log_2 = 209; concrete envelopes still exceed log_2(bit-ops) ≈ 1,190.",
   },
   {
     bits: 521,
     label: "521b",
     tag: "P-521",
     curveNote:
-      "Largest standard prime curve: bare leading term dips 23 bits below rho, while concrete models remain >1,070 bits above rho.",
+      "Largest standard prime curve: bare leading term dips 23 below rho in log_2(ops), while concrete envelopes stay >1,070 above rho.",
   },
   {
     bits: 1024,
     label: "1,024b",
     curveNote:
-      "Hypothetical 1024-bit prime curve: sublinear √(b log_2 b) slope pulls far beneath b/2 (512b), yet concrete models remain above 1.8k.",
+      "Hypothetical 1024-bit prime curve: sublinear √(b log_2 b) pulls far beneath b/2 (512), yet concrete envelopes remain above log_2 ≈ 1.8k.",
   },
   {
     bits: 1536,
     label: "1,536b",
     curveNote:
-      "Hypothetical 1536-bit prime curve: bare leading term (442b) is 326 bits under Pollard's rho (768b); tightened model is 2.3k.",
+      "Hypothetical 1536-bit prime curve: bare leading term (442) sits 326 under Pollard's rho (768); tightened envelope is ~2.3k.",
   },
 ];
 
@@ -267,11 +267,11 @@ function formatExpNumber(val: number): string {
 function formatSignedDelta(delta: number): string {
   const sign = delta >= 0 ? "+" : "−";
   const abs = Math.abs(delta);
-  if (abs < 0.15) return "0.0b (crossing)";
-  if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(2)}Mb`;
-  if (abs >= 10_000) return `${sign}${(abs / 1_000).toFixed(1)}kb`;
-  if (abs >= 1_000) return `${sign}${Math.round(abs).toLocaleString("en-US")}b`;
-  return `${sign}${abs.toFixed(1)}b`;
+  if (abs < 0.15) return "0.0 (crossing)";
+  if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(2)}M`;
+  if (abs >= 10_000) return `${sign}${(abs / 1_000).toFixed(1)}k`;
+  if (abs >= 1_000) return `${sign}${Math.round(abs).toLocaleString("en-US")}`;
+  return `${sign}${abs.toFixed(1)}`;
 }
 
 function formatComplex(re: number, im: number, digits = 3): string {
@@ -291,7 +291,7 @@ const SLICE_OPTIONS = [
   { id: "s01", label: "(x1 = 0, x2 = 1) · d = 16..18", x1: 0, x2: 1 },
 ] as const;
 
-export function SubexponentialSection() {
+export function SubexponentialSection({ embedded = false }: { embedded?: boolean } = {}) {
   // Spread 1 interactive state (step 0 evaluated on load; future steps remain hidden until stepped)
   const [selectedD, setSelectedD] = useState<number>(12);
   const [bsStep, setBsStep] = useState<number>(0);
@@ -473,7 +473,7 @@ export function SubexponentialSection() {
     );
     ctx.textAlign = "right";
     ctx.fillStyle = pal.inkFaint;
-    ctx.fillText("real-plane shape intuition", cssW - padR, cssH - 8);
+    ctx.fillText("schematic over ℝ (not 𝔽_q interpolation)", cssW - padR, cssH - 8);
 
     ctx.restore();
   }, [deformS, themeRev]);
@@ -552,8 +552,11 @@ export function SubexponentialSection() {
 
   return (
     <section
-      id="subexponential"
-      className="mx-auto w-full max-w-[920px] px-5 sm:px-8 space-y-10 scroll-mt-20"
+      id={embedded ? "subexponential-math" : "subexponential"}
+      className={cn(
+        "space-y-10 scroll-mt-28 sm:scroll-mt-20",
+        !embedded && "mx-auto w-full max-w-[920px] px-5 sm:px-8"
+      )}
     >
       {/* Monograph Header: Claim + Review Status + Notation + Loop Architecture */}
       <header className="space-y-4">
@@ -595,17 +598,18 @@ export function SubexponentialSection() {
           </p>
         </div>
 
-        {/* Global Notation & Convention Bar (eliminating n/b and W/sigma collisions) */}
+        {/* Global Notation & Convention Bar (eliminating n/b, q/N, and W/sigma collisions) */}
         <div className="border-t border-t-ink/24 border-b border-b-ink/12 py-2.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-1.5 text-xs">
           <div className="font-mono text-[11px] text-ink-body">
             <span className="text-ink font-medium">q</span> = field size (prime{" "}
-            <span className="text-ink">p</span> on prime curves)
+            <span className="text-ink">p</span> ≈ N on prime curves)
           </div>
           <div className="font-mono text-[11px] text-ink-body">
             <span className="text-ink font-medium">N</span> = ord(G) subgroup order
           </div>
           <div className="font-mono text-[11px] text-ink-body">
-            <span className="text-ink font-medium">b</span> = ⌈log<Sub>2</Sub> N⌉ bit length
+            <span className="text-ink font-medium">b</span> = ⌈log<Sub>2</Sub> N⌉ (≈ log
+            <Sub>2</Sub> q by Hasse)
           </div>
           <div className="font-mono text-[11px] text-ink-body">
             <span className="text-ink font-medium">σ</span> = Gaussian width (distinct from net W
@@ -863,7 +867,9 @@ export function SubexponentialSection() {
             </span>
           </div>
           <div className="font-mono text-[11px] text-ink-muted tabular">
-            Find d ∈ &#123;0, …, 18&#125; · radix B = 4, s = 3 digits (selected: d = {selectedD})
+            Find d ∈ &#123;0, …, 18&#125; · radix B = 4, s = 3 · inspected candidate: d ={" "}
+            {selectedD}
+            {searchComplete ? " (solution: 13)" : ""}
           </div>
         </div>
       </header>
@@ -871,7 +877,7 @@ export function SubexponentialSection() {
       {/* ========================================================================
           SPREAD 1: EXACT COUNTING LOOP & RADIX DIGIT CUBE
          ======================================================================== */}
-      <article id="subexp-step-1" className="space-y-4 pt-2 border-t border-ink/18 scroll-mt-20">
+      <article id="subexp-step-1" className="space-y-4 pt-2 border-t border-ink/18 scroll-mt-28 sm:scroll-mt-20">
         <div className="space-y-1.5">
           <h3 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
             1. Turn discrete log into an exact interval count
@@ -948,7 +954,7 @@ export function SubexponentialSection() {
                             className={cn(
                               "h-8 font-mono text-[11px] tabular transition-colors cursor-pointer flex items-center justify-center border",
                               !cell.admissible
-                                ? "bg-linen/30 text-ink-muted/50 border-ink/12 line-through decoration-ink/24"
+                                ? "bg-linen/45 text-ink-muted/75 border-ink/18 line-through decoration-ink/35"
                                 : isFound
                                   ? "bg-moss/20 text-moss border-moss font-semibold"
                                   : inTested && evaluatedStep
@@ -974,14 +980,14 @@ export function SubexponentialSection() {
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-muted">
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block w-2.5 h-2.5 border border-oxblood bg-oxblood/15" />
-                tested half
+                tested interval
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block w-2.5 h-2.5 border border-ink/18 bg-paper-lift" />
-                active interval
+                retained interval
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block w-2.5 h-2.5 border border-ink/12 bg-linen/30" />
+                <span className="inline-block w-2.5 h-2.5 border border-ink/18 bg-linen/45" />
                 d ≥ 19 excluded (blocks wraparound copies)
               </span>
             </div>
@@ -989,7 +995,7 @@ export function SubexponentialSection() {
 
           {/* Right: Point Relation, Selected Candidate Inspector, and Interactive Binary Search */}
           <div className="lg:col-span-5 space-y-4">
-            {/* Basis points & exact counting functional */}
+            {/* Basis points & exact count vs. weighted Ω-indicator */}
             <div className="border-t border-t-ink/24 border-b border-b-ink/12 py-2.5 space-y-1.5 font-mono text-[11px] tabular">
               <div className="text-ink-muted">
                 Basis: G=({TOY_G[0]},{TOY_G[1]}), [4]G=({TOY_G4[0]},{TOY_G4[1]}), [16]G=(
@@ -999,7 +1005,11 @@ export function SubexponentialSection() {
                 R(x) = [x<Sub>0</Sub>]G + [x<Sub>1</Sub>]([4]G) + [x<Sub>2</Sub>]([16]G) − Q
               </div>
               <div className="text-oxblood">
-                C(I) = ∑<Sub>d(x) ∈ I, d &lt; 19</Sub> 1<Sub>R(x) = 𝒪</Sub>
+                C(I) = ∑<Sub>d(x) ∈ I, d &lt; 19</Sub> 1<Sub>R(x) = 𝒪</Sub> ∈ &#123;0, 1&#125;
+              </div>
+              <div className="text-ink-body">
+                Weighted test: Ω<Sub>I</Sub> = ∑<Sub>d(x) ∈ I, d &lt; 19</Sub> Ω(v(x)) mod 17 ⇒ Ω
+                <Sub>I</Sub> ≠ 0 ⇔ C(I) = 1
               </div>
             </div>
 
@@ -1007,7 +1017,7 @@ export function SubexponentialSection() {
             <div className="border-l-2 border-ink/24 pl-3 space-y-1.5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-editorial italic text-ink">
-                  Selected cell (click any grid cell)
+                  Inspected candidate: d = {selectedCell.d}
                 </span>
                 <div className="flex items-center gap-2 text-[11px]">
                   <button
@@ -1146,7 +1156,7 @@ export function SubexponentialSection() {
                         <tr
                           key={row.stepIndex}
                           className={cn(
-                            isActive ? "bg-oxblood/5 text-ink" : isDone ? "text-ink-body" : "text-ink-muted/55"
+                            isActive ? "bg-oxblood/5 text-ink" : isDone ? "text-ink-body" : "text-ink-muted"
                           )}
                         >
                           <td className="py-1 pr-2">
@@ -1202,7 +1212,7 @@ export function SubexponentialSection() {
       {/* ========================================================================
           SPREAD 2: ELLIPTIC-NET ZERO INVERTER & NODAL DEFORMATION OVER k[[S]]
          ======================================================================== */}
-      <article id="subexp-step-2" className="space-y-5 pt-2 border-t border-ink/18 scroll-mt-20">
+      <article id="subexp-step-2" className="space-y-5 pt-2 border-t border-ink/18 scroll-mt-28 sm:scroll-mt-20">
         <div className="space-y-1.5">
           <h3 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
             2. Convert the zero test to an elliptic net and deform to a split node
@@ -1230,40 +1240,51 @@ export function SubexponentialSection() {
           </div>
 
           <p className="text-sm leading-relaxed text-ink-body">
-            An elliptic net{" "}
+            Stange’s elliptic net{" "}
             <code className="font-mono text-xs text-ink">
               W<Sub>v</Sub>
             </code>{" "}
-            satisfies{" "}
+            (normalized by{" "}
             <code className="font-mono text-xs text-ink">
-              W<Sub>v(x)</Sub> = 0 ⇔ [v(x)]·P = R(x) = 𝒪
+              W<Sub>0</Sub> = 0, W<Sub>e</Sub> = 1, W<Sub>2e</Sub> = 2y(G)
             </code>{" "}
-            (away from degenerate basis tuples). Summing{" "}
+            along unit vector{" "}
+            <code className="font-mono text-xs text-ink">e = (1, 0, 0, 0)</code>) satisfies{" "}
             <code className="font-mono text-xs text-ink">
-              W<Sub>v</Sub>
-            </code>{" "}
-            directly would score hits as zero and misses as arbitrary field elements. To invert
-            zeroes without dividing by zero, Zhang builds the regularized division quotient{" "}
+              W<Sub>v(x)</Sub> = 0 ⇔ R(x) = 𝒪
+            </code>
+            . To obtain a nonzero spike at hits without dividing by zero, Zhang forms the
+            regularized quotient{" "}
             <code className="font-mono text-xs text-ink">
               C<Sub>m,v</Sub> = W<Sub>mv</Sub> / W<Sub>v</Sub>
             </code>{" "}
-            using{" "}
+            for odd integers <code className="font-mono text-xs text-ink">m</code> with{" "}
+            <code className="font-mono text-xs text-ink">gcd(m, p) = 1</code>, then telescopes along
+            an odd-step chain{" "}
             <code className="font-mono text-xs text-ink">
-              X<Sub>v</Sub> = x<Sub>1</Sub> W<Sub>v</Sub>
-              <Sup>2</Sup> − W<Sub>v+e</Sub> W<Sub>v−e</Sub>
-            </code>
-            : for any odd integer <code className="font-mono text-xs text-ink">m</code>, it
-            evaluates to{" "}
-            <code className="font-mono text-xs text-ink">
-              m · X<Sub>v</Sub>
-              <Sup>(m·m−1)/2</Sup> ≠ 0
+              0 = c<Sub>0</Sub> &lt; c<Sub>1</Sub> &lt; … &lt; c<Sub>t</Sub> = N
             </code>{" "}
-            when <code className="font-mono text-xs text-ink">R(x) = 𝒪</code>, and telescopes along
-            an odd-step chain (<code className="font-mono text-xs text-ink">0 &lt; 1 &lt; 4 &lt; 7 &lt; 12 &lt; 19</code>{" "}
-            on our curve) into a polynomial{" "}
-            <code className="font-mono text-xs text-oxblood">Ω(v)</code> that vanishes on every
-            miss.
+            (here <code className="font-mono text-xs text-ink">c = (0, 1, 4, 7, 12, 19)</code>,
+            steps <code className="font-mono text-xs text-ink">m<Sub>j</Sub> ∈ &#123;1,3,3,5,7&#125;</code>
+            ):
           </p>
+
+          <div className="bg-paper-lift/65 border-l-2 border-oxblood pl-3 py-2 font-mono text-[11px] tabular space-y-1 overflow-x-auto">
+            <div className="text-ink">
+              X<Sub>v</Sub> = x(G)·W<Sub>v</Sub>
+              <Sup>2</Sup> − W<Sub>v+e</Sub> W<Sub>v−e</Sub>{" "}
+              <span className="text-ink-muted">
+                ⇒ C<Sub>m,v</Sub> = m · X<Sub>v</Sub>
+                <Sup>(m·m−1)/2</Sup> ≠ 0 when R(x) = 𝒪 (since gcd(m, p) = 1)
+              </span>
+            </div>
+            <div className="text-oxblood">
+              Ω(v) = ∑<Sub>j=0..t−1</Sub> C<Sub>m_j, v</Sub> · W<Sub>(c_{"{j+1}"}+c_j)v + 2e</Sub> · ∏
+              <Sub>h ≠ j, j+1</Sub> W<Sub>c_h v + e</Sub>
+              <Sup>2</Sup>{" "}
+              <span className="text-ink-muted">(vanishes on all misses; = 4 mod 17 at hit)</span>
+            </div>
+          </div>
 
           {/* Exact live E/F_17 comparison table: miss vs hit (real computed values from subexpTrace.ts) */}
           <div className="overflow-x-auto">
@@ -1363,22 +1384,26 @@ export function SubexponentialSection() {
               </button>
             </div>
             <div className="font-mono text-[11px] leading-relaxed text-ink-body bg-paper-lift/60 border-l-2 border-ochre pl-3 py-1.5 space-y-1">
-              <div className="text-ink font-medium">Zhang’s formal family (tate.tex Eq. 14):</div>
+              <div className="text-ink font-medium">
+                Algorithm family (tate.tex Eq. 14, unimodular Jacobian at S = 0):
+              </div>
               <div>
-                a<Sub>1</Sub>(S) = 1 + (a<Sub>1</Sub> − 1)S, a<Sub>i</Sub>(S) = a<Sub>i</Sub>S, x
-                <Sub>j</Sub>(S) = ξ<Sub>j</Sub> + (x<Sub>j</Sub> − ξ<Sub>j</Sub>)S
+                a<Sub>1</Sub>(S) = 1 + (a<Sub>1</Sub> − 1)S, a<Sub>i</Sub>(S) = a<Sub>i</Sub>S, a
+                <Sub>6</Sub>(S) = S + (a<Sub>6</Sub> − 1)S<Sup>2</Sup>, x<Sub>j</Sub>(S) = ξ
+                <Sub>j</Sub> + (x<Sub>j</Sub> − ξ<Sub>j</Sub>)S
               </div>
               <div className="text-ink-muted">
-                Over extension k splitting the node tangents: S = 0 gives E<Sub>0</Sub>: y
-                <Sup>2</Sup> + xy = x<Sup>3</Sup> with ξ<Sub>j</Sub> = u<Sub>j</Sub>/(1 − u
-                <Sub>j</Sub>)<Sup>2</Sup>, S = 1 recovers input E.
+                Unimodular coordinate change gives unique Tate series t(S) = −S + O(S<Sup>2</Sup>)
+                and branches Y<Sub>j</Sub>
+                <Sup>±</Sup>(S) ∈ k[[S]] from nodal E<Sub>0</Sub>: y<Sup>2</Sup> + xy = x<Sup>3</Sup>{" "}
+                (S = 0) to input E (S = 1).
               </div>
             </div>
           </div>
 
           <div className="lg:col-span-6 space-y-3">
             <h4 className="font-editorial italic text-base text-ink">
-              Illustrative F<Sub>17</Sub> nodal family &amp; boundary honesty
+              Illustration: F<Sub>17</Sub> nodal family &amp; boundary honesty
             </h4>
             <p className="text-xs leading-relaxed text-ink-body">
               To see “multiplicative smooth locus” concretely on our running curve (an illustrative
@@ -1484,15 +1509,16 @@ export function SubexponentialSection() {
           </div>
 
           <p className="text-xs leading-relaxed text-ink-body">
-            At the node <code className="font-mono text-[11px] text-ink">S = 0</code>, the net
-            normalization denominator{" "}
-            <code className="font-mono text-[11px] text-ink">D(S)</code> can vanish. Multiplying
-            the interval sum by{" "}
+            <span className="font-medium text-ink">Algorithm contract:</span> choosing nodal
+            coordinates <code className="font-mono text-[11px] text-ink">u<Sub>j</Sub> ≠ ±1</code>{" "}
+            ensures the base net denominator <code className="font-mono text-[11px] text-ink">D(S)</code>{" "}
+            satisfies <code className="font-mono text-[11px] text-ink">D(0)D(1) ≠ 0</code>.
+            Multiplying the interval sum by{" "}
             <code className="font-mono text-[11px] text-ink">
               D(S)<Sup>e0</Sup>
             </code>{" "}
-            clears all denominators into a polynomial{" "}
-            <code className="font-mono text-[11px] text-ink">G(S) ∈ k[S]</code> of bounded degree{" "}
+            and reducing ordinate products in the free basis produces a polynomial{" "}
+            <code className="font-mono text-[11px] text-ink">G(S) ∈ k[S]</code> of proved degree{" "}
             <code className="font-mono text-[11px] text-ink">
               deg G ≤ K = O(B<Sup>2</Sup> · poly(b))
             </code>
@@ -1500,19 +1526,19 @@ export function SubexponentialSection() {
             <code className="font-mono text-[11px] text-ink">
               G(S) mod S<Sup>K+1</Sup>
             </code>{" "}
-            from the nodal formal branches determines all coefficients of{" "}
-            <code className="font-mono text-[11px] text-ink">G(S)</code> exactly; evaluating{" "}
+            from the <code className="font-mono text-[11px] text-ink">2<Sup>s</Sup></code> nodal
+            branches recovers every coefficient of{" "}
+            <code className="font-mono text-[11px] text-ink">G(S)</code>, so evaluating{" "}
             <code className="font-mono text-[11px] text-oxblood">
               G(1) / D(1)<Sup>e0</Sup>
             </code>{" "}
-            at <code className="font-mono text-[11px] text-ink">S = 1</code> (where{" "}
-            <code className="font-mono text-[11px] text-ink">D(1) ≠ 0</code>) avoids dividing at the
-            singular fiber.
+            at <code className="font-mono text-[11px] text-ink">S = 1</code> avoids dividing before
+            specialization.
           </p>
 
           <div className="bg-paper-lift/65 border-t border-b border-ink/12 px-3 py-2 font-mono text-[11px] tabular flex flex-wrap items-center justify-between gap-2">
             <span className="text-ink-muted">
-              Toy polynomial demo over 𝔽<Sub>17</Sub> (deg ≤ 2):
+              Illustration (polynomial evaluation over 𝔽<Sub>17</Sub>, deg ≤ 2):
             </span>
             {interpStage === 0 ? (
               <span className="text-ink">
@@ -1556,37 +1582,52 @@ export function SubexponentialSection() {
       {/* ========================================================================
           SPREAD 3: TATE NET G*_v -> QUADRATIC EXPONENTIAL SUMS & CRT
          ======================================================================== */}
-      <article id="subexp-step-3" className="space-y-5 pt-2 border-t border-ink/18 scroll-mt-20">
-        <div className="space-y-1.5">
+      <article id="subexp-step-3" className="space-y-5 pt-2 border-t border-ink/18 scroll-mt-28 sm:scroll-mt-20">
+        <div className="space-y-2">
           <h3 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
             3. Factor the nodal net into quadratic phase sums modulo auxiliary primes
           </h3>
           <p className="max-w-[70ch] text-sm leading-relaxed text-ink-body">
-            Under the Tate parametrization{" "}
+            At <code className="font-mono text-xs text-ink">S = 0</code> (with{" "}
             <code className="font-mono text-xs text-ink">
               t(S) = −S + O(S<Sup>2</Sup>)
             </code>
-            , the elliptic net writes as{" "}
+            ), the elliptic net factors into a unit Tate product{" "}
+            <code className="font-mono text-xs text-oxblood">
+              G<Sub>v</Sub>
+              <Sup>*</Sup>
+            </code>{" "}
+            times a theta series whose truncation{" "}
             <code className="font-mono text-xs text-ink">
+              mod S<Sup>K+1</Sup>
+            </code>{" "}
+            takes only{" "}
+            <code className="font-mono text-xs text-ink">|l| = O(√K)</code> terms:
+          </p>
+          <div className="bg-paper-lift/65 border-l-2 border-oxblood pl-3 py-2 font-mono text-[11px] tabular space-y-1 overflow-x-auto">
+            <div className="text-ink">
               W<Sub>v</Sub> = (γΛ)<Sup>Dv−1</Sup> (∏ U<Sub>j</Sub>
               <Sup>T(vj)</Sup>) (G<Sub>v</Sub>
               <Sup>*</Sup>)<Sup>−1</Sup> Θ(Z<Sub>v</Sub>
-              <Sup>*</Sup>, t)
-            </code>
-            , where{" "}
-            <code className="font-mono text-xs text-oxblood">
+              <Sup>*</Sup>, t),{" "}
+              <span className="text-ink-muted">
+                where Θ(Z<Sub>v</Sub>
+                <Sup>*</Sup>, t) = ∑<Sub>|l| ≤ O(√K)</Sub> (−1)<Sup>l</Sup> t<Sup>T(l)</Sup> (∏ U
+                <Sub>j</Sub>
+                <Sup>v_j</Sup>)<Sup>l</Sup>
+              </span>
+            </div>
+            <div className="text-oxblood">
               G<Sub>v</Sub>
               <Sup>*</Sup> = ∏ Θ(U<Sub>j</Sub>, t)<Sup>Aj(v)</Sup> · ∏<Sub>i&lt;j</Sub> Θ(U
-              <Sub>i</Sub>U<Sub>j</Sub>, t)<Sup>v_i v_j</Sup>
-            </code>{" "}
-            with{" "}
-            <code className="font-mono text-xs text-ink">
-              A<Sub>j</Sub>(v) = 2v<Sub>j</Sub>
-              <Sup>2</Sup> − v<Sub>j</Sub> ∑ v<Sub>i</Sub>
-            </code>
-            . Every exponent of the nodal factors is{" "}
-            <span className="font-medium text-ink">quadratic in the digit vector v</span>.
-          </p>
+              <Sub>i</Sub>U<Sub>j</Sub>, t)<Sup>v_i v_j</Sup>,{" "}
+              <span className="text-ink-muted">
+                A<Sub>j</Sub>(v) = 2v<Sub>j</Sub>
+                <Sup>2</Sup> − v<Sub>j</Sub> ∑ v<Sub>i</Sub> (all exponents quadratic in v; unit
+                inverse mod S<Sup>K+1</Sup> stays multiplicative)
+              </span>
+            </div>
+          </div>
         </div>
 
         {/* Explicit Arithmetic Domain Chain */}
@@ -1606,9 +1647,9 @@ export function SubexponentialSection() {
             </span>
             <span className="text-ink-muted">→ log<Sub>{AUX_GEN}</Sub> →</span>
             <span className="px-2 py-0.5 bg-paper-lift border border-oxblood/60 text-oxblood">
-              ℤ/{AUX_L}ℤ: C<Sub>ij</Sub>
+              ℤ/{AUX_L}ℤ: M<Sub>ij</Sub>
             </span>
-            <span className="text-ink-muted">→ DFT e(h·Φ/{AUX_L}) →</span>
+            <span className="text-ink-muted">→ DFT e(h·Φ(z)) →</span>
             <span className="px-2 py-0.5 bg-paper-lift border border-moss/60 text-moss">
               ℂ: Gaussian phase sum
             </span>
@@ -1616,27 +1657,29 @@ export function SubexponentialSection() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left: Exact 3x3 Nodal Lift & Phase Matrix C_ij mod 28 from subexpTrace.ts */}
+          {/* Left: Illustrative 3x3 Nodal Lift & Integer Log Matrix M_ij mod 28 */}
           <div className="lg:col-span-5 space-y-3">
             <div className="text-xs text-ink-body leading-relaxed">
-              From our <code className="font-mono text-[11px] text-ink">𝔽<Sub>17</Sub></code> nodal
+              <span className="font-editorial italic text-ink">
+                Illustration (teaching phase matrix, not the full S<Sup>K+1</Sup> expansion):
+              </span>{" "}
+              from our <code className="font-mono text-[11px] text-ink">𝔽<Sub>17</Sub></code> nodal
               coordinates{" "}
               <code className="font-mono text-[11px] text-ink">
                 u = ({NODAL_U.join(", ")})
               </code>
-              , reducing integer lifts{" "}
+              , reducing lifts{" "}
               <code className="font-mono text-[11px] text-ink">
                 α<Sub>ij</Sub> = lift(1 − u<Sub>i</Sub>u<Sub>j</Sub> mod 17)
               </code>{" "}
-              modulo auxiliary prime{" "}
-              <code className="font-mono text-[11px] text-ink">ℓ = {AUX_ELL}</code> (generator{" "}
-              <code className="font-mono text-[11px] text-ink">g = {AUX_GEN}</code>,{" "}
-              <code className="font-mono text-[11px] text-ink">L = {AUX_L}</code>) turns product
-              powers into the quadratic phase matrix{" "}
+              modulo <code className="font-mono text-[11px] text-ink">ℓ = {AUX_ELL}</code> (
+              <code className="font-mono text-[11px] text-ink">g = {AUX_GEN}, L = {AUX_L}</code>)
+              converts multiplicative powers into integer log matrix{" "}
               <code className="font-mono text-[11px] text-oxblood">
-                C<Sub>ij</Sub> = log<Sub>2</Sub>(α<Sub>ij</Sub>) mod 28
-              </code>
-              :
+                M<Sub>ij</Sub> = log<Sub>2</Sub>(α<Sub>ij</Sub>) mod 28
+              </code>{" "}
+              (normalized phase{" "}
+              <code className="font-mono text-[11px] text-ink">C = M / 28</code>):
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -1669,10 +1712,10 @@ export function SubexponentialSection() {
                 </div>
               </div>
 
-              {/* Matrix 2: C_ij mod 28 */}
+              {/* Matrix 2: M_ij mod 28 */}
               <div className="space-y-1">
                 <div className="font-mono text-[11px] text-oxblood">
-                  Phase C<Sub>ij</Sub> mod {AUX_L}
+                  Log matrix M<Sub>ij</Sub> mod {AUX_L}
                 </div>
                 <div className="grid grid-cols-3 gap-[2px] border-t border-b border-oxblood/45 py-1">
                   {EXACT_NODAL_PHASE.CmodL.flatMap((row, i) =>
@@ -1708,7 +1751,7 @@ export function SubexponentialSection() {
               <div className="text-oxblood">
                 2<Sup>{EXACT_NODAL_PHASE.CmodL[selectedMatrixCell[0]][selectedMatrixCell[1]]}</Sup> ≡{" "}
                 {EXACT_NODAL_PHASE.lifts[selectedMatrixCell[0]][selectedMatrixCell[1]]} (mod {AUX_ELL})
-                ⇒ C<Sub>
+                ⇒ M<Sub>
                   {selectedMatrixCell[0]}
                   {selectedMatrixCell[1]}
                 </Sub>{" "}
@@ -1717,20 +1760,18 @@ export function SubexponentialSection() {
             </div>
 
             <p className="text-xs leading-relaxed text-ink-muted">
-              <span className="font-medium text-ink">Why dimension grows to O(s):</span> enforcing
-              the digit box{" "}
-              <code className="font-mono text-[11px] text-ink">d(x) ∈ I</code> and modular
-              constraints uses discrete Fourier characters{" "}
+              <span className="font-medium text-ink">Lattice rank r = O(s):</span> enforcing the
+              digit box <code className="font-mono text-[11px] text-ink">d(x) ∈ I</code> and
+              modular constraints expands dimension from{" "}
+              <code className="font-mono text-[11px] text-ink">s</code> digits to{" "}
+              <code className="font-mono text-[11px] text-ink">r = O(s)</code> (with{" "}
+              <code className="font-mono text-[11px] text-ink">r = s = 3</code> in our unconstrained
+              teaching demo), weighting each frequency{" "}
+              <code className="font-mono text-[11px] text-ink">h</code> by{" "}
               <code className="font-mono text-[11px] text-ink">
-                e(h · Φ(z) / L) = exp(2πi h Φ(z) / L)
-              </code>{" "}
-              weighted by a Gaussian{" "}
-              <code className="font-mono text-[11px] text-ink">
-                exp(−π‖z‖<Sup>2</Sup> / σ<Sup>2</Sup>)
-              </code>{" "}
-              over an <code className="font-mono text-[11px] text-ink">r = O(s)</code>-dimensional
-              integer lattice (starting from <code className="font-mono text-[11px] text-ink">s</code>{" "}
-              digits plus auxiliary constraint coordinates).
+                exp(−π‖z‖<Sup>2</Sup> / σ<Sup>2</Sup>) e(h · z<Sup>⊤</Sup>Cz)
+              </code>
+              .
             </p>
           </div>
 
@@ -1774,7 +1815,7 @@ export function SubexponentialSection() {
                 {/* Panel A: Unit-circle phasors */}
                 <div>
                   <div className="font-mono text-[11px] text-ink-muted px-1 mb-1">
-                    Unit-circle phasors (z = −4..4, σ = {phasorData.sigma})
+                    Gaussian-weighted phasors (z = −4..4, σ = {phasorData.sigma})
                   </div>
                   <svg
                     viewBox="0 0 216 196"
@@ -1993,49 +2034,50 @@ export function SubexponentialSection() {
             <div className="border-l-2 border-moss pl-3 text-xs leading-relaxed text-ink-body space-y-1">
               <div>
                 <span className="font-medium text-ink">
-                  What CRT reconstructs &amp; why numerical approximation is exact:
+                  Fourier recombination &amp; CRT exactness:
                 </span>{" "}
-                the lifted interval sum{" "}
+                an individual complex sum{" "}
+                <code className="font-mono text-[11px] text-ink">S<Sub>h</Sub></code> is not an
+                integer; the finite inverse-DFT recombination over frequencies{" "}
+                <code className="font-mono text-[11px] text-ink">h</code> reconstructs the exact
+                integer residue{" "}
+                <code className="font-mono text-[11px] text-ink">Z mod ℓ</code> of the lifted
+                interval sum{" "}
                 <code className="font-mono text-[11px] text-ink">
                   Z = ∑<Sub>d(x) ∈ I</Sub> Ω<Sub>lift</Sub>(v(x)) ∈ ℤ
                 </code>{" "}
-                is an <span className="italic">exact integer</span> bounded by{" "}
-                <code className="font-mono text-[11px] text-ink">
-                  |Z| ≤ B<Sup>s</Sup> · q<Sup>O(K)</Sup>
-                </code>
-                . Evaluating each complex sum to additive error{" "}
-                <code className="font-mono text-[11px] text-moss">&lt; 1/4</code> rounds uniquely to
-                the exact integer residue <code className="font-mono text-[11px] text-ink">Z mod ℓ</code>.
-                Combining enough small auxiliary primes{" "}
-                <code className="font-mono text-[11px] text-ink">∏ ℓ &gt; 2|Z|</code> recovers{" "}
-                <code className="font-mono text-[11px] text-ink">Z</code> exactly via CRT, and{" "}
-                <code className="font-mono text-[11px] text-ink">Z mod q</code> certifies{" "}
-                <code className="font-mono text-[11px] text-ink">C(I) = 0</code> vs.{" "}
-                <code className="font-mono text-[11px] text-ink">≠ 0</code> deterministically.
+                (bounded by an explicit <code className="font-mono text-[11px] text-ink">M ≥ |Z|</code>).
+                Controlling each sum so total recombined error stays{" "}
+                <code className="font-mono text-[11px] text-moss">&lt; 1/2</code> rounds uniquely to{" "}
+                <code className="font-mono text-[11px] text-ink">Z mod ℓ</code>; CRT over small
+                primes with <code className="font-mono text-[11px] text-ink">∏ ℓ &gt; 2M</code>{" "}
+                recovers <code className="font-mono text-[11px] text-ink">Z</code>, and reducing into{" "}
+                <code className="font-mono text-[11px] text-ink">𝔽<Sub>q</Sub></code> (mod{" "}
+                <code className="font-mono text-[11px] text-ink">p</code> on prime curves) certifies{" "}
+                <code className="font-mono text-[11px] text-ink">Ω<Sub>I</Sub> ≠ 0 ⇔ C(I) = 1</code>.
               </div>
             </div>
           </div>
         </div>
 
         <p className="border-l-2 border-oxblood pl-3.5 text-sm text-ink">
-          <span className="font-editorial italic">Frozen target for Spread 4:</span> we must
-          evaluate{" "}
+          <span className="font-editorial italic">Frozen target for Spread 4:</span> evaluate the
+          rank-<code className="font-mono text-xs">r</code> sum{" "}
           <code className="font-mono text-xs">
-            S(σ, C, ξ) = ∑<Sub>z ∈ ℤ<sup className="text-[0.82em] leading-none relative -top-[0.32em] align-baseline ml-[0.5px]">s</sup></Sub> exp(−π‖z‖<Sup>2</Sup>/σ<Sup>2</Sup>) e(z<Sup>⊤</Sup>Cz +
+            S(σ, C, ξ) = ∑<Sub>z ∈ ℤ<sup className="text-[0.82em] leading-none relative -top-[0.32em] align-baseline ml-[0.5px]">r</sup></Sub> exp(−π‖z‖<Sup>2</Sup>/σ<Sup>2</Sup>) e(z<Sup>⊤</Sup>Cz +
             ξ<Sup>⊤</Sup>z)
           </code>{" "}
-          to error <code className="font-mono text-xs">&lt; 1/4</code> without brute-forcing all{" "}
-          <code className="font-mono text-xs">
-            σ<Sup>s</Sup> ≈ B<Sup>s</Sup>
-          </code>{" "}
-          lattice points.
+          (with <code className="font-mono text-xs">r = O(s)</code>;{" "}
+          <code className="font-mono text-xs">r = 3</code> in our demo) to the target precision
+          without brute-forcing <code className="font-mono text-xs">σ<Sup>r</Sup></code> lattice
+          points.
         </p>
       </article>
 
       {/* ========================================================================
           SPREAD 4: SINGLE-CHILD GRAM HALVING, SQRT(12) DERIVATION & LOOP CLOSURE
          ======================================================================== */}
-      <article id="subexp-step-4" className="space-y-5 pt-2 border-t border-ink/18 scroll-mt-20">
+      <article id="subexp-step-4" className="space-y-5 pt-2 border-t border-ink/18 scroll-mt-28 sm:scroll-mt-20">
         <div className="space-y-1.5">
           <h3 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
             4. Halve the Gaussian width with one recursive child, then close the loop
@@ -2044,11 +2086,11 @@ export function SubexponentialSection() {
             Splitting{" "}
             <code className="font-mono text-xs text-ink">z = 2y + ε</code> across all{" "}
             <code className="font-mono text-xs text-ink">
-              2<Sup>s</Sup>
+              2<Sup>r</Sup>
             </code>{" "}
             parity cosets{" "}
             <code className="font-mono text-xs text-ink">
-              ε ∈ &#123;0, 1&#125;<Sup>s</Sup>
+              ε ∈ &#123;0, 1&#125;<Sup>r</Sup>
             </code>{" "}
             writes{" "}
             <code className="font-mono text-xs text-ink">
@@ -2057,22 +2099,22 @@ export function SubexponentialSection() {
             with half the Gaussian width{" "}
             <code className="font-mono text-xs text-ink">σ → σ/2</code>. Recursing on all{" "}
             <code className="font-mono text-xs text-ink">
-              2<Sup>s</Sup>
+              2<Sup>r</Sup>
             </code>{" "}
-            children would branch exponentially back to{" "}
-            <code className="font-mono text-xs text-ink">O(N)</code>. Zhang’s central trick computes
+            children would branch back to{" "}
+            <code className="font-mono text-xs text-ink">O(N)</code>. Zhang’s central move computes
             the <span className="font-medium text-ink">rank-1 complex Gram matrix</span>{" "}
             <code className="font-mono text-xs text-oxblood">
               G<Sub>ε,η</Sub> = A<Sub>ε</Sub> · <Conj>A</Conj>
               <Sub>η</Sub>
             </code>{" "}
-            directly, then recurses on <span className="font-medium text-ink">only one child</span>.
+            without recursion, then recurses on <span className="font-medium text-ink">one child</span>.
           </p>
         </div>
 
-        {/* Tiny identity warm-up + exact bilinear collapse mechanism */}
+        {/* Exact bilinear collapse mechanism + single-child pivot recovery */}
         <div className="border-t border-t-ink/24 border-b border-b-ink/12 py-3 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <div className="font-editorial italic text-ink">
               Why G<Sub>ε,η</Sub> needs zero recursion
             </div>
@@ -2082,71 +2124,69 @@ export function SubexponentialSection() {
                 A<Sub>ε</Sub> <Conj>A</Conj>
                 <Sub>η</Sub>
               </code>
-              , the phase difference{" "}
-              <code className="font-mono text-[11px] text-ink">
-                (2x+ε)<Sup>⊤</Sup>C(2x+ε) − (2y+η)<Sup>⊤</Sup>C(2y+η)
-              </code>{" "}
-              changes variables (<code className="font-mono text-[11px] text-ink">u = x + y</code>,{" "}
-              <code className="font-mono text-[11px] text-ink">v = x − y</code>) into{" "}
+              , substituting{" "}
+              <code className="font-mono text-[11px] text-ink">u = x + y, v = x − y</code> (over
+              the index-2 sublattice{" "}
+              <code className="font-mono text-[11px] text-ink">u ≡ v (mod 2)</code>) turns the
+              quadratic phase difference into{" "}
               <code className="font-mono text-[11px] text-oxblood">
                 (2v + ε − η)<Sup>⊤</Sup>C(2u + ε + η)
               </code>
-              , which is <span className="font-medium text-ink">strictly linear in v</span>.
-              Applying Poisson summation over <code className="font-mono text-[11px] text-ink">v</code>{" "}
-              in the doubled rank-<code className="font-mono text-[11px] text-ink">2s</code> lattice
-              turns the sum into a rapidly decaying dual Gaussian evaluated by Voronoi CVP, with no
-              recursive call.
+              , strictly <span className="font-medium text-ink">linear in v</span>. Poisson
+              summation in <code className="font-mono text-[11px] text-ink">v</code> over the
+              rank-<code className="font-mono text-[11px] text-ink">2r</code> lattice converts it
+              into a dual Gaussian sum evaluated via short-vector / Voronoi enumeration (no
+              recursive call).
             </p>
           </div>
 
-          <div className="space-y-1 border-t md:border-t-0 md:border-l border-ink/12 pt-3 md:pt-0 md:pl-4">
+          <div className="space-y-1.5 border-t md:border-t-0 md:border-l border-ink/12 pt-3 md:pt-0 md:pl-4">
             <div className="font-editorial italic text-ink">
-              How one recursive child recovers all 2<Sup>s</Sup> branches
+              Pivot selection, zero-pivot guard &amp; recovery
             </div>
             <p className="leading-relaxed text-ink-body">
-              First inspect the real diagonal{" "}
-              <code className="font-mono text-[11px] text-ink">
-                G<Sub>ε,ε</Sub> = |A<Sub>ε</Sub>|<Sup>2</Sup>
+              Pick the largest diagonal{" "}
+              <code className="font-mono text-[11px] text-oxblood">
+                ε* = argmax G<Sub>ε,ε</Sub>
               </code>{" "}
-              and pick the largest-magnitude child{" "}
-              <code className="font-mono text-[11px] text-oxblood">ε*</code> (here{" "}
-              <code className="font-mono text-[11px] text-oxblood">
-                ε* = {LIVE_8CHILD_GRAM.dominantBits}
-              </code>
-              ). Recurse <span className="font-medium text-ink">once</span> to get the complex
-              scalar{" "}
-              <code className="font-mono text-[11px] text-oxblood">
-                A<Sub>ε*</Sub>
-              </code>
-              . Every other child then drops out algebraically by dividing its Gram column entry:{" "}
+              (here <code className="font-mono text-[11px] text-oxblood">011</code>). If{" "}
+              <code className="font-mono text-[11px] text-ink">
+                max<Sub>ε</Sub> G<Sub>ε,ε</Sub>
+              </code>{" "}
+              is below the precision threshold, every child is tiny and{" "}
+              <code className="font-mono text-[11px] text-ink">S ≈ 0</code> directly (no division).
+              Otherwise recurse <span className="font-medium text-ink">once</span> for{" "}
+              <code className="font-mono text-[11px] text-oxblood">A<Sub>ε*</Sub></code> and
+              recover every other child via{" "}
               <code className="font-mono text-[11px] text-moss">
                 A<Sub>ε</Sub> = G<Sub>ε,ε*</Sub> / <Conj>A</Conj>
                 <Sub>ε*</Sub>
-              </code>
-              . (Identity warm-up: for{" "}
-              <code className="font-mono text-[11px] text-ink">A = (1, −1)</code>,{" "}
-              <code className="font-mono text-[11px] text-ink">
-                AA<Sup>*</Sup> = [[1, −1], [−1, 1]]
               </code>{" "}
-              sums to{" "}
-              <code className="font-mono text-[11px] text-ink">
-                2 − 2 = 0 = |1 − 1|<Sup>2</Sup>
-              </code>
-              .)
+              (with poly(b)-bit precision guarding pivot propagation; identity check:{" "}
+              <code className="font-mono text-[11px] text-ink">A = (1, −1) ⇒ AA<Sup>*</Sup></code>{" "}
+              sums to <code className="font-mono text-[11px] text-ink">2 − 2 = 0</code>).
             </p>
           </div>
         </div>
 
-        {/* Live 8-Child (s = 3) Exact Gram Recovery Inspector from Spread 3's CmodL/28 */}
+        {/* Live 8-Child (r = s = 3) Identity Verification Demo from Spread 3's C = M / 28 */}
         <div className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h4 className="font-editorial italic text-base text-ink">
-              Account for all 8 children (s = 3, computed live from Spread 3’s phase matrix C / 28)
+              Identity check: account for all 8 children (r = s = 3, C = M / 28 from Spread 3)
             </h4>
             <span className="font-mono text-[11px] text-moss tabular">
-              Parent error from 1 child: {LIVE_8CHILD_GRAM.parentErr.toExponential(2)}
+              Algebraic identity residual: {LIVE_8CHILD_GRAM.parentErr.toExponential(2)}
             </span>
           </div>
+          <p className="font-mono text-[11px] text-ink-muted">
+            Reproducibility parameters: σ = 2.4, h = 1, ξ = (3, −5, 7)/28, center 0, reference box
+            x<Sub>i</Sub> ∈ [−3, 3] (omitted tail &lt; 10<Sup>−13</Sup>). Computes reference A
+            <Sub>ε</Sub> directly to verify the recovery identity A<Sub>ε</Sub> = G<Sub>ε,ε*</Sub>{" "}
+            / <Conj>A</Conj>
+            <Sub>ε*</Sub>; the full algorithm computes G<Sub>ε,ε*</Sub> independently via rank-2r
+            dual sums.
+          </p>
 
           {/* 8 interactive parity child selector buttons */}
           <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
@@ -2212,7 +2252,8 @@ export function SubexponentialSection() {
             </div>
             <div className="space-y-1 border-t md:border-t-0 md:border-l border-ink/12 pt-2 md:pt-0 md:pl-4">
               <div className="text-ink">
-                Exact A<Sub>{activeChild.bits}</Sub> = {formatComplex(activeChild.re, activeChild.im)}
+                Reference A<Sub>{activeChild.bits}</Sub> ={" "}
+                {formatComplex(activeChild.re, activeChild.im)}
               </div>
               <div className="text-moss font-medium">
                 Recovered G / <Conj>A</Conj>
@@ -2248,18 +2289,19 @@ export function SubexponentialSection() {
                 <tr>
                   <td className="py-2 pr-3 font-sans font-medium text-ink">Sum / domain</td>
                   <td className="py-2 px-3 text-ink-body">
-                    S = ∑<Sub>z ∈ ℤ<sup className="text-[0.82em] leading-none relative -top-[0.32em] align-baseline ml-[0.5px]">s</sup></Sub> w<Sub>σ</Sub>(z) e(z<Sup>⊤</Sup>Cz + ξ<Sup>⊤</Sup>z)
+                    S = ∑<Sub>z ∈ ℤ<sup className="text-[0.82em] leading-none relative -top-[0.32em] align-baseline ml-[0.5px]">r</sup></Sub> w<Sub>σ</Sub>(z) e(z<Sup>⊤</Sup>Cz + ξ<Sup>⊤</Sup>z)
                   </td>
                   <td className="py-2 pl-3 text-ink">
-                    1 child A<Sub>ε*</Sub> = ∑<Sub>y ∈ ℤ<sup className="text-[0.82em] leading-none relative -top-[0.32em] align-baseline ml-[0.5px]">s</sup></Sub> w<Sub>σ/2</Sub>(y + ε*/2) e(y
+                    1 child A<Sub>ε*</Sub> = φ<Sub>ε*</Sub> · ∑<Sub>y ∈ ℤ<sup className="text-[0.82em] leading-none relative -top-[0.32em] align-baseline ml-[0.5px]">r</sup></Sub> w<Sub>σ/2</Sub>(y + ε*/2) e(y
                     <Sup>⊤</Sup>(4C)y + ξ’<Sup>⊤</Sup>y)
                   </td>
                 </tr>
                 <tr>
                   <td className="py-2 pr-3 font-sans font-medium text-ink">Lattice rank &amp; spacing</td>
-                  <td className="py-2 px-3 text-ink-body">Rank s, step spacing 1</td>
+                  <td className="py-2 px-3 text-ink-body">Rank r = O(s), spacing 1</td>
                   <td className="py-2 pl-3 text-ochre">
-                    Gram CVP doubles rank to 2s; child stays rank s on 2ℤ<Sup>s</Sup> + ε* (spacing doubles)
+                    Gram sum runs in rank 2r (u ≡ v mod 2); child stays rank r on 2ℤ<Sup>r</Sup> + ε*
+                    (spacing doubles; constant phase φ<Sub>ε*</Sub> = e(ε*<Sup>⊤</Sup>Cε* + ξ<Sup>⊤</Sup>ε*) factored out)
                   </td>
                 </tr>
                 <tr>
@@ -2278,7 +2320,7 @@ export function SubexponentialSection() {
                 </tr>
                 <tr>
                   <td className="py-2 pr-3 font-sans font-medium text-ink">Branch recovery</td>
-                  <td className="py-2 px-3 text-ink-body">2<Sup>s</Sup> parity children</td>
+                  <td className="py-2 px-3 text-ink-body">2<Sup>r</Sup> parity children</td>
                   <td className="py-2 pl-3 text-oxblood">
                     1 recursive child A<Sub>ε*</Sub> + column G<Sub>ε,ε*</Sub> ⇒ A<Sub>ε</Sub> = G
                     <Sub>ε,ε*</Sub> / <Conj>A</Conj>
@@ -2288,10 +2330,10 @@ export function SubexponentialSection() {
                 <tr>
                   <td className="py-2 pr-3 font-sans font-medium text-ink">Work &amp; precision</td>
                   <td className="py-2 px-3 text-ink-body">
-                    O(σ<Sup>s</Sup>) brute-force points
+                    O(σ<Sup>r</Sup>) brute-force points
                   </td>
                   <td className="py-2 pl-3 text-ink-body">
-                    2<Sup>O(s)</Sup> CVP work per level × O(log<Sub>2</Sub> B) levels, poly(b)-bit
+                    2<Sup>O(r)</Sup> dual-sum work per level × O(log<Sub>2</Sub> B) levels, poly(b)-bit
                     precision
                   </td>
                 </tr>
@@ -2351,12 +2393,12 @@ export function SubexponentialSection() {
               </span>
             </div>
             <div className="text-oxblood">
-              With preprint exponents (A, v, R) = (6, 1/2, 12): 6/t + t/2 = 12/t at t = √12 ⇒ c =
-              √12 ≈ 3.464
+              Preprint exponents (results.md): A = 6 (clearing + CRT), v = 1/2 (shell/CVP in rank
+              s), R = 12 (preprocessing) ⇒ 6/t + t/2 = 12/t at t = √12 ⇒ c = √12 ≈ 3.464
             </div>
             <div className="text-ink-muted">
-              Working space: 2<Sup>O(√b)</Sup> bits (active recursion stack, 2<Sup>s</Sup> Gram
-              column, CRT residues, and poly(b) precision; no exponential factor-base table).
+              Claimed working space: 2<Sup>O(√b)</Sup> bits (recursion stack, 2<Sup>r</Sup> Gram
+              column, and CRT residues; no factor-base table).
             </div>
           </div>
         </div>
@@ -2386,7 +2428,8 @@ export function SubexponentialSection() {
       {/* ========================================================================
           PART B: REPRODUCIBLE CLASSICAL CONTEXT & SEPARATED OTHER ATTACK MODELS
          ======================================================================== */}
-      <div id="subexp-context" className="space-y-5 pt-4 border-t border-t-ink/24 scroll-mt-20">
+      {!embedded && (
+      <div id="subexp-context" className="space-y-5 pt-4 border-t border-t-ink/24 scroll-mt-28 sm:scroll-mt-20">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
           <div className="space-y-1">
             <h3 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
@@ -2473,25 +2516,26 @@ export function SubexponentialSection() {
               </tr>
               <tr>
                 <td className="py-1.5 pr-3 font-semibold text-ochre">
-                  Tightened concrete model
+                  Tightened envelope (illustrative)
                 </td>
                 <td className="py-1.5 px-3 font-mono text-ochre">
                   √12·√(b log<Sub>2</Sub> b) + 47√b + 27
                 </td>
                 <td className="py-1.5 px-3 text-ink-body">
-                  Illustrative bit-op envelope (~936b at b = 256, doubling-dominated)
+                  Heuristic lower-order fit anchored near log<Sub>2</Sub>(bit-ops) ≈ 936 at b = 256
                 </td>
                 <td className="py-1.5 pl-3 font-mono text-right text-ochre tabular">~14.4k</td>
               </tr>
               <tr>
                 <td className="py-1.5 pr-3 font-semibold text-ink-secondary">
-                  Strict as-written paper bound
+                  Unoptimized preprint scale (illustrative)
                 </td>
                 <td className="py-1.5 px-3 font-mono text-ink-secondary">
                   √12·√(b log<Sub>2</Sub> b) + 387√b + 12
                 </td>
                 <td className="py-1.5 px-3 text-ink-body">
-                  Illustrative bit-op scale (~6,361b at b = 256, unoptimized preprint constants)
+                  Heuristic fit anchored near literal preprint upper bound log<Sub>2</Sub>(bit-ops) ≈
+                  6,361 at b = 256
                 </td>
                 <td className="py-1.5 pl-3 font-mono text-right text-ink-secondary tabular">
                   ~647k
@@ -2499,6 +2543,11 @@ export function SubexponentialSection() {
               </tr>
             </tbody>
           </table>
+          <p className="mt-1.5 text-[11px] leading-relaxed text-ink-muted">
+            Note: crossings compare bit-operation upper bounds against Pollard’s b/2 group-operation
+            count; they are illustrative model landmarks rather than measured runtime break-even
+            points, and a large upper bound does not prove actual runtime is large.
+          </p>
         </div>
 
         {/* Bit-size preset bar matching exact crossover landmarks */}
@@ -2991,7 +3040,7 @@ export function SubexponentialSection() {
                 </tr>
                 <tr>
                   <td className="py-1.5 pr-3 font-sans font-medium text-ochre">
-                    Tightened concrete model
+                    Tightened envelope (illustrative)
                   </td>
                   <td className="py-1.5 px-3 text-right text-ochre">{formatExpNumber(selTight)}</td>
                   <td
@@ -3005,7 +3054,7 @@ export function SubexponentialSection() {
                 </tr>
                 <tr>
                   <td className="py-1.5 pr-3 font-sans font-medium text-ink-secondary">
-                    Strict as-written paper bound
+                    Unoptimized preprint scale (illustrative)
                   </td>
                   <td className="py-1.5 px-3 text-right text-ink-secondary">
                     {formatExpNumber(selStrict)}
@@ -3083,6 +3132,7 @@ export function SubexponentialSection() {
           </div>
         </div>
       </div>
+      )}
     </section>
   );
 }

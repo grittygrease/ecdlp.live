@@ -5,7 +5,6 @@ import { CurveGlyph } from "@/components/CurveGlyph";
 import { ProductionUseLineRule } from "@/components/ProductionUseLineRule";
 import { isStagingEnvironment } from "@/components/StagingBanner";
 import { EcdlpTutorial } from "@/components/EcdlpTutorial";
-import { SubexponentialSection } from "@/components/SubexponentialSection";
 import { UnbrokenFrontierSection } from "@/components/UnbrokenFrontierSection";
 import { FieldStar, Pow2, Sub, Sup } from "@/components/MathText";
 import { cn } from "@/lib/format";
@@ -182,9 +181,9 @@ function buildAlgorithms(today: string, includeScheduled: boolean): AlgoEntry[] 
           elliptic-net zero test, and evaluates the quadratic phase sum via single-child Gram
           halving (where b = ⌈log<Sub>2</Sub> n⌉; √6 on restricted endomorphism/subfield families).
           Concrete lower-order overhead leaves 64–521-bit curves far below crossover (
-          <a href="#subexponential" className="editorial-link text-oxblood">
-            visual walkthrough ↓
-          </a>
+          <Link to="/subexponential" className="editorial-link text-oxblood">
+            interactive visual demo →
+          </Link>
           ).
         </>
       ),
@@ -436,11 +435,7 @@ export function AlgorithmsPage() {
           </h1>
           <p className="max-w-[66ch] text-sm leading-relaxed text-ink-body">
             Interactive 4-plate group-law walkthrough, classical, pairing, and quantum attack
-            survey, a step-by-step visual monograph on Dec 2026’s{" "}
-            <code className="font-mono text-xs text-ink">
-              L<Sub>q</Sub>[1/2]
-            </code>{" "}
-            preprint, unbroken frontier audit, and the {activeCurves.length}-curve domain parameter
+            survey, unbroken frontier audit, and the {activeCurves.length}-curve domain parameter
             ledger.
           </p>
         </div>
@@ -455,9 +450,9 @@ export function AlgorithmsPage() {
           <a href="#algorithms" className="hover:text-oxblood transition-colors whitespace-nowrap shrink-0">
             Algorithms
           </a>
-          <a href="#subexponential" className="hover:text-oxblood transition-colors whitespace-nowrap shrink-0">
-            Subexponential L<Sub>q</Sub>[1/2]
-          </a>
+          <Link to="/subexponential" className="text-oxblood hover:underline transition-colors whitespace-nowrap shrink-0">
+            Subexponential demo →
+          </Link>
           <a href="#pairings" className="hover:text-oxblood transition-colors whitespace-nowrap shrink-0">
             Pairing attacks
           </a>
@@ -662,8 +657,56 @@ export function AlgorithmsPage() {
         </div>
       </section>
 
-      {/* Unified Dec 2026 Subexponential Algorithm Visual Monograph & Context Plate (920px rail) */}
-      <SubexponentialSection />
+      {/* Compact Dec 2026 Subexponential Teaser linking to dedicated /subexponential visual demo */}
+      <section
+        id="subexponential"
+        className="mx-auto w-full max-w-[920px] px-5 sm:px-8 scroll-mt-28 sm:scroll-mt-20"
+      >
+        <div className="border-t border-t-ink/24 border-b border-b-ink/12 py-5 space-y-3.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
+            <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
+              Dec 2026 subexponential preprint (L<Sub>q</Sub>[1/2])
+            </h2>
+            <Link
+              to="/subexponential"
+              className="text-xs font-medium text-oxblood hover:underline whitespace-nowrap"
+            >
+              Play the 4-step visual demo →
+            </Link>
+          </div>
+          <p className="max-w-[68ch] text-sm leading-relaxed text-ink-body">
+            Kaiyi Zhang’s December 2026 preprint (currently under independent mathematical review)
+            replaces Pollard’s random walk with binary search over exact algebraic counts, reaching
+            claimed leading time{" "}
+            <code className="font-mono text-xs text-oxblood">
+              L<Sub>q</Sub>[1/2, √12]
+            </code>
+            . Concrete lower-order overhead leaves every deployed 64–521-bit curve far below
+            crossover.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1 font-mono text-[11px] tabular text-ink-body">
+            <div>
+              <span className="text-ink-muted block font-sans">256-bit curves</span>
+              Pollard ρ: <span className="text-ink font-medium">2<Sup>128</Sup></span> vs. tightened
+              model <span className="text-ochre font-medium">~2<Sup>936</Sup></span>
+            </div>
+            <div>
+              <span className="text-ink-muted block font-sans">Modeled crossovers vs. ρ</span>
+              <span className="text-oxblood">~418b</span> bare ·{" "}
+              <span className="text-ochre">~14.4k</span> tightened ·{" "}
+              <span className="text-ink">~647k</span> preprint
+            </div>
+            <div className="sm:text-right self-end">
+              <Link
+                to="/subexponential"
+                className="inline-flex items-center px-3 py-1.5 font-sans text-xs font-medium border border-oxblood text-oxblood bg-oxblood/10 hover:bg-oxblood/15 transition-colors"
+              >
+                Open interactive walkthrough →
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Two-Front Pairing Security Summary aligned to 920px rail */}
       <section id="pairings" className="mx-auto w-full max-w-[920px] px-5 sm:px-8 space-y-6 scroll-mt-20">

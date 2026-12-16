@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router";
 import { Play, RotateCcw, Shuffle, Square, StepForward } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Pow2, Sub, Sup } from "@/components/MathText";
@@ -1009,10 +1010,10 @@ export function EcdlpTutorial() {
             <code className="font-mono text-xs text-oxblood">O(√N)</code> operations in generic
             groups (remaining the fastest practical classical attack on 64–521-bit curves; for Dec
             2026’s non-generic{" "}
-            <a href="#subexponential" className="editorial-link text-oxblood">
-              L<Sub>q</Sub>[1/2] preprint walkthrough
-            </a>
-            , see below).
+            <Link to="/subexponential" className="editorial-link text-oxblood">
+              L<Sub>q</Sub>[1/2] visual demo →
+            </Link>
+            ).
           </p>
         </div>
 
