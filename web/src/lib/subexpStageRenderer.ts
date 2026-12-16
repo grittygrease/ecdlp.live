@@ -1231,7 +1231,7 @@ function renderStagePinch(
   // ---------------------------------------------------------------------------
   const dCx = dialRect.x + dialRect.w * 0.5;
   const dCy = dialRect.y + dialRect.h * 0.46;
-  const dRad = Math.min(dialRect.w * 0.34, dialRect.h * 0.34, 62);
+  const dRad = Math.min(dialRect.w * (compact ? 0.27 : 0.32), dialRect.h * 0.34, 60);
 
   ctx.save();
   ctx.globalAlpha = 0.35 + 0.65 * pinchT;
@@ -1303,8 +1303,9 @@ function renderStagePinch(
       const ta = angOf(targetIdx);
       const cosA = Math.cos(ta);
       const sinA = Math.sin(ta);
-      const lx = dCx + cosA * (dRad + 11);
-      const ly = dCy + sinA * (dRad + 12) + 4;
+      const padR = compact ? 7 : 10;
+      const lx = dCx + cosA * (dRad + padR);
+      const ly = dCy + sinA * (dRad + 11) + 4;
       ctx.font = mono(11, "600");
       ctx.fillStyle = step.col;
       ctx.textAlign = cosA > 0.25 ? "left" : cosA < -0.25 ? "right" : "center";
@@ -1657,13 +1658,14 @@ function renderStageArrows(
     ctx.globalAlpha = 0.92;
     ctx.textAlign = "left";
     ctx.fillText(
-      compact ? "h=6 coil (0.56)" : `h = 6 noise coil (|S| = ${noisePh.totalMag.toFixed(2)})`,
-      sCx + 8,
+      `h = 6 coil (${noisePh.totalMag.toFixed(2)})`,
+      sCx + 6,
       Math.max(springRect.y + 34, sCy - 38)
     );
     ctx.restore();
   } else {
     const peakReachX = sCx + 2.4 * sc;
+    const peakLabelAbove = phasor.totalIm < 0;
     ctx.save();
     ctx.strokeStyle = pal.moss;
     ctx.lineWidth = 1.1;
@@ -1678,7 +1680,7 @@ function renderStageArrows(
     ctx.fillStyle = pal.moss;
     ctx.globalAlpha = 0.85;
     ctx.textAlign = "right";
-    ctx.fillText("h = 7 peak", peakReachX, sCy + 22);
+    ctx.fillText("h = 7 peak", peakReachX, peakLabelAbove ? sCy - 18 : sCy + 22);
     ctx.restore();
   }
 
