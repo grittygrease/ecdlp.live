@@ -28,6 +28,7 @@ import {
   SMALL_AND_112_PARAMS,
   todayUtcDate,
   validateHandle,
+  type AnyCurveId,
   type CurveId,
 } from "./curves";
 import { buildLlmsFullTxt, buildLlmsTxt, buildSitemapXml } from "./crawlDocs";
@@ -69,6 +70,7 @@ import {
 } from "./social";
 import {
   getSpecialKeySpec,
+  isSpecialKeyActiveOnDate,
   isSpecialKeySlug,
   requiresSpecialOfflineValidation,
   specialCanonicalMessage,
@@ -209,7 +211,7 @@ export interface AppOptions {
   /** Override ONLY in automated verification tests to inject known test keypairs. */
   derivePublicKeyFn?: typeof derivePublicKey;
   /** Override ONLY in automated verification tests to inject known test keypairs for famous keys. */
-  resolveSpecialPublicKeyFn?: (slug: SpecialKeySlug) => DerivedPublicKey;
+  resolveSpecialPublicKeyFn?: (slug: SpecialKeySlug) => DerivedPublicKey<AnyCurveId>;
   /** Override ONLY in automated verification tests to stub outbound X API calls. */
   xFetchFn?: typeof fetch;
   /** Override ONLY in automated verification tests to supply local OG TTF buffers without ASSETS. */
@@ -454,6 +456,11 @@ export function createApp(options: AppOptions = {}) {
     ignoreStartDate || isStagingEnv(env, reqUrl ? new URL(reqUrl) : undefined);
   const isCurveActive = (id: CurveId, utcDate: string, includeScheduled = ignoreStartDate) =>
     includeScheduled || isCurveActiveOnDate(id, utcDate);
+  const isSpecialActive = (
+    slug: SpecialKeySlug,
+    utcDate: string,
+    includeScheduled = ignoreStartDate
+  ) => includeScheduled || isSpecialKeyActiveOnDate(slug, utcDate);
   const resolveTlogKeypair = (env: Env): MtlKeypair | null => {
     const seed = options.tlogSeedHex?.trim() || env.TLOG_MLDSA_SEED_HEX?.trim();
     if (!seed || !/^[0-9a-fA-F]{64}$/.test(seed)) return null;
@@ -1388,7 +1395,7 @@ export function createApp(options: AppOptions = {}) {
       canonicalUrl: `${params.publicOrigin}/vault/${spec.slug}`,
       exportedAtUtc: verifiedIso,
       isSpecialKeyBreach: true,
-      isProductionCanaryBreach: true,
+      isProductionCanaryBreach: !spec.nonNumsTrapdoor,
       ...(params.validation ? { validation: params.validation } : {}),
       publicKeyEncoding: pubkeyEncoding,
       specialKey: {
@@ -2379,9 +2386,11 @@ export function createApp(options: AppOptions = {}) {
 
   app.get("/api/special", async (c) => {
     try {
+      const today = getToday();
+      const includeScheduled = reqIncludesScheduled(c.env, c.req.url);
       const [breachedCanaries, status] = await Promise.all([
         queryBreachedCanaries(c.env.DB),
-        listSpecialKeyStatuses(c.env.DB, resolveSpecialPkFn),
+        listSpecialKeyStatuses(c.env.DB, resolveSpecialPkFn, today, includeScheduled),
       ]);
       applyMutableApiCache(c, {
         isTodayOrDateless: true,
@@ -2455,7 +2464,9 @@ export function createApp(options: AppOptions = {}) {
 
   app.get("/api/special/:slug", async (c) => {
     const slugRaw = (c.req.param("slug") ?? "").trim().toLowerCase();
-    if (!isSpecialKeySlug(slugRaw)) {
+    const today = getToday();
+    const includeScheduled = reqIncludesScheduled(c.env, c.req.url);
+    if (!isSpecialKeySlug(slugRaw) || !isSpecialActive(slugRaw, today, includeScheduled)) {
       c.header("Cache-Control", "no-store");
       return c.json({ error: `Unknown famous key: '${slugRaw}'` }, 404);
     }
@@ -2495,6 +2506,14 @@ export function createApp(options: AppOptions = {}) {
       const slugRaw = (c.req.param("slug") ?? "").trim().toLowerCase();
       if (!isSpecialKeySlug(slugRaw)) {
         return c.json({ error: `Unknown famous key: '${slugRaw}'` }, 404);
+      }
+      const includeScheduled = reqIncludesScheduled(c.env, c.req.url);
+      if (!isSpecialActive(slugRaw, getToday(), includeScheduled)) {
+        const scheduledSpec = getSpecialKeySpec(slugRaw);
+        return c.json(
+          { error: `${scheduledSpec.name} challenges start on ${scheduledSpec.startDate} UTC` },
+          400
+        );
       }
 
       const rl = await checkEdgeRateLimit(
@@ -2623,6 +2642,13 @@ export function createApp(options: AppOptions = {}) {
       }
 
       const spec = getSpecialKeySpec(slugRaw);
+      const includeScheduled = reqIncludesScheduled(c.env, c.req.url);
+      if (!isSpecialActive(slugRaw, getToday(), includeScheduled)) {
+        return c.json(
+          { error: `${spec.name} challenges start on ${spec.startDate} UTC` },
+          400
+        );
+      }
 
       let rawBody: unknown;
       try {
@@ -2691,7 +2717,7 @@ export function createApp(options: AppOptions = {}) {
 
       const publicKey = resolveSpecialPkFn(slugRaw);
       if (pubKeyRaw) {
-        let suppliedPk: DerivedPublicKey;
+        let suppliedPk: DerivedPublicKey<AnyCurveId>;
         try {
           suppliedPk = parsePublicKeyHex(spec.curveId, pubKeyRaw, 0);
         } catch (err) {
@@ -3188,7 +3214,9 @@ export function createApp(options: AppOptions = {}) {
 
   app.get("/api/tlog/bucket/vault/:slug", async (c) => {
     const slug = (c.req.param("slug") ?? "").trim().toLowerCase();
-    if (!isSpecialKeySlug(slug)) {
+    const today = getToday();
+    const includeScheduled = reqIncludesScheduled(c.env, c.req.url);
+    if (!isSpecialKeySlug(slug) || !isSpecialActive(slug, today, includeScheduled)) {
       c.header("Cache-Control", "no-store");
       return c.json({ error: `Unknown Vault slug: '${slug}'` }, 404);
     }
@@ -3199,7 +3227,10 @@ export function createApp(options: AppOptions = {}) {
       return c.json({ error: "Invalid landmark query parameter" }, 400);
     }
     const proof = await withD1ReadRetry(`tlog:bucket:vault:${slug}`, () =>
-      getTlogBucketProof(c.env.DB, { scope: "vault", specialSlug: slug }, lmIdx)
+      getTlogBucketProof(c.env.DB, { scope: "vault", specialSlug: slug }, lmIdx, {
+        utcDate: today,
+        ignoreStartDate: includeScheduled,
+      })
     );
     if (!proof) {
       c.header("Cache-Control", "no-store");

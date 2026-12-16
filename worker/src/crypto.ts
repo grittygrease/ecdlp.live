@@ -10,6 +10,7 @@ import { shake256 } from "@noble/hashes/sha3";
 import { sha384, sha512 } from "@noble/hashes/sha512";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils";
 import {
+  AnyCurveId,
   canonicalMessage,
   CurveId,
   getWeierstrassBigIntParams,
@@ -37,8 +38,8 @@ export interface VerifiedBeacon {
   blsVerified: boolean;
 }
 
-export interface DerivedPublicKey {
-  curveId: CurveId;
+export interface DerivedPublicKey<T extends AnyCurveId = CurveId> {
+  curveId: T;
   round: number;
   derivationVersion?: string;
   counter: number;
@@ -49,14 +50,14 @@ export interface DerivedPublicKey {
   x25519UHex: string | null;
 }
 
-export interface VerificationResult {
+export interface VerificationResult<T extends AnyCurveId = AnyCurveId> {
   valid: boolean;
-  curveId: CurveId;
+  curveId: T;
   round: number;
   handle: string;
   message: string;
   normalizedSignatureHex: string;
-  publicKey: DerivedPublicKey;
+  publicKey: DerivedPublicKey<T>;
   verifiedBy:
     | "webcrypto"
     | "noble-nist"
@@ -673,11 +674,11 @@ export function derivePublicKey(
  * uncompressed 04) or RFC 8032 Ed25519 public key hex string for any of the 10 curves.
  * Enforces on-curve validation and prime-order subgroup membership (cofactorless / torsion-free).
  */
-export function parsePublicKeyHex(
-  curveId: CurveId,
+export function parsePublicKeyHex<T extends AnyCurveId>(
+  curveId: T,
   publicKeyHex: string,
   round = 0
-): DerivedPublicKey {
+): DerivedPublicKey<T> {
   const bytes = cleanHexBytes(publicKeyHex);
 
   const bigParams = getWeierstrassBigIntParams(curveId);
@@ -947,17 +948,68 @@ function ecAddBig(c: WeierstrassBigIntParams, p1: BigPoint, p2: BigPoint): BigPo
   return { inf: false, x: x3, y: y3 };
 }
 
+type JacPoint = { inf: true } | { inf: false; x: bigint; y: bigint; z: bigint };
+
+function ecDblJac(c: WeierstrassBigIntParams, pt: JacPoint): JacPoint {
+  if (pt.inf || pt.y === 0n) return { inf: true };
+  const p = c.p;
+  const xx = (pt.x * pt.x) % p;
+  const yy = (pt.y * pt.y) % p;
+  const yyyy = (yy * yy) % p;
+  const zz = (pt.z * pt.z) % p;
+  const s = (4n * pt.x * yy) % p;
+  const m = (3n * xx + c.a * ((zz * zz) % p)) % p;
+  const x3 = mod(m * m - 2n * s, p);
+  const y3 = mod(m * (s - x3) - 8n * yyyy, p);
+  const z3 = (2n * pt.y * pt.z) % p;
+  return z3 === 0n ? { inf: true } : { inf: false, x: x3, y: y3, z: z3 };
+}
+
+function ecAddJac(c: WeierstrassBigIntParams, p1: JacPoint, p2: JacPoint): JacPoint {
+  if (p1.inf) return p2;
+  if (p2.inf) return p1;
+  const p = c.p;
+  const z1z1 = (p1.z * p1.z) % p;
+  const z2z2 = (p2.z * p2.z) % p;
+  const u1 = (p1.x * z2z2) % p;
+  const u2 = (p2.x * z1z1) % p;
+  const s1 = (p1.y * ((p2.z * z2z2) % p)) % p;
+  const s2 = (p2.y * ((p1.z * z1z1) % p)) % p;
+  const h = mod(u2 - u1, p);
+  const r = mod(s2 - s1, p);
+  if (h === 0n) {
+    return r === 0n ? ecDblJac(c, p1) : { inf: true };
+  }
+  const hh = (h * h) % p;
+  const hhh = (h * hh) % p;
+  const v = (u1 * hh) % p;
+  const x3 = mod(r * r - hhh - 2n * v, p);
+  const y3 = mod(r * (v - x3) - s1 * hhh, p);
+  const z3 = (((p1.z * p2.z) % p) * h) % p;
+  return z3 === 0n ? { inf: true } : { inf: false, x: x3, y: y3, z: z3 };
+}
+
 /** Unreduced scalar multiplication (no mod n) for cofactor clearing [h]P and strict [n]Q == Inf checks. */
 function ecMulBigRaw(c: WeierstrassBigIntParams, pt: BigPoint, scalar: bigint): BigPoint {
+  if (pt.inf || scalar <= 0n) return { inf: true };
   let k = scalar;
-  let acc: BigPoint = { inf: true };
-  let cur = pt;
+  let acc: JacPoint = { inf: true };
+  let cur: JacPoint = { inf: false, x: pt.x, y: pt.y, z: 1n };
   while (k > 0n) {
-    if ((k & 1n) === 1n) acc = ecAddBig(c, acc, cur);
-    cur = ecAddBig(c, cur, cur);
+    if ((k & 1n) === 1n) acc = ecAddJac(c, acc, cur);
+    cur = ecDblJac(c, cur);
     k >>= 1n;
   }
-  return acc;
+  if (acc.inf) return { inf: true };
+  const zInv = modInv(acc.z, c.p);
+  if (zInv === null) return { inf: true };
+  const zInv2 = (zInv * zInv) % c.p;
+  const zInv3 = (zInv2 * zInv) % c.p;
+  return {
+    inf: false,
+    x: (acc.x * zInv2) % c.p,
+    y: (acc.y * zInv3) % c.p,
+  };
 }
 
 function ecMulBig(c: WeierstrassBigIntParams, pt: BigPoint, scalar: bigint): BigPoint {
@@ -997,7 +1049,13 @@ function verifySmallOr112(
   if (r <= 0n || r >= c.n || s <= 0n || s > (c.n >> 1n)) return false;
   const qlen = c.n.toString(2).length;
   const digest =
-    c.id === "bls24-509" || c.id === "ss-512" ? sha512(msgBytes) : sha256(msgBytes);
+    c.id === "bls24-509" ||
+    c.id === "ss-512" ||
+    c.id === "ss-512-trapdoor" ||
+    c.id === "ss-512-j0" ||
+    c.id === "rfc6509"
+      ? sha512(msgBytes)
+      : sha256(msgBytes);
   const z = bits2intBigInt(digest, qlen) % c.n;
   const w = modInv(s, c.n);
   if (w === null) return false;
@@ -1037,14 +1095,14 @@ function verifySmallOr112(
  *   and FIPS 186-4 / RFC 6979 bits2int hash truncation.
  * - Ed25519: strict RFC 8032 §5.1.7 canonical encoding (S < L, canonical R, cofactorless verification).
  */
-export async function verifySignatureWithPublicKey(
-  curveId: CurveId,
+export async function verifySignatureWithPublicKey<T extends AnyCurveId>(
+  curveId: T,
   round: number,
-  pk: DerivedPublicKey,
+  pk: DerivedPublicKey<T>,
   handle: string,
   signatureHex: string,
   messageOverride?: string
-): Promise<VerificationResult> {
+): Promise<VerificationResult<T>> {
   if (!validateHandle(handle)) {
     throw new Error("Handle must match ^[A-Za-z0-9_]{1,15}$");
   }
@@ -1113,7 +1171,7 @@ export async function verifySignatureWithPublicKey(
       verifiedBy: "bigint-weierstrass",
       error: valid
         ? undefined
-        : `${curveId} ${c.id === "bls24-509" || c.id === "ss-512" ? "ECDSA-SHA512" : "ECDSA-SHA256"} verification failed`,
+        : `${curveId} ${c.id === "bls24-509" || c.id === "ss-512" || c.id === "ss-512-trapdoor" || c.id === "ss-512-j0" || c.id === "rfc6509" ? "ECDSA-SHA512" : "ECDSA-SHA256"} verification failed`,
     };
   }
 

@@ -7,6 +7,7 @@ import {
   getActivePairingLadderCurves,
   getActivePrimeCurves,
   getActivePrimeLadderCurves,
+  getCurveMeta,
   isCurveActiveOnDate,
   RFC9380_SPECS,
   todayUtcDate,
@@ -14,7 +15,7 @@ import {
   type CurveMetadata,
 } from "./curves";
 import { OG_PAIRING_IMAGE_PATH, OG_PRIME_IMAGE_PATH } from "./ogMeta";
-import { SPECIAL_KEYS } from "./specialKeys";
+import { getActiveSpecialKeys } from "./specialKeys";
 import { escapeXml } from "./xml";
 
 const CURVE_LASTMOD: Partial<Record<CurveId, string>> = {
@@ -81,9 +82,10 @@ export function buildSitemapXml(
   lines.push(
     `  <url><loc>${escapeXml(`${origin}/vault`)}</loc><lastmod>2026-12-08</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`
   );
-  for (const spec of SPECIAL_KEYS) {
+  for (const spec of getActiveSpecialKeys(utcDate)) {
+    const lastmod = spec.startDate ?? "2026-12-08";
     lines.push(
-      `  <url><loc>${escapeXml(`${origin}/vault/${spec.slug}`)}</loc><lastmod>2026-12-08</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>`
+      `  <url><loc>${escapeXml(`${origin}/vault/${spec.slug}`)}</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>`
     );
   }
 
@@ -131,6 +133,9 @@ export function buildLlmsTxt(
   const primeLadder = getActivePrimeLadderCurves(utcDate, ignoreStartDate);
   const pairingLadder = getActivePairingLadderCurves(utcDate, ignoreStartDate);
   const auxCurves = getActiveAuxiliaryCurves(utcDate, ignoreStartDate);
+  const activeSpecialKeys = getActiveSpecialKeys(utcDate, ignoreStartDate);
+  const vaultTrapdoorCount = activeSpecialKeys.filter((k) => k.nonNumsTrapdoor).length;
+  const vaultProdCount = activeSpecialKeys.length - vaultTrapdoorCount;
 
   const primeLadderAbove = primeLadder.filter((c) => !c.belowProductionLine);
   const primeLadderProd = primeLadder.filter((c) => c.belowProductionLine);
@@ -170,7 +175,7 @@ export function buildLlmsTxt(
     `- [ECDLP Algorithms & Interactive Pollard's Rho](${origin}/algorithms): Generic ECDLP algorithms (Brute force, Baby-Step Giant-Step, Pollard's rho, Pollard's Kangaroo, Shor's quantum algorithm)${hasGlv ? ", GLV" + (hasFourQ ? " / 4D GLV-GLS" : "") + " automorphisms" : ""}, and two-front pairing attacks (MOV / Frey-Rück and exTNFS).`,
     `- [drand Beacon History](${origin}/history): Historical UTC days with verifiable League of Entropy drand quicknet BLS12-381 beacons and derived daily public keys across all ${activeCurves.length} curves.`,
     `- [Hall of Fame](${origin}/hall-of-fame): Fastest verified breaks across every curve (Prime and Pairing-friendly tracks), ranked by elapsed time since challenge published.`,
-    `- [The Vault: Famous Public Keys](${origin}/vault): ${SPECIAL_KEYS.length} famous real-world elliptic curve public keys tracked below the Production Use Line (ordered from easiest to hardest), held for independent offline validation before publishing.`,
+    `- [The Vault: Static Public Keys](${origin}/vault): ${activeSpecialKeys.length} static elliptic curve public keys (${vaultTrapdoorCount > 0 ? `${vaultProdCount} production keys below the Production Use Line and ${vaultTrapdoorCount} non-NUMS trapdoor ${vaultTrapdoorCount === 1 ? "demo" : "demos"}` : "real-world production keys below the Production Use Line"}, ordered from easiest to hardest).`,
     `- [Full Technical Reference (Markdown)](${origin}/llms-full.txt): Complete self-contained specification of all ${activeCurves.length} curves, The Vault, RFC 9380 suites, wire formats, API endpoints, and offline verification commands.`,
     "",
     `## ${hasFourQ ? "Prime & Extension-Field Track" : "Prime-Field Track"} (${primeCurves.length} Curves: ${primeLadder.length} Main Ladder${primeAuxCount > 0 ? ` + ${primeAuxCount} Auxiliary` : ""})`,
@@ -181,11 +186,11 @@ export function buildLlmsTxt(
     "",
     ...pairingCurves.map((m) => formatCurveSummaryLine(origin, m)),
     "",
-    `## The Vault: Famous Public Keys (${SPECIAL_KEYS.length} Real-World Keys)`,
+    `## The Vault: Static Public Keys (${activeSpecialKeys.length} Tracked Keys)`,
     "",
-    ...SPECIAL_KEYS.map((spec) => {
-      const m = activeCurves.find((c) => c.id === spec.curveId);
-      const curveLabel = m ? `${m.displayName} (${formatWorkAscii(m)})` : spec.curveId;
+    ...activeSpecialKeys.map((spec) => {
+      const m = getCurveMeta(spec.curveId);
+      const curveLabel = `${m.displayName} (${formatWorkAscii(m)})`;
       return `- [${spec.name}](${origin}/vault/${spec.slug}): ${curveLabel}, ${spec.shortContext}.`;
     }),
     "",
@@ -242,6 +247,9 @@ export function buildLlmsFullTxt(
   const primeLadder = getActivePrimeLadderCurves(utcDate, ignoreStartDate);
   const pairingLadder = getActivePairingLadderCurves(utcDate, ignoreStartDate);
   const auxCurves = getActiveAuxiliaryCurves(utcDate, ignoreStartDate);
+  const activeSpecialKeys = getActiveSpecialKeys(utcDate, ignoreStartDate);
+  const vaultTrapdoorCount = activeSpecialKeys.filter((k) => k.nonNumsTrapdoor).length;
+  const vaultProdCount = activeSpecialKeys.length - vaultTrapdoorCount;
   const prodCurves = activeCurves.filter((c) => c.belowProductionLine);
 
   const hasFourQ = isCurveActiveOnDate("fourq", utcDate, ignoreStartDate);
@@ -249,11 +257,15 @@ export function buildLlmsFullTxt(
   const hasP521 = isCurveActiveOnDate("p521", utcDate, ignoreStartDate);
   const hasBls24509 = isCurveActiveOnDate("bls24-509", utcDate, ignoreStartDate);
   const hasSs512 = isCurveActiveOnDate("ss-512", utcDate, ignoreStartDate);
+  const hasSs512Trapdoor = isCurveActiveOnDate("ss-512-trapdoor", utcDate, ignoreStartDate);
+  const hasRfc6509 = isCurveActiveOnDate("rfc6509", utcDate, ignoreStartDate);
   const hasCurve125 = isCurveActiveOnDate("curve125", utcDate, ignoreStartDate);
   const sha512EcdsaCurves = [
     ...(hasP521 ? ["`P-521`"] : []),
     ...(hasBls24509 ? ["`BLS24-509`"] : []),
     ...(hasSs512 ? ["`SS-512`"] : []),
+    ...(hasSs512Trapdoor ? ["`SS-512-Trapdoor`"] : []),
+    ...(hasRfc6509 ? ["`RFC 6509`"] : []),
   ];
   const sha512EcdsaClause =
     sha512EcdsaCurves.length === 0
@@ -357,14 +369,25 @@ export function buildLlmsFullTxt(
     "",
     "## The Vault: Famous Public Keys (`/vault`)",
     "",
-    `\`ecdlp.live/vault\` tracks ${SPECIAL_KEYS.length} famous real-world public keys ordered by ascending classical difficulty (\`BN254 ~2^100\` -> \`BLS12-381 ~2^124\` -> \`Ed25519 2^126\` -> \`secp256k1 2^128\` -> \`P-256 2^128\` -> \`P-384 2^192\`):`,
-    ...SPECIAL_KEYS.map((spec) => {
-      const m = activeCurves.find((c) => c.id === spec.curveId);
-      return `- \`${spec.slug}\` (${spec.name}, ${m?.displayName ?? spec.curveId})`;
-    }),
-    "",
-    "- **Canonical Vault message:** `ecdlp.live|v1|special|<slug>|<handle>` (or `ecdlp.live|v1|special|<slug>|<handle>|<binding>` when optional `binding` is supplied; domain-separated so it cannot be replayed on Bitcoin, TLS, DNSSEC, SSH, or drand).",
-    "- **Offline validation gate:** Every Vault submission returns `202 Accepted` (`status: \"pending_validation\"`) with a locked receipt timestamp and private `receiptToken`. Public state shows only an anonymous `Pending validation` indicator (canary upright, banner off, signature private) until confirmed offline via `scripts/independent-verify-bundle.py`.",
+    ...(() => {
+      const fullSpecialKeys = getActiveSpecialKeys(utcDate, ignoreStartDate);
+      const trapdoorSlugs = fullSpecialKeys.filter((k) => k.nonNumsTrapdoor).map((k) => `\`${k.slug}\``);
+      const scalePrefix = trapdoorSlugs.length > 0 ? "`SS-512 (j=0) ~2^70 non-NUMS demo` -> " : "";
+      const trapdoorGate =
+        trapdoorSlugs.length > 0
+          ? ` Non-NUMS trapdoor demonstrations (${trapdoorSlugs.join(", ")}) publish immediately (\`201 Created\`) without flipping the global production canary.`
+          : "";
+      return [
+        `\`ecdlp.live/vault\` tracks ${fullSpecialKeys.length} static public keys ordered by ascending nominal classical difficulty (${scalePrefix}\`BN254 ~2^100\` -> \`BLS12-381 ~2^124\` -> \`Ed25519 2^126\` -> \`secp256k1 2^128\` -> \`P-256 2^128\` -> \`P-384 2^192\`):`,
+        ...fullSpecialKeys.map((spec) => {
+          const m = getCurveMeta(spec.curveId);
+          return `- \`${spec.slug}\` (${spec.name}, ${m.displayName})`;
+        }),
+        "",
+        "- **Canonical Vault message:** `ecdlp.live|v1|special|<slug>|<handle>` (or `ecdlp.live|v1|special|<slug>|<handle>|<binding>` when optional `binding` is supplied; domain-separated so it cannot be replayed on Bitcoin, TLS, DNSSEC, SSH, or drand).",
+        `- **Offline validation gate:** Production Vault submissions return \`202 Accepted\` (\`status: "pending_validation"\`) with a locked receipt timestamp and private \`receiptToken\`. Public state shows only an anonymous \`Pending validation\` indicator (canary upright, banner off, signature private) until confirmed offline via \`scripts/independent-verify-bundle.py\`.${trapdoorGate}`,
+      ];
+    })(),
     "",
     "## Disclosure & Privacy Properties (`ecdlp.live-v1` Clause 9)",
     "",

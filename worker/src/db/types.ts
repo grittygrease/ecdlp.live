@@ -1,4 +1,4 @@
-import { ALL_CURVES, type CurveId } from "../curves";
+import { ALL_CURVES, type AnyCurveId, type CurveId } from "../curves";
 import type { SpecialKeyNature, SpecialKeySlug } from "../specialKeys";
 
 /**
@@ -89,7 +89,7 @@ export interface BreachedSpecialKeyAlert {
   id: number;
   slug: SpecialKeySlug;
   name: string;
-  curveId: CurveId;
+  curveId: AnyCurveId;
   keyNature: SpecialKeyNature;
   breachInterpretation: string;
   handle: string;
@@ -113,7 +113,7 @@ export interface SpecialSubmissionRow {
 export interface PublicSpecialSubmissionEntry {
   id: number;
   slug: SpecialKeySlug;
-  curveId: CurveId;
+  curveId: AnyCurveId;
   handle: string;
   binding?: string | null;
   signatureHex: string;
@@ -186,6 +186,8 @@ export const CURVE_BITMASK: Readonly<Record<CurveId, number>> = {
   "ss-512": 549755813888,
   "ss-68": 1099511627776,
   "ss-224": 2199023255552,
+  "ss-512-trapdoor": 4398046511104,
+  rfc6509: 8796093022208,
 };
 
 export function curveBit(curveId: CurveId): number {

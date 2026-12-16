@@ -1,5 +1,5 @@
 import type { CurveOverviewItem } from "@/lib/api";
-import type { CurveTrack } from "@worker/curves";
+import { getCurveMeta, type CurveTrack } from "@worker/curves";
 
 /**
  * Shared generic-scaling predicted zone model used by both:
@@ -181,7 +181,8 @@ export function selectHomeHighlights(
   activeTrack: CurveTrack
 ): HomeHighlightSelection {
   const allSolved = curves.filter(
-    (c): c is SolvedCurveOverviewItem => c.allTimeRecord !== null
+    (c): c is SolvedCurveOverviewItem =>
+      c.allTimeRecord !== null && !getCurveMeta(c.id).nonNumsTrapdoor
   );
   if (allSolved.length === 0) {
     return { primary: null, mostImpressive: null };

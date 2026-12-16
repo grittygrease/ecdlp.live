@@ -543,7 +543,7 @@ export function HallOfFameScalingChart({
     const all = isPairing
       ? getActivePairingCurves(today, includeScheduled)
       : getActivePrimeCurves(today, includeScheduled);
-    return all.filter((c) => c.effectiveSecurityBits >= minChartBits);
+    return all.filter((c) => !c.nonNumsTrapdoor && c.effectiveSecurityBits >= minChartBits);
   }, [isPairing, today, includeScheduled, minChartBits]);
 
   const hasComputeData = useMemo(() => {
@@ -719,6 +719,7 @@ export function HallOfFameScalingChart({
         c.id === "bn-128" ||
         c.id === "mnt4-298" ||
         c.id === "bls12-256" ||
+        c.id === "rfc6509" ||
         c.id === "bn254" ||
         c.id === "bls12-381" ||
         c.id === "bls24-509";

@@ -15,7 +15,7 @@ import {
 } from "@/components/icons";
 import { CopyButton } from "@/components/CopyButton";
 import { CurveGlyph } from "@/components/CurveGlyph";
-import { Pow2, renderVaultKeyName } from "@/components/MathText";
+import { Pow2, renderVaultKeyName, Sup } from "@/components/MathText";
 import { Button } from "@/components/ui/button";
 import {
   ApiError,
@@ -33,18 +33,22 @@ import {
   type SpecialKeyDetailResponse,
   type SpecialSubmitResponse,
 } from "@/lib/api";
+import { isStagingEnvironment } from "@/components/StagingBanner";
 import { checkSpecialSignatureInBrowser, type BrowserCheckResult } from "@/lib/crypto";
 import { cn, formatReadableUtcDate, middleTruncate } from "@/lib/format";
-import { CURVE_PRESENTATION } from "@/lib/humanCopy";
+import { getCurvePresentation } from "@/lib/humanCopy";
 import { useCopyFeedback } from "@/lib/useCopyFeedback";
 import {
   BINDING_MAX_LEN,
   getPublicKeyEncodingSpec,
+  isCurveId,
+  todayUtcDate,
   validateBinding,
   validateHandle,
 } from "@worker/curves";
 import { parsePublicKeyHex } from "@worker/crypto";
 import {
+  isSpecialKeyActiveOnDate,
   isSpecialKeySlug,
   specialCanonicalMessage,
   type SpecialKeySlug,
@@ -60,9 +64,12 @@ export function FamousKeyDetailPage({
   onBreachedSpecialKeys,
 }: FamousKeyDetailPageProps) {
   const { slug: rawSlug } = useParams<{ slug: string }>();
+  const normalizedSlug = rawSlug ? rawSlug.toLowerCase() : "";
   const validSlug: SpecialKeySlug | null =
-    rawSlug && isSpecialKeySlug(rawSlug.toLowerCase())
-      ? (rawSlug.toLowerCase() as SpecialKeySlug)
+    normalizedSlug &&
+    isSpecialKeySlug(normalizedSlug) &&
+    isSpecialKeyActiveOnDate(normalizedSlug, todayUtcDate(), isStagingEnvironment())
+      ? normalizedSlug
       : null;
 
   const [detail, setDetail] = useState<SpecialKeyDetailResponse | null>(null);
@@ -321,7 +328,9 @@ export function FamousKeyDetailPage({
   }
 
   const special = detail?.specialKey ?? null;
-  const pres = special ? CURVE_PRESENTATION[special.curveId] : null;
+  const pres = special ? getCurvePresentation(special.curveId) : null;
+  const hasDailyCurvePage = special ? isCurveId(special.curveId) : false;
+  const isTrapdoorDemo = Boolean(special?.nonNumsTrapdoor);
   const encoding = special ? getPublicKeyEncodingSpec(special.curveId) : null;
   const isOddY =
     special !== null &&
@@ -342,7 +351,7 @@ export function FamousKeyDetailPage({
           <span>Back to The Vault</span>
         </Link>
 
-        {special && (
+        {special && hasDailyCurvePage && (
           <Link
             to={`/curve/${special.curveId}`}
             className="editorial-link text-ink-secondary hover:text-oxblood"
@@ -378,20 +387,39 @@ export function FamousKeyDetailPage({
             </div>
 
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-secondary">
-              <Link
-                to={`/curve/${special.curveId}`}
-                style={{ color: pres.accent }}
-                className="font-medium hover:underline underline-offset-2"
-              >
-                {pres.curveName}
-              </Link>
+              {hasDailyCurvePage ? (
+                <Link
+                  to={`/curve/${special.curveId}`}
+                  style={{ color: pres.accent }}
+                  className="font-medium hover:underline underline-offset-2"
+                >
+                  {pres.curveName}
+                </Link>
+              ) : (
+                <span style={{ color: pres.accent }} className="font-medium">
+                  {pres.curveName}
+                </span>
+              )}
+              {isTrapdoorDemo && (
+                <>
+                  <span className="text-ink-faint">·</span>
+                  <span style={{ color: pres.accent }} className="font-medium">
+                    Non-NUMS trapdoor demo
+                  </span>
+                </>
+              )}
               <span className="text-ink-faint">·</span>
               <span className="tabular">{special.year}</span>
               <span className="text-ink-faint">·</span>
               <span
                 className="tabular"
-                title={`Single-key cold-start work: 2^${pres.noPrecompLog2}`}
+                title={
+                  isTrapdoorDemo
+                    ? `Nominal NUMS 1,024-bit GF(p^2) scale: 2^${pres.noPrecompLog2} (opaque non-NUMS prime)`
+                    : `Single-key cold-start work: 2^${pres.noPrecompLog2}`
+                }
               >
+                {isTrapdoorDemo ? "Nominal " : ""}
                 <Pow2 exp={pres.noPrecompLog2} suffix={workUnit} />
               </span>
               <span aria-hidden="true" className="hidden sm:inline text-ink-faint">
@@ -554,6 +582,36 @@ export function FamousKeyDetailPage({
                   </div>
                 )}
 
+                {special.curve.parametersHex && (
+                  <div className="space-y-1.5">
+                    <div className="text-xs text-ink-muted">
+                      Curve domain parameters (y<Sup>2</Sup> = x<Sup>3</Sup> +{" "}
+                      {special.curve.parametersHex.a === "0x0"
+                        ? ""
+                        : `${special.curve.parametersHex.a}x + `}
+                      {special.curve.parametersHex.b} mod p)
+                    </div>
+                    <dl className="grid grid-cols-1 gap-y-1.5 font-mono text-[11px]">
+                      {(
+                        [
+                          ["p", special.curve.parametersHex.p],
+                          ["n", special.curve.parametersHex.n],
+                          ...(special.curve.parametersHex.h
+                            ? ([["h", special.curve.parametersHex.h]] as const)
+                            : []),
+                          ["Gx", special.curve.parametersHex.gx],
+                          ["Gy", special.curve.parametersHex.gy],
+                        ] as const
+                      ).map(([label, val]) => (
+                        <div key={label} className="border-l-2 border-ink/18 pl-3 py-0.5 space-y-0.5">
+                          <dt className="font-sans text-[11px] text-ink-muted">{label}</dt>
+                          <dd className="text-ink [overflow-wrap:anywhere] select-all">{val}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                )}
+
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-xs text-ink-muted">
                     <span>Independent source check</span>
@@ -605,7 +663,13 @@ export function FamousKeyDetailPage({
             ) : detail ? (
               <>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-crimson">
+                  <h2
+                    className={
+                      isTrapdoorDemo
+                        ? "font-editorial text-[22px] font-medium tracking-[-0.015em] text-ochre"
+                        : "font-editorial text-[22px] font-medium tracking-[-0.015em] text-crimson"
+                    }
+                  >
                     Verified proofs ({detail.entries.length})
                   </h2>
                   <span className="text-xs text-ink-secondary">
@@ -613,7 +677,13 @@ export function FamousKeyDetailPage({
                   </span>
                 </div>
 
-                <div className="border-y border-crimson/25 divide-y divide-ink/12">
+                <div
+                  className={
+                    isTrapdoorDemo
+                      ? "border-y border-ochre/30 divide-y divide-ink/12"
+                      : "border-y border-crimson/25 divide-y divide-ink/12"
+                  }
+                >
                   {detail.entries.map((entry) => {
                     const check = proofChecks[entry.id];
                     const utcDate = new Date(entry.verifiedAtMs).toISOString().slice(0, 10);
@@ -722,9 +792,19 @@ export function FamousKeyDetailPage({
               <div className="animate-reveal pb-5 pt-1">
                 <div className="border-l-2 border-ink/18 pl-4 space-y-4">
                   <div className="ledger-status border-l-2 border-ochre/65 bg-ochre/[0.05] px-3.5 py-2 text-xs text-ink-body leading-relaxed">
-                    <span className="font-medium text-ink">Offline audit applies:</span> every Vault
-                    submission locks your receipt timestamp (HTTP 202) and stays private until
-                    independent offline verification completes.
+                    {isTrapdoorDemo ? (
+                      <>
+                        <span className="font-medium text-ink">Immediate publish:</span> this
+                        non-NUMS trapdoor demonstration publishes directly on verification (HTTP
+                        201) without flipping the production canary.
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-medium text-ink">Offline audit applies:</span> every
+                        Vault submission locks your receipt timestamp (HTTP 202) and stays private
+                        until independent offline verification completes.
+                      </>
+                    )}
                   </div>
 
                   <div className="space-y-1">
@@ -1050,10 +1130,19 @@ export function FamousKeyDetailPage({
                   )}
 
                   {submitSuccess && submitSuccess.status !== "pending_validation" && (
-                    <div className="ledger-status border-l-2 border-crimson/70 bg-crimson/[0.06] px-3.5 py-2.5 text-xs text-crimson space-y-1">
-                      <div className="font-semibold">
-                        Proof #{submitSuccess.submission.id} recorded for {special.name}. Global
-                        canary flipped.
+                    <div
+                      className={
+                        isTrapdoorDemo
+                          ? "ledger-status border-l-2 border-ochre/70 bg-ochre/[0.06] px-3.5 py-2.5 text-xs text-ink space-y-1"
+                          : "ledger-status border-l-2 border-crimson/70 bg-crimson/[0.06] px-3.5 py-2.5 text-xs text-crimson space-y-1"
+                      }
+                    >
+                      <div
+                        className={isTrapdoorDemo ? "font-semibold text-ochre" : "font-semibold"}
+                      >
+                        {isTrapdoorDemo
+                          ? `Proof #${submitSuccess.submission.id} recorded for ${special.name}. Production canary unchanged.`
+                          : `Proof #${submitSuccess.submission.id} recorded for ${special.name}. Global canary flipped.`}
                       </div>
                       <a
                         href={specialProofBundleUrl(submitSuccess.submission.id)}

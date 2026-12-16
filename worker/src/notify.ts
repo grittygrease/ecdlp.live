@@ -1,4 +1,4 @@
-import { getCurveMeta, type CurveId } from "./curves";
+import { getCurveMeta, type AnyCurveId, type CurveId } from "./curves";
 import { formatDurationMs, formatExactDurationMs } from "./durationFormat";
 import { getSpecialKeySpec, type SpecialKeySlug } from "./specialKeys";
 
@@ -253,10 +253,14 @@ export function buildSpecialKeyBreachEmail(
   const bundleUrl = `${origin}/api/special/proof/${payload.proofId}/bundle`;
   const adminUrl = `${origin}/admin`;
 
-  const subject = `${envPrefix}[ecdlp.live] VAULT KEY BREACHED (${spec.name} / ${meta.displayName}): ${payload.handle}`;
+  const subject = spec.nonNumsTrapdoor
+    ? `${envPrefix}[ecdlp.live] VAULT TRAPDOOR DEMO SOLVED (${spec.name} / ${meta.displayName}): ${payload.handle}`
+    : `${envPrefix}[ecdlp.live] VAULT KEY BREACHED (${spec.name} / ${meta.displayName}): ${payload.handle}`;
 
   const text = [
-    `ALERT: VAULT KEY BREACHED (${spec.name})`,
+    spec.nonNumsTrapdoor
+      ? `NOTICE: NON-NUMS VAULT TRAPDOOR DEMO SOLVED (${spec.name})`
+      : `ALERT: VAULT KEY BREACHED (${spec.name})`,
     "",
     `Vault key:      ${spec.name} (${spec.slug})`,
     `Curve:          ${meta.displayName} (${spec.curveId}, ${meta.bits}-bit)`,
@@ -277,7 +281,7 @@ export function buildSpecialKeyBreachEmail(
 <html>
   <body style="margin:0;padding:24px;background:#F4EFE6;color:#1B1414;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
     <div style="max-width:580px;margin:0 auto;background:#FAF7F1;border:1px solid rgba(27,20,20,0.14);border-top:4px solid #A61C24;border-radius:3px;padding:20px 24px;">
-      <div style="font-size:12px;font-weight:600;color:#A61C24;margin-bottom:6px;">${envPrefix}VAULT KEY BREACHED: ${escapeHtml(spec.name)}</div>
+      <div style="font-size:12px;font-weight:600;color:${spec.nonNumsTrapdoor ? "#7A5B00" : "#A61C24"};margin-bottom:6px;">${envPrefix}${spec.nonNumsTrapdoor ? "VAULT TRAPDOOR DEMO SOLVED" : "VAULT KEY BREACHED"}: ${escapeHtml(spec.name)}</div>
       <h1 style="margin:0 0 12px;font-size:20px;line-height:1.25;color:#1B1414;">
         <code>${escapeHtml(payload.handle)}</code> submitted a validated signature for ${escapeHtml(spec.name)}
       </h1>
@@ -341,7 +345,7 @@ export async function sendSpecialKeyBreachEmail(
 export interface PendingValidationNotificationPayload {
   pendingId: number;
   kind: "curve" | "special";
-  curveId: CurveId;
+  curveId: AnyCurveId;
   specialSlug: SpecialKeySlug | null;
   round: number | null;
   utcDate: string | null;

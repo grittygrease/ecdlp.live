@@ -15,7 +15,13 @@ import {
   todayUtcDate,
   validateHandle,
 } from "./curves";
-import { getSpecialKeySpec, isSpecialKeySlug, SPECIAL_KEYS } from "./specialKeys";
+import {
+  getActiveSpecialKeys,
+  getSpecialKeySpec,
+  isSpecialKeyActiveOnDate,
+  isSpecialKeySlug,
+  SPECIAL_KEYS,
+} from "./specialKeys";
 import { formatCompactDurationMs, formatExactDurationMs } from "./durationFormat";
 import { getProofBundleRecord, getSolverMetaSummary } from "./db/reads";
 import type { DbClient } from "./db/types";
@@ -233,6 +239,7 @@ export async function resolveRouteMetaTags(
       const dayPrimeLadder = getActivePrimeLadderCurves(dateParam, includeScheduled);
       const dayPairingLadder = getActivePairingLadderCurves(dateParam, includeScheduled);
       const debutCurves = ALL_CURVES.filter((c) => c.startDate === dateParam);
+      const debutSpecialKeys = SPECIAL_KEYS.filter((k) => k.startDate === dateParam);
       const isUpcoming = dateParam > today;
       const trackParam = url.searchParams.get("track")?.trim().toLowerCase();
       const isPairingTrack = trackParam === "pairing";
@@ -248,10 +255,18 @@ export async function resolveRouteMetaTags(
 
       let description: string;
       if (isUpcoming) {
-        const debutClause =
-          debutCurves.length > 0
-            ? ` (including ${debutCurves.length} new ${debutCurves.length === 1 ? "curve" : "curves"}: ${debutCurves.map((c) => c.displayName).join(", ")})`
-            : "";
+        const debutParts: string[] = [];
+        if (debutCurves.length > 0) {
+          debutParts.push(
+            `${debutCurves.length} new ${debutCurves.length === 1 ? "curve" : "curves"}: ${debutCurves.map((c) => c.displayName).join(", ")}`
+          );
+        }
+        if (debutSpecialKeys.length > 0) {
+          debutParts.push(
+            `${debutSpecialKeys.length} new Vault ${debutSpecialKeys.length === 1 ? "key" : "keys"}: ${debutSpecialKeys.map((k) => k.name).join(", ")}`
+          );
+        }
+        const debutClause = debutParts.length > 0 ? ` (including ${debutParts.join("; ")})` : "";
         description = `${heading} drops at 00:00 UTC from drand quicknet #${anchor.round} with ${dayCurves.length} fresh elliptic curve public keys across ${dayPrimeLadder.length} main prime and ${dayPairingLadder.length} main pairing curves${debutClause}.`;
       } else {
         let daySolvedCurves = 0;
@@ -302,21 +317,32 @@ export async function resolveRouteMetaTags(
   }
 
   if (pathname === "/vault" || pathname === "/famous" || pathname === "/special") {
+    const activeSpecialKeys = getActiveSpecialKeys(today, includeScheduled);
+    const trapdoorCount = activeSpecialKeys.filter((k) => k.nonNumsTrapdoor).length;
+    const prodCount = activeSpecialKeys.length - trapdoorCount;
+    const vaultDescription =
+      trapdoorCount > 0
+        ? `Tracking ${activeSpecialKeys.length} static elliptic curve public keys (${prodCount} production keys and ${trapdoorCount} non-NUMS trapdoor ${trapdoorCount === 1 ? "demo" : "demos"}). Production keys enter offline validation before publishing or flipping the global canary.`
+        : `Tracking ${activeSpecialKeys.length} famous real-world elliptic curve public keys below the Production Use Line. Every submission enters offline validation before publishing or flipping the global canary.`;
     return applyEnvironmentMeta(
       {
         title: "The Vault: Famous Public Keys | ecdlp.live",
-        description: `Tracking ${SPECIAL_KEYS.length} notable real-world elliptic curve public keys across BN254, BLS12-381, Ed25519, secp256k1, P-256, and P-384. Valid signatures enter offline validation before publishing or flipping the global canary.`,
+        description: vaultDescription,
         canonicalUrl: `${origin}/vault`,
         heading: "The Vault: Famous Public Keys",
         imageUrl: `${origin}${OG_PRIME_IMAGE_PATH}`,
-        imageAlt: `The Vault on ecdlp.live tracking ${SPECIAL_KEYS.length} famous real-world elliptic curve public keys below the Production Use Line.`,
+        imageAlt: `The Vault on ecdlp.live tracking ${activeSpecialKeys.length} static elliptic curve public keys.`,
       },
       opts
     );
   }
 
   const vaultMatch = pathname.match(/^\/(?:vault|famous|special)\/([a-z0-9-]+)$/);
-  if (vaultMatch && isSpecialKeySlug(vaultMatch[1])) {
+  if (
+    vaultMatch &&
+    isSpecialKeySlug(vaultMatch[1]) &&
+    isSpecialKeyActiveOnDate(vaultMatch[1], today, includeScheduled)
+  ) {
     const spec = getSpecialKeySpec(vaultMatch[1]);
     const meta = getCurveMeta(spec.curveId);
     const imagePath =
@@ -648,7 +674,7 @@ export function rewriteHtmlWithMeta(
     })
     .on("[data-seo-vault-count]", {
       element(el) {
-        el.setInnerContent(String(SPECIAL_KEYS.length));
+        el.setInnerContent(String(getActiveSpecialKeys(todayDate, includeScheduled).length));
       },
     });
 

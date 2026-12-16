@@ -202,6 +202,11 @@ export const CURVE_DOSSIER: Record<CurveId, CurveDossier> = {
     whereUsed: "Boneh-Franklin IBE and PBC Type-A benchmark scale (512-bit p, 1,024-bit GF(p^2)*) historically deployed in early pairing libraries.",
     weaknesses: "MOV transfer collapses 255-bit G_1 rho down to 2^70 cold NFS work (2^47 online descent) in 1,024-bit GF(p^2)*, rendering classic 512-bit Type-A parameters obsolete.",
   },
+  "ss-512-trapdoor": {
+    category: "Pairing-friendly · Supersingular trapdoor demo (y^2 = x^3 + x, k = 2, h = 11577260)",
+    origin: "Non-NUMS 512-bit prime paired beside SHA-512 NUMS SS-512. Daily target points Q derive fresh from drand via RFC 9380, while the prime modulus p carries no public generation transcript.",
+    weaknesses: "An opaque modulus can match standard 1,024-bit GF(p^2)* dimensions on paper while hiding prime-level structure (analogous to hidden-SNFS trapdoors). Excluded from NUMS frontier highlights and scaling fits.",
+  },
   "mnt4-298": {
     category: "Pairing-friendly · Ordinary MNT4 (k = 4, h = 1)",
     whereUsed: "Retired libsnark / BCTV14 recursive zk-SNARK cycle curve (paired with MNT6-298 in early Zcash and Coda prototypes).",
@@ -211,6 +216,11 @@ export const CURVE_DOSSIER: Record<CurveId, CurveDossier> = {
     category: "Pairing-friendly · Barreto-Lynn-Scott (k = 12)",
     origin: "Constructed stepping stone; not used in production. Matches BN254's 3,070-bit target-field width with a smaller 172-bit G_1 subgroup.",
     weaknesses: "Cold-start is curve-limited at 2^85 GLV-6 rho in its 172-bit G_1 subgroup, while one-time 3,070-bit GF(p^12)* STNFS precomputation lowers online descent to 2^73 (Guillevic, ePrint 2019/1371).",
+  },
+  rfc6509: {
+    category: "Pairing-friendly · Supersingular (y^2 = x^3 - 3x, k = 2, h = 4)",
+    whereUsed: "IETF RFC 6509 MIKEY-SAKKE Parameter Set 1 (3GPP Mission-Critical Push-To-Talk, UK Emergency Services Network, and VoIP IBE key exchange).",
+    weaknesses: "RFC 6508 rated 1,024-bit p at 112-bit security before Conjugation NFS on 2,048-bit GF(p^2)* lowered cold work to ~2^97 (~2^68 online descent after precomputation). The 1,024-bit CESG/GCHQ prime carries no published NUMS seed, and the curve is broken by Shor's algorithm.",
   },
   bn254: {
     category: "Pairing-friendly · Barreto-Naehrig (alt_bn128, k = 12, h = 1)",

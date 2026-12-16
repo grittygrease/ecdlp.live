@@ -11,7 +11,12 @@ import {
   todayUtcDate,
   type CurveId,
 } from "../curves";
-import { SPECIAL_KEYS, isSpecialKeySlug, type SpecialKeySlug } from "../specialKeys";
+import {
+  getActiveSpecialKeys,
+  isSpecialKeySlug,
+  SPECIAL_KEYS,
+  type SpecialKeySlug,
+} from "../specialKeys";
 import {
   bytesToHex,
   computeBucketHead,
@@ -1456,7 +1461,8 @@ export async function getTlogBucketProof(
   target:
     | { scope: "curve"; utcDate: string; curveId: CurveId }
     | { scope: "vault"; specialSlug: SpecialKeySlug },
-  requestedLandmarkIndex?: number
+  requestedLandmarkIndex?: number,
+  options?: { utcDate?: string; ignoreStartDate?: boolean }
 ): Promise<BucketProofPayload | null> {
   try {
     const lmRow =
@@ -1577,12 +1583,16 @@ export async function getTlogBucketProof(
         nextSlug: null,
       };
     } else {
-      const idx = SPECIAL_KEYS.findIndex((s) => s.slug === target.specialSlug);
+      const navKeys = getActiveSpecialKeys(
+        options?.utcDate ?? todayUtcDate(),
+        Boolean(options?.ignoreStartDate)
+      );
+      const idx = navKeys.findIndex((s) => s.slug === target.specialSlug);
       navigation = {
         prevUtcDate: null,
         nextUtcDate: null,
-        prevSlug: idx > 0 ? SPECIAL_KEYS[idx - 1].slug : null,
-        nextSlug: idx >= 0 && idx + 1 < SPECIAL_KEYS.length ? SPECIAL_KEYS[idx + 1].slug : null,
+        prevSlug: idx > 0 ? navKeys[idx - 1].slug : null,
+        nextSlug: idx >= 0 && idx + 1 < navKeys.length ? navKeys[idx + 1].slug : null,
       };
     }
 

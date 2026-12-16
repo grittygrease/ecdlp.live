@@ -88,6 +88,7 @@ function pickHardestBroken(
 ): HallOfFameCurveRecord | null {
   const solved = records.filter(
     (r) =>
+      !getCurveMeta(r.curveId).nonNumsTrapdoor &&
       (r.track ?? getCurveMeta(r.curveId).track) === track &&
       r.totalSolves > 0 &&
       r.fastestRecord !== null
@@ -130,7 +131,9 @@ export function selectHallOfFameHighlights(
 
   const allRecords = data.curveRecords ?? [];
   const eligibleRecords = allRecords.filter(
-    (r) => !isHallOfFameExcludedCurve(r.curveId, r.fastestRecord?.solveMs)
+    (r) =>
+      !getCurveMeta(r.curveId).nonNumsTrapdoor &&
+      !isHallOfFameExcludedCurve(r.curveId, r.fastestRecord?.solveMs)
   );
   const highlightRecords = eligibleRecords.some((r) => r.totalSolves > 0)
     ? eligibleRecords

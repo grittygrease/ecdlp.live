@@ -13,13 +13,19 @@ import {
   ALL_CURVES,
   dailyAnchorForDate,
   DRAND_QUICKNET,
+  getCurveMeta,
   isCurveActiveOnDate,
   isCurveId,
   todayUtcDate,
   type CurveId,
   type CurveTrack,
 } from "@worker/curves";
-import { getSpecialKeySpec, isSpecialKeySlug, type SpecialKeySlug } from "@worker/specialKeys";
+import {
+  getSpecialKeySpec,
+  isSpecialKeyActiveOnDate,
+  isSpecialKeySlug,
+  type SpecialKeySlug,
+} from "@worker/specialKeys";
 
 const HowItWorksPage = lazyWithRetry(() =>
   import("@/components/HowItWorksPage").then((m) => ({ default: m.HowItWorksPage }))
@@ -180,9 +186,12 @@ export function App() {
         : pathname.startsWith("/famous/")
           ? pathname.slice("/famous/".length)
           : pathname.slice("/special/".length);
-      if (isSpecialKeySlug(seg)) {
+      if (
+        isSpecialKeySlug(seg) &&
+        isSpecialKeyActiveOnDate(seg, todayUtcDate(), isStagingEnvironment())
+      ) {
         const spec = getSpecialKeySpec(seg);
-        const curveLabel = ALL_CURVES.find((c) => c.id === spec.curveId)?.displayName ?? spec.curveId;
+        const curveLabel = getCurveMeta(spec.curveId).displayName;
         document.title = `${prefix}${spec.name} (${curveLabel}) | The Vault | ecdlp.live`;
       } else {
         document.title = `${prefix}${seg} | The Vault | ecdlp.live`;

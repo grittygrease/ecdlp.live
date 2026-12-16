@@ -1,4 +1,4 @@
-import type { CurveId } from "@worker/curves";
+import type { AnyCurveId } from "@worker/curves";
 import { cn } from "@/lib/format";
 
 export type CurveFamilyId =
@@ -83,7 +83,7 @@ const CURVE_FAMILIES: Record<CurveFamilyId, CurveFamilyMeta> = {
   },
 };
 
-const CURVE_TO_FAMILY: Record<CurveId, CurveFamilyId> = {
+const CURVE_TO_FAMILY: Record<AnyCurveId, CurveFamilyId> = {
   "ecdlp-36": "weierstrass_a3",
   "ecdlp-52": "weierstrass_a3",
   "ecdlp-64": "weierstrass_a3",
@@ -121,14 +121,17 @@ const CURVE_TO_FAMILY: Record<CurveId, CurveFamilyId> = {
   "bls12-184": "bn_bls12",
   "bn-128": "bn_bls12",
   "ss-512": "supersingular_k2",
+  "ss-512-trapdoor": "supersingular_k2",
+  "ss-512-j0": "supersingular_k2",
   "mnt4-298": "mnt4_k4",
   "bls12-256": "bn_bls12",
+  rfc6509: "supersingular_k2",
   bn254: "bn_bls12",
   "bls12-381": "bn_bls12",
   "bls24-509": "bn_bls12",
 };
 
-export function getCurveFamilyMeta(curveId: CurveId): CurveFamilyMeta {
+export function getCurveFamilyMeta(curveId: AnyCurveId): CurveFamilyMeta {
   return CURVE_FAMILIES[CURVE_TO_FAMILY[curveId]];
 }
 
@@ -240,7 +243,7 @@ function plotEdwardsPath(c: number, radius: number, cx: number, cy: number, step
 const PATH_EDWARDS_REAL = plotEdwardsPath(18, 6.1, 8, 8);
 
 interface CurveGlyphProps {
-  curveId: CurveId;
+  curveId: AnyCurveId;
   color?: string;
   size?: number;
   className?: string;

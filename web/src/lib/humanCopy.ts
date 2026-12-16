@@ -1,4 +1,4 @@
-import type { CurveId } from "@worker/curves";
+import type { AnyCurveId, CurveId, VaultOnlyCurveId } from "@worker/curves";
 
 export type CurveTone =
   | "teal"
@@ -32,7 +32,7 @@ export interface CurvePresentation {
   /** Concise secondary use-case / domain context */
   useCase: string;
   /** Short complexity band label */
-  bandLabel: "Warm-up" | "Sprint" | "Marathon" | "Legacy" | "Production";
+  bandLabel: "Warm-up" | "Sprint" | "Marathon" | "Legacy" | "Production" | "Trapdoor demo";
   /** Theme-aware CSS variable for WCAG AA mineral-pigment accent (day + night) */
   accent: string;
   /** Concrete daytime archival hex (matching server-side PNG share card `GET /api/proof/:id/og.png` in `worker/src/proofOgImage.ts`) */
@@ -619,6 +619,24 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
       targetLabel: "NFS on 1,024-bit GF(p²)",
     },
   },
+  "ss-512-trapdoor": {
+    curveName: "SS-512-Trapdoor",
+    specAlias: "Non-NUMS prime demo",
+    useCase: "Opaque 512-bit prime · 1,024-bit field (paired with NUMS SS-512)",
+    mobileSummary: "Opaque 512-bit prime · 1,024-bit field",
+    bandLabel: "Trapdoor demo",
+    ...toneTokens("ochre"),
+    rhoShort: "2⁴⁷",
+    log2Work: 47,
+    noPrecompLog2: 70,
+    embeddingDegree: 2,
+    secondaryFrontLabel: "Opaque 512-bit prime (nominal 244-bit subgroup / 70-bit NUMS NFS scale); fresh drand point Q",
+    pairingComparison: {
+      groupBits: 244,
+      targetBits: 70,
+      targetLabel: "Nominal 1,024-bit GF(p²) (non-NUMS prime)",
+    },
+  },
   "mnt4-298": {
     curveName: "MNT4-298",
     specAlias: "libsnark",
@@ -653,6 +671,24 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
       groupBits: 85,
       targetBits: 100,
       targetLabel: "Special exTNFS on 3,070-bit GF(p¹²)",
+    },
+  },
+  rfc6509: {
+    curveName: "RFC 6509",
+    specAlias: "MIKEY-SAKKE",
+    useCase: "3GPP MCPTT, UK ESN · opaque 1,024b p",
+    mobileSummary: "MIKEY-SAKKE (3GPP MCPTT · UK ESN)",
+    bandLabel: "Production",
+    ...toneTokens("burgundy"),
+    rhoShort: "2⁶⁸",
+    log2Work: 68,
+    noPrecompLog2: 97,
+    embeddingDegree: 2,
+    secondaryFrontLabel: "511-bit curve subgroup vs. 97-bit Conjugation NFS cold / 68-bit online descent (2,048-bit GF(p²), opaque prime)",
+    pairingComparison: {
+      groupBits: 511,
+      targetBits: 97,
+      targetLabel: "Conjugation NFS on 2,048-bit GF(p²)",
     },
   },
   bn254: {
@@ -710,6 +746,34 @@ export const CURVE_PRESENTATION: Record<CurveId, CurvePresentation> = {
     },
   },
 };
+
+export const VAULT_CURVE_PRESENTATION: Record<VaultOnlyCurveId, CurvePresentation> = {
+  "ss-512-j0": {
+    curveName: "SS-512 (j=0)",
+    specAlias: "Non-NUMS prime demo",
+    useCase: "Supersingular k=2 · y^2 = x^3 + 1 · opaque 512-bit prime",
+    mobileSummary: "Supersingular k=2 · opaque 512-bit prime",
+    bandLabel: "Trapdoor demo",
+    ...toneTokens("ochre"),
+    rhoShort: "2⁴⁷",
+    log2Work: 47,
+    noPrecompLog2: 70,
+    embeddingDegree: 2,
+    secondaryFrontLabel: "Opaque 512-bit prime (nominal 247-bit subgroup / 70-bit NUMS NFS scale)",
+    pairingComparison: {
+      groupBits: 247,
+      targetBits: 70,
+      targetLabel: "Nominal 1,024-bit GF(p²) (non-NUMS prime)",
+    },
+  },
+};
+
+export function getCurvePresentation(curveId: AnyCurveId): CurvePresentation {
+  return (
+    (CURVE_PRESENTATION as Partial<Record<AnyCurveId, CurvePresentation>>)[curveId] ??
+    VAULT_CURVE_PRESENTATION[curveId as VaultOnlyCurveId]
+  );
+}
 
 /**
  * Sorts ladder curves by ascending online precomputation complexity (log2Work),

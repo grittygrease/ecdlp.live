@@ -9,11 +9,12 @@ import {
   getPublicKeyEncodingSpec,
   H2C_DERIVATION_VERSION,
   RFC9380_SPECS,
+  type CurveId,
 } from "@worker/curves";
 import type { DerivedPublicKey } from "@worker/crypto";
 
 interface DailyPubKeyCardProps {
-  pk: DerivedPublicKey;
+  pk: DerivedPublicKey<CurveId>;
   round: number;
   utcDate: string;
   isHistorical: boolean;

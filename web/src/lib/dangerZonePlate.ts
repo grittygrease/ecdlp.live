@@ -72,6 +72,8 @@ export interface BuildDangerZonePlateOptions {
   dateLabel?: string;
   /** Optional raw CSS string (e.g. embedded base64 @font-face rules) injected into <defs> */
   embeddedFontCss?: string;
+  /** Optional allowlist of active curve IDs (used in browser studio to hide scheduled curves before startDate). */
+  activeCurveIds?: ReadonlySet<string>;
 }
 
 interface ThemePalette {
@@ -509,6 +511,7 @@ const PAIRING_CURVES: readonly CurveCatalogItem[] = [
   { id: "ss-512", label: "SS-512", compact: "SS-512", bits: 70, tone: "garnet", seg: "A" },
   { id: "mnt4-298", label: "MNT4-298", compact: "MNT4-298", bits: 75, tone: "garnet", seg: "A" },
   { id: "bls12-256", label: "BLS12-256", compact: "BLS12-256", bits: 85, tone: "rose", seg: "A" },
+  { id: "rfc6509", label: "RFC 6509", compact: "RFC 6509", bits: 97, tone: "burgundy", seg: "A" },
   { id: "bn254", label: "BN254", compact: "BN254", bits: 100, tone: "burgundy", seg: "A" },
   { id: "bls12-381", label: "BLS12-381", compact: "BLS12-381", bits: 124, tone: "plum", seg: "B" },
   { id: "bls24-509", label: "BLS24-509", compact: "BLS24-509", bits: 185, tone: "indigo", seg: "C" },
@@ -1159,7 +1162,13 @@ function buildSmallScreenPlateSvg(opts: BuildDangerZonePlateOptions): string {
   // === 4. CURVES & CURATED LANDMARKS ===
   const minBits = startBits <= 36 ? 18 : isPairing ? 34 : 40;
   const catalog = isPairing ? PAIRING_CURVES : PRIME_CURVES;
-  const activeCurves = catalog.filter((c) => c.bits >= minBits);
+  const activeCurves = catalog.filter(
+    (c) =>
+      c.bits >= minBits &&
+      (!opts.activeCurveIds ||
+        opts.activeCurveIds.has(c.id) ||
+        Boolean(c.clusterIds?.some((cid) => opts.activeCurveIds!.has(cid))))
+  );
 
   // Curated landmark IDs labeled on small screens so zero text turns into soup
   const primeLandmarks = isChat
@@ -2403,7 +2412,13 @@ export function buildDangerZonePlateSvg(opts: BuildDangerZonePlateOptions): stri
   // === 4. CURVES & LIVE SOLVED DATA ===
   const minBits = startBits <= 36 ? 18 : isPairing ? 34 : 40;
   const catalog = isPairing ? PAIRING_CURVES : PRIME_CURVES;
-  const activeCurves = catalog.filter((c) => c.bits >= minBits);
+  const activeCurves = catalog.filter(
+    (c) =>
+      c.bits >= minBits &&
+      (!opts.activeCurveIds ||
+        opts.activeCurveIds.has(c.id) ||
+        Boolean(c.clusterIds?.some((cid) => opts.activeCurveIds!.has(cid))))
+  );
 
   const solvedItems: Array<CurveCatalogItem & { displayLabel: string; accent: string; sec: number; others: number[] }> = [];
   const unbrokenItems: Array<CurveCatalogItem & { displayLabel: string; accent: string }> = [];

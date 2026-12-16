@@ -1,4 +1,4 @@
-import { getCurveMeta, isBelowProductionLine, type CurveId } from "../curves";
+import { getCurveMeta, isBelowProductionLine, type AnyCurveId, type CurveId } from "../curves";
 import { getSpecialKeySpec, isSpecialKeySlug, type SpecialKeySlug } from "../specialKeys";
 import { extractNonceCommitmentHex } from "./submissions";
 import { curveBit, isUniqueConstraintError, type DbClient, type SubmitterTelemetry } from "./types";
@@ -406,7 +406,7 @@ export async function recordPendingCurveSubmission(
 
 export interface RecordPendingSpecialInput {
   slug: SpecialKeySlug;
-  curveId: CurveId;
+  curveId: AnyCurveId;
   handle: string;
   binding?: string | null;
   signatureHex: string;

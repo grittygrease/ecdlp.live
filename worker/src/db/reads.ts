@@ -750,7 +750,9 @@ export async function getHallOfFameData(
 
   const specialKeyRecords = await queryHallOfFameSpecialKeyRecords(
     db,
-    pendingSummary.specialCounts
+    pendingSummary.specialCounts,
+    utcDate,
+    ignoreStartDate
   );
 
   const activeCurves = ignoreStartDate ? ALL_CURVES : getActiveCurves(utcDate);

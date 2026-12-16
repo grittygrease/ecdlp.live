@@ -18,7 +18,7 @@ import {
   type LeaderboardEntry,
   type OverviewResponse,
 } from "@/lib/api";
-import { SPECIAL_KEYS } from "@worker/specialKeys";
+import { getActiveSpecialKeys } from "@worker/specialKeys";
 import {
   cn,
   formatCompactDurationMs,
@@ -36,6 +36,7 @@ import {
   getActiveAuxiliaryCurves,
   getActivePairingLadderCurves,
   getActivePrimeLadderCurves,
+  getCurveMeta,
   todayUtcDate,
   type CurveId,
   type CurveTrack,
@@ -192,6 +193,7 @@ export function HomePage({
   const activePrimeLadder = getActivePrimeLadderCurves(effectiveDate, includeScheduled);
   const activePairingLadder = getActivePairingLadderCurves(effectiveDate, includeScheduled);
   const activeAuxiliary = getActiveAuxiliaryCurves(effectiveDate, includeScheduled);
+  const activeSpecialKeys = getActiveSpecialKeys(effectiveDate, includeScheduled);
   const trackMetaList = isPairing ? activePairingLadder : activePrimeLadder;
   const skeletonAboveCount = trackMetaList.filter((c) => !c.belowProductionLine).length;
   const skeletonBelowCount = trackMetaList.filter((c) => c.belowProductionLine).length;
@@ -416,10 +418,10 @@ export function HomePage({
                 >
                   <span>
                     {breachedCount > 0
-                      ? `${breachedCount} of ${SPECIAL_KEYS.length} breached${pendingCount > 0 ? ` · ${pendingCount} pending` : ""}`
+                      ? `${breachedCount} of ${activeSpecialKeys.length} breached${pendingCount > 0 ? ` · ${pendingCount} pending` : ""}`
                       : pendingCount > 0
                         ? `${pendingCount} pending validation`
-                        : `${SPECIAL_KEYS.length} unbroken`}
+                        : `${activeSpecialKeys.length} unbroken`}
                   </span>
                   <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
                 </span>
@@ -469,8 +471,10 @@ export function HomePage({
               const best = curve.allTimeRecord;
               const isBreachedProd = curve.belowProductionLine && best !== null;
               const workUnit = curve.expectedRhoOps.split(" ").slice(1).join(" ") || "ops";
-              const auxTooltip =
-                p.noPrecompLog2 > p.log2Work
+              const meta = getCurveMeta(curve.id);
+              const auxTooltip = meta.nonNumsTrapdoor
+                ? "Non-NUMS trapdoor demo (nominal 1,024-bit GF(p^2) scale: 2^70 cold / 2^47 online for NUMS primes). Daily target point Q still derives fresh from drand."
+                : p.noPrecompLog2 > p.log2Work
                   ? `Online with standard precomputation: 2^${p.log2Work} ops (top bar). Cold-start without precomputation: 2^${p.noPrecompLog2} ops (darker bar).`
                   : `Online and cold-start classical work: 2^${p.log2Work} ops.`;
               const washStyle = {
@@ -483,6 +487,7 @@ export function HomePage({
                   key={curve.id}
                   data-curve-id={curve.id}
                   data-auxiliary="true"
+                  data-trapdoor-demo={meta.nonNumsTrapdoor ? "true" : undefined}
                   data-production={curve.belowProductionLine ? "true" : "false"}
                 >
                   <a

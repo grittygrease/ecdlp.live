@@ -1,6 +1,13 @@
-import { getCurveMeta, type CurveId } from "../curves";
+import {
+  getCurveMeta,
+  getWeierstrassBigIntParams,
+  ROBINSON_1_RFC9380,
+  todayUtcDate,
+  type AnyCurveId,
+} from "../curves";
 import { parsePublicKeyHex, type DerivedPublicKey } from "../crypto";
 import {
+  getActiveSpecialKeys,
   getSpecialKeySpec,
   isSpecialKeySlug,
   SPECIAL_KEYS,
@@ -20,13 +27,13 @@ import {
   type SpecialSubmissionRow,
 } from "./types";
 
-const PARSED_PK_CACHE = new Map<SpecialKeySlug, DerivedPublicKey>();
+const PARSED_PK_CACHE = new Map<SpecialKeySlug, DerivedPublicKey<AnyCurveId>>();
 
 /**
  * Parses and validates the exact canonical public key for a famous key spec
  * (on-curve + torsion-free prime-order subgroup check). Cached after first parse.
  */
-export function getSpecialKeyPublicKey(slug: SpecialKeySlug): DerivedPublicKey {
+export function getSpecialKeyPublicKey(slug: SpecialKeySlug): DerivedPublicKey<AnyCurveId> {
   const cached = PARSED_PK_CACHE.get(slug);
   if (cached) return cached;
   const spec = getSpecialKeySpec(slug);
@@ -66,12 +73,14 @@ function isMissingBindingColumnError(err: unknown): boolean {
 }
 
 function mapSpecialBreachRows(
-  rows: readonly RawSpecialBreachRow[]
+  rows: readonly RawSpecialBreachRow[],
+  opts: { includeTrapdoorDemo?: boolean } = {}
 ): BreachedSpecialKeyAlert[] {
   const alerts: BreachedSpecialKeyAlert[] = [];
   for (const r of rows) {
     if (!isSpecialKeySlug(r.slug)) continue;
     const spec = getSpecialKeySpec(r.slug);
+    if (!opts.includeTrapdoorDemo && spec.nonNumsTrapdoor) continue;
     alerts.push({
       id: r.id,
       slug: spec.slug,
@@ -132,6 +141,7 @@ export interface HallOfFameSpecialKeyRecord {
   curveId: (typeof SPECIAL_KEYS)[number]["curveId"];
   year: string;
   keyNature: (typeof SPECIAL_KEYS)[number]["keyNature"];
+  nonNumsTrapdoor?: boolean;
   shortContext: string;
   totalSolves: number;
   pendingValidationCount: number;
@@ -146,7 +156,9 @@ export interface HallOfFameSpecialKeyRecord {
  */
 export async function queryHallOfFameSpecialKeyRecords(
   db: DbClient,
-  pendingSpecialCounts: Map<string, number>
+  pendingSpecialCounts: Map<string, number>,
+  utcDate: string = todayUtcDate(),
+  ignoreStartDate = false
 ): Promise<HallOfFameSpecialKeyRecord[]> {
   let countRows: Array<{ slug: string; solve_count: number }> = [];
   let rankedRows: Array<{
@@ -196,7 +208,7 @@ export async function queryHallOfFameSpecialKeyRecords(
     topBySlug.set(row.slug, list);
   }
 
-  return SPECIAL_KEYS.map((spec) => {
+  return getActiveSpecialKeys(utcDate, ignoreStartDate).map((spec) => {
     const topRecords = topBySlug.get(spec.slug) ?? [];
     return {
       slug: spec.slug,
@@ -204,6 +216,7 @@ export async function queryHallOfFameSpecialKeyRecords(
       curveId: spec.curveId,
       year: spec.year,
       keyNature: spec.keyNature,
+      ...(spec.nonNumsTrapdoor ? { nonNumsTrapdoor: true } : {}),
       shortContext: spec.shortContext,
       totalSolves: countBySlug.get(spec.slug) ?? topRecords.length,
       pendingValidationCount: pendingSpecialCounts.get(spec.slug) ?? 0,
@@ -215,9 +228,12 @@ export async function queryHallOfFameSpecialKeyRecords(
 
 export async function listSpecialKeyStatuses(
   db: DbClient,
-  resolvePublicKeyFn: (slug: SpecialKeySlug) => DerivedPublicKey = getSpecialKeyPublicKey
+  resolvePublicKeyFn: (slug: SpecialKeySlug) => DerivedPublicKey<AnyCurveId> = getSpecialKeyPublicKey,
+  utcDate: string = todayUtcDate(),
+  ignoreStartDate = false
 ) {
   let countRows: Array<{ slug: string; solve_count: number }> = [];
+  let rawBreachRows: RawSpecialBreachRow[] = [];
   let breachedSpecialKeys: BreachedSpecialKeyAlert[] = [];
   const pendingSummary = await queryPendingValidationSummaryCounts(db);
   try {
@@ -231,9 +247,8 @@ export async function listSpecialKeyStatuses(
       slug: string;
       solve_count: number;
     }>;
-    breachedSpecialKeys = mapSpecialBreachRows(
-      (breachesRes?.results ?? []) as RawSpecialBreachRow[]
-    );
+    rawBreachRows = (breachesRes?.results ?? []) as RawSpecialBreachRow[];
+    breachedSpecialKeys = mapSpecialBreachRows(rawBreachRows);
   } catch (err) {
     if (!isMissingSpecialTableError(err)) {
       throw err;
@@ -241,9 +256,10 @@ export async function listSpecialKeyStatuses(
   }
 
   const countBySlug = new Map(countRows.map((r) => [r.slug, r.solve_count]));
-  const firstBySlug = new Map(breachedSpecialKeys.map((b) => [b.slug, b]));
+  const allFirstBreaks = mapSpecialBreachRows(rawBreachRows, { includeTrapdoorDemo: true });
+  const firstBySlug = new Map(allFirstBreaks.map((b) => [b.slug, b]));
 
-  const keys = SPECIAL_KEYS.map((spec) => {
+  const keys = getActiveSpecialKeys(utcDate, ignoreStartDate).map((spec) => {
     const pk = resolvePublicKeyFn(spec.slug);
     const meta = getCurveMeta(spec.curveId);
     const first = firstBySlug.get(spec.slug) ?? null;
@@ -256,6 +272,7 @@ export async function listSpecialKeyStatuses(
       expectedRhoOps: meta.expectedRhoOps,
       year: spec.year,
       keyNature: spec.keyNature,
+      ...(spec.nonNumsTrapdoor ? { nonNumsTrapdoor: true } : {}),
       shortContext: spec.shortContext,
       sourceLabel: spec.sourceLabel,
       publicKeyHex: pk.compressedHex,
@@ -281,7 +298,7 @@ export async function listSpecialKeyStatuses(
 export async function getSpecialKeyDetail(
   db: DbClient,
   slug: SpecialKeySlug,
-  resolvePublicKeyFn: (slug: SpecialKeySlug) => DerivedPublicKey = getSpecialKeyPublicKey
+  resolvePublicKeyFn: (slug: SpecialKeySlug) => DerivedPublicKey<AnyCurveId> = getSpecialKeyPublicKey
 ) {
   const spec = getSpecialKeySpec(slug);
   const pk = resolvePublicKeyFn(slug);
@@ -338,6 +355,8 @@ export async function getSpecialKeyDetail(
     .filter((e): e is PublicSpecialSubmissionEntry => e !== null);
   const first = entries[0] ?? null;
 
+  const customParams = getWeierstrassBigIntParams(spec.curveId);
+
   return {
     breachedSpecialKeys,
     specialKey: {
@@ -346,6 +365,7 @@ export async function getSpecialKeyDetail(
       curveId: spec.curveId,
       year: spec.year,
       keyNature: spec.keyNature,
+      ...(spec.nonNumsTrapdoor ? { nonNumsTrapdoor: true } : {}),
       shortContext: spec.shortContext,
       provenanceSummary: spec.provenanceSummary,
       breachInterpretation: spec.breachInterpretation,
@@ -354,6 +374,7 @@ export async function getSpecialKeyDetail(
       verifyCommand: spec.verifyCommand,
       nativeEncodingLabel: spec.nativeEncodingLabel ?? null,
       nativeEncodingValue: spec.nativeEncodingValue ?? null,
+      ...(spec.slug === "robinson-1" ? { rfc9380: ROBINSON_1_RFC9380 } : {}),
       canonicalMessageTemplate: specialCanonicalMessage(spec.slug, "<handle>"),
       publicKey: pk,
       curve: {
@@ -366,6 +387,19 @@ export async function getSpecialKeyDetail(
         sigScheme: curveMeta.sigScheme,
         sigBytes: curveMeta.sigBytes,
         track: curveMeta.track,
+        ...(customParams
+          ? {
+              parametersHex: {
+                p: "0x" + customParams.p.toString(16),
+                a: "0x" + customParams.a.toString(16),
+                b: "0x" + customParams.b.toString(16),
+                n: "0x" + customParams.n.toString(16),
+                ...(customParams.h > 1n ? { h: "0x" + customParams.h.toString(16) } : {}),
+                gx: "0x" + customParams.gx.toString(16),
+                gy: "0x" + customParams.gy.toString(16),
+              },
+            }
+          : {}),
       },
       solveCount: entries.length,
       pendingValidationCount,
@@ -421,7 +455,7 @@ export async function getSpecialProofById(
 
 export interface RecordSpecialSubmissionInput {
   slug: SpecialKeySlug;
-  curveId: CurveId;
+  curveId: AnyCurveId;
   handle: string;
   binding?: string | null;
   signatureHex: string;

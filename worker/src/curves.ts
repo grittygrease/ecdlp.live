@@ -36,11 +36,19 @@ export type CurveId =
   | "bls12-184"
   | "bn-128"
   | "ss-512"
+  | "ss-512-trapdoor"
   | "mnt4-298"
   | "bls12-256"
+  | "rfc6509"
   | "bn254"
   | "bls12-381"
   | "bls24-509";
+
+/** Vault-only curves that host static Vault public keys without rotating daily challenges. */
+export type VaultOnlyCurveId = "ss-512-j0";
+
+/** Any curve supported by cryptographic parsing and signature verification (daily or Vault-only). */
+export type AnyCurveId = CurveId | VaultOnlyCurveId;
 
 export type CurveTier = "daily" | "stepping" | "canary";
 export type CurveTrack = "prime" | "pairing";
@@ -56,6 +64,8 @@ export interface CurveMetadata {
   belowProductionLine: boolean;
   /** True for extra/specialized curves displayed in the quiet Auxiliary Challenges section below The Vault. */
   auxiliary?: boolean;
+  /** True for opaque non-NUMS trapdoor-prime demonstration curves (immediate HTTP 201 publish; excluded from NUMS frontier highlights and scaling fits). */
+  nonNumsTrapdoor?: boolean;
   /** Inclusive UTC start date (YYYY-MM-DD); curve stays completely hidden and inactive prior to 00:00 UTC on this date. */
   startDate?: string;
   /** Prime subgroup order bit length (log2 r). */
@@ -76,8 +86,14 @@ export interface CurveMetadata {
   usageNote: string;
 }
 
+export interface VaultCurveMetadata extends Omit<CurveMetadata, "id"> {
+  id: VaultOnlyCurveId;
+}
+
+export type AnyCurveMetadata = CurveMetadata | VaultCurveMetadata;
+
 export interface WeierstrassBigIntParams {
-  id: CurveId;
+  id: AnyCurveId;
   bits: number;
   coordBytes: number;
   scalarBytes: number;
@@ -820,6 +836,30 @@ export const ALL_CURVES: readonly CurveMetadata[] = [
     usageNote: "Supersingular k=2 · 1,024-bit field",
   },
   {
+    id: "ss-512-trapdoor",
+    displayName: "SS-512-Trapdoor",
+    alias: "Supersingular k=2 (opaque non-NUMS 512-bit p)",
+    track: "pairing",
+    tier: "stepping",
+    belowProductionLine: false,
+    auxiliary: true,
+    nonNumsTrapdoor: true,
+    startDate: "2026-12-17",
+    bits: 489,
+    effectiveSecurityBits: 70,
+    coordBytes: 64,
+    sigBytes: 124,
+    sigScheme: "ECDSA-SHA512",
+    expectedRhoOps: "~2⁷⁰ NFS",
+    embeddingDegree: 2,
+    fieldBits: 512,
+    targetFieldBits: 1024,
+    limitingFront: "GT",
+    browserSolvable: false,
+    webcryptoNative: false,
+    usageNote: "Non-NUMS 512-bit prime demo · 1,024-bit field",
+  },
+  {
     id: "mnt4-298",
     displayName: "MNT4-298",
     alias: "Retired libsnark / ark-mnt4-298 (k=4)",
@@ -862,6 +902,28 @@ export const ALL_CURVES: readonly CurveMetadata[] = [
     browserSolvable: false,
     webcryptoNative: false,
     usageNote: "Barreto-Lynn-Scott k=12 · 3,070-bit target field",
+  },
+  {
+    id: "rfc6509",
+    displayName: "RFC 6509",
+    alias: "MIKEY-SAKKE (1,024b p, k=2)",
+    track: "pairing",
+    tier: "canary",
+    belowProductionLine: true,
+    startDate: "2026-12-17",
+    bits: 1022,
+    effectiveSecurityBits: 97,
+    coordBytes: 128,
+    sigBytes: 256,
+    sigScheme: "ECDSA-SHA512",
+    expectedRhoOps: "~2⁹⁷ NFS",
+    embeddingDegree: 2,
+    fieldBits: 1024,
+    targetFieldBits: 2048,
+    limitingFront: "GT",
+    browserSolvable: false,
+    webcryptoNative: false,
+    usageNote: "IETF RFC 6509 (3GPP MCPTT, UK ESN) · opaque 1,024b p, 2,048b GF(p²)",
   },
   {
     id: "bn254",
@@ -929,6 +991,31 @@ export const ALL_CURVES: readonly CurveMetadata[] = [
   },
 ] as const;
 
+export const VAULT_ONLY_CURVES: readonly VaultCurveMetadata[] = [
+  {
+    id: "ss-512-j0",
+    displayName: "SS-512 (j=0)",
+    alias: "512-bit non-NUMS supersingular k=2 (y^2 = x^3 + 1)",
+    track: "pairing",
+    tier: "stepping",
+    belowProductionLine: false,
+    nonNumsTrapdoor: true,
+    bits: 495,
+    effectiveSecurityBits: 70,
+    coordBytes: 64,
+    sigBytes: 124,
+    sigScheme: "ECDSA-SHA512",
+    expectedRhoOps: "~2⁷⁰ NFS",
+    embeddingDegree: 2,
+    fieldBits: 512,
+    targetFieldBits: 1024,
+    limitingFront: "GT",
+    browserSolvable: false,
+    webcryptoNative: false,
+    usageNote: "Opaque non-NUMS 512-bit supersingular k=2 curve (y^2 = x^3 + 1, Vault-only)",
+  },
+] as const;
+
 export const PRIME_CURVES: readonly CurveMetadata[] = ALL_CURVES.filter(
   (c) => c.track === "prime"
 );
@@ -950,14 +1037,19 @@ export const PAIRING_LADDER_CURVES: readonly CurveMetadata[] = PAIRING_CURVES.fi
 /** Extra/specialized curves surfaced quietly below The Vault, ordered by ascending effective work. */
 export const AUXILIARY_CURVES: readonly CurveMetadata[] = ALL_CURVES.filter(
   (c) => Boolean(c.auxiliary)
-).sort((a, b) => a.effectiveSecurityBits - b.effectiveSecurityBits || a.bits - b.bits);
+).sort(
+  (a, b) =>
+    a.effectiveSecurityBits - b.effectiveSecurityBits ||
+    Number(Boolean(a.nonNumsTrapdoor)) - Number(Boolean(b.nonNumsTrapdoor)) ||
+    a.bits - b.bits
+);
 
 export function isAuxiliaryCurve(id: CurveId): boolean {
   return Boolean(getCurveMeta(id).auxiliary);
 }
 
 /** Formats a curve's expected attack cost in plain ASCII (e.g. `2^54 ops`, `~2^100 NFS`). */
-export function formatWorkAscii(meta: CurveMetadata): string {
+export function formatWorkAscii(meta: AnyCurveMetadata): string {
   const approx = meta.expectedRhoOps.startsWith("~") ? "~" : "";
   const unit = meta.expectedRhoOps.split(" ").slice(1).join(" ") || "ops";
   return `${approx}2^${meta.effectiveSecurityBits} ${unit}`;
@@ -1035,7 +1127,12 @@ export function getActiveAuxiliaryCurves(
 }
 
 export const DIFFICULTY_ORDER: readonly CurveId[] = [...ALL_CURVES]
-  .sort((a, b) => a.effectiveSecurityBits - b.effectiveSecurityBits || a.bits - b.bits)
+  .sort(
+    (a, b) =>
+      a.effectiveSecurityBits - b.effectiveSecurityBits ||
+      Number(Boolean(a.nonNumsTrapdoor)) - Number(Boolean(b.nonNumsTrapdoor)) ||
+      a.bits - b.bits
+  )
   .map((c) => c.id);
 
 export const PRODUCTION_CURVE_IDS: readonly CurveId[] = ALL_CURVES.filter(
@@ -1097,8 +1194,10 @@ export type BigIntWeierstrassCurveId =
   | "bls12-184"
   | "bn-128"
   | "ss-512"
+  | "ss-512-trapdoor"
   | "mnt4-298"
   | "bls12-256"
+  | "rfc6509"
   | "bn254"
   | "bls12-381"
   | "bls24-509";
@@ -1541,6 +1640,22 @@ export const SMALL_AND_112_PARAMS: Record<
     gy: 0x0024213b934383fa702f5693c9bf645702d72c4e1e2f67ae112c36e72cdb42cdd644ea31e57a9f3624eccd5f936e25b6ab426976a0b32571bfd59ba6c1c95498n,
     h2cMap: "svdw-sha512",
   },
+  // Opaque non-NUMS 512-bit supersingular k=2 trapdoor demonstration curve (y^2 = x^3 + x,
+  // 512b p = 3 mod 8, 489b prime subgroup n, h = 11577260, 1,024b GF(p^2)), paired beside SHA-512 NUMS SS-512.
+  "ss-512-trapdoor": {
+    id: "ss-512-trapdoor",
+    bits: 489,
+    coordBytes: 64,
+    scalarBytes: 62,
+    p: 0xbbe964628f889b0348e7a03116afdc5c9c938672609c1e5b3a5aa9273535fcfd795b3325fdbe3144b353e36985c6b0e98b521d035f63468c900cf6f188c4492bn,
+    a: 1n,
+    b: 0n,
+    n: 0x0110500d62f8b146394371ae2312a1a9498b6ec51946d4435843ad65310345b4d3e5491ac66931d5ef80831c6b7b01cbc668b23212e21311c49887d14121n,
+    h: 11577260n,
+    gx: 0x7397ed30b8dc4902a3c6acb885251332372bb9a71e813fc6b20bdd0b37f056b42a25043d3a0e37a1d4547053f1538c6ad8c0ed1d2cacc6702c4d7971adfed54an,
+    gy: 0xa67acfc97a57ad21cae84a1e1847b08c622a8bcb7f911732d03f13c303ea16e812a0c23f419e93682a383ded34476d0232c1bd3fc3b5412e7cfeb78ed1057402n,
+    h2cMap: "svdw-sha512",
+  },
   // Canonical retired libsnark / ark-mnt4-298 pairing-friendly cycle curve (Ben-Sasson et al. 2014, k=4)
   "mnt4-298": {
     id: "mnt4-298",
@@ -1571,6 +1686,22 @@ export const SMALL_AND_112_PARAMS: Record<
     gx: 0x64d3dc3ead5f79cc6e02e79c06fe658eb4b85e0c0f5c2f1f30fbd76d542e14cen,
     gy: 0x9fd73484e8bbd18651dd896f06524e38b2a47de4d204f59a6788592cc394eb0cn,
     h2cMap: "svdw",
+  },
+  // Production RFC 6509 Parameter Set 1 (MIKEY-SAKKE, Feb 2012, CESG/GCHQ):
+  // Supersingular y^2 = x^3 - 3x mod p, k = 2, opaque 1,024b p = 3 mod 8, 1,022b q = (p+1)/4, h = 4, 2,048b GF(p^2)
+  rfc6509: {
+    id: "rfc6509",
+    bits: 1022,
+    coordBytes: 128,
+    scalarBytes: 128,
+    p: 0x997abb1f0a563fda65c61198dad0657a416c0ce19cb48261be9ae358b3e01a2ef40aab27e2fc0f1b228730d531a59cb0e791b39ff7c88a19356d27f4a666a6d0e26c6487326b4cd4512ac5cd65681ce1b6aff4a831852a82a7cf3c521c3c09aa9f94d6af56971f1ffce3e82389857db080c5df10ac7ace87666d807afea85febn,
+    a: 0x997abb1f0a563fda65c61198dad0657a416c0ce19cb48261be9ae358b3e01a2ef40aab27e2fc0f1b228730d531a59cb0e791b39ff7c88a19356d27f4a666a6d0e26c6487326b4cd4512ac5cd65681ce1b6aff4a831852a82a7cf3c521c3c09aa9f94d6af56971f1ffce3e82389857db080c5df10ac7ace87666d807afea85fe8n,
+    b: 0n,
+    n: 0x265eaec7c2958ff69971846636b4195e905b0338672d20986fa6b8d62cf8068bbd02aac9f8bf03c6c8a1cc354c69672c39e46ce7fdf222864d5b49fd2999a9b4389b1921cc9ad335144ab173595a07386dabfd2a0c614aa0a9f3cf14870f026aa7e535abd5a5c7c7ff38fa08e2615f6c203177c42b1eb3a1d99b601ebfaa17fbn,
+    h: 4n,
+    gx: 0x53fc09ee332c29ad0a7990053ed9b52a2b1a2fd60aec69c698b2f204b6ff7cbfb5edb6c0f6ce2308ab10db9030b09e1043d5f22cdb9dfa55718bd9e7406ce8909760af765dd5bccb337c86548b72f2e1a702c3397a60de74a7c1514dba66910dd5cfb4cc80728d87ee9163a5b63f73ec80ec46c4967e0979880dc8abeae63895n,
+    gy: 0x0a8249063f6009f1f9f1f0533634a135d3e82016029906963d778d821e141178f5ea69f4654ec2b9e7f7f5e5f0de55f66b598ccf9a140b2e416cff0ca9e032b970dae117ad547c6ccad696b5b7652fe0ac6f1e80164aa989492d979fc5a4d5f213515ad7e9cb99a980bdad5ad5bb4636adb9b5706a67dcde75573fd71bef16d7n,
+    h2cMap: "svdw-sha512",
   },
   bn254: {
     id: "bn254",
@@ -1618,10 +1749,44 @@ export const SMALL_AND_112_PARAMS: Record<
   },
 };
 
+export const VAULT_ONLY_PARAMS: Record<VaultOnlyCurveId, WeierstrassBigIntParams> = {
+  // Opaque non-NUMS 512-bit supersingular k=2 curve (y^2 = x^3 + 1, j=0, p = 1 mod 8, p = 2 mod 3,
+  // 495-bit prime subgroup order n, cofactor h = 115422, 1,024-bit GF(p^2), Vault-only).
+  "ss-512-j0": {
+    id: "ss-512-j0",
+    bits: 495,
+    coordBytes: 64,
+    scalarBytes: 62,
+    p: 0xd718623cbc0795598df2254cb82b0e63e1ecf89acb3f3e749fafcf3b32d8d5f872938fdef924d5760082eef0bcaf33a7cd0922b8febf22961ca833c625cd1219n,
+    a: 0n,
+    b: 1n,
+    n: 0x7a2143eb6d27363dbbf78c4df736ff424a34b0dfce99a5ab362a92f359c7ab22285d9d67ce93bc7fbcb90ba557365eb94358070be18847e91a75e7d68743n,
+    h: 115422n,
+    gx: 0x1e498d5edfa0528b6c5a962cb56ad85d6765941588c914a1f021bd73bc924c97a87fe5493c59fb9034d5f57fb7c0ee2eabdc7a79d4db497cae977f07d65b3e61n,
+    gy: 0x271618a0b2b2d16e36493c4e4d93184ddd57d8d9b9c4bb5235abbee9fc1dad583ab6c5bee4768dc4f7753273fc94f916d9a5b05ba0b5700d875cc7fed3af0f48n,
+    h2cMap: "svdw-sha512",
+  },
+};
+
+export const ROBINSON_1_RFC9380 = {
+  suiteId: "ROBINSON1_XMD:SHA-512_SVDW_RO_",
+  dst: "ECDLP.LIVE-V1-with-ROBINSON1_XMD:SHA-512_SVDW_RO_",
+  hash: "SHA-512" as const,
+  map: "SVDW" as const,
+  L: 96,
+  zSigned: -2,
+  message: "ecdlp.live:v1:vault:robinson-1:Q",
+  rfcSection: "RFC 9380 §6.6.1",
+} as const;
+
 export function getWeierstrassBigIntParams(
-  id: CurveId
+  id: AnyCurveId
 ): WeierstrassBigIntParams | null {
-  return (SMALL_AND_112_PARAMS as Partial<Record<CurveId, WeierstrassBigIntParams>>)[id] ?? null;
+  return (
+    (SMALL_AND_112_PARAMS as Partial<Record<AnyCurveId, WeierstrassBigIntParams>>)[id] ??
+    (VAULT_ONLY_PARAMS as Partial<Record<AnyCurveId, WeierstrassBigIntParams>>)[id] ??
+    null
+  );
 }
 
 /**
@@ -1641,7 +1806,7 @@ export interface PublicKeyEncodingSpec {
 }
 
 /** Exact public key wire-format standard for every curve (SEC 1 v2.0 §2.3.3 or IETF RFC 8032 §5.1.2). */
-export function getPublicKeyEncodingSpec(curveId: CurveId): PublicKeyEncodingSpec {
+export function getPublicKeyEncodingSpec(curveId: AnyCurveId): PublicKeyEncodingSpec {
   if (curveId === "fourq") {
     return {
       standard: "FourQlib / Costello-Longa (2015)",
@@ -2033,6 +2198,15 @@ export const RFC9380_SPECS: Record<CurveId, Rfc9380SuiteSpec> = {
     zSigned: -3,
     rfcSection: "RFC 9380 §6.6.1",
   },
+  "ss-512-trapdoor": {
+    suiteId: "SS512TRAPDOOR_XMD:SHA-512_SVDW_RO_",
+    dst: "ECDLP.LIVE-V1-with-SS512TRAPDOOR_XMD:SHA-512_SVDW_RO_",
+    hash: "SHA-512",
+    map: "SVDW",
+    L: 96,
+    zSigned: 4,
+    rfcSection: "RFC 9380 §6.6.1",
+  },
   "mnt4-298": {
     suiteId: "MNT4298G1_XMD:SHA-256_SSWU_RO_",
     dst: "ECDLP.LIVE-V1-with-MNT4298G1_XMD:SHA-256_SSWU_RO_",
@@ -2049,6 +2223,15 @@ export const RFC9380_SPECS: Record<CurveId, Rfc9380SuiteSpec> = {
     map: "SVDW",
     L: 48,
     zSigned: -3,
+    rfcSection: "RFC 9380 §6.6.1",
+  },
+  rfc6509: {
+    suiteId: "RFC6509_XMD:SHA-512_SVDW_RO_",
+    dst: "ECDLP.LIVE-V1-with-RFC6509_XMD:SHA-512_SVDW_RO_",
+    hash: "SHA-512",
+    map: "SVDW",
+    L: 160,
+    zSigned: 1,
     rfcSection: "RFC 9380 §6.6.1",
   },
   bn254: {
@@ -2081,13 +2264,20 @@ export const RFC9380_SPECS: Record<CurveId, Rfc9380SuiteSpec> = {
 };
 
 export const CURVE_IDS = new Set<string>(ALL_CURVES.map((c) => c.id));
+export const VAULT_ONLY_CURVE_IDS = new Set<string>(VAULT_ONLY_CURVES.map((c) => c.id));
 
 export function isCurveId(s: string): s is CurveId {
   return CURVE_IDS.has(s);
 }
 
-export function getCurveMeta(id: CurveId): CurveMetadata {
-  const m = ALL_CURVES.find((c) => c.id === id);
+export function isAnyCurveId(s: string): s is AnyCurveId {
+  return CURVE_IDS.has(s) || VAULT_ONLY_CURVE_IDS.has(s);
+}
+
+export function getCurveMeta(id: CurveId): CurveMetadata;
+export function getCurveMeta(id: AnyCurveId): AnyCurveMetadata;
+export function getCurveMeta(id: AnyCurveId): AnyCurveMetadata {
+  const m = ALL_CURVES.find((c) => c.id === id) ?? VAULT_ONLY_CURVES.find((c) => c.id === id);
   if (!m) throw new Error(`Unknown curve: ${id}`);
   return m;
 }
@@ -2356,7 +2546,7 @@ export function sanitizeClientMeta(raw: unknown, maxLen = CLIENT_META_MAX_LEN): 
 }
 
 export function canonicalMessage(
-  curveId: CurveId,
+  curveId: AnyCurveId,
   round: number,
   handle: string,
   binding?: string | null
@@ -2422,6 +2612,7 @@ export const OFFLINE_VALIDATION_MIN_SECURITY_BITS = 60;
  */
 export function requiresOfflineValidation(curveId: CurveId): boolean {
   const meta = getCurveMeta(curveId);
+  if (meta.nonNumsTrapdoor) return false;
   return (
     meta.belowProductionLine ||
     meta.effectiveSecurityBits >= OFFLINE_VALIDATION_MIN_SECURITY_BITS

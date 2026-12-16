@@ -10,8 +10,9 @@ import {
 } from "@/lib/dangerZonePlate";
 import { downloadDangerZonePng, downloadDangerZoneSvg } from "@/lib/exportDangerZoneSvg";
 import { getActiveTheme, subscribeThemeChange } from "@/lib/solarTheme";
+import { isStagingEnvironment } from "@/components/StagingBanner";
 import type { HallOfFameCurveRecord } from "@/lib/api";
-import type { CurveId } from "@worker/curves";
+import { getActiveCurves, todayUtcDate, type CurveId } from "@worker/curves";
 
 interface DangerZoneExportStudioProps {
   track: DangerZoneTrack;
@@ -88,6 +89,11 @@ export function DangerZoneExportStudio({
     []
   );
 
+  const activeCurveIds = useMemo(
+    () => new Set<string>(getActiveCurves(todayUtcDate(), isStagingEnvironment()).map((c) => c.id)),
+    []
+  );
+
   const previewSvg = useMemo(
     () =>
       buildDangerZonePlateSvg({
@@ -96,8 +102,9 @@ export function DangerZoneExportStudio({
         themeId,
         solvedMap,
         dateLabel,
+        activeCurveIds,
       }),
-    [track, preset, themeId, solvedMap, dateLabel]
+    [track, preset, themeId, solvedMap, dateLabel, activeCurveIds]
   );
 
   const pixelW = preset.width * preset.scale;
@@ -108,7 +115,7 @@ export function DangerZoneExportStudio({
     setExportError(null);
     setBusyFormat(format);
     try {
-      const payload = { track, preset, themeId, solvedMap, dateLabel };
+      const payload = { track, preset, themeId, solvedMap, dateLabel, activeCurveIds };
       if (format === "png") {
         await downloadDangerZonePng(payload);
       } else {

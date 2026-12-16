@@ -105,6 +105,10 @@ export const CURVE_HISTORICAL_BENCHMARKS: Partial<Record<CurveId, HistoricalBenc
     benchmarkNote: "Supersingular k=2 at classic Boneh-Franklin / PBC Type-A scale (512-bit p, 510-bit subgroup, 1,024-bit F_{p^2}*): ~2^70 NFS baseline (~2^65 under Multi-Plane Shared-FB K_0).",
     shortBenchmark: "1,024-bit F_{p^2}* Boneh-Franklin / PBC Type-A scale (~2^70 NFS)",
   },
+  "ss-512-trapdoor": {
+    benchmarkNote: "Non-NUMS 512-bit supersingular k=2 trapdoor demo (1,024-bit F_{p^2}*), paired beside SHA-512 NUMS SS-512 and separate from the verifiable NUMS ladders.",
+    shortBenchmark: "non-NUMS 512-bit trapdoor demo (1,024-bit F_{p^2}*, distinct from NUMS SS-512)",
+  },
   "mnt4-298": {
     benchmarkNote: "MNT4-298 (retired libsnark recursive-SNARK curve, k=4, 1,192-bit F_{p^4}*) sits at ~2^75 target-field NFS work and has never been broken publicly.",
     shortBenchmark: "retired libsnark MNT4-298 (~2^75 F_{p^4}* NFS, never broken)",
@@ -152,6 +156,11 @@ export const CURVE_HISTORICAL_BENCHMARKS: Partial<Record<CurveId, HistoricalBenc
     benchmarkNote: "NIST P-521 (secp521r1, Mersenne prime p = 2^521 - 1, ~2^261 ops) is the highest-margin curve on the ladder.",
     shortBenchmark: "high-assurance NIST P-521 PKI",
     productionScope: "high-assurance NIST P-521 PKI",
+  },
+  rfc6509: {
+    benchmarkNote: "RFC 6509 Parameter Set 1 (MIKEY-SAKKE, opaque 1,024-bit supersingular k=2 prime, 2,048-bit F_{p^2}*, ~2^97 Conjugation NFS) is standardized for 3GPP MCPTT and UK ESN voice encryption.",
+    shortBenchmark: "IETF RFC 6509 MIKEY-SAKKE (3GPP MCPTT, UK ESN, 2,048-bit F_{p^2}*)",
+    productionScope: "IETF RFC 6509 MIKEY-SAKKE (3GPP MCPTT and UK ESN)",
   },
   bn254: {
     benchmarkNote: "BN254 (~2^100 exTNFS in 3,044-bit F_{p^12}*) powers Ethereum EIP-196/197 and Groth16 zk-SNARKs (pairing-specific; distinct from secp256k1/TLS).",
@@ -320,7 +329,7 @@ export const DAILY_DROP_STANDARD_TEMPLATES: readonly TweetCandidateBuilder<Daily
     `${v.label} is live (drand #${v.round}). ${v.uShort}\n\n${v.origin}`,
   ],
   (v) => [
-    `${v.label} is ready (drand #${v.round}). ${v.primeCount} prime-field curves, ${v.pairingCount} pairing-friendly curves, 0 precomputed trapdoors.\n\n${v.u6}\n\n${v.origin}`,
+    `${v.label} is ready (drand #${v.round}). ${v.primeCount} prime-field curves, ${v.pairingCount} pairing-friendly curves, 0 trapdoors on the NUMS ladders.\n\n${v.u6}\n\n${v.origin}`,
     `${v.label} is ready (drand #${v.round}).\n\n${v.u4}\n\n${v.origin}`,
     `${v.label} ready (drand #${v.round}). ${v.uShort}\n\n${v.origin}`,
   ],
@@ -370,8 +379,8 @@ export const DAILY_DROP_STANDARD_TEMPLATES: readonly TweetCandidateBuilder<Daily
     `${v.label} (drand #${v.round}): ${v.uShort}\n\n${v.origin}`,
   ],
   (v) => [
-    `No trapdoors, no hints, just ${v.curveCount} fresh points hashed from drand #${v.round}. ${v.label} is open.\n\n${v.u6}\n\n${v.origin}`,
-    `No trapdoors, just fresh points: ${v.label} is open (drand #${v.round}).\n\n${v.u4}\n\n${v.origin}`,
+    `No trapdoors on the NUMS ladders, just ${v.curveCount} fresh points hashed from drand #${v.round}. ${v.label} is open.\n\n${v.u6}\n\n${v.origin}`,
+    `Fresh points from drand #${v.round}: ${v.label} is open (0 trapdoors on the NUMS ladders).\n\n${v.u4}\n\n${v.origin}`,
     `${v.label} is open (drand #${v.round}). ${v.uShort}\n\n${v.origin}`,
   ],
 ];
@@ -416,7 +425,7 @@ export const DAILY_DROP_MILESTONE_TEMPLATES: readonly TweetCandidateBuilder<Dail
     `${v.label} live (drand #${v.round}). ${v.uShort}\n\n${v.origin}`,
   ],
   (v) => [
-    `Welcome to ${v.label} (drand #${v.round}). Still verifiable, still zero trapdoors, still ${v.curveCount} curves a day.\n\n${v.u6}\n\n${v.origin}`,
+    `Welcome to ${v.label} (drand #${v.round}). Still verifiable, still zero trapdoors on the NUMS ladders, still ${v.curveCount} curves a day.\n\n${v.u6}\n\n${v.origin}`,
     `Welcome to ${v.label} (drand #${v.round}).\n\n${v.u4}\n\n${v.origin}`,
     `${v.label} live (drand #${v.round}). ${v.uShort}\n\n${v.origin}`,
   ],
@@ -930,6 +939,18 @@ export const CANARY_BREACH_TEMPLATES: readonly TweetCandidateBuilder<SubmissionT
 ];
 
 /**
+ * Dedicated templates for opaque non-NUMS trapdoor-prime demonstration curves so automated
+ * break announcements are never conflated with verifiable NUMS ladder curves (e.g. SS-512).
+ */
+export const TRAPDOOR_DEMO_TEMPLATES: readonly TweetCandidateBuilder<SubmissionTemplateVars>[] = [
+  (v) => [
+    `Non-NUMS trapdoor demo solved: ${v.handle} recovered a fresh drand #${v.round} point on ${v.curveName} (opaque 512-bit prime, 1,024-bit F_{p^2}*) in ${v.solveStr} elapsed${v.computeNote}. Verifiable SHA-512 NUMS SS-512 remains separate.\n\nProof: ${v.proofUrl}`,
+    `Non-NUMS trapdoor demo: ${v.handle} solved ${v.curveName} (fresh drand #${v.round} point) in ${v.solveStr}${v.computeNote}. Distinct from verifiable NUMS SS-512.\n\nProof: ${v.proofUrl}`,
+    `Trapdoor demo (${v.curveName}, non-NUMS): ${v.handle} solved drand #${v.round} in ${v.solveStr}.\n\nProof: ${v.proofUrl}`,
+  ],
+];
+
+/**
  * Selects the exact situational template pool for a submission event.
  * Keeps big breaks grounded in historical benchmarks and compares speed records
  * against previous expectations and speedup multiples.
@@ -940,6 +961,10 @@ export function selectSubmissionTemplatePool(
 ): readonly TweetCandidateBuilder<SubmissionTemplateVars>[] {
   if (kind === "canary_breach") {
     return CANARY_BREACH_TEMPLATES;
+  }
+
+  if (getCurveMeta(v.curveId).nonNumsTrapdoor) {
+    return TRAPDOOR_DEMO_TEMPLATES;
   }
 
   if (kind === "first_ever") {

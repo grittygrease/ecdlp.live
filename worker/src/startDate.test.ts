@@ -25,6 +25,7 @@ import {
 } from "./fourq";
 import { createApp, runDailyScheduledMaintenance } from "./index";
 import { resolveRouteMetaTags } from "./ogMeta";
+import { getActiveSpecialKeys, isSpecialKeyActiveOnDate } from "./specialKeys";
 import { createSqliteTestD1 } from "./testD1";
 
 const SCHEDULED_2026_12_09_IDS: readonly CurveId[] = [
@@ -52,6 +53,7 @@ const SCHEDULED_2026_12_10_IDS: readonly CurveId[] = [
 ];
 
 const SCHEDULED_2026_12_13_IDS: readonly CurveId[] = ["ss-68", "ss-224"];
+const SCHEDULED_2026_12_17_IDS: readonly CurveId[] = ["ss-512-trapdoor", "rfc6509"];
 
 function seedBeacon(rawDb: ReturnType<typeof createSqliteTestD1>["rawDb"], utcDate: string) {
   const anchor = dailyAnchorForDate(utcDate);
@@ -105,6 +107,27 @@ describe("Curve startDate scheduling & automatic midnight UTC rollover", () => {
       expect(isCurveActiveOnDate(id, "2026-12-12")).toBe(false);
       expect(isCurveActiveOnDate(id, "2026-12-13")).toBe(true);
       expect(getCurveMinDate(id)).toBe("2026-12-13");
+    }
+
+    const scheduledDec17 = ALL_CURVES.filter((c) => c.startDate === "2026-12-17").map((c) => c.id);
+    expect(scheduledDec17).toEqual(SCHEDULED_2026_12_17_IDS);
+    expect(getActiveCurves("2026-12-16")).toHaveLength(42);
+    expect(getActivePrimeLadderCurves("2026-12-16")).toHaveLength(18);
+    expect(getActivePairingLadderCurves("2026-12-16")).toHaveLength(16);
+    expect(getActiveAuxiliaryCurves("2026-12-16")).toHaveLength(8);
+    expect(getActiveSpecialKeys("2026-12-16")).toHaveLength(12);
+    expect(isSpecialKeyActiveOnDate("robinson-1", "2026-12-16")).toBe(false);
+
+    expect(getActiveCurves("2026-12-17")).toHaveLength(44);
+    expect(getActivePrimeLadderCurves("2026-12-17")).toHaveLength(18);
+    expect(getActivePairingLadderCurves("2026-12-17")).toHaveLength(17);
+    expect(getActiveAuxiliaryCurves("2026-12-17")).toHaveLength(9);
+    expect(getActiveSpecialKeys("2026-12-17")).toHaveLength(13);
+    expect(isSpecialKeyActiveOnDate("robinson-1", "2026-12-17")).toBe(true);
+    for (const id of SCHEDULED_2026_12_17_IDS) {
+      expect(isCurveActiveOnDate(id, "2026-12-16")).toBe(false);
+      expect(isCurveActiveOnDate(id, "2026-12-17")).toBe(true);
+      expect(getCurveMinDate(id)).toBe("2026-12-17");
     }
 
     for (const id of SCHEDULED_2026_12_09_IDS) {
@@ -473,24 +496,24 @@ describe("Curve startDate scheduling & automatic midnight UTC rollover", () => {
       PUBLIC_ORIGIN: "https://staging.ecdlp.live",
     };
 
-    // 1. /api/health reports all 42 curves on staging
+    // 1. /api/health reports all 44 curves on staging
     const healthRes = await app.fetch(new Request("https://staging.ecdlp.live/api/health"), stagingEnv);
     expect(healthRes.status).toBe(200);
     const health = (await healthRes.json()) as { curveCount: number; environment: string };
     expect(health.environment).toBe("staging");
-    expect(health.curveCount).toBe(42);
+    expect(health.curveCount).toBe(44);
 
-    // 2. /api/overview returns all 42 curves including every scheduled curve
+    // 2. /api/overview returns all 44 curves including every scheduled curve
     const ovRes = await app.fetch(new Request("https://staging.ecdlp.live/api/overview"), stagingEnv);
     expect(ovRes.status).toBe(200);
     const ov = (await ovRes.json()) as { curves: Array<{ id: CurveId }> };
-    expect(ov.curves).toHaveLength(42);
-    for (const id of [...SCHEDULED_2026_12_09_IDS, ...SCHEDULED_2026_12_10_IDS, ...SCHEDULED_2026_12_13_IDS]) {
+    expect(ov.curves).toHaveLength(44);
+    for (const id of [...SCHEDULED_2026_12_09_IDS, ...SCHEDULED_2026_12_10_IDS, ...SCHEDULED_2026_12_13_IDS, ...SCHEDULED_2026_12_17_IDS]) {
       expect(ov.curves.some((c) => c.id === id), `staging overview must include ${id}`).toBe(true);
     }
 
     // 3. Per-curve detail resolves scheduled curves on 2026-12-08 in staging
-    for (const id of ["bn-96", "fourq", "curve125", "ss-68", "ss-224", "mnt6-124", "bls12-184", "ss-512", "mnt4-298", "bls12-256", "bls24-509"] as const) {
+    for (const id of ["bn-96", "fourq", "curve125", "ss-68", "ss-224", "mnt6-124", "bls12-184", "ss-512", "ss-512-trapdoor", "mnt4-298", "bls12-256", "rfc6509", "bls24-509"] as const) {
       const res = await app.fetch(new Request(`https://staging.ecdlp.live/api/curve/${id}`), stagingEnv);
       expect(res.status, `staging /api/curve/${id}`).toBe(200);
       const body = (await res.json()) as {
@@ -524,11 +547,11 @@ describe("Curve startDate scheduling & automatic midnight UTC rollover", () => {
       expect(stagingLlmsText, `staging /llms-full.txt must include ${id}`).toContain(id);
     }
 
-    // 4. Hall of Fame & History include all 42 curves on staging
+    // 4. Hall of Fame & History include all 44 curves on staging
     const hofRes = await app.fetch(new Request("https://staging.ecdlp.live/api/hall-of-fame"), stagingEnv);
     expect(hofRes.status).toBe(200);
     const hof = (await hofRes.json()) as { curveRecords: Array<{ curveId: CurveId }> };
-    expect(hof.curveRecords).toHaveLength(42);
+    expect(hof.curveRecords).toHaveLength(44);
 
     const histRes = await app.fetch(
       new Request("https://staging.ecdlp.live/api/history?end=2026-12-08&days=1"),
@@ -536,14 +559,110 @@ describe("Curve startDate scheduling & automatic midnight UTC rollover", () => {
     );
     expect(histRes.status).toBe(200);
     const hist = (await histRes.json()) as { days: Array<{ challenges: Array<{ curveId: CurveId }> }> };
-    expect(hist.days[0].challenges).toHaveLength(42);
+    expect(hist.days[0].challenges).toHaveLength(44);
 
-    // 5. SSR metadata resolves scheduled curves when isStaging is true
+    // 5. SSR metadata resolves scheduled curves & Vault keys when isStaging is true
     const stagingMeta = await resolveRouteMetaTags(
       new URL("https://staging.ecdlp.live/curve/bn-96"),
       d1,
       { isStaging: true, todayDate: "2026-12-08", publicOrigin: "https://staging.ecdlp.live" }
     );
     expect(stagingMeta?.title).toBe("[STAGING] BN-96 | ecdlp.live");
+
+    const stagingSpecialRes = await app.fetch(
+      new Request("https://staging.ecdlp.live/api/special"),
+      stagingEnv
+    );
+    expect(stagingSpecialRes.status).toBe(200);
+    const stagingSpecial = (await stagingSpecialRes.json()) as { keys: Array<{ slug: string }> };
+    expect(stagingSpecial.keys).toHaveLength(13);
+    expect(stagingSpecial.keys.some((k) => k.slug === "robinson-1")).toBe(true);
+  });
+
+  it("hides RFC 6509, SS-512-Trapdoor, and Robinson-1 on production at 2026-12-16T23:59:59Z and activates all three at 2026-12-17T00:00:00Z", async () => {
+    const { d1, rawDb } = createSqliteTestD1({ applyAllMigrations: true });
+    seedBeacon(rawDb, "2026-12-16");
+    seedBeacon(rawDb, "2026-12-17");
+
+    const prodEnv = { DB: d1, ENVIRONMENT: "production", PUBLIC_ORIGIN: "https://ecdlp.live" };
+    const preApp = createApp({ nowFn: () => Date.parse("2026-12-16T23:59:59Z") });
+
+    // Pre-midnight Dec 16 production: 42 curves, 12 Vault keys, zero leaks
+    const preHealth = (await (
+      await preApp.fetch(new Request("https://ecdlp.live/api/health"), prodEnv)
+    ).json()) as { curveCount: number };
+    expect(preHealth.curveCount).toBe(42);
+
+    const preSpecial = (await (
+      await preApp.fetch(new Request("https://ecdlp.live/api/special"), prodEnv)
+    ).json()) as { keys: Array<{ slug: string }> };
+    expect(preSpecial.keys).toHaveLength(12);
+    expect(preSpecial.keys.some((k) => k.slug === "robinson-1")).toBe(false);
+
+    expect(
+      (await preApp.fetch(new Request("https://ecdlp.live/api/curve/rfc6509"), prodEnv)).status
+    ).toBe(404);
+    expect(
+      (await preApp.fetch(new Request("https://ecdlp.live/api/curve/ss-512-trapdoor"), prodEnv))
+        .status
+    ).toBe(404);
+    expect(
+      (await preApp.fetch(new Request("https://ecdlp.live/api/special/robinson-1"), prodEnv)).status
+    ).toBe(404);
+    expect(
+      (
+        await preApp.fetch(
+          new Request("https://ecdlp.live/api/special/robinson-1/submissions", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ handle: "early_bird", signature_hex: "00".repeat(64) }),
+          }),
+          prodEnv
+        )
+      ).status
+    ).toBe(400);
+
+    for (const crawlPath of ["/sitemap.xml", "/llms.txt", "/llms-full.txt"]) {
+      const txt = await (
+        await preApp.fetch(new Request(`https://ecdlp.live${crawlPath}`), prodEnv)
+      ).text();
+      for (const token of ["rfc6509", "RFC 6509", "ss-512-trapdoor", "SS-512-Trapdoor", "robinson-1", "Robinson-1"]) {
+        expect(txt, `${crawlPath} on Dec 16 must omit ${token}`).not.toContain(token);
+      }
+    }
+
+    // Post-midnight Dec 17 production: 44 curves, 13 Vault keys, all three active
+    const postApp = createApp({ nowFn: () => Date.parse("2026-12-17T00:00:00Z") });
+    const postHealth = (await (
+      await postApp.fetch(new Request("https://ecdlp.live/api/health"), prodEnv)
+    ).json()) as { curveCount: number };
+    expect(postHealth.curveCount).toBe(44);
+
+    const postSpecial = (await (
+      await postApp.fetch(new Request("https://ecdlp.live/api/special"), prodEnv)
+    ).json()) as { keys: Array<{ slug: string }> };
+    expect(postSpecial.keys).toHaveLength(13);
+    expect(postSpecial.keys.some((k) => k.slug === "robinson-1")).toBe(true);
+
+    expect(
+      (await postApp.fetch(new Request("https://ecdlp.live/api/curve/rfc6509"), prodEnv)).status
+    ).toBe(200);
+    expect(
+      (await postApp.fetch(new Request("https://ecdlp.live/api/curve/ss-512-trapdoor"), prodEnv))
+        .status
+    ).toBe(200);
+    expect(
+      (await postApp.fetch(new Request("https://ecdlp.live/api/special/robinson-1"), prodEnv))
+        .status
+    ).toBe(200);
+
+    const dec17DayMeta = await resolveRouteMetaTags(
+      new URL("https://ecdlp.live/day/2026-12-17"),
+      d1,
+      { todayDate: "2026-12-16" }
+    );
+    expect(dec17DayMeta?.description).toContain("RFC 6509");
+    expect(dec17DayMeta?.description).toContain("SS-512-Trapdoor");
+    expect(dec17DayMeta?.description).toContain("Robinson-1");
   });
 });

@@ -11,13 +11,14 @@ import {
   type SpecialKeysListResponse,
 } from "@/lib/api";
 import { formatReadableUtcDate } from "@/lib/format";
-import { CURVE_PRESENTATION } from "@/lib/humanCopy";
-import type { CurveId } from "@worker/curves";
-import { SPECIAL_KEYS } from "@worker/specialKeys";
+import { isStagingEnvironment } from "@/components/StagingBanner";
+import { getCurvePresentation } from "@/lib/humanCopy";
+import { todayUtcDate, type AnyCurveId } from "@worker/curves";
+import { getActiveSpecialKeys } from "@worker/specialKeys";
 
-function shortCurveName(curveId: CurveId): string {
+function shortCurveName(curveId: AnyCurveId): string {
   if (curveId === "ed25519") return "Ed25519";
-  return CURVE_PRESENTATION[curveId].curveName;
+  return getCurvePresentation(curveId).curveName;
 }
 
 interface FamousKeysPageProps {
@@ -32,6 +33,9 @@ export function FamousKeysPage({
   const [data, setData] = useState<SpecialKeysListResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const activeSpecialKeys = getActiveSpecialKeys(todayUtcDate(), isStagingEnvironment());
+  const trapdoorCount = activeSpecialKeys.filter((k) => k.nonNumsTrapdoor).length;
+  const prodVaultCount = activeSpecialKeys.length - trapdoorCount;
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -75,8 +79,9 @@ export function FamousKeysPage({
         </h1>
 
         <p className="text-sm text-ink-secondary leading-relaxed max-w-[66ch]">
-          {SPECIAL_KEYS.length} famous real-world public keys below the Production Use Line,
-          easiest to hardest. Valid submissions enter offline audit before publication.
+          {trapdoorCount > 0
+            ? `${activeSpecialKeys.length} static elliptic curve public keys, easiest to hardest: ${prodVaultCount} real-world keys below the Production Use Line and ${trapdoorCount} non-NUMS trapdoor ${trapdoorCount === 1 ? "demo" : "demos"}. Production keys enter offline audit before publication.`
+            : `${activeSpecialKeys.length} famous real-world public keys below the Production Use Line, easiest to hardest. Valid submissions enter offline audit before publication.`}
         </p>
       </section>
 
@@ -92,7 +97,7 @@ export function FamousKeysPage({
 
       {loading && !data ? (
         <div className="space-y-[2px]" aria-label="Loading famous public keys">
-          {Array.from({ length: SPECIAL_KEYS.length }, (_, idx) => (
+          {Array.from({ length: activeSpecialKeys.length }, (_, idx) => (
             <div key={idx} className="h-[58px] bg-linen/28 animate-pulse" />
           ))}
         </div>
@@ -106,8 +111,9 @@ export function FamousKeysPage({
 
           <ul className="space-y-[2px]" data-testid="famous-keys-list">
             {data.keys.map((item) => {
-              const pres = CURVE_PRESENTATION[item.curveId];
+              const pres = getCurvePresentation(item.curveId);
               const isBreached = item.firstBreak !== null;
+              const isTrapdoorDemo = Boolean(item.nonNumsTrapdoor);
               const breachedUtcDate = item.firstBreak
                 ? new Date(item.firstBreak.verifiedAtMs).toISOString().slice(0, 10)
                 : null;
@@ -136,6 +142,14 @@ export function FamousKeysPage({
                             <span className="ml-2 text-xs text-ink-muted tabular whitespace-nowrap">
                               {item.year}
                             </span>
+                            {isTrapdoorDemo && (
+                              <span
+                                style={{ color: pres.accent }}
+                                className="ml-2 text-[11px] font-medium whitespace-nowrap"
+                              >
+                                Trapdoor demo
+                              </span>
+                            )}
                           </div>
                         </div>
 
@@ -176,8 +190,14 @@ export function FamousKeysPage({
                       <div className="min-w-0">
                         {isBreached && item.firstBreak && breachedUtcDate ? (
                           <>
-                            <div className="text-xs font-semibold text-crimson whitespace-nowrap">
-                              Breached · {item.firstBreak.handle}
+                            <div
+                              className={
+                                isTrapdoorDemo
+                                  ? "text-xs font-semibold text-ochre whitespace-nowrap"
+                                  : "text-xs font-semibold text-crimson whitespace-nowrap"
+                              }
+                            >
+                              {isTrapdoorDemo ? "Solved" : "Breached"} · {item.firstBreak.handle}
                             </div>
                             <div className="text-[11px] text-ink-muted tabular whitespace-nowrap">
                               {formatReadableUtcDate(breachedUtcDate)}

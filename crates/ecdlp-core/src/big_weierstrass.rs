@@ -477,6 +477,23 @@ impl BigWeierstrassCurve {
                 gx: BigUint::from(9u32),
                 gy: from_hex("0024213b934383fa702f5693c9bf645702d72c4e1e2f67ae112c36e72cdb42cdd644ea31e57a9f3624eccd5f936e25b6ab426976a0b32571bfd59ba6c1c95498"),
             }),
+            // Opaque non-NUMS 512-bit supersingular k=2 trapdoor demonstration curve (y^2 = x^3 + x,
+            // 512b p = 3 mod 8, 489b prime subgroup n, h = 11577260, 1,024b GF(p^2))
+            CurveId::Ss512Trapdoor => Some(Self {
+                id,
+                coord_bytes: 64,
+                scalar_bytes: 62,
+                h2c_map: H2cMapKind::SvdwSha512,
+                z_signed: 4,
+                h2c_l_bytes: 96,
+                p: from_hex("bbe964628f889b0348e7a03116afdc5c9c938672609c1e5b3a5aa9273535fcfd795b3325fdbe3144b353e36985c6b0e98b521d035f63468c900cf6f188c4492b"),
+                a: BigUint::one(),
+                b: BigUint::zero(),
+                n: from_hex("0110500d62f8b146394371ae2312a1a9498b6ec51946d4435843ad65310345b4d3e5491ac66931d5ef80831c6b7b01cbc668b23212e21311c49887d14121"),
+                h: BigUint::from(11577260u32),
+                gx: from_hex("7397ed30b8dc4902a3c6acb885251332372bb9a71e813fc6b20bdd0b37f056b42a25043d3a0e37a1d4547053f1538c6ad8c0ed1d2cacc6702c4d7971adfed54a"),
+                gy: from_hex("a67acfc97a57ad21cae84a1e1847b08c622a8bcb7f911732d03f13c303ea16e812a0c23f419e93682a383ded34476d0232c1bd3fc3b5412e7cfeb78ed1057402"),
+            }),
             // Mini-BLS12 k=12 stepping stone: SHA-256 NUMS u = 0x73310b6c, y^2 = x^3 + 4, 184b p, 124b r
             CurveId::Bls12184 => Some(Self {
                 id,
@@ -574,6 +591,24 @@ impl BigWeierstrassCurve {
                 h: from_hex("15b5152c000000000000000000"),
                 gx: from_hex("95b9e9feb9f982b4ca0ca585bfa9520f5221bb84b5d8912c723a10ea287128232a41ed47f17bb8c479a7b41cdd082b7b18e522f4c4bb4bbf80ecd0121e42f19"),
                 gy: from_hex("137272dfe54a45bdc9e39fba20a1a786e0b072d7fa05da45cf93d0e03e81043f7cd047ba14871aafdab4b910f33e917f0085f5679d11e2e3b5acfa2e350305db"),
+            }),
+            // Production RFC 6509 Parameter Set 1 (MIKEY-SAKKE, Feb 2012, CESG/GCHQ):
+            // Supersingular y^2 = x^3 - 3x mod p, k = 2, opaque 1,024b p ≡ 3 mod 8, 1,022b q = (p+1)/4, h = 4,
+            // 2,048b GF(p^2), RFC 9380 Appendix H.1 SVDW SHA-512 Z = 1, L = 160.
+            CurveId::Rfc6509 => Some(Self {
+                id,
+                coord_bytes: 128,
+                scalar_bytes: 128,
+                h2c_map: H2cMapKind::SvdwSha512,
+                z_signed: 1,
+                h2c_l_bytes: 160,
+                p: from_hex("997abb1f0a563fda65c61198dad0657a416c0ce19cb48261be9ae358b3e01a2ef40aab27e2fc0f1b228730d531a59cb0e791b39ff7c88a19356d27f4a666a6d0e26c6487326b4cd4512ac5cd65681ce1b6aff4a831852a82a7cf3c521c3c09aa9f94d6af56971f1ffce3e82389857db080c5df10ac7ace87666d807afea85feb"),
+                a: from_hex("997abb1f0a563fda65c61198dad0657a416c0ce19cb48261be9ae358b3e01a2ef40aab27e2fc0f1b228730d531a59cb0e791b39ff7c88a19356d27f4a666a6d0e26c6487326b4cd4512ac5cd65681ce1b6aff4a831852a82a7cf3c521c3c09aa9f94d6af56971f1ffce3e82389857db080c5df10ac7ace87666d807afea85fe8"),
+                b: BigUint::zero(),
+                n: from_hex("265eaec7c2958ff69971846636b4195e905b0338672d20986fa6b8d62cf8068bbd02aac9f8bf03c6c8a1cc354c69672c39e46ce7fdf222864d5b49fd2999a9b4389b1921cc9ad335144ab173595a07386dabfd2a0c614aa0a9f3cf14870f026aa7e535abd5a5c7c7ff38fa08e2615f6c203177c42b1eb3a1d99b601ebfaa17fb"),
+                h: BigUint::from(4u32),
+                gx: from_hex("53fc09ee332c29ad0a7990053ed9b52a2b1a2fd60aec69c698b2f204b6ff7cbfb5edb6c0f6ce2308ab10db9030b09e1043d5f22cdb9dfa55718bd9e7406ce8909760af765dd5bccb337c86548b72f2e1a702c3397a60de74a7c1514dba66910dd5cfb4cc80728d87ee9163a5b63f73ec80ec46c4967e0979880dc8abeae63895"),
+                gy: from_hex("0a8249063f6009f1f9f1f0533634a135d3e82016029906963d778d821e141178f5ea69f4654ec2b9e7f7f5e5f0de55f66b598ccf9a140b2e416cff0ca9e032b970dae117ad547c6ccad696b5b7652fe0ac6f1e80164aa989492d979fc5a4d5f213515ad7e9cb99a980bdad5ad5bb4636adb9b5706a67dcde75573fd71bef16d7"),
             }),
             _ => None,
         }
@@ -720,20 +755,102 @@ impl BigWeierstrassCurve {
         }
     }
 
+    fn jac_double(&self, pt: Option<(BigUint, BigUint, BigUint)>) -> Option<(BigUint, BigUint, BigUint)> {
+        let (x1, y1, z1) = pt?;
+        if y1.is_zero() || z1.is_zero() {
+            return None;
+        }
+        let p = &self.p;
+        let xx = Self::mul_mod(&x1, &x1, p);
+        let yy = Self::mul_mod(&y1, &y1, p);
+        let yyyy = Self::mul_mod(&yy, &yy, p);
+        let zz = Self::mul_mod(&z1, &z1, p);
+        let zzzz = Self::mul_mod(&zz, &zz, p);
+        let s = Self::mul_mod(&BigUint::from(4u32), &Self::mul_mod(&x1, &yy, p), p);
+        let m = Self::add_mod(
+            &Self::mul_mod(&BigUint::from(3u32), &xx, p),
+            &Self::mul_mod(&self.a, &zzzz, p),
+            p,
+        );
+        let m2 = Self::mul_mod(&m, &m, p);
+        let two_s = Self::add_mod(&s, &s, p);
+        let x3 = Self::sub_mod(&m2, &two_s, p);
+        let s_minus_x3 = Self::sub_mod(&s, &x3, p);
+        let eight_yyyy = Self::mul_mod(&BigUint::from(8u32), &yyyy, p);
+        let y3 = Self::sub_mod(&Self::mul_mod(&m, &s_minus_x3, p), &eight_yyyy, p);
+        let z3 = Self::mul_mod(&BigUint::from(2u32), &Self::mul_mod(&y1, &z1, p), p);
+        if z3.is_zero() { None } else { Some((x3, y3, z3)) }
+    }
+
+    fn jac_add(
+        &self,
+        p1: Option<(BigUint, BigUint, BigUint)>,
+        p2: Option<(BigUint, BigUint, BigUint)>,
+    ) -> Option<(BigUint, BigUint, BigUint)> {
+        let ((x1, y1, z1), (x2, y2, z2)) = match (p1, p2) {
+            (Some(a), Some(b)) => (a, b),
+            (Some(a), None) => return Some(a),
+            (None, Some(b)) => return Some(b),
+            (None, None) => return None,
+        };
+        let p = &self.p;
+        let z1z1 = Self::mul_mod(&z1, &z1, p);
+        let z2z2 = Self::mul_mod(&z2, &z2, p);
+        let u1 = Self::mul_mod(&x1, &z2z2, p);
+        let u2 = Self::mul_mod(&x2, &z1z1, p);
+        let s1 = Self::mul_mod(&y1, &Self::mul_mod(&z2, &z2z2, p), p);
+        let s2 = Self::mul_mod(&y2, &Self::mul_mod(&z1, &z1z1, p), p);
+        let h = Self::sub_mod(&u2, &u1, p);
+        let r = Self::sub_mod(&s2, &s1, p);
+        if h.is_zero() {
+            return if r.is_zero() {
+                self.jac_double(Some((x1, y1, z1)))
+            } else {
+                None
+            };
+        }
+        let hh = Self::mul_mod(&h, &h, p);
+        let hhh = Self::mul_mod(&h, &hh, p);
+        let v = Self::mul_mod(&u1, &hh, p);
+        let two_v = Self::add_mod(&v, &v, p);
+        let x3 = Self::sub_mod(&Self::sub_mod(&Self::mul_mod(&r, &r, p), &hhh, p), &two_v, p);
+        let v_minus_x3 = Self::sub_mod(&v, &x3, p);
+        let y3 = Self::sub_mod(&Self::mul_mod(&r, &v_minus_x3, p), &Self::mul_mod(&s1, &hhh, p), p);
+        let z3 = Self::mul_mod(&Self::mul_mod(&z1, &z2, p), &h, p);
+        if z3.is_zero() { None } else { Some((x3, y3, z3)) }
+    }
+
     /// Unreduced scalar multiplication (does NOT reduce k mod n) — mandatory for
     /// cofactor clearing `[h]P` and strict prime-order subgroup checks `[n]Q == Inf`.
     pub fn scalar_mul_raw(&self, pt: &BigPoint, k: &BigUint) -> BigPoint {
+        let BigPoint::Affine(px, py) = pt else {
+            return BigPoint::Inf;
+        };
+        if k.is_zero() {
+            return BigPoint::Inf;
+        }
         let mut k = k.clone();
-        let mut acc = BigPoint::Inf;
-        let mut cur = pt.clone();
+        let mut acc: Option<(BigUint, BigUint, BigUint)> = None;
+        let mut cur = Some((px.clone(), py.clone(), BigUint::one()));
         while !k.is_zero() {
             if k.bit(0) {
-                acc = self.add(&acc, &cur);
+                acc = self.jac_add(acc, cur.clone());
             }
-            cur = self.add(&cur, &cur);
+            cur = self.jac_double(cur);
             k >>= 1;
         }
-        acc
+        let Some((x, y, z)) = acc else {
+            return BigPoint::Inf;
+        };
+        let Some(z_inv) = Self::inv_mod(&z, &self.p) else {
+            return BigPoint::Inf;
+        };
+        let z_inv2 = Self::mul_mod(&z_inv, &z_inv, &self.p);
+        let z_inv3 = Self::mul_mod(&z_inv2, &z_inv, &self.p);
+        BigPoint::Affine(
+            Self::mul_mod(&x, &z_inv2, &self.p),
+            Self::mul_mod(&y, &z_inv3, &self.p),
+        )
     }
 
     pub fn scalar_mul(&self, pt: &BigPoint, k: &BigUint) -> BigPoint {
@@ -753,7 +870,10 @@ impl BigWeierstrassCurve {
     }
 
     pub fn hash_to_scalar(&self, msg: &[u8]) -> BigUint {
-        if matches!(self.id, CurveId::P521 | CurveId::Bls24509 | CurveId::Ss512) {
+        if matches!(
+            self.id,
+            CurveId::P521 | CurveId::Bls24509 | CurveId::Ss512 | CurveId::Ss512Trapdoor | CurveId::Rfc6509
+        ) {
             let digest = Sha512::digest(msg);
             bits2int(&digest, self.n.bits() as usize) % &self.n
         } else {
@@ -854,11 +974,13 @@ mod tests {
             (CurveId::Bls12184, 0x7418529630fedcbau64),
             (CurveId::Bn128, 0x987654321fedcba9u64),
             (CurveId::Ss512, 0x6543210fedcba987u64),
+            (CurveId::Ss512Trapdoor, 0x543210fedcba9871u64),
             (CurveId::Mnt4298, 0x718293a4b5c6d7e9u64),
             (CurveId::Bls12256, 0x8293a4b5c6d7e8f1u64),
             (CurveId::Bn254, 0x0fedcba987654321u64),
             (CurveId::Bls12381, 0x2468ace013579bdfu64),
             (CurveId::Bls24509, 0x369cf258be147ad0u64),
+            (CurveId::Rfc6509, 0x47ad13579bdf2469u64),
         ];
         for (cid, d_u64) in cases {
             let c = BigWeierstrassCurve::for_curve(cid).expect("curve params");
@@ -875,6 +997,8 @@ mod tests {
                     | CurveId::Ss320
                     | CurveId::Ss384
                     | CurveId::Ss512
+                    | CurveId::Ss512Trapdoor
+                    | CurveId::Rfc6509
             ) {
                 assert!(c.is_on_curve(&BigUint::zero(), &BigUint::zero()));
                 assert!(!c.is_in_subgroup(&BigUint::zero(), &BigUint::zero()));

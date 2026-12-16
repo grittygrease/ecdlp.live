@@ -3485,9 +3485,9 @@ describe("Database preservation & non-destructive migration invariants", () => {
     );
   });
 
-  it("keeps formal protocol Markdown spec aligned with BLS24-509 and SS-512 SHA-512, length-prefixed binding, and Dual_EC keyNature", () => {
+  it("keeps formal protocol Markdown spec aligned with BLS24-509, SS-512, and RFC 6509 SHA-512, length-prefixed binding, and Dual_EC keyNature", () => {
     const md = buildPlainTextProtocolSpec("2026-12-10", true);
-    expect(md).toContain("P-521, BLS24-509, SS-512 (SHA-512)");
+    expect(md).toContain("P-521, BLS24-509, SS-512, SS-512-Trapdoor, RFC 6509 (SHA-512)");
     expect(md).toContain('SHA-512("ecdlp.live:binding:v1:" || u32_be(len(x)) || x || salt)');
     expect(md).toContain("512-bit random salt");
     expect(md).not.toContain(">512 bits of entropy");
