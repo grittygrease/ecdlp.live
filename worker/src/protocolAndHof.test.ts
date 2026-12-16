@@ -525,24 +525,33 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
     }
     expect(html).not.toContain("—");
 
-    // Zero raw Unicode superscripts/subscripts in UnbrokenFrontierSection and SubexponentialContextPlate JSX
+    // Zero raw Unicode superscripts/subscripts or em-dashes in frontier & subexponential source
     for (const relPath of [
       "web/src/components/UnbrokenFrontierSection.tsx",
-      "web/src/components/SubexponentialContextPlate.tsx",
+      "web/src/components/SubexponentialSection.tsx",
+      "web/src/lib/subexpTrace.ts",
     ]) {
       const src = fs.readFileSync(path.resolve(process.cwd(), relPath), "utf8");
-      expect(src).not.toMatch(/[\u2070-\u2089\u00B2\u00B3\u00B9]/);
+      expect(src).not.toMatch(/[\u2070-\u209F\u00B2\u00B3\u00B9\u02E0-\u02E4\u1D2C-\u1D6A]/);
       expect(src).not.toContain("—");
     }
 
-    // Dec 2026 subexponential visual explanation in context (Far Horizon default)
+    // Unified Dec 2026 subexponential monograph & reproducible context plate (Far Horizon default)
     expect(html).toContain('id="subexponential"');
     expect(html).toContain('href="#subexponential"');
-    expect(html).toContain("The Dec 2026 subexponential algorithm in context");
+    expect(html).toContain('id="subexp-step-1"');
+    expect(html).toContain('id="subexp-step-2"');
+    expect(html).toContain('id="subexp-step-3"');
+    expect(html).toContain('id="subexp-step-4"');
+    expect(html).toContain('id="subexp-context"');
+    expect(html).toContain("Inside the Dec 2026 subexponential algorithm");
     expect(html).toContain("Tate-degeneration counting (Zhang, Dec 2026)");
-    expect(html).toContain("bare leading crossover (~418b)");
-    expect(html).toContain("tightened crossover (~14.4k)");
-    expect(html).toContain("strict paper (~647k)");
+    expect(html).toContain("~418b");
+    expect(html).toContain("~14.4k");
+    expect(html).toContain("~647k");
+    // Exact running-example nodal & Gram values rendered on first paint
+    expect(html).toContain("8 · 8 ≡ 13 (mod 17)");
+    expect(html).toContain("Account for all 8 children");
   });
 });
 

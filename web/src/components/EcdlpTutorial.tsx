@@ -187,7 +187,7 @@ function runToyPollardRho(targetD: number, seedOffset: number): RhoStepResult {
 }
 
 export function EcdlpTutorial() {
-  const [stage, setStage] = useState<"real" | "field" | "rho" | "mov" | "subexp">("real");
+  const [stage, setStage] = useState<"real" | "field" | "rho" | "mov">("real");
   const [themeRev, setThemeRev] = useState<number>(0);
 
   useEffect(() => subscribeThemeChange(() => setThemeRev((n) => n + 1)), []);
@@ -225,26 +225,6 @@ export function EcdlpTutorial() {
   const [movCursor, setMovCursor] = useState<number>(8);
   const [playingMov, setPlayingMov] = useState<boolean>(false);
   const movCanvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  // Stage 5: Deterministic subexponential Tate degeneration L_q[1/2, sqrt(12)] (Zhang, Dec 2026)
-  // 0 = Radix split & zero-test, 1 = Nodal deformation k[[S]], 2 = Elliptic net -> quadratic phase, 3 = Single-child Gram doubling
-  const [subexpCursor, setSubexpCursor] = useState<number>(1);
-  const [playingSubexp, setPlayingSubexp] = useState<boolean>(false);
-  const subexpCanvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  useEffect(() => {
-    if (!playingSubexp || stage !== "subexp") return;
-    const id = window.setInterval(() => {
-      setSubexpCursor((cur) => {
-        if (cur >= 3) {
-          setPlayingSubexp(false);
-          return cur;
-        }
-        return cur + 1;
-      });
-    }, 1450);
-    return () => window.clearInterval(id);
-  }, [playingSubexp, stage]);
 
   useEffect(() => {
     setMovCursor(8);
@@ -1002,524 +982,6 @@ export function EcdlpTutorial() {
     ctx.restore();
   }, [stage, movCursor, movData, themeRev]);
 
-  // Stage 5: Subexponential Tate degeneration L_q[1/2, sqrt(12)] visual plate
-  useEffect(() => {
-    if (stage !== "subexp") return;
-    const canvas = subexpCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const pal = getCanvasThemePalette();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const width = canvas.clientWidth || 520;
-    const height = canvas.clientHeight || 296;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    ctx.save();
-    ctx.scale(dpr, dpr);
-
-    ctx.fillStyle = pal.paperBg;
-    ctx.fillRect(0, 0, width, height);
-
-    const mono = '10.5px "IBM Plex Mono", ui-monospace, monospace';
-    const monoBold = '600 11px "IBM Plex Mono", ui-monospace, monospace';
-    const sans = '11px "Archivo", ui-sans-serif, sans-serif';
-    const italic = 'italic 12px "Newsreader", Georgia, serif';
-
-    if (subexpCursor === 0) {
-      // Stage 0: Radix-B digit split + exact counting binary search
-      const padX = 24;
-      const barW = width - padX * 2;
-      const topY = 48;
-
-      ctx.fillStyle = pal.inkFaint;
-      ctx.font = italic;
-      ctx.fillText("Secret scalar d partitioned into s ≈ √(n / log n) radix-B blocks", padX, 28);
-
-      const blocks = 6;
-      const gap = 5;
-      const cellW = (barW - gap * (blocks - 1)) / blocks;
-      const cellH = 44;
-
-      for (let j = 0; j < blocks; j++) {
-        const bx = padX + j * (cellW + gap);
-        ctx.fillStyle = j === 0 || j === blocks - 1 ? `rgba(${pal.ochreRgb}, 0.14)` : pal.labelBg;
-        ctx.fillRect(bx, topY, cellW, cellH);
-        ctx.strokeStyle = j === 0 ? pal.oxblood : pal.frameBorder;
-        ctx.lineWidth = j === 0 ? 1.4 : 1;
-        ctx.strokeRect(bx, topY, cellW, cellH);
-
-        ctx.fillStyle = pal.inkPrimary;
-        ctx.font = monoBold;
-        ctx.textAlign = "center";
-        ctx.fillText(`x_${j}`, bx + cellW / 2, topY + 19);
-        ctx.fillStyle = pal.inkFaint;
-        ctx.font = mono;
-        ctx.fillText(j === 0 ? "B^0" : j === blocks - 1 ? "B^(s-1)" : `B^${j}`, bx + cellW / 2, topY + 35);
-      }
-
-      ctx.textAlign = "left";
-      ctx.fillStyle = pal.inkFaint;
-      ctx.font = mono;
-      ctx.fillText("Each digit |x_j| < B ≈ 2^√(n log n)  ·  product B^s ≥ n", padX, topY + cellH + 19);
-
-      // Divider rule
-      const midY = 136;
-      ctx.strokeStyle = pal.gridHairline;
-      ctx.beginPath();
-      ctx.moveTo(padX, midY);
-      ctx.lineTo(width - padX, midY);
-      ctx.stroke();
-
-      ctx.fillStyle = pal.inkFaint;
-      ctx.font = italic;
-      ctx.fillText("Binary search via exact zero-indicator sum (no random walk)", padX, midY + 22);
-
-      // Draw 3 narrowing intervals converging to d*
-      const intervals: Array<[number, number, string]> = [
-        [0.0, 1.0, "I([0, M)) ≠ 0"],
-        [0.5, 1.0, "I([M/2, M)) ≠ 0"],
-        [0.5, 0.75, "I([M/2, 3M/4)) ≠ 0"],
-        [0.625, 0.75, "pinpoint d*"],
-      ];
-      const targetFrac = 0.69;
-      const trackX = padX;
-      const trackW = barW;
-
-      intervals.forEach(([lo, hi, label], idx) => {
-        const y = midY + 42 + idx * 27;
-        ctx.strokeStyle = pal.axisHairline;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(trackX, y);
-        ctx.lineTo(trackX + trackW, y);
-        ctx.stroke();
-
-        const x1 = trackX + lo * trackW;
-        const x2 = trackX + hi * trackW;
-        ctx.fillStyle = idx === intervals.length - 1 ? pal.oxbloodCrosshair : `rgba(${pal.ochreRgb}, 0.22)`;
-        ctx.fillRect(x1, y - 6, x2 - x1, 12);
-        ctx.strokeStyle = idx === intervals.length - 1 ? pal.oxblood : pal.ochre;
-        ctx.lineWidth = 1.3;
-        ctx.strokeRect(x1, y - 6, x2 - x1, 12);
-
-        ctx.fillStyle = idx === intervals.length - 1 ? pal.oxblood : pal.inkFaint;
-        ctx.font = mono;
-        const textX = lo > 0.35 ? x1 - 6 : x2 + 6;
-        ctx.textAlign = lo > 0.35 ? "right" : "left";
-        ctx.fillText(label, textX, y + 3.5);
-      });
-
-      const tx = trackX + targetFrac * trackW;
-      ctx.strokeStyle = pal.oxblood;
-      ctx.setLineDash([3, 3]);
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(tx, midY + 32);
-      ctx.lineTo(tx, height - 18);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = pal.oxblood;
-      ctx.beginPath();
-      ctx.arc(tx, midY + 42 + 3 * 27, 4, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (subexpCursor === 1) {
-      // Stage 1: Smooth cubic E(S=1) deforming over k[[S]] into nodal cubic y^2 = x^2(x + 1) (S=0)
-      const pad = 16;
-      const gap = 58;
-      const paneW = (width - pad * 2 - gap) / 2;
-      const paneY = 34;
-      const paneH = height - 66;
-      const leftX = pad;
-      const rightX = pad + paneW + gap;
-
-      // Pane frames
-      for (const [px, title] of [
-        [leftX, "Target curve E (S = 1)"],
-        [rightX, "Nodal fiber (S = 0, G_m)"],
-      ] as const) {
-        ctx.strokeStyle = pal.frameBorder;
-        ctx.lineWidth = 1;
-        ctx.strokeRect(px, paneY, paneW, paneH);
-        ctx.fillStyle = pal.inkFaint;
-        ctx.font = italic;
-        ctx.textAlign = "left";
-        ctx.fillText(title, px + 2, paneY - 10);
-
-        // Axes inside each pane
-        const cx = px + paneW * 0.44;
-        const cy = paneY + paneH * 0.5;
-        ctx.strokeStyle = pal.axisHairline;
-        ctx.beginPath();
-        ctx.moveTo(px + 8, cy);
-        ctx.lineTo(px + paneW - 8, cy);
-        ctx.moveTo(cx, paneY + 8);
-        ctx.lineTo(cx, paneY + paneH - 8);
-        ctx.stroke();
-      }
-
-      // Left pane: smooth curve y^2 = x^3 - x + 0.55 (joined smoothly at real root x0 ≈ -1.1589)
-      const drawSmoothBranch = () => {
-        const cx = leftX + paneW * 0.44;
-        const cy = paneY + paneH * 0.5;
-        const sx = paneW / 4.2;
-        const sy = paneH / 4.4;
-        const toPx = (x: number, y: number): [number, number] => [cx + x * sx, cy - y * sy];
-
-        // Real root of x^3 - x + 0.55 = 0
-        const xRoot = -1.158875;
-        const xMax = 1.85;
-        const upperPts: [number, number][] = [];
-        const lowerPts: [number, number][] = [];
-        for (let i = 0; i <= 220; i++) {
-          const u = i / 220;
-          // Quadratic clustering near xRoot closes the vertical nose cleanly
-          const x = xRoot + (xMax - xRoot) * (u * u);
-          const rhs = Math.max(0, x * x * x - x + 0.55);
-          const y = Math.sqrt(rhs);
-          const [pxU, pyU] = toPx(x, y);
-          const [pxL, pyL] = toPx(x, -y);
-          if (pyU >= paneY + 6 && pyU <= paneY + paneH - 6) upperPts.push([pxU, pyU]);
-          if (pyL >= paneY + 6 && pyL <= paneY + paneH - 6) lowerPts.push([pxL, pyL]);
-        }
-        ctx.strokeStyle = pal.inkPrimary;
-        ctx.lineWidth = 1.9;
-        ctx.beginPath();
-        for (let i = lowerPts.length - 1; i >= 0; i--) {
-          const [px, py] = lowerPts[i];
-          if (i === lowerPts.length - 1) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-        for (let i = 0; i < upperPts.length; i++) {
-          ctx.lineTo(upperPts[i][0], upperPts[i][1]);
-        }
-        ctx.stroke();
-
-        // Highlight G and Q with clean label offsets
-        const gx = -0.8;
-        const gy = Math.sqrt(gx * gx * gx - gx + 0.55);
-        const qx = 1.05;
-        const qy = Math.sqrt(qx * qx * qx - qx + 0.55);
-        const [gpx, gpy] = toPx(gx, gy);
-        ctx.fillStyle = pal.moss;
-        ctx.beginPath();
-        ctx.arc(gpx, gpy, 4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.font = monoBold;
-        ctx.fillText("G", gpx + 6, gpy - 6);
-
-        const [qpx, qpy] = toPx(qx, qy);
-        ctx.fillStyle = pal.oxblood;
-        ctx.beginPath();
-        ctx.arc(qpx, qpy, 4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillText("Q", qpx - 15, qpy - 6);
-      };
-      drawSmoothBranch();
-
-      // Right pane: nodal cubic y^2 = x^2 (x + 1), parameterized cleanly by t -> (t^2 - 1, t(t^2 - 1))
-      const drawNodalCubic = () => {
-        const cx = rightX + paneW * 0.44;
-        const cy = paneY + paneH * 0.5;
-        const sx = paneW / 3.4;
-        const sy = paneH / 3.6;
-        const toPx = (x: number, y: number): [number, number] => [cx + x * sx, cy - y * sy];
-
-        ctx.strokeStyle = pal.oxblood;
-        ctx.lineWidth = 1.9;
-        ctx.beginPath();
-        let started = false;
-        for (let i = 0; i <= 260; i++) {
-          const t = -1.65 + (3.3 * i) / 260;
-          const x = t * t - 1;
-          const y = t * (t * t - 1);
-          const [px, py] = toPx(x, y);
-          if (px < rightX + 6 || px > rightX + paneW - 6 || py < paneY + 6 || py > paneY + paneH - 6) {
-            started = false;
-            continue;
-          }
-          if (!started) {
-            ctx.moveTo(px, py);
-            started = true;
-          } else {
-            ctx.lineTo(px, py);
-          }
-        }
-        ctx.stroke();
-
-        // Mark pinch node at (0, 0)
-        const [nx, ny] = toPx(0, 0);
-        ctx.fillStyle = pal.paperBg;
-        ctx.beginPath();
-        ctx.arc(nx, ny, 5.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = pal.oxblood;
-        ctx.lineWidth = 1.8;
-        ctx.stroke();
-
-        ctx.fillStyle = pal.oxblood;
-        ctx.font = monoBold;
-        ctx.fillText("node", nx + 8, ny - 6);
-
-        // Mark multiplicative coordinate u on loop with non-overlapping placement
-        const tu = 0.58;
-        const [ux, uy] = toPx(tu * tu - 1, tu * (tu * tu - 1));
-        ctx.fillStyle = pal.ochre;
-        ctx.beginPath();
-        ctx.arc(ux, uy, 3.8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.font = mono;
-        ctx.fillText("u ∈ G_m", ux - 18, uy + 16);
-      };
-      drawNodalCubic();
-
-      // Center formal deformation arrow S -> 0 + K interpolation ticks
-      const ax1 = leftX + paneW + 8;
-      const ax2 = rightX - 8;
-      const ay = paneY + paneH * 0.5;
-      ctx.strokeStyle = pal.ochre;
-      ctx.lineWidth = 1.7;
-      ctx.beginPath();
-      ctx.moveTo(ax1, ay);
-      ctx.lineTo(ax2 - 6, ay);
-      ctx.stroke();
-      ctx.fillStyle = pal.ochre;
-      ctx.beginPath();
-      ctx.moveTo(ax2, ay);
-      ctx.lineTo(ax2 - 7, ay - 4);
-      ctx.lineTo(ax2 - 7, ay + 4);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = pal.ochre;
-      ctx.font = monoBold;
-      ctx.textAlign = "center";
-      ctx.fillText("S → 0", (ax1 + ax2) / 2, ay - 12);
-      ctx.fillStyle = pal.inkFaint;
-      ctx.font = mono;
-      ctx.fillText("k[[S]]", (ax1 + ax2) / 2, ay + 18);
-
-      // Bottom interpolation node rail (fits cleanly inside 390px mobile canvas too)
-      const railY = height - 14;
-      ctx.textAlign = "left";
-      ctx.fillStyle = pal.inkFaint;
-      ctx.font = mono;
-      ctx.fillText("Interpolate K nodes in S before dividing", pad, railY);
-    } else if (subexpCursor === 2) {
-      // Stage 2: Stange elliptic net -> quadratic phase interference lattice
-      const pad = 16;
-      const gap = 22;
-      const paneW = (width - pad * 2 - gap) / 2;
-      const paneY = 34;
-      const paneH = height - 64;
-      const leftX = pad;
-      const rightX = pad + paneW + gap;
-
-      // Left pane: elliptic net grid W_v with pairwise quadratic edges
-      ctx.strokeStyle = pal.frameBorder;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(leftX, paneY, paneW, paneH);
-      ctx.fillStyle = pal.inkFaint;
-      ctx.font = italic;
-      ctx.textAlign = "left";
-      ctx.fillText("Elliptic net W_v & Tate factor G*_v", leftX + 2, paneY - 10);
-
-      const cols = 5;
-      const rows = 4;
-      const gx0 = leftX + 24;
-      const gy0 = paneY + 26;
-      const gdx = (paneW - 48) / (cols - 1);
-      const gdy = (paneH - 58) / (rows - 1);
-
-      // Faint grid + quadratic couplings
-      ctx.strokeStyle = pal.gridHairline;
-      for (let c = 0; c < cols; c++) {
-        ctx.beginPath();
-        ctx.moveTo(gx0 + c * gdx, gy0);
-        ctx.lineTo(gx0 + c * gdx, gy0 + (rows - 1) * gdy);
-        ctx.stroke();
-      }
-      for (let r = 0; r < rows; r++) {
-        ctx.beginPath();
-        ctx.moveTo(gx0, gy0 + r * gdy);
-        ctx.lineTo(gx0 + (cols - 1) * gdx, gy0 + r * gdy);
-        ctx.stroke();
-      }
-      // Highlight pairwise bilinear couplings v_i v_j
-      ctx.strokeStyle = pal.oxbloodCrosshair;
-      ctx.lineWidth = 1.25;
-      for (let c = 0; c < cols - 1; c++) {
-        ctx.beginPath();
-        ctx.moveTo(gx0 + c * gdx, gy0);
-        ctx.lineTo(gx0 + (c + 1) * gdx, gy0 + gdy);
-        ctx.moveTo(gx0 + c * gdx, gy0 + gdy);
-        ctx.lineTo(gx0 + (c + 1) * gdx, gy0 + 2 * gdy);
-        ctx.stroke();
-      }
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const isZero = r === 2 && c === 3;
-          ctx.fillStyle = isZero ? pal.oxblood : r === 0 ? pal.ochre : pal.inkPrimary;
-          ctx.beginPath();
-          ctx.arc(gx0 + c * gdx, gy0 + r * gdy, isZero ? 4.5 : 2.6, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      ctx.fillStyle = pal.oxblood;
-      ctx.font = mono;
-      ctx.fillText("W_v = 0 iff [v]P = O", leftX + 12, paneY + paneH - 10);
-
-      // Right pane: Gaussian-damped quadratic phase interference sum mod auxiliary prime l
-      ctx.strokeStyle = pal.frameBorder;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(rightX, paneY, paneW, paneH);
-      ctx.fillStyle = pal.inkFaint;
-      ctx.font = italic;
-      ctx.fillText("Quadratic phase sum (mod aux prime l)", rightX + 2, paneY - 10);
-
-      const nGrid = 13;
-      const cellS = Math.min((paneW - 28) / nGrid, (paneH - 36) / nGrid);
-      const ox = rightX + (paneW - cellS * nGrid) / 2;
-      const oy = paneY + 12;
-      const mid = (nGrid - 1) / 2;
-
-      for (let iy = 0; iy < nGrid; iy++) {
-        for (let ix = 0; ix < nGrid; ix++) {
-          const dx = ix - mid;
-          const dy = iy - mid;
-          const r2 = (dx * dx + dy * dy) / (mid * mid * 0.62);
-          const env = Math.exp(-r2);
-          const phase = Math.cos(2 * Math.PI * (0.14 * dx * dx + 0.19 * dx * dy - 0.11 * dy * dy));
-          const mag = Math.abs(phase) * env;
-          ctx.fillStyle =
-            phase >= 0
-              ? `rgba(${pal.ochreRgb}, ${(0.08 + 0.72 * mag).toFixed(3)})`
-              : `rgba(${pal.walkRgb}, ${(0.06 + 0.58 * mag).toFixed(3)})`;
-          ctx.fillRect(ox + ix * cellS + 0.8, oy + iy * cellS + 0.8, cellS - 1.6, cellS - 1.6);
-        }
-      }
-      // Gaussian truncation circle
-      ctx.strokeStyle = pal.oxblood;
-      ctx.setLineDash([4, 3]);
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      ctx.arc(ox + (cellS * nGrid) / 2, oy + (cellS * nGrid) / 2, cellS * mid * 0.78, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      ctx.fillStyle = pal.inkFaint;
-      ctx.font = mono;
-      ctx.fillText("exp(-π‖z‖^2 / W^2) · e(z^T C z + h^T z)", pad, height - 14);
-    } else {
-      // Stage 3: Naive 2^s branching explosion vs Single-child Gram doubling
-      const pad = 16;
-      const gap = 22;
-      const paneW = (width - pad * 2 - gap) / 2;
-      const paneY = 34;
-      const paneH = height - 64;
-      const leftX = pad;
-      const rightX = pad + paneW + gap;
-
-      // Left pane: Naive exponential tree
-      ctx.strokeStyle = pal.frameBorder;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(leftX, paneY, paneW, paneH);
-      ctx.fillStyle = pal.inkFaint;
-      ctx.font = italic;
-      ctx.textAlign = "left";
-      ctx.fillText("Naive recursion: 2^s children / step", leftX + 2, paneY - 10);
-
-      const levels = 4;
-      const lvDy = (paneH - 54) / (levels - 1);
-      for (let lv = 0; lv < levels - 1; lv++) {
-        const count = 1 << lv;
-        const nextCount = 1 << (lv + 1);
-        const y1 = paneY + 24 + lv * lvDy;
-        const y2 = paneY + 24 + (lv + 1) * lvDy;
-        for (let i = 0; i < count; i++) {
-          const x1 = leftX + ((i + 0.5) / count) * paneW;
-          for (const child of [2 * i, 2 * i + 1]) {
-            const x2 = leftX + ((child + 0.5) / nextCount) * paneW;
-            ctx.strokeStyle = pal.axisHairline;
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(x1, y1);
-            ctx.lineTo(x2, y2);
-            ctx.stroke();
-          }
-        }
-      }
-      for (let lv = 0; lv < levels; lv++) {
-        const count = 1 << lv;
-        const y = paneY + 24 + lv * lvDy;
-        for (let i = 0; i < count; i++) {
-          const x = leftX + ((i + 0.5) / count) * paneW;
-          ctx.fillStyle = lv === 0 ? pal.inkPrimary : pal.subtlePoint;
-          ctx.beginPath();
-          ctx.arc(x, y, lv === levels - 1 ? 2.6 : 3.4, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      ctx.fillStyle = pal.inkFaint;
-      ctx.font = mono;
-      ctx.fillText("Total leaves: B^s = O(n)", leftX + 12, paneY + paneH - 10);
-
-      // Right pane: Single-child Gram halving + Poisson summation
-      ctx.strokeStyle = pal.frameBorder;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(rightX, paneY, paneW, paneH);
-      ctx.fillStyle = pal.oxblood;
-      ctx.font = italic;
-      ctx.fillText("Gram halving: 1 child per step", rightX + 2, paneY - 10);
-
-      const chainX = rightX + paneW * 0.32;
-      const chainLabels = [
-        ["W", "pair A_ε · A_η*"],
-        ["W/2", "Poisson + CVP"],
-        ["W/4", "1 doubled child"],
-        ["O(1)", "exact sum"],
-      ] as const;
-
-      for (let lv = 0; lv < chainLabels.length; lv++) {
-        const y = paneY + 26 + lv * lvDy;
-        if (lv < chainLabels.length - 1) {
-          const yNext = paneY + 26 + (lv + 1) * lvDy;
-          ctx.strokeStyle = pal.oxblood;
-          ctx.lineWidth = 1.8;
-          ctx.beginPath();
-          ctx.moveTo(chainX, y + 6);
-          ctx.lineTo(chainX, yNext - 6);
-          ctx.stroke();
-        }
-        ctx.fillStyle = lv === chainLabels.length - 1 ? pal.moss : pal.oxblood;
-        ctx.beginPath();
-        ctx.arc(chainX, y, 5, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = pal.inkPrimary;
-        ctx.font = monoBold;
-        ctx.textAlign = "right";
-        ctx.fillText(chainLabels[lv][0], chainX - 11, y + 3.5);
-        ctx.fillStyle = pal.inkFaint;
-        ctx.font = mono;
-        ctx.textAlign = "left";
-        ctx.fillText(chainLabels[lv][1], chainX + 12, y + 3.5);
-      }
-
-      ctx.textAlign = "left";
-      ctx.fillStyle = pal.moss;
-      ctx.font = monoBold;
-      ctx.fillText("Depth log B · 2^O(s) = L_q[1/2]", rightX + 10, paneY + paneH - 10);
-
-      ctx.fillStyle = pal.inkFaint;
-      ctx.font = sans;
-      ctx.fillText("Balances B ≈ 2^√(n log n) against 2^O(s) -> L_q[1/2, √12]", pad, height - 14);
-    }
-
-    ctx.restore();
-  }, [stage, subexpCursor, themeRev]);
-
   const activeReal = realSteps[realK - 1];
   const activeFieldPt = f97Sequence[fieldD - 1];
   const rhoReachedCollision = rhoStepCursor >= rhoData.trail.length - 1;
@@ -1532,52 +994,46 @@ export function EcdlpTutorial() {
             The elliptic curve group law &amp; discrete logarithm
           </h2>
           <p className="text-sm leading-relaxed text-ink-body">
-            In a prime-order elliptic curve subgroup, scalar multiplication{" "}
+            In a prime-order elliptic curve subgroup of order{" "}
+            <code className="font-mono text-xs text-ink">N</code>, scalar multiplication{" "}
             <code className="font-mono text-xs text-ink">d ↦ [d]G</code> acts as a candidate
             one-way function: computing{" "}
             <code className="font-mono text-xs text-ink">Q = [d]G</code> takes at most{" "}
             <code className="font-mono text-xs text-ink">
-              2⌊log<Sub>2</Sub> n⌋
+              2⌊log<Sub>2</Sub> N⌋
             </code>{" "}
-            group operations by double-and-add, while going backward to recover the discrete
-            logarithm <code className="font-mono text-xs text-ink">d</code> from{" "}
+            group operations by double-and-add, while recovering{" "}
+            <code className="font-mono text-xs text-ink">d</code> from{" "}
             <code className="font-mono text-xs text-ink">G</code> and{" "}
-            <code className="font-mono text-xs text-ink">Q</code> takes{" "}
-            <code className="font-mono text-xs text-oxblood">O(√n)</code> operations in generic
-            groups (and remains the fastest practical classical attack on 64–521-bit curves, even
-            after Dec 2026’s asymptotic{" "}
-            <code className="font-mono text-xs text-ink">
-              L<Sub>q</Sub>[1/2]
-            </code>{" "}
-            preprint).
+            <code className="font-mono text-xs text-ink">Q</code> requires{" "}
+            <code className="font-mono text-xs text-oxblood">O(√N)</code> operations in generic
+            groups (remaining the fastest practical classical attack on 64–521-bit curves; for Dec
+            2026’s non-generic{" "}
+            <a href="#subexponential" className="editorial-link text-oxblood">
+              L<Sub>q</Sub>[1/2] preprint walkthrough
+            </a>
+            , see below).
           </p>
         </div>
 
-        {/* Plate switcher: single-row hairline track so all 5 plates fit cleanly on desktop without clipping */}
+        {/* Plate switcher: single-row hairline track so active oxblood underline never wraps on mobile */}
         <div
           role="tablist"
           aria-label="ECDLP visual plates"
-          className="flex flex-nowrap items-center gap-x-4 sm:gap-x-5 overflow-x-auto max-w-full border-b border-ink/12 text-xs sm:text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex flex-nowrap items-center gap-x-5 sm:gap-x-6 overflow-x-auto max-w-full border-b border-ink/12 text-xs sm:text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {(
             [
-              ["real", "I.", "Curve over ℝ"],
+              ["real", "I.", "Chord-and-tangent over ℝ"],
               [
                 "field",
                 "II.",
                 <>
-                  Lattice over 𝔽<Sub>97</Sub>
+                  Finite-field lattice over 𝔽<Sub>97</Sub>
                 </>,
               ],
-              ["rho", "III.", "Pollard’s ρ walk"],
-              ["mov", "IV.", "Pairing transfer (MOV)"],
-              [
-                "subexp",
-                "V.",
-                <>
-                  Subexponential L<Sub>q</Sub>[1/2] (2026)
-                </>,
-              ],
+              ["rho", "III.", "Pollard’s ρ collision walk"],
+              ["mov", "IV.", "Tate pairing transfer (MOV)"],
             ] as const
           ).map(([id, numeral, label]) => (
             <button
@@ -1590,7 +1046,6 @@ export function EcdlpTutorial() {
                 setPlayingField(false);
                 setPlayingRho(false);
                 setPlayingMov(false);
-                setPlayingSubexp(false);
               }}
               className={cn(
                 "inline-flex items-baseline gap-1.5 pb-2 -mb-px border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0",
@@ -1906,94 +1361,6 @@ export function EcdlpTutorial() {
                   onChange={(e) => {
                     setPlayingMov(false);
                     setMovCursor(Number(e.target.value));
-                  }}
-                  className="archival-range flex-1"
-                />
-              </div>
-            </>
-          )}
-
-          {stage === "subexp" && (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-baseline gap-x-2 text-xs">
-                  <span className="font-editorial italic text-ink-muted">Plate V</span>
-                  <span className="font-mono text-xs text-ink-secondary">
-                    ec-dlog · L<Sub>q</Sub>[1/2, √12] deterministic pipeline (Zhang, Dec 2026)
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    variant={playingSubexp ? "danger" : "primary"}
-                    size="sm"
-                    onClick={() => {
-                      if (playingSubexp) {
-                        setPlayingSubexp(false);
-                      } else {
-                        setSubexpCursor(0);
-                        setPlayingSubexp(true);
-                      }
-                    }}
-                  >
-                    {playingSubexp ? (
-                      <>
-                        <Square className="h-3 w-3" />
-                        <span>Pause</span>
-                      </>
-                    ) : (
-                      <>
-                        <Play className="h-3 w-3 fill-current" />
-                        <span>Step all</span>
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setPlayingSubexp(false);
-                      setSubexpCursor((c) => (c >= 3 ? 0 : c + 1));
-                    }}
-                  >
-                    <StepForward className="h-3.5 w-3.5" />
-                    <span>Next</span>
-                  </Button>
-                </div>
-              </div>
-
-              <div className="overflow-hidden border-y border-ink/18 bg-paper-lift">
-                <canvas
-                  ref={subexpCanvasRef}
-                  className="block h-[296px] w-full"
-                  aria-label="Four-stage visual schematic of Zhang's December 2026 deterministic subexponential Tate-degeneration ECDLP algorithm"
-                />
-              </div>
-
-              <div className="flex items-center gap-3.5 pt-0.5">
-                <label
-                  htmlFor="subexp-stage-slider"
-                  className="font-mono text-xs text-ink-subtle tabular shrink-0"
-                >
-                  Step <span className="text-oxblood font-medium">{subexpCursor + 1}</span> / 4
-                  <span className="ml-2 text-ink-faint">
-                    {subexpCursor === 0
-                      ? "Radix split"
-                      : subexpCursor === 1
-                        ? "Nodal k[[S]]"
-                        : subexpCursor === 2
-                          ? "Elliptic net"
-                          : "Gram halving"}
-                  </span>
-                </label>
-                <input
-                  id="subexp-stage-slider"
-                  type="range"
-                  min={0}
-                  max={3}
-                  value={subexpCursor}
-                  onChange={(e) => {
-                    setPlayingSubexp(false);
-                    setSubexpCursor(Number(e.target.value));
                   }}
                   className="archival-range flex-1"
                 />
@@ -2317,111 +1684,6 @@ export function EcdlpTutorial() {
                 <code className="font-mono text-ink">SS-256</code> from <Pow2 exp={127} /> curve ops
                 down to <Pow2 exp={49} approx suffix="NFS" /> precomputation (and minutes of
                 per-key descent).
-              </p>
-            </div>
-          )}
-
-          {stage === "subexp" && (
-            <div className="space-y-4">
-              <h3 className="font-editorial italic text-base font-medium tracking-[-0.01em] text-ink leading-snug">
-                {subexpCursor === 0
-                  ? "1. Deterministic counting over radix-B digits"
-                  : subexpCursor === 1
-                    ? "2. Formal nodal deformation over k[[S]]"
-                    : subexpCursor === 2
-                      ? "3. Elliptic nets & quadratic phase sums"
-                      : "4. Single-child Gram doubling"}
-              </h3>
-              <p className="text-sm leading-[1.68] text-ink-body">
-                {subexpCursor === 0 ? (
-                  <>
-                    Instead of walking pseudorandomly like Pollard’s{" "}
-                    <code className="font-mono text-xs text-ink">ρ</code>, Zhang’s December 2026
-                    preprint expands the unknown scalar{" "}
-                    <code className="font-mono text-xs text-ink">
-                      d = ∑ x<Sub>j</Sub> B<Sup>j</Sup>
-                    </code>{" "}
-                    in{" "}
-                    <code className="font-mono text-xs text-ink">
-                      s ≈ √(n / log<Sub>2</Sub> n)
-                    </code>{" "}
-                    digits and uses binary search powered by an exact zero-detection sum. No factor
-                    base or smoothness heuristic is assumed.
-                  </>
-                ) : subexpCursor === 1 ? (
-                  <>
-                    Generic group walks cannot inspect curve equations.{" "}
-                    <code className="font-mono text-xs text-ink">ec-dlog</code> deforms{" "}
-                    <code className="font-mono text-xs text-ink">E</code> across a formal
-                    parameter <code className="font-mono text-xs text-ink">S</code> to a nodal
-                    cubic (<code className="font-mono text-xs text-oxblood">S = 0</code>), where
-                    the smooth locus is multiplicative (
-                    <code className="font-mono text-xs text-ink">
-                      G<Sub>m</Sub>
-                    </code>
-                    ) and Tate series turn point addition into exponentials. Polynomial
-                    interpolation over <code className="font-mono text-xs text-ink">K</code> nodes
-                    recovers the target fiber before dividing.
-                  </>
-                ) : subexpCursor === 2 ? (
-                  <>
-                    Stange’s elliptic net{" "}
-                    <code className="font-mono text-xs text-ink">
-                      W<Sub>v</Sub>
-                    </code>{" "}
-                    vanishes exactly when a linear combination of points hits the identity{" "}
-                    <code className="font-mono text-xs text-ink">𝒪</code>. Under Tate
-                    normalization, the zero-test becomes a{" "}
-                    <code className="font-mono text-xs text-ink">2s</code>-dimensional quadratic
-                    exponential sum evaluated modulo small auxiliary CRT primes{" "}
-                    <code className="font-mono text-xs text-ink">ℓ</code>.
-                  </>
-                ) : (
-                  <>
-                    Naive divide-and-conquer branches{" "}
-                    <code className="font-mono text-xs text-ink">
-                      2<Sup>s</Sup>
-                    </code>{" "}
-                    ways per halving step, costing <code className="font-mono text-xs text-ink">O(n)</code>.
-                    Pairing the half-sums into a Gram matrix and applying Poisson summation plus
-                    Voronoi CVP collapses each step to a single doubled-lattice child, balancing{" "}
-                    <code className="font-mono text-xs text-ink">B</code> against{" "}
-                    <code className="font-mono text-xs text-ink">
-                      2<Sup>O(s)</Sup>
-                    </code>{" "}
-                    at{" "}
-                    <code className="font-mono text-xs text-oxblood">
-                      L<Sub>q</Sub>[1/2, √12]
-                    </code>
-                    .
-                  </>
-                )}
-              </p>
-
-              <div className="border-l-2 border-oxblood/45 pl-3.5 py-0.5 font-mono text-[11px] space-y-1.5 tabular">
-                <div className="text-ink">
-                  Leading time: L<Sub>q</Sub>[1/2, √12] · space: 2<Sup>O(√n)</Sup>
-                </div>
-                <div className="text-ink-subtle">
-                  {subexpCursor === 0
-                    ? "Digits s = Θ(√(n / log n)), base log B = Θ(√(n log n))"
-                    : subexpCursor === 1
-                      ? "Formal fiber E_S over k[[S]] -> nodal G_m at S = 0"
-                      : subexpCursor === 2
-                        ? "Phase C_ij from Tate factor G*_v lifted mod aux primes l"
-                        : "AM-GM balance: poly(B) ≈ 2^O(s) => L_q[1/2, √12]"}
-                </div>
-              </div>
-
-              <p className="text-xs leading-[1.65] text-ink-muted">
-                Asymptotically this breaks the classical exponential barrier for all finite-field
-                elliptic curves (under independent mathematical review). For concrete 256–521-bit
-                curves, lower-order constants keep Pollard’s{" "}
-                <code className="font-mono text-ink">ρ</code> faster by hundreds of bits; see the{" "}
-                <a href="#subexponential" className="editorial-link text-oxblood">
-                  complexity comparison below
-                </a>
-                .
               </p>
             </div>
           )}

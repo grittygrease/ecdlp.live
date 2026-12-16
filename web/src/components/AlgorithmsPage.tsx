@@ -5,7 +5,7 @@ import { CurveGlyph } from "@/components/CurveGlyph";
 import { ProductionUseLineRule } from "@/components/ProductionUseLineRule";
 import { isStagingEnvironment } from "@/components/StagingBanner";
 import { EcdlpTutorial } from "@/components/EcdlpTutorial";
-import { SubexponentialContextPlate } from "@/components/SubexponentialContextPlate";
+import { SubexponentialSection } from "@/components/SubexponentialSection";
 import { UnbrokenFrontierSection } from "@/components/UnbrokenFrontierSection";
 import { FieldStar, Pow2, Sub, Sup } from "@/components/MathText";
 import { cn } from "@/lib/format";
@@ -163,7 +163,7 @@ function buildAlgorithms(today: string, includeScheduled: boolean): AlgoEntry[] 
       ),
       memory: (
         <>
-          2<Sup>O(√n)</Sup>
+          2<Sup>O(√b)</Sup> working bits
         </>
       ),
       model: "Any curve (deterministic)",
@@ -178,10 +178,14 @@ function buildAlgorithms(today: string, includeScheduled: boolean): AlgoEntry[] 
           >
             ec-dlog
           </a>
-          ): deforms E over k[[S]] to a nodal cubic, converts search to an elliptic-net zero test,
-          and evaluates the quadratic phase sum via single-child Gaussian doubling (√6 with short
-          endomorphisms on special families). Concrete lower-order overhead leaves 64–521-bit curves
-          far below crossover.
+          ): deforms E over k[[S]] to a split nodal cubic, converts interval counting to an
+          elliptic-net zero test, and evaluates the quadratic phase sum via single-child Gram
+          halving (where b = ⌈log<Sub>2</Sub> n⌉; √6 on restricted endomorphism/subfield families).
+          Concrete lower-order overhead leaves 64–521-bit curves far below crossover (
+          <a href="#subexponential" className="editorial-link text-oxblood">
+            visual walkthrough ↓
+          </a>
+          ).
         </>
       ),
     },
@@ -431,9 +435,13 @@ export function AlgorithmsPage() {
             ECDLP algorithms &amp; mathematical notes
           </h1>
           <p className="max-w-[66ch] text-sm leading-relaxed text-ink-body">
-            Interactive 5-plate walkthrough (group law through Dec 2026 subexponential Tate
-            degeneration), classical, pairing, and quantum attack survey, unbroken frontier audit,
-            and the {activeCurves.length}-curve domain parameter ledger.
+            Interactive 4-plate group-law walkthrough, classical, pairing, and quantum attack
+            survey, a step-by-step visual monograph on Dec 2026’s{" "}
+            <code className="font-mono text-xs text-ink">
+              L<Sub>q</Sub>[1/2]
+            </code>{" "}
+            preprint, unbroken frontier audit, and the {activeCurves.length}-curve domain parameter
+            ledger.
           </p>
         </div>
 
@@ -444,11 +452,11 @@ export function AlgorithmsPage() {
           <a href="#ecdlp-tutorial" className="hover:text-oxblood transition-colors whitespace-nowrap shrink-0">
             Visual plates
           </a>
-          <a href="#subexponential" className="hover:text-oxblood transition-colors whitespace-nowrap shrink-0">
-            Subexponential L<Sub>q</Sub>[1/2]
-          </a>
           <a href="#algorithms" className="hover:text-oxblood transition-colors whitespace-nowrap shrink-0">
             Algorithms
+          </a>
+          <a href="#subexponential" className="hover:text-oxblood transition-colors whitespace-nowrap shrink-0">
+            Subexponential L<Sub>q</Sub>[1/2]
           </a>
           <a href="#pairings" className="hover:text-oxblood transition-colors whitespace-nowrap shrink-0">
             Pairing attacks
@@ -465,13 +473,10 @@ export function AlgorithmsPage() {
         </nav>
       </section>
 
-      {/* Interactive 5-Plate Mathematical Tutorial aligned to 920px editorial rail */}
+      {/* Interactive 4-Plate Mathematical Tutorial aligned to 920px editorial rail */}
       <div className="mx-auto w-full max-w-[920px] px-5 sm:px-8">
         <EcdlpTutorial />
       </div>
-
-      {/* Dec 2026 Subexponential Algorithm Visual Context Plate (920px rail) */}
-      <SubexponentialContextPlate />
 
       {/* ECDLP Algorithms Survey (editorial prose 920px, comparison table breaks out to 1060px) */}
       <section id="algorithms" className="space-y-6 scroll-mt-20">
@@ -656,6 +661,9 @@ export function AlgorithmsPage() {
           </div>
         </div>
       </section>
+
+      {/* Unified Dec 2026 Subexponential Algorithm Visual Monograph & Context Plate (920px rail) */}
+      <SubexponentialSection />
 
       {/* Two-Front Pairing Security Summary aligned to 920px rail */}
       <section id="pairings" className="mx-auto w-full max-w-[920px] px-5 sm:px-8 space-y-6 scroll-mt-20">
