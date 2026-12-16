@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { ArrowLeft, ExternalLink } from "@/components/icons";
 import { Sub, Sup } from "@/components/MathText";
@@ -372,12 +372,22 @@ function fmtBitsShort(val: number): string {
 }
 
 export function SubexponentialPage() {
+  const isOgShowcase =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("og") === "1";
+
   const [secretD, setSecretD] = useState<number>(TOY_SECRET_D);
   const [pinnedH, setPinnedH] = useState<number | null>(null);
-  const [p1, setP1] = useState<number>(0.86);
-  const [p2, setP2] = useState<number>(0.72);
-  const [p3, setP3] = useState<number>(0.9);
-  const [p4, setP4] = useState<number>(0.86);
+  const [platesResetNonce, setPlatesResetNonce] = useState<number>(0);
+  const [p1, setP1] = useState<number>(isOgShowcase ? 0.86 : 0);
+  const [p2, setP2] = useState<number>(isOgShowcase ? 0.72 : 0);
+  const [p3, setP3] = useState<number>(isOgShowcase ? 0.9 : 0);
+  const [p4, setP4] = useState<number>(isOgShowcase ? 0.86 : 0);
+
+  const handleMasterRunOrReset = useCallback(() => {
+    setPinnedH(null);
+    setPlatesResetNonce((n) => n + 1);
+  }, []);
 
   const [horizonView, setHorizonView] = useState<HorizonView>("deployed");
   const [stopIdx, setStopIdx] = useState<number>(3); // 256 bits (secp256k1) default
@@ -647,6 +657,7 @@ export function SubexponentialPage() {
         onSecretDChange={setSecretD}
         pinnedH={pinnedH}
         onPinnedHChange={setPinnedH}
+        onMasterRunOrReset={handleMasterRunOrReset}
       />
 
       {/* ========================================================================
@@ -662,7 +673,8 @@ export function SubexponentialPage() {
             numeral="I"
             caption="3D base-4 digit cube & balance on E/𝔽_17 (order N = 19)"
             ariaLabel="Interactive 3D base-4 digit cube and brass balance halving the range 0 to 18 on a 19-point elliptic curve to pinpoint the secret multiplier"
-            initialProgress={0.86}
+            initialProgress={isOgShowcase ? 0.86 : 0}
+            resetNonce={platesResetNonce}
             onProgressChange={setP1}
             secretD={secretD}
             onSecretDChange={setSecretD}
@@ -699,9 +711,11 @@ export function SubexponentialPage() {
               = {formatToyPoint(p1Trace.targetPoint)}
             </div>
             <div className="text-ink-subtle">
-              {p1Done
-                ? `Result: [${secretD}, ${secretD + 1}) -> d = ${secretD} verified ([${secretD}]G = Q)`
-                : `Round ${p1RoundIdx + 1}/${p1Trace.steps.length}: test [${p1Row.testedHalf[0]}, ${p1Row.testedHalf[1]}) -> count ${p1Row.count}, keep [${p1Row.retained[0]}, ${p1Row.retained[1]})`}
+              {p1 < 0.05
+                ? `Start: [0, 19) · 19 candidates ready for 5 binary-search rounds`
+                : p1Done
+                  ? `Result: [${secretD}, ${secretD + 1}) -> d = ${secretD} verified ([${secretD}]G = Q)`
+                  : `Round ${p1RoundIdx + 1}/${p1Trace.steps.length}: test [${p1Row.testedHalf[0]}, ${p1Row.testedHalf[1]}) -> count ${p1Row.count}, keep [${p1Row.retained[0]}, ${p1Row.retained[1]})`}
             </div>
           </div>
         </div>
@@ -720,7 +734,8 @@ export function SubexponentialPage() {
             numeral="II"
             caption="Pinching 3D torus E_1 (S = 1) to crossed node E_0 (S = 0)"
             ariaLabel="Interactive 3D torus pinching into a self-crossing nodal curve where point addition turns into equal mod-17 clockwork arcs, then lifting back in k[[S]]"
-            initialProgress={0.72}
+            initialProgress={isOgShowcase ? 0.72 : 0}
+            resetNonce={platesResetNonce}
             onProgressChange={setP2}
           />
         </div>
@@ -774,7 +789,8 @@ export function SubexponentialPage() {
             numeral="III"
             caption="Gaussian-weighted phases & tip-to-tail sum (mod 29)"
             ariaLabel="Interactive 3D Gaussian-weighted phase slice unwinding across harmonics into a tip-to-tail complex sum"
-            initialProgress={0.9}
+            initialProgress={isOgShowcase ? 0.9 : 0}
+            resetNonce={platesResetNonce}
             onProgressChange={setP3}
             pinnedH={pinnedH}
             onPinnedHChange={setPinnedH}
@@ -831,7 +847,8 @@ export function SubexponentialPage() {
             numeral="IV"
             caption="8^k branching vs. Gram-column recovery (s = 3)"
             ariaLabel="Side-by-side animation contrasting an 8-way branching tree against Gram-column recovery from one measured pivot branch"
-            initialProgress={0.86}
+            initialProgress={isOgShowcase ? 0.86 : 0}
+            resetNonce={platesResetNonce}
             onProgressChange={setP4}
           />
         </div>
