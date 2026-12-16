@@ -558,7 +558,7 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
     expect(subexpHtml).not.toContain("936");
     expect(subexpHtml).not.toContain("6,361");
     expect(subexpHtml).not.toContain("Small-k pairing NFS");
-    expect(subexpHtml).toContain("How the Dec 2026 subexponential elliptic curve attack runs");
+    expect(subexpHtml).toContain("How the Dec 2026 subexponential elliptic curve attack works");
     expect(subexpHtml).toContain("Full four-stage sequence");
     expect(subexpHtml).toContain("Play all 4 stages");
     expect(subexpHtml).toContain("Play 20 Questions instead of walking randomly");

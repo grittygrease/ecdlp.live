@@ -222,7 +222,7 @@ export function SubexponentialPage() {
 
         <div className="order-2 sm:order-3 sm:col-span-2 space-y-2.5 pt-0.5 sm:pt-1 max-w-[68ch]">
           <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-[1.08]">
-            How the Dec 2026 subexponential elliptic curve attack runs
+            How the Dec 2026 subexponential elliptic curve attack works
           </h1>
           <p className="text-sm leading-relaxed text-ink-body">
             Breaking an elliptic curve key means finding the hidden multiplier{" "}
