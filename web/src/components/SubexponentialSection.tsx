@@ -292,10 +292,10 @@ const SLICE_OPTIONS = [
 ] as const;
 
 export function SubexponentialSection() {
-  // Spread 1 interactive state (does not spoil d = 13 initially)
+  // Spread 1 interactive state (step 0 evaluated on load; future steps remain hidden until stepped)
   const [selectedD, setSelectedD] = useState<number>(12);
   const [bsStep, setBsStep] = useState<number>(0);
-  const [evaluatedStep, setEvaluatedStep] = useState<boolean>(false);
+  const [evaluatedStep, setEvaluatedStep] = useState<boolean>(true);
   const [searchComplete, setSearchComplete] = useState<boolean>(false);
 
   // Spread 2 interactive state
@@ -577,7 +577,14 @@ export function SubexponentialSection() {
             mathematical review) proposing a deterministic subexponential algorithm for arbitrary
             elliptic curves with claimed leading time{" "}
             <code className="font-mono text-xs text-oxblood">
-              L<Sub>q</Sub>[1/2, √12] = 2<Sup>(√12 + o(1))√(b log2 b)</Sup>
+              L<Sub>q</Sub>[1/2, √12] = 2
+              <Sup>
+                (√12 + o(1))√(b log
+                <sub className="text-[0.82em] leading-none relative top-[0.18em] align-baseline">
+                  2
+                </sub>{" "}
+                b)
+              </Sup>
             </code>{" "}
             bit operations (and constant <code className="font-mono text-xs text-ink">√6</code> on
             restricted families with short endomorphisms or subfields). Rather than searching for
@@ -643,14 +650,14 @@ export function SubexponentialSection() {
             <rect
               x="4"
               y="10"
-              width="162"
+              width="166"
               height="44"
               fill="var(--bg-paper-lift)"
               stroke="var(--rule-strong)"
               strokeWidth="1"
             />
             <text
-              x="85"
+              x="87"
               y="28"
               textAnchor="middle"
               fontSize="12"
@@ -661,20 +668,20 @@ export function SubexponentialSection() {
               Candidate interval I
             </text>
             <text
-              x="85"
+              x="87"
               y="44"
               textAnchor="middle"
               fontSize="11"
               fontFamily="IBM Plex Mono, monospace"
               fill="var(--ink-muted)"
             >
-              Spread 1 · radix B digits
+              Spread 1 · radix B
             </text>
 
             <line
-              x1="166"
+              x1="170"
               y1="32"
-              x2="206"
+              x2="200"
               y2="32"
               stroke="var(--accent-oxblood)"
               strokeWidth="1.25"
@@ -683,16 +690,16 @@ export function SubexponentialSection() {
 
             {/* Box 2: Exact interval evaluator (Spreads 2-4) */}
             <rect
-              x="210"
+              x="204"
               y="6"
-              width="318"
+              width="346"
               height="52"
               fill="var(--bg-paper-lift)"
               stroke="var(--accent-oxblood)"
               strokeWidth="1.25"
             />
             <text
-              x="369"
+              x="377"
               y="26"
               textAnchor="middle"
               fontSize="12"
@@ -703,20 +710,20 @@ export function SubexponentialSection() {
               Exact interval evaluator (Spreads 2–4)
             </text>
             <text
-              x="369"
+              x="377"
               y="44"
               textAnchor="middle"
               fontSize="11"
               fontFamily="IBM Plex Mono, monospace"
               fill="var(--ink-secondary)"
             >
-              2. Net Ω &amp; node E_S → 3. Tate sum mod ℓ → 4. Gram halve
+              2. Net Ω &amp; E_S → 3. Tate sum → 4. Gram halve
             </text>
 
             <line
-              x1="528"
+              x1="550"
               y1="32"
-              x2="564"
+              x2="578"
               y2="32"
               stroke="var(--accent-oxblood)"
               strokeWidth="1.25"
@@ -725,7 +732,7 @@ export function SubexponentialSection() {
 
             {/* Box 3: Exact count C(I) */}
             <rect
-              x="568"
+              x="582"
               y="10"
               width="112"
               height="44"
@@ -734,7 +741,7 @@ export function SubexponentialSection() {
               strokeWidth="1"
             />
             <text
-              x="624"
+              x="638"
               y="28"
               textAnchor="middle"
               fontSize="12"
@@ -745,7 +752,7 @@ export function SubexponentialSection() {
               Count C(I)
             </text>
             <text
-              x="624"
+              x="638"
               y="44"
               textAnchor="middle"
               fontSize="11"
@@ -756,9 +763,9 @@ export function SubexponentialSection() {
             </text>
 
             <line
-              x1="680"
+              x1="694"
               y1="32"
-              x2="714"
+              x2="720"
               y2="32"
               stroke="var(--ink-muted)"
               strokeWidth="1.25"
@@ -767,16 +774,16 @@ export function SubexponentialSection() {
 
             {/* Box 4: Halve I */}
             <rect
-              x="718"
+              x="724"
               y="10"
-              width="138"
+              width="132"
               height="44"
               fill="var(--bg-paper-lift)"
               stroke="var(--accent-moss)"
               strokeWidth="1.1"
             />
             <text
-              x="787"
+              x="790"
               y="28"
               textAnchor="middle"
               fontSize="12"
@@ -787,7 +794,7 @@ export function SubexponentialSection() {
               Retain half
             </text>
             <text
-              x="787"
+              x="790"
               y="44"
               textAnchor="middle"
               fontSize="11"
@@ -799,7 +806,7 @@ export function SubexponentialSection() {
 
             {/* Return feedback arrow */}
             <path
-              d="M 787 54 L 787 76 L 85 76 L 85 58"
+              d="M 790 54 L 790 76 L 87 76 L 87 58"
               fill="none"
               stroke="var(--ink-muted)"
               strokeWidth="1"
@@ -1102,6 +1109,14 @@ export function SubexponentialSection() {
                 </button>
                 <button
                   type="button"
+                  onClick={handleSyncLoopClosure}
+                  disabled={searchComplete}
+                  className="px-2 py-1 text-xs border border-ink/18 text-ink-secondary hover:text-ink hover:border-ink/35 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-default"
+                >
+                  Run all 5
+                </button>
+                <button
+                  type="button"
                   onClick={handleResetSearch}
                   aria-label="Reset binary search"
                   className="inline-flex items-center gap-1 px-2 py-1 text-xs text-ink-muted hover:text-ink cursor-pointer"
@@ -1125,6 +1140,7 @@ export function SubexponentialSection() {
                     {TOY_BINARY_SEARCH_TRACE.map((row, idx) => {
                       const isDone = searchComplete || idx < bsStep;
                       const isActive = !searchComplete && idx === bsStep;
+                      const isReached = isDone || isActive;
                       const showResult = isDone || (isActive && evaluatedStep);
                       return (
                         <tr
@@ -1134,10 +1150,10 @@ export function SubexponentialSection() {
                           )}
                         >
                           <td className="py-1 pr-2">
-                            [{row.current[0]}, {row.current[1]})
+                            {isReached ? `[${row.current[0]}, ${row.current[1]})` : `round ${idx + 1}`}
                           </td>
                           <td className="py-1 px-2">
-                            [{row.testedHalf[0]}, {row.testedHalf[1]})
+                            {isReached ? `[${row.testedHalf[0]}, ${row.testedHalf[1]})` : "next half"}
                           </td>
                           <td className="py-1 px-2 text-right font-medium">
                             {showResult ? (
@@ -1761,10 +1777,10 @@ export function SubexponentialSection() {
                     Unit-circle phasors (z = −4..4, σ = {phasorData.sigma})
                   </div>
                   <svg
-                    viewBox="0 0 192 192"
+                    viewBox="0 0 216 196"
                     role="img"
                     aria-label="Unit circle displaying Gaussian-weighted complex phasor arrows for z from minus 4 to 4"
-                    className="w-full max-w-[220px] mx-auto h-auto block"
+                    className="w-full max-w-[236px] mx-auto h-auto block"
                   >
                     <circle
                       cx={unitCx}
@@ -1776,24 +1792,24 @@ export function SubexponentialSection() {
                       strokeDasharray="3 3"
                     />
                     <line
-                      x1={unitCx - unitR - 12}
+                      x1={unitCx - unitR - 14}
                       y1={unitCy}
-                      x2={unitCx + unitR + 12}
+                      x2={unitCx + unitR + 24}
                       y2={unitCy}
                       stroke="var(--rule-hairline)"
                       strokeWidth="1"
                     />
                     <line
                       x1={unitCx}
-                      y1={unitCy - unitR - 12}
+                      y1={unitCy - unitR - 14}
                       x2={unitCx}
-                      y2={unitCy + unitR + 12}
+                      y2={unitCy + unitR + 14}
                       stroke="var(--rule-hairline)"
                       strokeWidth="1"
                     />
                     <text
-                      x={unitCx + unitR + 6}
-                      y={unitCy - 4}
+                      x={unitCx + unitR + 26}
+                      y={unitCy + 4}
                       fontSize="11"
                       fontFamily="IBM Plex Mono, monospace"
                       fill="var(--ink-muted)"
@@ -1801,8 +1817,8 @@ export function SubexponentialSection() {
                       Re
                     </text>
                     <text
-                      x={unitCx + 5}
-                      y={unitCy - unitR - 4}
+                      x={unitCx + 6}
+                      y={unitCy - unitR - 6}
                       fontSize="11"
                       fontFamily="IBM Plex Mono, monospace"
                       fill="var(--ink-muted)"
@@ -1820,6 +1836,19 @@ export function SubexponentialSection() {
                           : t.z === 1
                             ? "var(--accent-moss)"
                             : "var(--accent-ochre)";
+                      // Place z=0 above axis, z=1 cleanly below when near +Re, z=-1 offset cleanly
+                      const lx =
+                        t.z === 0
+                          ? x2 - 4
+                          : t.z === 1 && Math.abs(t.im) < 0.25 && t.re > 0
+                            ? x2 - 10
+                            : x2 + (t.re >= 0 ? 6 : -26);
+                      const ly =
+                        t.z === 0
+                          ? y2 - 8
+                          : t.z === 1 && Math.abs(t.im) < 0.25 && t.re > 0
+                            ? y2 + 15
+                            : y2 + (t.im >= 0 ? -6 : 13);
                       return (
                         <g key={t.z}>
                           <line
@@ -1840,12 +1869,15 @@ export function SubexponentialSection() {
                           />
                           {Math.abs(t.z) <= 1 && (
                             <text
-                              x={x2 + (t.re >= 0 ? 5 : -18)}
-                              y={y2 + (t.im >= 0 ? -4 : 11)}
+                              x={lx}
+                              y={ly}
                               fontSize="11"
                               fontFamily="IBM Plex Mono, monospace"
                               fill={stroke}
                               fontWeight="600"
+                              paintOrder="stroke"
+                              stroke="var(--bg-paper-lift)"
+                              strokeWidth="3"
                             >
                               z={t.z}
                             </text>
@@ -2253,6 +2285,16 @@ export function SubexponentialSection() {
                     <Sub>ε*</Sub>
                   </td>
                 </tr>
+                <tr>
+                  <td className="py-2 pr-3 font-sans font-medium text-ink">Work &amp; precision</td>
+                  <td className="py-2 px-3 text-ink-body">
+                    O(σ<Sup>s</Sup>) brute-force points
+                  </td>
+                  <td className="py-2 pl-3 text-ink-body">
+                    2<Sup>O(s)</Sup> CVP work per level × O(log<Sub>2</Sub> B) levels, poly(b)-bit
+                    precision
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -2513,16 +2555,6 @@ export function SubexponentialSection() {
                   fill="var(--accent-oxblood)"
                   opacity="0.045"
                 />
-                <text
-                  x={(xFar(64) + xFar(521)) / 2}
-                  y={PAD_T + 14}
-                  textAnchor="middle"
-                  fontSize="11"
-                  fontFamily="IBM Plex Mono, monospace"
-                  fill="var(--accent-oxblood)"
-                >
-                  deployed (64–521b)
-                </text>
 
                 {/* Horizontal gridlines */}
                 {FAR_Y_TICKS.map((tk) => {
@@ -2589,6 +2621,19 @@ export function SubexponentialSection() {
                   strokeDasharray="3 3"
                   opacity="0.55"
                 />
+                <text
+                  x={(xFar(64) + xFar(521)) / 2}
+                  y={PAD_T + 14}
+                  textAnchor="middle"
+                  fontSize="11"
+                  fontFamily="IBM Plex Mono, monospace"
+                  fill="var(--accent-oxblood)"
+                  paintOrder="stroke"
+                  stroke="var(--bg-paper-lift)"
+                  strokeWidth="4"
+                >
+                  deployed (64–521b)
+                </text>
 
                 {/* Classical polylines (distinct stroke patterns, NO hatching) */}
                 <polyline
@@ -2717,16 +2762,6 @@ export function SubexponentialSection() {
                   fill="var(--accent-oxblood)"
                   opacity="0.045"
                 />
-                <text
-                  x={(xDep(64) + xDep(521)) / 2}
-                  y={PAD_T + 14}
-                  textAnchor="middle"
-                  fontSize="11"
-                  fontFamily="IBM Plex Mono, monospace"
-                  fill="var(--accent-oxblood)"
-                >
-                  deployed curves (64–521b)
-                </text>
 
                 {DEP_Y_TICKS.map((w) => {
                   const y = yDep(w);
@@ -2792,6 +2827,19 @@ export function SubexponentialSection() {
                     opacity="0.55"
                   />
                 )}
+                <text
+                  x={(xDep(64) + xDep(521)) / 2}
+                  y={PAD_T + 14}
+                  textAnchor="middle"
+                  fontSize="11"
+                  fontFamily="IBM Plex Mono, monospace"
+                  fill="var(--accent-oxblood)"
+                  paintOrder="stroke"
+                  stroke="var(--bg-paper-lift)"
+                  strokeWidth="4"
+                >
+                  deployed curves (64–521b)
+                </text>
 
                 <polyline
                   points={depPaths.tight}
