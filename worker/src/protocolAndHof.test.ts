@@ -535,12 +535,14 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
       expect(src).not.toContain("—");
     }
 
-    // Dec 2026 subexponential visual explanation in context
+    // Dec 2026 subexponential visual explanation in context (Far Horizon default)
     expect(html).toContain('id="subexponential"');
     expect(html).toContain('href="#subexponential"');
     expect(html).toContain("The Dec 2026 subexponential algorithm in context");
     expect(html).toContain("Tate-degeneration counting (Zhang, Dec 2026)");
     expect(html).toContain("bare leading crossover (~418b)");
+    expect(html).toContain("tightened crossover (~14.4k)");
+    expect(html).toContain("strict paper (~647k)");
   });
 });
 
