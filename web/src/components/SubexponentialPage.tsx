@@ -1,9 +1,11 @@
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { ArrowLeft, ExternalLink } from "@/components/icons";
+import { Plate1UpgradeSideBySide, Plate4UpgradeSideBySide } from "@/components/KiltzUpgradePlates";
 import { Sub, Sup } from "@/components/MathText";
 import { SubexpMasterSequence } from "@/components/SubexpMasterSequence";
 import { SubexpStagePlate } from "@/components/SubexpStagePlate";
+import type { WalkthroughIteration } from "@/lib/kiltzStageRenderer";
 import { cn } from "@/lib/format";
 import { stageArrowsFrequencyAt, stagePinchStateAt } from "@/lib/subexpStageRenderer";
 import {
@@ -18,6 +20,7 @@ type HorizonView = "far" | "deployed";
 
 const SQRT_12 = Math.sqrt(12);
 const SQRT_6 = Math.sqrt(6);
+const KILTZ_C = 2;
 const DEFAULT_LOWER_COEFF_K = 20;
 const LOWER_COEFF_PRESETS = [0, 10, 20, 40, 60] as const;
 
@@ -31,6 +34,10 @@ function zhangGeneralLeadLog2(b: number): number {
 
 function zhangSpecialLeadLog2(b: number): number {
   return SQRT_6 * Math.sqrt(b * Math.log2(b));
+}
+
+function kiltzLeadLog2(b: number): number {
+  return KILTZ_C * Math.sqrt(b * Math.log2(b));
 }
 
 function zhangWithOverheadLog2(b: number, leadC: number, k: number): number {
@@ -192,8 +199,10 @@ function buildMobFarBand(lowFn: (b: number) => number, highFn: (b: number) => nu
 // Exact bare leading-term crossings against b/2:
 // sqrt(12) * sqrt(b log2 b) = b/2  <=>  b = 48 log2 b  =>  b ≈ 417.94
 // sqrt(6)  * sqrt(b log2 b) = b/2  <=>  b = 24 log2 b  =>  b ≈ 179.76
+// 2        * sqrt(b log2 b) = b/2  <=>  b = 16 log2 b  =>  b ≈ 108.11
 const GENERAL_LEAD_CROSS_B = solveCrossoverBits(SQRT_12, 0);
 const SPECIAL_LEAD_CROSS_B = solveCrossoverBits(SQRT_6, 0);
+const KILTZ_LEAD_CROSS_B = solveCrossoverBits(KILTZ_C, 0);
 
 interface DeployedCurveSpec {
   id: string;
@@ -331,16 +340,20 @@ function buildDepBand(
 const STATIC_DEP_RHO = buildDepLine(rhoLog2);
 const STATIC_DEP_BARE_GEN = buildDepLine(zhangGeneralLeadLog2);
 const STATIC_DEP_BARE_SPEC = buildDepLine(zhangSpecialLeadLog2);
+const STATIC_DEP_BARE_KILTZ = buildDepLine(kiltzLeadLog2);
 const STATIC_MOB_DEP_RHO = buildMobDepLine(rhoLog2);
 const STATIC_MOB_DEP_BARE_GEN = buildMobDepLine(zhangGeneralLeadLog2);
 const STATIC_MOB_DEP_BARE_SPEC = buildMobDepLine(zhangSpecialLeadLog2);
+const STATIC_MOB_DEP_BARE_KILTZ = buildMobDepLine(kiltzLeadLog2);
 
 const STATIC_FAR_RHO = buildFarLine(rhoLog2);
 const STATIC_FAR_BARE_GEN = buildFarLine(zhangGeneralLeadLog2);
 const STATIC_FAR_BARE_SPEC = buildFarLine(zhangSpecialLeadLog2);
+const STATIC_FAR_BARE_KILTZ = buildFarLine(kiltzLeadLog2);
 const STATIC_MOB_FAR_RHO = buildMobFarLine(rhoLog2);
 const STATIC_MOB_FAR_BARE_GEN = buildMobFarLine(zhangGeneralLeadLog2);
 const STATIC_MOB_FAR_BARE_SPEC = buildMobFarLine(zhangSpecialLeadLog2);
+const STATIC_MOB_FAR_BARE_KILTZ = buildMobFarLine(kiltzLeadLog2);
 
 function fmtExp(val: number): string {
   if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(2)}M`;
@@ -367,6 +380,16 @@ export function SubexponentialPage() {
   const [p2, setP2] = useState<number>(isOgShowcase ? 0.72 : 0);
   const [p3, setP3] = useState<number>(isOgShowcase ? 0.9 : 0);
   const [p4, setP4] = useState<number>(isOgShowcase ? 0.86 : 0);
+  const [walkthroughIteration, setWalkthroughIteration] = useState<WalkthroughIteration>("zhang");
+  const [stageJumpRequest, setStageJumpRequest] = useState<{ stageIdx: number; nonce: number } | null>(null);
+
+  const inspectKiltzInWalkthrough = useCallback((stageIdx: number) => {
+    setWalkthroughIteration("kiltz");
+    setStageJumpRequest((prev) => ({ stageIdx, nonce: (prev?.nonce ?? 0) + 1 }));
+    if (typeof document !== "undefined") {
+      document.getElementById("sequence")?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, []);
 
   const handleMasterRunOrReset = useCallback(() => {
     setPinnedH(null);
@@ -440,15 +463,32 @@ export function SubexponentialPage() {
               </Sup>
             </code>{" "}
             for a <code className="font-mono text-xs text-ink">b</code>-bit key over a field of size{" "}
-            <code className="font-mono text-xs text-ink">q</code>.
+            <code className="font-mono text-xs text-ink">q</code>. A day later (16 December 2026),
+            Eike Kiltz posted a follow-up preprint (
+            <a
+              href="https://hexagonmath.org/pdf/2612.03048v1"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-0.5 text-moss hover:underline"
+            >
+              <span>2612.03048v1</span>
+              <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+            </a>
+            , also unverified, with an explicit AI-assisted proof disclosure). It keeps the middle
+            pinching and phase-sum core, replaces binary search and the denominator expansion, and
+            cuts the constant on all curves to{" "}
+            <code className="font-mono text-xs text-moss">
+              L<Sub>ℓ</Sub>[1/2, 2]
+            </code>
+            . Switch between both versions in the walkthrough below.
           </p>
           <p className="text-sm leading-relaxed text-ink-body">
             <span className="font-editorial italic text-ink">Does it run on a toy curve?</span>{" "}
             Each piece can be checked individually on small fields below (and Zhang tests individual
             routines on small parameters), though running the full algebraic pipeline carries far
             too much overhead to beat checking 19 points directly. Press{" "}
-            <span className="font-medium text-ink">Play all 4 parts</span> below to step through
-            four conceptual toy examples, or inspect and drag each plate on its own.
+            <span className="font-medium text-ink">Play</span> below to step through all four parts,
+            or switch between the 1st and 2nd iterations to compare Parts I and IV.
           </p>
         </div>
 
@@ -486,6 +526,9 @@ export function SubexponentialPage() {
         pinnedH={pinnedH}
         onPinnedHChange={setPinnedH}
         onMasterRunOrReset={handleMasterRunOrReset}
+        iteration={walkthroughIteration}
+        onIterationChange={setWalkthroughIteration}
+        stageJumpRequest={stageJumpRequest}
       />
 
       {/* ========================================================================
@@ -547,6 +590,11 @@ export function SubexponentialPage() {
             </div>
           </div>
         </div>
+
+        <Plate1UpgradeSideBySide
+          secretD={secretD}
+          onInspectInWalkthrough={() => inspectKiltzInWalkthrough(0)}
+        />
       </section>
 
       {/* ========================================================================
@@ -601,6 +649,22 @@ export function SubexponentialPage() {
               On node: T = (12, 9) ↦ u = 8 · 2T ↦ 8 × 8 ≡ 13 · 3T ↦ 8 × 13 ≡ 2 (mod 17)
             </div>
           </div>
+          <p className="border-l-2 border-moss/45 pl-3.5 py-0.5 text-xs leading-relaxed text-ink-body">
+            <span className="font-semibold text-moss">Kiltz upgrade (Y<Sup>2</Sup> → 1):</span>{" "}
+            Uses the same curve-pinching step, but precomputes the digit weights{" "}
+            <code className="font-mono text-[11px] text-ink">
+              [c]([B<Sup>j</Sup>]P)
+            </code>{" "}
+            up front and replaces polynomial recovery with a single trace on{" "}
+            <code className="font-mono text-[11px] text-ink">
+              E<Sup>4</Sup>
+            </code>
+            , cutting curve interpolations from{" "}
+            <code className="font-mono text-[11px] text-ink">
+              Y<Sup>2</Sup>
+            </code>{" "}
+            down to <code className="font-mono text-[11px] text-ink">1</code>.
+          </p>
         </div>
       </section>
 
@@ -659,6 +723,24 @@ export function SubexponentialPage() {
               1D slice (x1 = 3, x2 = 0) · ℓ = 29 (28 steps) · σ = 2.4
             </div>
           </div>
+          <p className="border-l-2 border-moss/45 pl-3.5 py-0.5 text-xs leading-relaxed text-ink-body">
+            <span className="font-semibold text-moss">
+              Kiltz upgrade (Y<Sup>4</Sup> → Y<Sup>2</Sup>):
+            </span>{" "}
+            Uses the same bell-weighted spinning arrows, but removes Zhang’s denominator expansion.
+            That halves the digit levels from{" "}
+            <code className="font-mono text-[11px] text-ink">2g</code> to{" "}
+            <code className="font-mono text-[11px] text-ink">g</code>, shrinking frequencies per
+            point from{" "}
+            <code className="font-mono text-[11px] text-ink">
+              Y<Sup>4</Sup>
+            </code>{" "}
+            to{" "}
+            <code className="font-mono text-[11px] text-ink">
+              Y<Sup>2</Sup>
+            </code>
+            .
+          </p>
         </div>
       </section>
 
@@ -723,6 +805,10 @@ export function SubexponentialPage() {
         </div>
       </section>
 
+      <Plate4UpgradeSideBySide
+        onInspectInWalkthrough={() => inspectKiltzInWalkthrough(3)}
+      />
+
       {/* ========================================================================
           PLATE V: ASYMPTOTIC SCALING IN CONTEXT (STRICTLY PUBLIC FORMULAS ONLY)
           Isolated in its own component so slider drags never reconcile the 3D canvases above.
@@ -764,19 +850,23 @@ function SubexpScalingSection() {
 
   const genCrossB = useMemo(() => solveCrossoverBits(SQRT_12, lowerCoeffK), [lowerCoeffK]);
   const specCrossB = useMemo(() => solveCrossoverBits(SQRT_6, lowerCoeffK), [lowerCoeffK]);
+  const kiltzCrossB = useMemo(() => solveCrossoverBits(KILTZ_C, lowerCoeffK), [lowerCoeffK]);
 
   // Compute ONLY shifted polylines for the currently visible horizon so scrubbing stays light
   const depShifted = useMemo(() => {
     if (horizonView !== "deployed" || lowerCoeffK === 0) return null;
     const genK = (x: number) => zhangWithOverheadLog2(x, SQRT_12, lowerCoeffK);
     const specK = (x: number) => zhangWithOverheadLog2(x, SQRT_6, lowerCoeffK);
+    const kiltzK = (x: number) => zhangWithOverheadLog2(x, KILTZ_C, lowerCoeffK);
     return {
       gen: buildDepLine(genK),
       spec: buildDepLine(specK),
+      kiltz: buildDepLine(kiltzK),
       genBand: buildDepBand(zhangGeneralLeadLog2, genK),
       specBand: buildDepBand(zhangSpecialLeadLog2, specK),
       mobGen: buildMobDepLine(genK),
       mobSpec: buildMobDepLine(specK),
+      mobKiltz: buildMobDepLine(kiltzK),
       mobGenBand: buildMobDepBand(zhangGeneralLeadLog2, genK),
       mobSpecBand: buildMobDepBand(zhangSpecialLeadLog2, specK),
     };
@@ -786,13 +876,16 @@ function SubexpScalingSection() {
     if (horizonView !== "far" || lowerCoeffK === 0) return null;
     const genK = (x: number) => zhangWithOverheadLog2(x, SQRT_12, lowerCoeffK);
     const specK = (x: number) => zhangWithOverheadLog2(x, SQRT_6, lowerCoeffK);
+    const kiltzK = (x: number) => zhangWithOverheadLog2(x, KILTZ_C, lowerCoeffK);
     return {
       gen: buildFarLine(genK),
       spec: buildFarLine(specK),
+      kiltz: buildFarLine(kiltzK),
       genBand: buildFarBand(zhangGeneralLeadLog2, genK),
       specBand: buildFarBand(zhangSpecialLeadLog2, specK),
       mobGen: buildMobFarLine(genK),
       mobSpec: buildMobFarLine(specK),
+      mobKiltz: buildMobFarLine(kiltzK),
       mobGenBand: buildMobFarBand(zhangGeneralLeadLog2, genK),
       mobSpecBand: buildMobFarBand(zhangSpecialLeadLog2, specK),
     };
@@ -818,11 +911,17 @@ function SubexpScalingSection() {
         label: lowerCoeffK > 0 ? `Small-CM √6 + ${lowerCoeffK}√b` : "Small-CM √6 (secp256k1)",
         fill: "var(--accent-ochre)",
       },
+      {
+        id: "kiltz",
+        rawY: yDep(zhangWithOverheadLog2(DEP_B_MAX, KILTZ_C, lowerCoeffK)) + 4,
+        label: lowerCoeffK > 0 ? `Kiltz c = 2 + ${lowerCoeffK}√b` : "Kiltz c = 2 (all curves)",
+        fill: "var(--accent-moss)",
+      },
     ];
     if (lowerCoeffK > 0) {
       items.push({
         id: "bare",
-        rawY: yDep(zhangSpecialLeadLog2(DEP_B_MAX)) + 4,
+        rawY: yDep(kiltzLeadLog2(DEP_B_MAX)) + 4,
         label: "Bare floors (k = 0)",
         fill: "var(--ink-muted)",
       });
@@ -850,11 +949,17 @@ function SubexpScalingSection() {
         label: lowerCoeffK > 0 ? `Small-CM √6 + ${lowerCoeffK}√b` : "Small-CM √6 (secp256k1)",
         fill: "var(--accent-ochre)",
       },
+      {
+        id: "kiltz",
+        rawY: yFar(zhangWithOverheadLog2(4194304, KILTZ_C, lowerCoeffK)) + 4,
+        label: lowerCoeffK > 0 ? `Kiltz c = 2 + ${lowerCoeffK}√b` : "Kiltz c = 2 (all curves)",
+        fill: "var(--accent-moss)",
+      },
     ];
     if (lowerCoeffK > 0) {
       items.push({
         id: "bare",
-        rawY: yFar(zhangSpecialLeadLog2(4194304)) + 16,
+        rawY: yFar(kiltzLeadLog2(4194304)) + 16,
         label: "Bare floors (k = 0)",
         fill: "var(--ink-muted)",
       });
@@ -865,8 +970,10 @@ function SubexpScalingSection() {
   const rhoVal = rhoLog2(b);
   const bareGenVal = zhangGeneralLeadLog2(b);
   const bareSpecVal = zhangSpecialLeadLog2(b);
+  const bareKiltzVal = kiltzLeadLog2(b);
   const genVal = zhangWithOverheadLog2(b, SQRT_12, lowerCoeffK);
   const specVal = zhangWithOverheadLog2(b, SQRT_6, lowerCoeffK);
+  const kiltzVal = zhangWithOverheadLog2(b, KILTZ_C, lowerCoeffK);
   const activeTargetVal = isCmActive ? specVal : genVal;
   const activeBareVal = isCmActive ? bareSpecVal : bareGenVal;
   const activeCrossB = isCmActive ? specCrossB : genCrossB;
@@ -880,7 +987,9 @@ function SubexpScalingSection() {
             Does this threaten deployed 256-bit curves?
           </h2>
           <p className="text-sm leading-relaxed text-ink-body">
-            No. Zhang’s theorem bounds bit time by{" "}
+            No. Both Zhang’s (<code className="font-mono text-xs text-oxblood">c = √12</code>,{" "}
+            <code className="font-mono text-xs text-ochre">√6</code>) and Kiltz’s (
+            <code className="font-mono text-xs text-moss">c = 2</code>) theorems bound bit time by{" "}
             <code className="font-mono text-xs text-ink">
               2
               <Sup>
@@ -889,20 +998,19 @@ function SubexpScalingSection() {
               </Sup>
             </code>
             , where the omitted{" "}
-            <code className="font-mono text-xs text-ink">o(1)</code> hides{" "}
+            <code className="font-mono text-xs text-ink">o(1)</code> hides large{" "}
             <code className="font-mono text-xs text-ink">
               2<Sup>O(√b)</Sup>
             </code>{" "}
-            factors from ordinate branches, lattice dimension, and degree-
-            <code className="font-mono text-xs text-ink">K</code> interpolation alongside
-            polynomial bit arithmetic. Because{" "}
+            factors from lattice dimension, level-4 theta projections, and polynomial arithmetic
+            (Kiltz Remark 1.3 explicitly notes Pollard’s rho stays fastest on 256-bit curves).
+            Because{" "}
             <code className="font-mono text-xs text-ink">√b / √(b log<Sub>2</Sub> b)</code>{" "}
             shrinks slowly, even a modest{" "}
             <code className="font-mono text-xs text-ink">+k√b</code> term lifts finite-size costs
-            well above Pollard’s rho on every deployed curve while still bending beneath it at
-            larger bit lengths. The paper leaves{" "}
-            <code className="font-mono text-xs text-ink">k</code> unpinned, so the control below
-            sweeps illustrative{" "}
+            well above Pollard’s rho while still bending beneath it at larger bit lengths. Both
+            preprints leave <code className="font-mono text-xs text-ink">k</code> unpinned, so the
+            control below sweeps illustrative{" "}
             <code className="font-mono text-xs text-ink">+k√b</code> terms against the bare{" "}
             <code className="font-mono text-xs text-ink">k = 0</code> floors.
           </p>
@@ -1107,6 +1215,14 @@ function SubexpScalingSection() {
                 strokeDasharray="3 3"
                 opacity={lowerCoeffK > 0 ? "0.52" : "1"}
               />
+              <polyline
+                points={STATIC_FAR_BARE_KILTZ}
+                fill="none"
+                stroke="var(--accent-moss)"
+                strokeWidth={lowerCoeffK > 0 ? "1.2" : "2.1"}
+                strokeDasharray="6 3"
+                opacity={lowerCoeffK > 0 ? "0.52" : "1"}
+              />
               {/* Shifted curves with +k√b lower-order coefficient */}
               {farShifted && (
                 <>
@@ -1122,6 +1238,12 @@ function SubexpScalingSection() {
                     stroke="var(--accent-ochre)"
                     strokeWidth="2.1"
                   />
+                  <polyline
+                    points={farShifted.kiltz}
+                    fill="none"
+                    stroke="var(--accent-moss)"
+                    strokeWidth="2.1"
+                  />
                 </>
               )}
               <polyline
@@ -1130,6 +1252,40 @@ function SubexpScalingSection() {
                 stroke="var(--ink-primary)"
                 strokeWidth="2.3"
               />
+              {/* Live Kiltz c = 2 crossover */}
+              <circle
+                cx={xFar(kiltzCrossB)}
+                cy={yFar(rhoLog2(kiltzCrossB))}
+                r="4"
+                fill="var(--bg-paper-lift)"
+                stroke="var(--accent-moss)"
+                strokeWidth="2"
+              />
+              <line
+                x1={xFar(kiltzCrossB)}
+                y1={yFar(rhoLog2(kiltzCrossB)) + 4}
+                x2={xFar(kiltzCrossB) + 8}
+                y2={yFar(rhoLog2(kiltzCrossB)) + (lowerCoeffK === 0 ? 20 : 28)}
+                stroke="var(--accent-moss)"
+                strokeWidth="1"
+                opacity="0.7"
+              />
+              <text
+                x={xFar(kiltzCrossB) + 9}
+                y={yFar(rhoLog2(kiltzCrossB)) + (lowerCoeffK === 0 ? 24 : 32)}
+                textAnchor="start"
+                fontSize="11"
+                fontFamily="Archivo, sans-serif"
+                fontWeight="600"
+                fill="var(--accent-moss)"
+                paintOrder="stroke"
+                stroke="var(--bg-paper-lift)"
+                strokeWidth="4"
+              >
+                {lowerCoeffK > 0
+                  ? `c = 2 + ${lowerCoeffK}√b (~${fmtBitsShort(kiltzCrossB)})`
+                  : `bare c = 2 (~${fmtBitsShort(kiltzCrossB)})`}
+              </text>
               {/* Live √6 crossover */}
               <circle
                 cx={xFar(specCrossB)}
@@ -1303,6 +1459,14 @@ function SubexpScalingSection() {
                   strokeDasharray="3 3"
                   opacity={lowerCoeffK > 0 ? "0.52" : "1"}
                 />
+                <polyline
+                  points={STATIC_DEP_BARE_KILTZ}
+                  fill="none"
+                  stroke="var(--accent-moss)"
+                  strokeWidth={lowerCoeffK > 0 ? "1.2" : "2.1"}
+                  strokeDasharray="6 3"
+                  opacity={lowerCoeffK > 0 ? "0.52" : "1"}
+                />
                 {/* Shifted curves with +k√b lower-order coefficient */}
                 {depShifted && (
                   <>
@@ -1316,6 +1480,12 @@ function SubexpScalingSection() {
                       points={depShifted.spec}
                       fill="none"
                       stroke="var(--accent-ochre)"
+                      strokeWidth="2.1"
+                    />
+                    <polyline
+                      points={depShifted.kiltz}
+                      fill="none"
+                      stroke="var(--accent-moss)"
                       strokeWidth="2.1"
                     />
                   </>
@@ -1386,6 +1556,34 @@ function SubexpScalingSection() {
               </text>
 
               {/* Smoothly sliding crossover markers whenever crossing falls within 64–640b */}
+              {kiltzCrossB <= DEP_B_MAX && (
+                <>
+                  <circle
+                    cx={xDep(kiltzCrossB)}
+                    cy={yDep(rhoLog2(kiltzCrossB))}
+                    r="4"
+                    fill="var(--bg-paper-lift)"
+                    stroke="var(--accent-moss)"
+                    strokeWidth="2"
+                  />
+                  <text
+                    x={xDep(kiltzCrossB)}
+                    y={yDep(rhoLog2(kiltzCrossB)) + 15}
+                    textAnchor="middle"
+                    fontSize="11"
+                    fontFamily="Archivo, sans-serif"
+                    fontWeight="600"
+                    fill="var(--accent-moss)"
+                    paintOrder="stroke"
+                    stroke="var(--bg-paper-lift)"
+                    strokeWidth="4"
+                  >
+                    {lowerCoeffK === 0
+                      ? `c = 2 (~${fmtBitsShort(kiltzCrossB)})`
+                      : `c = 2 + ${lowerCoeffK}√b (~${fmtBitsShort(kiltzCrossB)})`}
+                  </text>
+                </>
+              )}
               {specCrossB <= DEP_B_MAX && (
                 <>
                   <circle
@@ -1397,9 +1595,9 @@ function SubexpScalingSection() {
                     strokeWidth="2"
                   />
                   <text
-                    x={specCrossB > 500 ? xDep(specCrossB) - 8 : xDep(specCrossB)}
-                    y={yDep(rhoLog2(specCrossB)) + 20}
-                    textAnchor={specCrossB > 500 ? "end" : "middle"}
+                    x={specCrossB > 500 ? xDep(specCrossB) - 8 : xDep(specCrossB) + 8}
+                    y={yDep(rhoLog2(specCrossB)) + 19}
+                    textAnchor={specCrossB > 500 ? "end" : "start"}
                     fontSize="11"
                     fontFamily="Archivo, sans-serif"
                     fontWeight="600"
@@ -1615,7 +1813,7 @@ function SubexpScalingSection() {
             fill="var(--ink-muted)"
           >
             {lowerCoeffK > 0
-              ? `Illustrative +${lowerCoeffK}√b sweep · crosses b/2 near ${fmtBitsShort(specCrossB)} (√6) / ${fmtBitsShort(genCrossB)} (√12)`
+              ? `Illustrative +${lowerCoeffK}√b sweep · crosses b/2 near ${fmtBitsShort(kiltzCrossB)} (c=2) / ${fmtBitsShort(specCrossB)} (√6) / ${fmtBitsShort(genCrossB)} (√12)`
               : "Bare leading terms (k = 0; omits + o(1) lower-order overhead)"}
           </text>
           <text
@@ -1663,7 +1861,7 @@ function SubexpScalingSection() {
               fill="var(--ink-muted)"
             >
               {lowerCoeffK > 0
-                ? `+${lowerCoeffK}√b · crosses ~${fmtBitsShort(specCrossB)} / ~${fmtBitsShort(genCrossB)}`
+                ? `+${lowerCoeffK}√b · crosses ~${fmtBitsShort(kiltzCrossB)} / ~${fmtBitsShort(specCrossB)} / ~${fmtBitsShort(genCrossB)}`
                 : "Bare leads (k = 0; omits + o(1))"}
             </text>
             {horizonView === "deployed" ? (
@@ -1736,10 +1934,19 @@ function SubexpScalingSection() {
                     strokeDasharray="3 3"
                     opacity={lowerCoeffK > 0 ? "0.52" : "1"}
                   />
+                  <polyline
+                    points={STATIC_MOB_DEP_BARE_KILTZ}
+                    fill="none"
+                    stroke="var(--accent-moss)"
+                    strokeWidth={lowerCoeffK > 0 ? "1.2" : "2"}
+                    strokeDasharray="6 3"
+                    opacity={lowerCoeffK > 0 ? "0.52" : "1"}
+                  />
                   {depShifted && (
                     <>
                       <polyline points={depShifted.mobGen} fill="none" stroke="var(--accent-oxblood)" strokeWidth="2.1" />
                       <polyline points={depShifted.mobSpec} fill="none" stroke="var(--accent-ochre)" strokeWidth="2.1" />
+                      <polyline points={depShifted.mobKiltz} fill="none" stroke="var(--accent-moss)" strokeWidth="2.1" />
                     </>
                   )}
                   <polyline points={STATIC_MOB_DEP_RHO} fill="none" stroke="var(--ink-primary)" strokeWidth="2.3" />
@@ -1856,13 +2063,23 @@ function SubexpScalingSection() {
                   strokeDasharray="3 3"
                   opacity={lowerCoeffK > 0 ? "0.52" : "1"}
                 />
+                <polyline
+                  points={STATIC_MOB_FAR_BARE_KILTZ}
+                  fill="none"
+                  stroke="var(--accent-moss)"
+                  strokeWidth={lowerCoeffK > 0 ? "1.2" : "2"}
+                  strokeDasharray="6 3"
+                  opacity={lowerCoeffK > 0 ? "0.52" : "1"}
+                />
                 {farShifted && (
                   <>
                     <polyline points={farShifted.mobGen} fill="none" stroke="var(--accent-oxblood)" strokeWidth="2.1" />
                     <polyline points={farShifted.mobSpec} fill="none" stroke="var(--accent-ochre)" strokeWidth="2.1" />
+                    <polyline points={farShifted.mobKiltz} fill="none" stroke="var(--accent-moss)" strokeWidth="2.1" />
                   </>
                 )}
                 <polyline points={STATIC_MOB_FAR_RHO} fill="none" stroke="var(--ink-primary)" strokeWidth="2.3" />
+                <circle cx={xMobFar(kiltzCrossB)} cy={yMobFar(rhoLog2(kiltzCrossB))} r="3.5" fill="var(--bg-paper-lift)" stroke="var(--accent-moss)" strokeWidth="1.8" />
                 <circle cx={xMobFar(specCrossB)} cy={yMobFar(rhoLog2(specCrossB))} r="3.5" fill="var(--bg-paper-lift)" stroke="var(--accent-ochre)" strokeWidth="1.8" />
                 <circle cx={xMobFar(genCrossB)} cy={yMobFar(rhoLog2(genCrossB))} r="3.5" fill="var(--bg-paper-lift)" stroke="var(--accent-oxblood)" strokeWidth="1.8" />
                 <circle cx={xMobFar(b)} cy={yMobFar(rhoVal)} r="4" fill="var(--ink-primary)" stroke="var(--bg-paper-lift)" strokeWidth="1.4" />
@@ -1881,6 +2098,9 @@ function SubexpScalingSection() {
             </span>
             <span className="text-ochre">
               {lowerCoeffK > 0 ? `━ √6 + ${lowerCoeffK}√b (secp256k1)` : "┄ Bare √6 (secp256k1)"}
+            </span>
+            <span className="text-moss">
+              {lowerCoeffK > 0 ? `━ Kiltz 2 + ${lowerCoeffK}√b` : "╌ Bare c = 2 (all)"}
             </span>
             {lowerCoeffK > 0 && <span className="text-ink-muted">╌ Bare floors (k = 0)</span>}
           </div>
@@ -2054,6 +2274,34 @@ function SubexpScalingSection() {
                   : `Applies to secp256k1 (j = 0, D_K = 3); bare lead crosses b/2 near ~${fmtBitsShort(SPECIAL_LEAD_CROSS_B)} (omits + o(1))`}
               </td>
             </tr>
+            <tr>
+              <td className="py-2 pr-3 font-sans font-semibold text-moss">
+                Kiltz general (Dec 16)
+              </td>
+              <td className="py-2 px-3 text-moss">
+                2 · √(b log<Sub>2</Sub> b){lowerCoeffK > 0 ? ` + ${lowerCoeffK}√b` : ""}
+              </td>
+              <td className="py-2 px-3 text-right text-moss whitespace-nowrap">
+                {fmtExp(kiltzVal)}
+                <span className="block text-ink-muted font-normal">
+                  {lowerCoeffK > 0 ? `bare ${fmtExp(bareKiltzVal)}` : "bare floor"}
+                </span>
+              </td>
+              <td className="py-2 pl-3 font-sans text-ink-body">
+                {lowerCoeffK > 0 ? (
+                  <>
+                    All E/𝔽<Sub>q</Sub> (subgroup order ℓ, no CM); crosses b/2 near{" "}
+                    {fmtBitsShort(kiltzCrossB)} (bare ~{fmtBitsShort(KILTZ_LEAD_CROSS_B)};
+                    natural-log bare ~97b)
+                  </>
+                ) : (
+                  <>
+                    All E/𝔽<Sub>q</Sub> (subgroup order ℓ, no CM); bare lead crosses b/2 near ~
+                    {fmtBitsShort(KILTZ_LEAD_CROSS_B)} (natural-log bare ~97b; omits + o(1))
+                  </>
+                )}
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -2154,15 +2402,22 @@ function SubexpScalingSection() {
       <div className="border-t border-ink/12 pt-3.5 space-y-2 text-xs text-ink-muted">
         <p className="max-w-[68ch] leading-relaxed">
           <span className="font-editorial italic text-ink">Units and scope:</span> Zhang’s bound
-          counts bit operations in terms of field size{" "}
-          <code className="font-mono text-[11px] text-ink">q</code>, plotted here against subgroup
-          bit length <code className="font-mono text-[11px] text-ink">b</code>, which differs
-          slightly for cofactor curves Ed25519 and Ed448. Pollard’s rho instead counts elliptic
-          curve group operations, and real bit-time runtimes also include polynomial{" "}
+          counts bit operations in field size{" "}
+          <code className="font-mono text-[11px] text-ink">q</code>, while Kiltz’s Theorem 1.1
+          scales with prime subgroup order{" "}
+          <code className="font-mono text-[11px] text-ink">ℓ</code> (plotted uniformly in log-base-2
+          bits <code className="font-mono text-[11px] text-ink">b</code>; natural-log{" "}
+          <code className="font-mono text-[11px] text-ink">exp(2√(ln ℓ ln ln ℓ))</code> sits
+          slightly lower, near{" "}
+          <code className="font-mono text-[11px] text-ink">
+            2<Sup>87.5</Sup>
+          </code>{" "}
+          at 256 bits before hidden constants). Pollard’s rho counts elliptic curve group
+          operations, and real bit-time runtimes also include polynomial{" "}
           <code className="font-mono text-[11px] text-ink">
             b<Sup>O(1)</Sup>
           </code>{" "}
-          factors omitted from both curves above.
+          factors omitted above.
         </p>
         <p className="max-w-[68ch] leading-relaxed">
           <span className="font-editorial italic text-ink">Other attack models:</span> on a future

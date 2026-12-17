@@ -531,10 +531,13 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
     for (const relPath of [
       "web/src/components/UnbrokenFrontierSection.tsx",
       "web/src/components/SubexponentialPage.tsx",
+      "web/src/components/KiltzUpgradePlates.tsx",
       "web/src/components/SubexpStagePlate.tsx",
       "web/src/components/SubexpMasterSequence.tsx",
       "web/src/lib/subexpStageRenderer.ts",
+      "web/src/lib/kiltzStageRenderer.ts",
       "web/src/lib/subexpTrace.ts",
+      "web/src/lib/kiltzTrace.ts",
       "web/src/components/CubeRootPairingPage.tsx",
       "web/src/components/CubeRootTheatre.tsx",
       "web/src/components/CubeRootExposurePlate.tsx",
@@ -567,7 +570,8 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
     expect(subexpHtml).not.toContain("Small-k pairing NFS");
     expect(subexpHtml).toContain("How the Dec 2026 subexponential elliptic curve attack works");
     expect(subexpHtml).toContain("Four-part conceptual walkthrough");
-    expect(subexpHtml).toContain("Play all 4 parts");
+    expect(subexpHtml).toContain("1st · Zhang");
+    expect(subexpHtml).toContain("2nd · Kiltz");
     expect(subexpHtml).toContain("Play 20 Questions instead of walking randomly");
     expect(subexpHtml).toContain("Pinch the smooth curve until adding turns into multiplying");
     expect(subexpHtml).toContain("Turn products into spinning arrows that cancel noise");
@@ -577,6 +581,10 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
     expect(subexpHtml).toContain("bare floor ~418b");
     expect(subexpHtml).toContain("bare ~180b");
     expect(subexpHtml).toContain("Small-CM √6 + 20√b");
+    expect(subexpHtml).toContain("Kiltz c = 2 + 20√b");
+    expect(subexpHtml).toContain("Kiltz general (Dec 16)");
+    expect(subexpHtml).toContain("How Kiltz replaces 20 Questions with four 4D walls");
+    expect(subexpHtml).toContain("Why nesting two sums cuts the constant from √12 to 2");
     expect(subexpHtml).toContain("Bare floors (k = 0)");
 
     // Dedicated /cube-root unified 4-act theatre + deployed-curves Work vs. RAM plate (zero OpSec leaks, zero em-dashes, zero "worked")

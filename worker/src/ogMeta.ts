@@ -514,7 +514,7 @@ export async function resolveRouteMetaTags(
       {
         title: "How the Dec 2026 Subexponential Elliptic Curve Attack Works | ecdlp.live",
         description:
-          "Four interactive visual plates explaining Kaiyi Zhang's December 2026 L_q[1/2, sqrt(12)] elliptic curve discrete log preprint on a 19-point curve, plus far-horizon scaling in context.",
+          "Interactive visual plates explaining Zhang's L_q[1/2, sqrt(12)] and Kiltz's L_l[1/2, 2] December 2026 subexponential elliptic curve preprints side by side, plus far-horizon scaling in context.",
         canonicalUrl: `${origin}/subexponential`,
         heading: "How the Dec 2026 Subexponential Elliptic Curve Attack Works",
         imageUrl: `${origin}${OG_SUBEXPONENTIAL_IMAGE_PATH}`,

@@ -56,6 +56,7 @@ export const FAST_TEST_FILES = [
   "worker/src/solverLinks.test.ts",
   "web/src/lib/chartLabelLayout.test.ts",
   "web/src/lib/cubeRootTrace.test.ts",
+  "web/src/lib/kiltzTrace.test.ts",
   "web/src/lib/movTrace.test.ts",
   "web/src/lib/offlineBundleVerify.test.ts",
   "web/src/lib/predictedZone.test.ts",
