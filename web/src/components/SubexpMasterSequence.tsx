@@ -100,9 +100,9 @@ const KILTZ_STAGES: readonly StageDescriptor[] = [
     summary: (
       <>
         Skip 20 Questions: embed the key in 4D curve space (four copies of the curve) where the
-        secret defines four perpendicular zero-walls. Holding the fourth coordinate fixed (z
-        <Sub>4</Sub> = 2) takes a 3D 7×7×7 slice (49 zeros per wall), and one check finds which key
-        X in 0..18 fits all four walls at once.
+        secret defines four perpendicular zero-walls. Fixing the fourth coordinate (z<Sub>4</Sub> =
+        2) takes a 3D 7×7×7 slice where three walls intersect cumulatively (343 → 49 → 7 → 1 point),
+        and combining helper primes via CRT snaps the one-shot key lock at X = d.
       </>
     ),
   },
@@ -502,7 +502,7 @@ export function SubexpMasterSequence({
   const liveTelemetry = (() => {
     if (activeStage.kind === "halve") {
       if (isKiltz) {
-        return `2nd · Part I/IV · d = ${secretD} · 4 perpendicular walls on 3D slice (49 zeros each in 7×7×7 cube) · one-shot lock at X = ${kiltzTrace.uniqueRoot}`;
+        return `2nd · Part I/IV · d = ${secretD} · 3D slice cut 343 → 49 → 7 → 1 point · CRT one-shot lock at X = ${kiltzTrace.uniqueRoot}`;
       }
       return `1st · Part I/IV · secret d = ${secretD} · base-4 digits (${trace.digits.join(", ")}) · [${secretD}]G = ${formatToyPoint(trace.targetPoint)} (${trace.steps.length} rounds)`;
     }
@@ -521,7 +521,7 @@ export function SubexpMasterSequence({
       return `${prefix} · h = ${Math.abs(hNow - Math.round(hNow)) < 0.05 ? Math.round(hNow) : hNow.toFixed(2)} · arrow sum = ${ph.totalRe.toFixed(2)} ${sign} ${Math.abs(ph.totalIm).toFixed(2)}i (|S| = ${ph.totalMag.toFixed(2)})${isKiltz ? " · half levels (2g → g)" : ""}`;
     }
     if (isKiltz) {
-      return `2nd · Part IV/IV · nested u(x)P → v(x)P rings · 6 powers of Y drop to 2 · constant √12 ≈ 3.46 → 2.00 (${formatVec4(kiltzTrace.u)} mod 19)`;
+      return `2nd · Part IV/IV · nested u(x)P → v(x)P arrow sums · 6 powers of Y drop to 2 · trade-off √12 ≈ 3.46 → 2.00 (${formatVec4(kiltzTrace.u)} mod 19)`;
     }
     const pSign = LIVE_8CHILD_GRAM.parentIm >= 0 ? "+" : "-";
     return `1st · Part IV/IV · pivot ${LIVE_8CHILD_GRAM.dominantBits} (1.096 ∠ +92.2°) · parent S = ${LIVE_8CHILD_GRAM.parentRe.toFixed(2)} ${pSign} ${Math.abs(LIVE_8CHILD_GRAM.parentIm).toFixed(2)}i · residual ${LIVE_8CHILD_GRAM.parentErr.toExponential(1)}`;
@@ -761,7 +761,10 @@ export function SubexpMasterSequence({
         </div>
 
         <span className="text-[11px] text-ink-muted">
-          Toy curve E/𝔽<Sub>17</Sub> (order 19) · drag 3D view to orbit
+          Toy curve E/𝔽<Sub>17</Sub> (order 19)
+          {isKiltz && activeStage.kind === "collapse"
+            ? " · matched vs. unmatched inner arrow sums"
+            : " · drag 3D view to orbit"}
         </span>
       </div>
 

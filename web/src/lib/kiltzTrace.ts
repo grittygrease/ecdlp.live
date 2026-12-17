@@ -429,3 +429,52 @@ export function clipWallPlanesToCube(
   }
   return polygons;
 }
+
+export interface KiltzCubeIntersection {
+  /** Ordered row indices [r0, r1, r2, r3] so walls r0, r1, r2 intersect 343 -> 49 -> 7 -> 1 in F_r^3. */
+  order: readonly [number, number, number, number];
+  /** All 49 cube points satisfying wall r0. */
+  wall1Pts: readonly KiltzCubePoint[];
+  /** All 7 cube points satisfying both walls r0 and r1 (intersection line mod r). */
+  linePts: readonly KiltzCubePoint[];
+  /** The single cube point satisfying walls r0, r1, and r2 simultaneously. */
+  uniquePt: KiltzCubePoint;
+}
+
+/**
+ * Computes the exact cumulative 343 -> 49 -> 7 -> 1 intersection sequence of three
+ * linearly independent walls of M on the 3D slice z4 = const (mod r).
+ * Because det(M) = 19^2 == 4 != 0 (mod 7), at least one triple of rows is guaranteed
+ * to have full rank 3 on (z1, z2, z3) mod 7 for every secret key d in 0..18.
+ */
+export function computeKiltzCubeIntersection(
+  M: readonly [Vec4, Vec4, Vec4, Vec4],
+  r: number = KILTZ_TOY_R,
+  z4: number = KILTZ_SLICE_Z4
+): KiltzCubeIntersection {
+  const cubePts = buildKiltz3DCubePoints(M, r, z4);
+  const triples: readonly (readonly [number, number, number, number])[] = [
+    [0, 1, 2, 3],
+    [0, 1, 3, 2],
+    [0, 2, 3, 1],
+    [1, 2, 3, 0],
+  ];
+
+  for (const order of triples) {
+    const [r0, r1, r2] = order;
+    const wall1Pts = cubePts.filter((p) => p.hitRows.includes(r0));
+    const linePts = wall1Pts.filter((p) => p.hitRows.includes(r1));
+    const singlePts = linePts.filter((p) => p.hitRows.includes(r2));
+    if (wall1Pts.length === r * r && linePts.length === r && singlePts.length === 1) {
+      // Order the 7 line points geometrically along their primary varying axis for clean rendering
+      const sortedLine = [...linePts].sort((a, b) => a.z1 - b.z1 || a.z2 - b.z2 || a.z3 - b.z3);
+      return {
+        order,
+        wall1Pts,
+        linePts: sortedLine,
+        uniquePt: singlePts[0],
+      };
+    }
+  }
+  throw new Error("Kiltz matrix M failed to produce an invertible 3x3 mod-r intersection triple");
+}

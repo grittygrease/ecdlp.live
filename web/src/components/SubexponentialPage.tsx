@@ -604,17 +604,13 @@ export function SubexponentialPage() {
                 </code>
                 ) to show a 3D <code className="font-mono text-xs text-ink">7×7×7</code> slice
                 modulo a toy helper prime <code className="font-mono text-xs text-ink">r = 7</code>:
-                each wall carves <code className="font-mono text-xs text-ink">49</code> zeros in the
-                cube (with a horizontal{" "}
-                <code className="font-mono text-xs text-ink">
-                  z<Sub>3</Sub> = 1
-                </code>{" "}
-                plane for orientation; click{" "}
+                each perpendicular wall divides surviving candidates by 7 (343 → 49 on Wall 1 → a
+                7-point line with Wall 2 → 1 unique cube point with Wall 3; click{" "}
                 <code className="font-mono text-xs text-ink">
                   m<Sub>1</Sub>..m<Sub>4</Sub>
                 </code>{" "}
-                to isolate one wall’s parallel sheets). Combining helper primes yields a single
-                polynomial check{" "}
+                to isolate any single wall). Combining those pinned remainders across small helper
+                primes via the Chinese Remainder Theorem yields one polynomial check{" "}
                 <code className="font-mono text-xs text-ink">
                   F(W, u(X)) ≡ W<Sup>4</Sup> (mod 19)
                 </code>{" "}
@@ -882,7 +878,7 @@ export function SubexponentialPage() {
             caption={
               isKiltz ? (
                 <>
-                  Nested u(x)P → v(x)P rings &amp; Y<Sup>6</Sup> → Y<Sup>2</Sup> work collapse
+                  Nested u(x)P → v(x)P arrow sums &amp; Y<Sup>6</Sup> → Y<Sup>2</Sup> work collapse
                 </>
               ) : (
                 <>
@@ -892,7 +888,7 @@ export function SubexponentialPage() {
             }
             ariaLabel={
               isKiltz
-                ? "Interactive 3D nested u(x)P and v(x)P phase rings alongside exponent blocks and trade-off curve cutting the leading constant from sqrt(12) to 2"
+                ? "Interactive nested u(x)P and v(x)P tip-to-tail arrow sums contrasting mismatched vs. matched scale alongside exponent blocks and trade-off curve cutting the leading constant from sqrt(12) to 2"
                 : "Side-by-side animation contrasting an 8-way branching tree against Gram-column recovery from one measured pivot branch"
             }
             initialProgress={isOgShowcase ? 0.86 : 0}
@@ -952,7 +948,7 @@ export function SubexponentialPage() {
               </p>
               <div className="border-l-2 border-moss/45 pl-3.5 py-0.5 font-mono text-[11px] space-y-1 tabular">
                 <div className="text-ink">
-                  Nested rings: outer u(x)P → inner v(x)P · powers of Y: 6 → 2
+                  Nested sums: outer u(x)P → inner v(x)P · powers of Y: 6 → 2
                 </div>
                 <div className="text-ink-subtle">
                   Trade-off κ/u + u/2: √12 ≈ 3.46 (κ = 6) → 2.00 (κ = 2, all curves)

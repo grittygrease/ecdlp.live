@@ -12,15 +12,15 @@ import {
   buildKiltz3DCubePoints,
   buildKiltzTraceForSecret,
   clipWallPlanesToCube,
+  computeKiltzCubeIntersection,
   formatVec4,
-  KILTZ_SLICE_Z3,
   KILTZ_SLICE_Z4,
   KILTZ_TOY_ELL,
   KILTZ_TOY_R,
 } from "@/lib/kiltzTrace";
 import type { CanvasThemePalette } from "@/lib/solarTheme";
 import { clamp01, easeInOut, type StageRenderResult } from "@/lib/subexpStageRenderer";
-import { LIVE_8CHILD_GRAM, TOY_SECRET_D } from "@/lib/subexpTrace";
+import { TOY_SECRET_D } from "@/lib/subexpTrace";
 
 export type WalkthroughIteration = "zhang" | "kiltz";
 
@@ -194,10 +194,12 @@ function withAlpha(hex: string, alpha: number): string {
 
 /**
  * Part I (2nd iteration: Kiltz, Dec 16):
- *   Left:  Draggable 3D copperplate 7x7x7 torsion cube (z4 = 2) with true-perspective
- *          z3 = 1 glass cross-section, depth-sorted 2-wall & 3-wall lattice beacons, and
- *          exact clipped parallel sheets when focusing a single wall m1..m4.
- *   Right: Four perpendicular walls M + one-shot 4-of-4 Key Lock across 0..18.
+ *   Left:  Draggable 3D 7x7x7 slice of 4D space (z4 = 2) demonstrating exact cumulative
+ *          perpendicular-wall intersection: 343 cube points -> 49 (1 wall) -> 7 (2 walls,
+ *          intersection line) -> 1 unique point (3 walls), plus single-wall sheet inspection
+ *          when the user clicks m1..m4.
+ *   Right: Four perpendicular walls M labeled with their exact cumulative narrowing roles +
+ *          CRT bridge across helper primes r into the one-shot 4-of-4 key lock across 0..18.
  */
 export function renderKiltzStage1Hyperplanes(
   ctx: CanvasRenderingContext2D,
@@ -215,25 +217,74 @@ export function renderKiltzStage1Hyperplanes(
   } = opts;
   const trace = buildKiltzTraceForSecret(secretD);
   const cubePts = buildKiltz3DCubePoints(trace.M, KILTZ_TOY_R, KILTZ_SLICE_Z4);
+  const inter = computeKiltzCubeIntersection(trace.M, KILTZ_TOY_R, KILTZ_SLICE_Z4);
+  const [r0, r1, r2, r3] = inter.order;
   const colors = rowColors(pal);
   const compact = cssW < 540;
 
   const atRest = progress <= 0.005;
-  const animSingleRow =
-    !atRest && focusRow === null && progress < 0.58
-      ? Math.min(3, Math.floor((progress / 0.58) * 4))
-      : null;
-  const activeWallFocus = focusRow !== null ? focusRow : animSingleRow;
-  const revealedWalls = atRest
-    ? 4
-    : Math.max(1, Math.min(4, Math.ceil((progress / 0.58) * 4)));
-  const lockReveal = atRest ? 1 : easeInOut(clamp01((progress - 0.56) / 0.3));
+  // Cumulative intersection stage when not manually isolating a single wall:
+  //   1: Wall r0 (343 -> 49)
+  //   2: Walls r0 & r1 (49 -> 7 line)
+  //   3: Walls r0, r1, r2 (7 -> 1 unique point)
+  //   4: 1 pinned point + CRT across primes r -> one-shot lock at X = d
+  const interStage: 1 | 2 | 3 | 4 =
+    focusRow !== null
+      ? 4
+      : atRest || progress >= 0.74
+        ? 4
+        : progress < 0.25
+          ? 1
+          : progress < 0.5
+            ? 2
+            : 3;
+
+  const crtSweep = atRest ? 1 : easeInOut(clamp01((progress - 0.74) / 0.22));
+  const scanCursorX =
+    !atRest && focusRow === null && interStage === 4 && crtSweep < 0.92
+      ? Math.min(KILTZ_TOY_ELL - 1, Math.floor(crtSweep * KILTZ_TOY_ELL))
+      : -1;
+  const lockSnapped = atRest || focusRow !== null || crtSweep >= 0.65;
 
   const yaw = 0.62 + orbitYaw + (atRest ? 0 : progress * 0.42);
   const pitch = 0.34 + orbitPitch;
 
   const secretSlots: Array<{ d: number; x: number; y: number; w: number; h: number }> = [];
   const hyperplaneRows: KiltzHyperplaneHitbox[] = [];
+
+  const drawWallSheets = (
+    rowIdx: number,
+    cx: number,
+    cy: number,
+    scale: number,
+    fillAlpha: number,
+    strokeAlpha: number
+  ) => {
+    const wallColor = colors[rowIdx];
+    const sheets = clipWallPlanesToCube(trace.M[rowIdx], KILTZ_TOY_R, KILTZ_SLICE_Z4);
+    const projectedSheets = sheets.map((poly) => {
+      const pts = poly.map((p) =>
+        project3D(cubeCoordToVec3(p.x, p.y, p.z), yaw, pitch, cx, cy, scale)
+      );
+      const avgD = pts.reduce((s, q) => s + q.depth, 0) / pts.length;
+      return { pts, avgD };
+    });
+    projectedSheets.sort((a, b) => b.avgD - a.avgD);
+
+    for (const sh of projectedSheets) {
+      ctx.beginPath();
+      for (let i = 0; i < sh.pts.length; i++) {
+        if (i === 0) ctx.moveTo(sh.pts[i].x, sh.pts[i].y);
+        else ctx.lineTo(sh.pts[i].x, sh.pts[i].y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = withAlpha(wallColor, fillAlpha);
+      ctx.fill();
+      ctx.strokeStyle = withAlpha(wallColor, strokeAlpha);
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+    }
+  };
 
   const draw3DTorsionCube = (cx: number, cy: number, scale: number) => {
     const edges = UNIT_CUBE_EDGES.map(([a, b]) => {
@@ -251,124 +302,163 @@ export function renderKiltzStage1Hyperplanes(
       ctx.stroke();
     }
 
-    if (activeWallFocus !== null) {
-      const wallColor = colors[activeWallFocus];
-      const sheets = clipWallPlanesToCube(trace.M[activeWallFocus], KILTZ_TOY_R, KILTZ_SLICE_Z4);
-      const projectedSheets = sheets.map((poly) => {
-        const pts = poly.map((p) => project3D(cubeCoordToVec3(p.x, p.y, p.z), yaw, pitch, cx, cy, scale));
-        const avgD = pts.reduce((s, q) => s + q.depth, 0) / pts.length;
-        return { pts, avgD };
-      });
-      projectedSheets.sort((a, b) => b.avgD - a.avgD);
-
-      for (const sh of projectedSheets) {
-        ctx.beginPath();
-        for (let i = 0; i < sh.pts.length; i++) {
-          if (i === 0) ctx.moveTo(sh.pts[i].x, sh.pts[i].y);
-          else ctx.lineTo(sh.pts[i].x, sh.pts[i].y);
-        }
-        ctx.closePath();
-        ctx.fillStyle = withAlpha(wallColor, 0.13);
-        ctx.fill();
-        ctx.strokeStyle = withAlpha(wallColor, 0.45);
-        ctx.lineWidth = 0.9;
-        ctx.stroke();
-      }
+    if (focusRow !== null) {
+      drawWallSheets(focusRow, cx, cy, scale, 0.13, 0.45);
+    } else if (interStage === 1) {
+      drawWallSheets(r0, cx, cy, scale, 0.13, 0.45);
+    } else if (interStage === 2) {
+      drawWallSheets(r0, cx, cy, scale, 0.05, 0.2);
+      drawWallSheets(r1, cx, cy, scale, 0.11, 0.42);
+    } else if (interStage === 3) {
+      drawWallSheets(r0, cx, cy, scale, 0.04, 0.16);
+      drawWallSheets(r2, cx, cy, scale, 0.1, 0.38);
     } else {
-      const sliceY = (KILTZ_SLICE_Z3 - 3) / 3;
-      const corners = [
-        project3D({ x: -1, y: sliceY, z: -1 }, yaw, pitch, cx, cy, scale),
-        project3D({ x: 1, y: sliceY, z: -1 }, yaw, pitch, cx, cy, scale),
-        project3D({ x: 1, y: sliceY, z: 1 }, yaw, pitch, cx, cy, scale),
-        project3D({ x: -1, y: sliceY, z: 1 }, yaw, pitch, cx, cy, scale),
-      ];
-      ctx.beginPath();
-      ctx.moveTo(corners[0].x, corners[0].y);
-      for (let i = 1; i < 4; i++) ctx.lineTo(corners[i].x, corners[i].y);
-      ctx.closePath();
-      ctx.fillStyle = withAlpha(pal.moss, 0.06);
-      ctx.fill();
-      ctx.strokeStyle = withAlpha(pal.moss, 0.38);
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      const step = 2 / KILTZ_TOY_R;
-      for (const cell of trace.sliceCells) {
-        if (cell.hitRows.length === 0) continue;
-        const x0 = -1 + cell.z1 * step;
-        const z0 = -1 + cell.z2 * step;
-        const q = [
-          project3D({ x: x0, y: sliceY, z: z0 }, yaw, pitch, cx, cy, scale),
-          project3D({ x: x0 + step, y: sliceY, z: z0 }, yaw, pitch, cx, cy, scale),
-          project3D({ x: x0 + step, y: sliceY, z: z0 + step }, yaw, pitch, cx, cy, scale),
-          project3D({ x: x0, y: sliceY, z: z0 + step }, yaw, pitch, cx, cy, scale),
-        ];
-        ctx.beginPath();
-        ctx.moveTo(q[0].x, q[0].y);
-        ctx.lineTo(q[1].x, q[1].y);
-        ctx.lineTo(q[2].x, q[2].y);
-        ctx.lineTo(q[3].x, q[3].y);
-        ctx.closePath();
-        ctx.fillStyle = withAlpha(pal.moss, cell.hitRows.length >= 2 ? 0.34 : 0.16);
-        ctx.fill();
-      }
+      // Stage 4 / rest: faint first-wall context so the 7-point line & 1 pinned point pop cleanly
+      drawWallSheets(r0, cx, cy, scale, 0.045, 0.18);
     }
 
-    const beads: Array<{ pt: ProjPt; hitCount: number; onSlice: boolean }> = [];
+    // In cumulative stages 2+, draw subtle dashed connectors along the 7-point modular line
+    if (focusRow === null && interStage >= 2) {
+      const lineProj = inter.linePts.map((p) =>
+        project3D(cubeCoordToVec3(p.z1, p.z2, p.z3), yaw, pitch, cx, cy, scale)
+      );
+      ctx.save();
+      ctx.strokeStyle = withAlpha(colors[r1], interStage === 2 ? 0.52 : 0.24);
+      ctx.lineWidth = interStage === 2 ? 1.25 : 0.9;
+      ctx.setLineDash([3, 3]);
+      for (let i = 0; i < inter.linePts.length; i++) {
+        for (let j = i + 1; j < inter.linePts.length; j++) {
+          const a = inter.linePts[i];
+          const b = inter.linePts[j];
+          const dist = Math.hypot(a.z1 - b.z1, a.z2 - b.z2, a.z3 - b.z3);
+          if (dist <= 3.1) {
+            ctx.beginPath();
+            ctx.moveTo(lineProj[i].x, lineProj[i].y);
+            ctx.lineTo(lineProj[j].x, lineProj[j].y);
+            ctx.stroke();
+          }
+        }
+      }
+      ctx.restore();
+    }
+
+    const uKey = `${inter.uniquePt.z1},${inter.uniquePt.z2},${inter.uniquePt.z3}`;
+    const lineSet = new Set(inter.linePts.map((p) => `${p.z1},${p.z2},${p.z3}`));
+    const wall1Set = new Set(inter.wall1Pts.map((p) => `${p.z1},${p.z2},${p.z3}`));
+
+    const beads: Array<{
+      pt: ProjPt;
+      tier: "bg" | "wall1" | "line" | "unique" | "manual";
+      z1: number;
+      z2: number;
+      z3: number;
+    }> = [];
+
     for (const p of cubePts) {
-      if (p.hitRows.length === 0) continue;
-      if (activeWallFocus !== null) {
-        if (!p.hitRows.includes(activeWallFocus)) continue;
+      const key = `${p.z1},${p.z2},${p.z3}`;
+      if (focusRow !== null) {
+        if (!p.hitRows.includes(focusRow)) continue;
         beads.push({
           pt: project3D(cubeCoordToVec3(p.z1, p.z2, p.z3), yaw, pitch, cx, cy, scale),
-          hitCount: p.hitRows.length,
-          onSlice: p.z3 === KILTZ_SLICE_Z3,
+          tier: "manual",
+          z1: p.z1,
+          z2: p.z2,
+          z3: p.z3,
         });
       } else {
-        const activeHits = p.hitRows.filter((r) => r < revealedWalls);
-        if (activeHits.length === 0) continue;
-        beads.push({
-          pt: project3D(cubeCoordToVec3(p.z1, p.z2, p.z3), yaw, pitch, cx, cy, scale),
-          hitCount: activeHits.length,
-          onSlice: p.z3 === KILTZ_SLICE_Z3,
-        });
+        const isUnique = key === uKey;
+        const isLine = lineSet.has(key);
+        const isWall1 = wall1Set.has(key);
+        if (interStage === 1) {
+          beads.push({
+            pt: project3D(cubeCoordToVec3(p.z1, p.z2, p.z3), yaw, pitch, cx, cy, scale),
+            tier: isWall1 ? "wall1" : "bg",
+            z1: p.z1,
+            z2: p.z2,
+            z3: p.z3,
+          });
+        } else if (interStage === 2) {
+          if (!isWall1) continue;
+          beads.push({
+            pt: project3D(cubeCoordToVec3(p.z1, p.z2, p.z3), yaw, pitch, cx, cy, scale),
+            tier: isLine ? "line" : "bg",
+            z1: p.z1,
+            z2: p.z2,
+            z3: p.z3,
+          });
+        } else {
+          if (!isWall1) continue;
+          beads.push({
+            pt: project3D(cubeCoordToVec3(p.z1, p.z2, p.z3), yaw, pitch, cx, cy, scale),
+            tier: isUnique ? "unique" : isLine ? "line" : "bg",
+            z1: p.z1,
+            z2: p.z2,
+            z3: p.z3,
+          });
+        }
       }
     }
     beads.sort((a, b) => b.pt.depth - a.pt.depth);
 
+    let uniqueProj: ProjPt | null = null;
     for (const b of beads) {
       const s = b.pt.scale;
-      if (activeWallFocus !== null) {
-        const wallColor = colors[activeWallFocus];
-        const r = (b.hitCount >= 2 ? 3.2 : 2.3) * s;
+      if (b.tier === "manual" && focusRow !== null) {
+        const wallColor = colors[focusRow];
         ctx.beginPath();
-        ctx.arc(b.pt.x, b.pt.y, r, 0, Math.PI * 2);
-        ctx.fillStyle = withAlpha(wallColor, b.pt.depth > 0 ? 0.65 : 0.92);
+        ctx.arc(b.pt.x, b.pt.y, 2.7 * s, 0, Math.PI * 2);
+        ctx.fillStyle = withAlpha(wallColor, b.pt.depth > 0 ? 0.62 : 0.94);
         ctx.fill();
-      } else if (b.hitCount >= 3) {
-        const r = 3.8 * s;
+      } else if (b.tier === "unique") {
+        uniqueProj = b.pt;
+        const r = 4.4 * s;
         ctx.beginPath();
-        ctx.arc(b.pt.x, b.pt.y, r + 2.4, 0, Math.PI * 2);
-        ctx.strokeStyle = withAlpha(pal.moss, 0.55);
-        ctx.lineWidth = 1.2;
+        ctx.arc(b.pt.x, b.pt.y, r + 4.2, 0, Math.PI * 2);
+        ctx.strokeStyle = withAlpha(pal.moss, 0.32);
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(b.pt.x, b.pt.y, r + 1.8, 0, Math.PI * 2);
+        ctx.strokeStyle = pal.moss;
+        ctx.lineWidth = 1.25;
         ctx.stroke();
         ctx.beginPath();
         ctx.arc(b.pt.x, b.pt.y, r, 0, Math.PI * 2);
         ctx.fillStyle = pal.moss;
         ctx.fill();
-      } else if (b.hitCount === 2) {
-        const r = 2.6 * s;
+      } else if (b.tier === "line") {
+        const prominent = interStage === 2;
+        const r = (prominent ? 3.5 : 2.6) * s;
         ctx.beginPath();
         ctx.arc(b.pt.x, b.pt.y, r, 0, Math.PI * 2);
-        ctx.fillStyle = b.onSlice ? pal.moss : withAlpha(pal.ochre, 0.85);
+        ctx.fillStyle = withAlpha(colors[r1], prominent ? 0.94 : 0.62);
+        ctx.fill();
+        if (prominent) {
+          ctx.strokeStyle = pal.paperBg;
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        }
+      } else if (b.tier === "wall1") {
+        ctx.beginPath();
+        ctx.arc(b.pt.x, b.pt.y, 2.7 * s, 0, Math.PI * 2);
+        ctx.fillStyle = withAlpha(colors[r0], b.pt.depth > 0 ? 0.62 : 0.92);
         ctx.fill();
       } else {
-        const r = (b.onSlice ? 1.8 : 1.25) * s;
         ctx.beginPath();
-        ctx.arc(b.pt.x, b.pt.y, r, 0, Math.PI * 2);
-        ctx.fillStyle = withAlpha(pal.moss, b.onSlice ? 0.48 : 0.16);
+        ctx.arc(b.pt.x, b.pt.y, 1.15 * s, 0, Math.PI * 2);
+        ctx.fillStyle = withAlpha(pal.inkPrimary, 0.14);
         ctx.fill();
       }
+    }
+
+    if (uniqueProj && focusRow === null && interStage >= 3) {
+      const label = `(${inter.uniquePt.z1},${inter.uniquePt.z2},${inter.uniquePt.z3})`;
+      const lx = uniqueProj.x + (uniqueProj.x > cx ? -8 : 10);
+      const ly = uniqueProj.y - 8;
+      ctx.font = "600 11px 'IBM Plex Mono', monospace";
+      ctx.fillStyle = pal.moss;
+      ctx.textAlign = uniqueProj.x > cx ? "right" : "left";
+      ctx.fillText(label, lx, ly);
     }
 
     const ax1 = project3D({ x: 1.2, y: -1, z: -1 }, yaw, pitch, cx, cy, scale);
@@ -378,6 +468,28 @@ export function renderKiltzStage1Hyperplanes(
     drawMathRuns(ctx, ["z", { sub: "1" }], ax1.x, ax1.y, "500 11px Archivo, sans-serif", 11, "center");
     drawMathRuns(ctx, ["z", { sub: "2" }], ax2.x, ax2.y, "500 11px Archivo, sans-serif", 11, "center");
     drawMathRuns(ctx, ["z", { sub: "3" }], ax3.x, ax3.y, "500 11px Archivo, sans-serif", 11, "center");
+  };
+
+  // Helper returning each wall's exact cumulative intersection role label & active state
+  const wallRoleInfo = (rowIdx: number): { stepTag: string; shortTag: string; active: boolean; current: boolean } => {
+    if (focusRow !== null) {
+      return {
+        stepTag: "49 zeros in cube",
+        shortTag: "49",
+        active: focusRow === rowIdx,
+        current: focusRow === rowIdx,
+      };
+    }
+    if (rowIdx === r0) {
+      return { stepTag: "343 → 49 sheet", shortTag: "→49", active: interStage >= 1, current: interStage === 1 };
+    }
+    if (rowIdx === r1) {
+      return { stepTag: "49 → 7 line", shortTag: "→7", active: interStage >= 2, current: interStage === 2 };
+    }
+    if (rowIdx === r2) {
+      return { stepTag: "7 → 1 point", shortTag: "→1", active: interStage >= 3, current: interStage === 3 };
+    }
+    return { stepTag: "+ 4th dim (z4)", shortTag: "+z4", active: interStage >= 4, current: false };
   };
 
   if (!compact) {
@@ -400,48 +512,71 @@ export function renderKiltzStage1Hyperplanes(
       12
     );
     ctx.fillStyle = pal.inkFaint;
-    if (activeWallFocus !== null) {
+    if (focusRow !== null) {
       drawMathRuns(
         ctx,
-        ["Wall m", { sub: String(activeWallFocus + 1) }, " parallel zero sheets (49 zeros) · drag to orbit"],
+        ["Isolated wall m", { sub: String(focusRow + 1) }, " (49 zeros) · drag to orbit"],
+        18,
+        44,
+        "400 11px Archivo, sans-serif",
+        11
+      );
+    } else if (interStage === 1) {
+      drawMathRuns(
+        ctx,
+        ["Wall 1 (m", { sub: String(r0 + 1) }, ") cuts 343 cube points down to 49 · drag to orbit"],
+        18,
+        44,
+        "400 11px Archivo, sans-serif",
+        11
+      );
+    } else if (interStage === 2) {
+      drawMathRuns(
+        ctx,
+        ["+ Wall 2 (m", { sub: String(r1 + 1) }, ") intersects down to a 7-point line · drag to orbit"],
+        18,
+        44,
+        "400 11px Archivo, sans-serif",
+        11
+      );
+    } else if (interStage === 3) {
+      drawMathRuns(
+        ctx,
+        ["+ Wall 3 (m", { sub: String(r2 + 1) }, ") pins 1 unique point in the cube · drag to orbit"],
         18,
         44,
         "400 11px Archivo, sans-serif",
         11
       );
     } else {
-      drawMathRuns(
-        ctx,
-        ["z", { sub: "3" }, " = 1 plane + 2- & 3-wall crossings · drag to orbit"],
-        18,
-        44,
-        "400 11px Archivo, sans-serif",
-        11
-      );
+      ctx.font = "400 11px Archivo, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("Cumulative cut: 343 → 49 → 7 line → 1 point · drag to orbit", 18, 44);
     }
 
     const cubeScale = Math.min(82, Math.floor((splitX - 96) * 0.31));
     draw3DTorsionCube(Math.round(splitX / 2), 224, cubeScale);
 
     ctx.fillStyle = pal.moss;
-    if (activeWallFocus !== null) {
+    if (focusRow !== null) {
       drawMathRuns(
         ctx,
-        ["Wall m", { sub: String(activeWallFocus + 1) }, ": 49 of 343 cube points drop to 0"],
+        ["Wall m", { sub: String(focusRow + 1) }, ": 49 of 343 cube points drop to 0"],
         18,
         cssH - 18,
         "600 11px Archivo, sans-serif",
         11
       );
     } else {
-      drawMathRuns(
-        ctx,
-        ["343 cube points · 49 zeros per wall · click m", { sub: "1" }, "..m", { sub: "4" }, " to isolate"],
-        18,
-        cssH - 18,
-        "600 11px Archivo, sans-serif",
-        11
-      );
+      const stageFooter =
+        interStage === 1
+          ? "Step 1/3: 343 cube → 49 points on Wall 1"
+          : interStage === 2
+            ? "Step 2/3: 49 → 7 points where 2 walls cross"
+            : `343 → 49 → 7 → 1 point (${inter.uniquePt.z1},${inter.uniquePt.z2},${inter.uniquePt.z3}) mod 7`;
+      ctx.font = "600 11px Archivo, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(stageFooter, 18, cssH - 18);
     }
 
     const rx = splitX + 20;
@@ -460,7 +595,7 @@ export function renderKiltzStage1Hyperplanes(
     ctx.font = "400 11px Archivo, sans-serif";
     ctx.textAlign = "left";
     ctx.fillText(
-      `Key d = ${trace.secretD} sets frame M: click any wall to inspect its parallel sheets`,
+      `Each wall divides surviving candidates by 7 · click a wall to isolate`,
       rx,
       44
     );
@@ -469,25 +604,25 @@ export function renderKiltzStage1Hyperplanes(
     const rowStep = 28;
     for (let i = 0; i < 4; i++) {
       const ry = rowTop + i * rowStep;
-      const revealed = i < revealedWalls;
-      const isFocused = activeWallFocus === i;
-      const dimmed = activeWallFocus !== null && !isFocused;
+      const role = wallRoleInfo(i);
+      const isHighlight = focusRow !== null ? focusRow === i : role.current;
+      const dimmed = focusRow !== null ? focusRow !== i : !role.active;
 
       hyperplaneRows.push({ row: i, x: rx, y: ry, w: rw, h: 24 });
 
-      if (isFocused) {
+      if (isHighlight) {
         ctx.fillStyle = withAlpha(colors[i], 0.12);
         ctx.fillRect(rx, ry, rw, 24);
         ctx.strokeStyle = withAlpha(colors[i], 0.65);
         ctx.lineWidth = 1;
         ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, 23);
       } else {
-        ctx.fillStyle = withAlpha(pal.inkPrimary, revealed ? 0.03 : 0.01);
+        ctx.fillStyle = withAlpha(pal.inkPrimary, role.active ? 0.03 : 0.012);
         ctx.fillRect(rx, ry, rw, 24);
       }
 
       ctx.save();
-      ctx.globalAlpha = !revealed ? 0.28 : dimmed ? 0.42 : 1;
+      ctx.globalAlpha = dimmed ? 0.34 : 1;
 
       ctx.fillStyle = colors[i];
       ctx.fillRect(rx + 8, ry + 8, 8, 8);
@@ -502,18 +637,26 @@ export function renderKiltzStage1Hyperplanes(
         11
       );
 
-      ctx.textAlign = "right";
-      ctx.font = "400 11px Archivo, sans-serif";
-      ctx.fillStyle = isFocused ? colors[i] : pal.inkFaint;
-      ctx.fillText(
-        revealed ? `${KILTZ_TOY_R * KILTZ_TOY_R} zeros in cube` : "pending",
-        rx + rw - 8,
-        ry + 16
-      );
+      ctx.fillStyle = isHighlight ? colors[i] : pal.inkFaint;
+      if (i === r3 && focusRow === null) {
+        drawMathRuns(
+          ctx,
+          ["+ 4th dim (z", { sub: "4" }, ")"],
+          rx + rw - 8,
+          ry + 16,
+          "500 11px Archivo, sans-serif",
+          11,
+          "right"
+        );
+      } else {
+        ctx.textAlign = "right";
+        ctx.font = `${isHighlight ? 600 : 400} 11px Archivo, sans-serif`;
+        ctx.fillText(role.active ? role.stepTag : "waiting", rx + rw - 8, ry + 16);
+      }
       ctx.restore();
     }
 
-    const divY = 182;
+    const divY = 180;
     ctx.strokeStyle = pal.frameBorder;
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -524,16 +667,22 @@ export function renderKiltzStage1Hyperplanes(
     ctx.fillStyle = pal.inkPrimary;
     drawMathRuns(
       ctx,
-      ["One-shot 4-of-4 key lock · F(W, u(X)) ≡ W", { sup: "4" }, " (mod 19)"],
+      ["Combine small primes r (CRT) → F(W, u(X)) ≡ W", { sup: "4" }, " (mod 19)"],
       rx,
-      204,
+      202,
       "600 12px Archivo, sans-serif",
       12
     );
     ctx.fillStyle = pal.inkFaint;
     ctx.font = "400 11px Archivo, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText("Each key X tests all 4 colored walls at once · click 0..18 to move d", rx, 222);
+    ctx.fillText(
+      lockSnapped
+        ? "Reconstructed check snaps shut at one key · click 0..18 to move d"
+        : "Narrowing mod-7 cube first (343 → 49 → 7 → 1) before CRT key check...",
+      rx,
+      220
+    );
 
     const gap = 3;
     const slotW = Math.floor((rw - gap * (KILTZ_TOY_ELL - 1)) / KILTZ_TOY_ELL);
@@ -553,35 +702,42 @@ export function renderKiltzStage1Hyperplanes(
         h: 4 * (pipH + pipGap) + tileH + 14,
       });
 
+      const isScanned = scanCursorX === cand.x;
       for (let r = 0; r < 4; r++) {
         const py = pipBottomY - (r + 1) * pipH - r * pipGap;
         const matched = cand.matchedRows.includes(r);
-        const lit = matched && (cand.isMatch ? lockReveal > r * 0.2 : true);
-        ctx.fillStyle = lit ? colors[r] : withAlpha(pal.inkPrimary, 0.05);
+        const lit = matched && lockSnapped;
+        ctx.fillStyle = lit
+          ? colors[r]
+          : isScanned
+            ? withAlpha(pal.moss, 0.24)
+            : withAlpha(pal.inkPrimary, 0.05);
         ctx.fillRect(bx + 2, py, Math.max(6, slotW - 4), pipH);
-        ctx.strokeStyle = lit ? colors[r] : pal.frameBorder;
+        ctx.strokeStyle = lit ? colors[r] : isScanned ? pal.moss : pal.frameBorder;
         ctx.lineWidth = 0.7;
         ctx.strokeRect(bx + 2.5, py + 0.5, Math.max(5, slotW - 5), pipH - 1);
       }
 
-      const solved = cand.isMatch && lockReveal > 0.35;
-      ctx.fillStyle = solved ? pal.moss : "transparent";
+      const solved = cand.isMatch && lockSnapped;
+      ctx.fillStyle = solved ? pal.moss : isScanned ? withAlpha(pal.moss, 0.14) : "transparent";
       ctx.fillRect(bx, tileY, slotW, tileH);
-      ctx.strokeStyle = solved ? pal.moss : pal.frameBorder;
+      ctx.strokeStyle = solved || isScanned ? pal.moss : pal.frameBorder;
       ctx.lineWidth = solved ? 1.5 : 0.8;
       ctx.strokeRect(bx + 0.5, tileY + 0.5, slotW - 1, tileH - 1);
 
       ctx.font = `${solved ? 700 : 400} 11px 'IBM Plex Mono', monospace`;
-      ctx.fillStyle = solved ? pal.paperBg : pal.inkFaint;
+      ctx.fillStyle = solved ? pal.paperBg : isScanned ? pal.moss : pal.inkFaint;
       ctx.textAlign = "center";
       ctx.fillText(String(cand.x), bx + slotW / 2, tileY + 16);
     }
 
     ctx.textAlign = "left";
-    ctx.fillStyle = pal.moss;
+    ctx.fillStyle = lockSnapped ? pal.moss : pal.inkFaint;
     ctx.font = "600 12px Archivo, sans-serif";
     ctx.fillText(
-      `One-shot match at X = ${trace.uniqueRoot} (4/4 walls) · no 20 Questions`,
+      lockSnapped
+        ? `One-shot CRT match at X = ${trace.uniqueRoot} · no 20 Questions`
+        : `Pinning mod-7 intersection (${interStage === 1 ? "49 left" : interStage === 2 ? "7 left" : "1 point"}) before CRT...`,
       rx,
       cssH - 18
     );
@@ -596,36 +752,38 @@ export function renderKiltzStage1Hyperplanes(
       11
     );
 
-    draw3DTorsionCube(Math.round(cssW / 2), 128, 48);
+    draw3DTorsionCube(Math.round(cssW / 2), 126, 48);
 
     ctx.fillStyle = pal.inkFaint;
-    if (activeWallFocus !== null) {
+    if (focusRow !== null) {
       drawMathRuns(
         ctx,
-        ["Wall m", { sub: String(activeWallFocus + 1) }, " parallel sheets (49 of 343 cube zeros)"],
+        ["Wall m", { sub: String(focusRow + 1) }, " parallel sheets (49 of 343 cube zeros)"],
         cssW / 2,
-        206,
+        204,
         "400 11px Archivo, sans-serif",
         11,
         "center"
       );
     } else {
-      drawMathRuns(
-        ctx,
-        ["z", { sub: "3" }, " = 1 plane + 2- & 3-wall crossings (49 zeros/wall)"],
+      ctx.font = "500 11px Archivo, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        interStage === 1
+          ? "Wall 1 cuts 343 cube points → 49"
+          : interStage === 2
+            ? "+ Wall 2 cuts 49 → 7-point line"
+            : `343 → 49 → 7 line → 1 pt (${inter.uniquePt.z1},${inter.uniquePt.z2},${inter.uniquePt.z3})`,
         cssW / 2,
-        206,
-        "400 11px Archivo, sans-serif",
-        11,
-        "center"
+        204
       );
     }
 
     ctx.strokeStyle = pal.frameBorder;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(12, 218);
-    ctx.lineTo(cssW - 12, 218);
+    ctx.moveTo(12, 216);
+    ctx.lineTo(cssW - 12, 216);
     ctx.stroke();
 
     const chipW = Math.floor((cssW - 24 - 6) / 2);
@@ -633,37 +791,50 @@ export function renderKiltzStage1Hyperplanes(
       const col = i % 2;
       const row = Math.floor(i / 2);
       const cx0 = 12 + col * (chipW + 6);
-      const cy0 = 228 + row * 24;
-      const isFocused = activeWallFocus === i;
+      const cy0 = 225 + row * 23;
+      const role = wallRoleInfo(i);
+      const isHighlight = focusRow !== null ? focusRow === i : role.current;
       hyperplaneRows.push({ row: i, x: cx0, y: cy0, w: chipW, h: 20 });
 
-      ctx.fillStyle = isFocused
+      ctx.fillStyle = isHighlight
         ? withAlpha(colors[i], 0.14)
-        : withAlpha(pal.inkPrimary, 0.03);
+        : withAlpha(pal.inkPrimary, role.active ? 0.03 : 0.015);
       ctx.fillRect(cx0, cy0, chipW, 20);
-      if (isFocused) {
+      if (isHighlight) {
         ctx.strokeStyle = withAlpha(colors[i], 0.65);
         ctx.lineWidth = 1;
         ctx.strokeRect(cx0 + 0.5, cy0 + 0.5, chipW - 1, 19);
       }
 
+      ctx.save();
+      ctx.globalAlpha = !role.active && focusRow === null ? 0.38 : 1;
       ctx.fillStyle = colors[i];
       ctx.fillRect(cx0 + 6, cy0 + 6, 7, 7);
       ctx.fillStyle = pal.inkPrimary;
       drawMathRuns(
         ctx,
         ["m", { sub: String(i + 1) }, `=${formatVec4(trace.M[i]).replace(/, /g, ",")}`],
-        cx0 + 18,
+        cx0 + 17,
         cy0 + 14,
         "500 11px 'IBM Plex Mono', monospace",
         11
       );
+      ctx.textAlign = "right";
+      ctx.font = "500 11px Archivo, sans-serif";
+      ctx.fillStyle = isHighlight ? colors[i] : pal.inkFaint;
+      ctx.fillText(role.shortTag, cx0 + chipW - 5, cy0 + 14);
+      ctx.restore();
     }
 
     ctx.fillStyle = pal.inkPrimary;
-    ctx.font = "600 11px Archivo, sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText("4-of-4 key lock · tap 0..18 to move secret d", 12, 294);
+    drawMathRuns(
+      ctx,
+      ["CRT across primes → F(W, u(X)) ≡ W", { sup: "4" }, " · tap 0..18"],
+      12,
+      290,
+      "600 11px Archivo, sans-serif",
+      11
+    );
 
     const tileW = Math.min(44, Math.floor((cssW - 24 - 9 * 3) / 10));
     const tileH = 38;
@@ -673,18 +844,23 @@ export function renderKiltzStage1Hyperplanes(
       const rIdx = cand.x < 10 ? 0 : 1;
       const cIdx = rIdx === 0 ? cand.x : cand.x - 10;
       const bx = 12 + cIdx * (tileW + gap);
-      const by = 304 + rIdx * (tileH + 8);
+      const by = 300 + rIdx * (tileH + 8);
       secretSlots.push({ d: cand.x, x: bx, y: by, w: tileW, h: tileH });
 
-      const solved = cand.isMatch && lockReveal > 0.35;
-      ctx.fillStyle = solved ? pal.moss : withAlpha(pal.inkPrimary, 0.02);
+      const solved = cand.isMatch && lockSnapped;
+      const isScanned = scanCursorX === cand.x;
+      ctx.fillStyle = solved
+        ? pal.moss
+        : isScanned
+          ? withAlpha(pal.moss, 0.14)
+          : withAlpha(pal.inkPrimary, 0.02);
       ctx.fillRect(bx, by, tileW, tileH);
-      ctx.strokeStyle = solved ? pal.moss : pal.frameBorder;
+      ctx.strokeStyle = solved || isScanned ? pal.moss : pal.frameBorder;
       ctx.lineWidth = solved ? 1.5 : 0.8;
       ctx.strokeRect(bx + 0.5, by + 0.5, tileW - 1, tileH - 1);
 
       ctx.font = `${solved ? 700 : 400} 11px 'IBM Plex Mono', monospace`;
-      ctx.fillStyle = solved ? pal.paperBg : pal.inkPrimary;
+      ctx.fillStyle = solved ? pal.paperBg : isScanned ? pal.moss : pal.inkPrimary;
       ctx.textAlign = "center";
       ctx.fillText(String(cand.x), bx + tileW / 2, by + 17);
 
@@ -692,20 +868,23 @@ export function renderKiltzStage1Hyperplanes(
       const startPipX = bx + Math.round((tileW - (4 * pipW + 3)) / 2);
       for (let wIdx = 0; wIdx < 4; wIdx++) {
         const matched = cand.matchedRows.includes(wIdx);
-        ctx.fillStyle = matched
-          ? solved
-            ? pal.paperBg
-            : colors[wIdx]
-          : withAlpha(solved ? pal.paperBg : pal.inkPrimary, 0.16);
+        ctx.fillStyle =
+          matched && lockSnapped
+            ? solved
+              ? pal.paperBg
+              : colors[wIdx]
+            : withAlpha(solved ? pal.paperBg : pal.inkPrimary, 0.16);
         ctx.fillRect(startPipX + wIdx * (pipW + 1), by + tileH - 9, pipW, 4);
       }
     }
 
     ctx.textAlign = "left";
-    ctx.fillStyle = pal.moss;
+    ctx.fillStyle = lockSnapped ? pal.moss : pal.inkFaint;
     ctx.font = "600 11px Archivo, sans-serif";
     ctx.fillText(
-      `One-shot match at X = ${trace.uniqueRoot} (4/4 walls) · no 20 Questions`,
+      lockSnapped
+        ? `One-shot CRT match at X = ${trace.uniqueRoot} · no 20 Questions`
+        : `Narrowing cube (${interStage === 1 ? "49" : interStage === 2 ? "7" : "1"} left) → CRT check...`,
       12,
       cssH - 16
     );
@@ -716,144 +895,199 @@ export function renderKiltzStage1Hyperplanes(
 
 /**
  * Part IV (2nd iteration: Kiltz, Dec 16):
- *   Left:  Draggable 3D Nested Copperplate Gimbal (outer u(x)P ring driving
- *          concentric tilted inner v(x)P 8-spoke Gram star with parallel plumb needle).
- *   Right: Tufte 6-vs-2 Exponent Unit Blocks (Y^6 -> Y^2) + Balance Sparkline
- *          (c(u) = kappa/u + u/2 dropping from sqrt(12) ~ 3.46 to 2.00).
+ *   Left:  Direct Plate-III visual continuation: 4 outer u(x)P steps each spawning an inner
+ *          v(x)P tip-to-tail arrow sum, contrasting Mismatched scale (cancels to noise)
+ *          against Matched scale (aligns constructively without denominator expansion).
+ *   Right: Tufte 6-vs-2 Exponent Unit Blocks (Y^6 -> Y^2) + Labeled Trade-off Curve
+ *          (c(u) = kappa/u + u/2 dropping from sqrt(12) ~ 3.46 to 2.00 across all curves).
  */
 export function renderKiltzStage4NestedSums(
   ctx: CanvasRenderingContext2D,
   opts: KiltzStageRenderOptions
 ): KiltzStageRenderResult {
-  const { progress, cssW, cssH, pal, orbitYaw = 0, orbitPitch = 0 } = opts;
+  const { progress, cssW, cssH, pal } = opts;
   const compact = cssW < 540;
   const atRest = progress <= 0.005;
 
-  const morph = atRest ? 1 : easeInOut(clamp01((progress - 0.18) / 0.52));
-  const yaw = 0.48 + orbitYaw + (atRest ? 0 : progress * 0.9);
-  const pitch = 0.36 + orbitPitch;
-  const activeOuterIdx = atRest ? 0 : Math.floor(progress * 6) % 6;
+  const morph = atRest ? 1 : easeInOut(clamp01((progress - 0.15) / 0.55));
+  const stepFloat = atRest ? 4 : Math.min(4, Math.max(0.25, progress * 4.4));
 
-  const draw3DNestedGimbal = (cx: number, cy: number, scale: number) => {
-    const outerTilt = 0.32;
-    const innerTilt = 1.05;
-    const outerSpin = atRest ? 0.25 : progress * Math.PI * 1.4;
-    const innerSpin = atRest ? 0 : progress * Math.PI * 0.9;
-
-    const ringPt = (r: number, theta: number, tiltX: number, tiltZ: number): Vec3 => {
-      const x0 = r * Math.cos(theta);
-      const y0 = 0;
-      const z0 = r * Math.sin(theta);
-      const y1 = y0 * Math.cos(tiltX) - z0 * Math.sin(tiltX);
-      const z1 = y0 * Math.sin(tiltX) + z0 * Math.cos(tiltX);
-      const x2 = x0 * Math.cos(tiltZ) - y1 * Math.sin(tiltZ);
-      const y2 = x0 * Math.sin(tiltZ) + y1 * Math.cos(tiltZ);
-      return { x: x2, y: y2, z: z1 };
-    };
-
-    const drawRing3D = (
-      r: number,
-      tiltX: number,
-      tiltZ: number,
-      stroke: string,
-      width: number,
-      dashed: boolean
-    ) => {
-      const steps = 64;
-      ctx.save();
-      if (dashed) ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = width;
-      ctx.beginPath();
-      for (let i = 0; i <= steps; i++) {
-        const th = (i / steps) * Math.PI * 2;
-        const p = project3D(ringPt(r, th, tiltX, tiltZ), yaw, pitch, cx, cy, scale);
-        if (i === 0) ctx.moveTo(p.x, p.y);
-        else ctx.lineTo(p.x, p.y);
-      }
-      ctx.stroke();
-      ctx.restore();
-    };
-
-    drawRing3D(1.02, outerTilt, 0.14, withAlpha(pal.moss, 0.55), 1.4, true);
-    drawRing3D(0.56, innerTilt, -0.22, pal.moss, 1.5, false);
-
+  const drawArrowSeg = (
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    color: string,
+    width: number,
+    headSize = 5.5
+  ) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
     ctx.beginPath();
-    for (let i = 0; i <= 48; i++) {
-      const th = (i / 48) * Math.PI * 2;
-      const p = project3D(ringPt(0.56, th, innerTilt, -0.22), yaw, pitch, cx, cy, scale);
-      if (i === 0) ctx.moveTo(p.x, p.y);
-      else ctx.lineTo(p.x, p.y);
-    }
-    ctx.closePath();
-    ctx.fillStyle = withAlpha(pal.moss, 0.08);
-    ctx.fill();
-
-    const plumbTop = project3D({ x: 0, y: 0.92, z: 0 }, yaw, pitch, cx, cy, scale);
-    const plumbBot = project3D({ x: 0, y: -0.92, z: 0 }, yaw, pitch, cx, cy, scale);
-    ctx.save();
-    ctx.setLineDash([2.5, 2.5]);
-    ctx.strokeStyle = withAlpha(pal.ochre, 0.72);
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(plumbTop.x, plumbTop.y);
-    ctx.lineTo(plumbBot.x, plumbBot.y);
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
     ctx.stroke();
-    ctx.restore();
 
-    const centerP = project3D({ x: 0, y: 0, z: 0 }, yaw, pitch, cx, cy, scale);
-    for (let i = 0; i < 6; i++) {
-      const th = outerSpin + (i * Math.PI * 2) / 6;
-      const v3 = ringPt(1.02, th, outerTilt, 0.14);
-      const p = project3D(v3, yaw, pitch, cx, cy, scale);
-      const isAct = i === activeOuterIdx;
+    const ang = Math.atan2(y1 - y0, x1 - x0);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x1 - headSize * Math.cos(ang - 0.45), y1 - headSize * Math.sin(ang - 0.45));
+    ctx.lineTo(x1 - headSize * Math.cos(ang + 0.45), y1 - headSize * Math.sin(ang + 0.45));
+    ctx.closePath();
+    ctx.fill();
+  };
 
-      ctx.strokeStyle = isAct ? pal.moss : withAlpha(pal.moss, 0.18);
-      ctx.lineWidth = isAct ? 1.8 : 0.9;
+  // Four deterministic inner arrow-sum headings (radians, standard screen Y-up before flip)
+  const BAD_ANGLES = [0.35, 2.55, -2.05, -0.55] as const;
+  const GOOD_ANGLES = [0.16, 0.24, 0.12, 0.21] as const;
+
+  const drawNestedBand = (
+    bx: number,
+    by: number,
+    bw: number,
+    bh: number,
+    aligned: boolean,
+    compactView: boolean
+  ) => {
+    const accent = aligned ? pal.moss : pal.oxblood;
+    const angles = aligned ? GOOD_ANGLES : BAD_ANGLES;
+
+    // Subtle open-paper mineral wash strip
+    ctx.fillStyle = withAlpha(accent, aligned ? 0.06 : 0.04);
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = withAlpha(accent, aligned ? 0.35 : 0.24);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(bx + bw, by);
+    ctx.stroke();
+
+    // Band title
+    ctx.fillStyle = accent;
+    ctx.font = `600 11px Archivo, sans-serif`;
+    ctx.textAlign = "left";
+    ctx.fillText(
+      aligned
+        ? compactView
+          ? "Matched scale (u → v): arrows add up"
+          : "Matched scale (u(x)P → v(x)P): inner sums stay aligned"
+        : compactView
+          ? "Unmatched scale: inner sums cancel out"
+          : "Unmatched scale (naive split): inner sums point at random",
+      bx + 8,
+      by + 15
+    );
+
+    // Left zone: 4 outer steps x = 0..3, each showing its miniature inner arrow
+    const leftW = Math.round(bw * (compactView ? 0.52 : 0.5));
+    const cellGap = 5;
+    const cellW = Math.floor((leftW - 14 - cellGap * 3) / 4);
+    const cellTop = by + 23;
+    const cellH = bh - 31;
+    const vecR = Math.min(cellW * 0.34, cellH * 0.34, 15);
+
+    for (let k = 0; k < 4; k++) {
+      const reveal = clamp01(stepFloat - k);
+      const cx0 = bx + 8 + k * (cellW + cellGap);
+      const midX = cx0 + cellW / 2;
+      const midY = cellTop + cellH / 2 - (compactView ? 3 : 4);
+
+      ctx.fillStyle = pal.paperBg;
+      ctx.fillRect(cx0, cellTop, cellW, cellH);
+      ctx.strokeStyle = reveal > 0.15 ? withAlpha(accent, 0.42) : pal.frameBorder;
+      ctx.lineWidth = 0.85;
+      ctx.strokeRect(cx0 + 0.5, cellTop + 0.5, cellW - 1, cellH - 1);
+
+      // Subtle reference compass dot
       ctx.beginPath();
-      ctx.moveTo(p.x, p.y);
-      ctx.lineTo(centerP.x, centerP.y);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, (isAct ? 5.6 : 3.6) * p.scale, 0, Math.PI * 2);
-      ctx.fillStyle = isAct ? pal.moss : pal.paperBg;
+      ctx.arc(midX, midY, 1.5, 0, Math.PI * 2);
+      ctx.fillStyle = pal.inkFaint;
       ctx.fill();
-      ctx.strokeStyle = pal.moss;
-      ctx.lineWidth = 1.3;
-      ctx.stroke();
+
+      if (reveal > 0.05) {
+        const a = angles[k];
+        const dx = Math.cos(a) * vecR * reveal;
+        const dy = -Math.sin(a) * vecR * reveal;
+        drawArrowSeg(midX - dx * 0.35, midY - dy * 0.35, midX + dx * 0.75, midY + dy * 0.75, accent, 1.7, 4.5);
+      }
+
+      ctx.fillStyle = pal.inkFaint;
+      ctx.font = "400 10px 'IBM Plex Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`x=${k}`, midX, cellTop + cellH - 3);
     }
 
-    const maxMag = Math.max(...LIVE_8CHILD_GRAM.children.map((c) => c.mag), 1);
-    for (const ch of LIVE_8CHILD_GRAM.children) {
-      const ang = Math.atan2(ch.im, ch.re) + innerSpin;
-      const frac = (ch.mag / maxMag) * 0.5;
-      const tip3 = ringPt(frac, ang, innerTilt, -0.22);
-      const tip = project3D(tip3, yaw, pitch, cx, cy, scale);
-      const isPivot = ch.bits === LIVE_8CHILD_GRAM.dominantBits;
+    // Small connector arrow between the 4 inner boxes and the tip-to-tail total
+    const arrowX = bx + leftW + 2;
+    const arrowY = cellTop + cellH / 2;
+    ctx.fillStyle = pal.inkFaint;
+    ctx.font = "500 11px Archivo, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("→", arrowX + 4, arrowY + 4);
 
-      ctx.strokeStyle = isPivot ? pal.moss : withAlpha(pal.ochre, 0.82);
-      ctx.lineWidth = isPivot ? 2.2 : 1.15;
-      ctx.beginPath();
-      ctx.moveTo(centerP.x, centerP.y);
-      ctx.lineTo(tip.x, tip.y);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(tip.x, tip.y, (isPivot ? 3.2 : 2) * tip.scale, 0, Math.PI * 2);
-      ctx.fillStyle = isPivot ? pal.moss : pal.ochre;
-      ctx.fill();
-    }
+    // Right zone: tip-to-tail sum of those exact 4 inner arrows!
+    const sumX0 = bx + leftW + 14;
+    const sumW = bw - leftW - 22;
+    const segLen = Math.min(sumW * 0.19, compactView ? 17 : 28);
+    const originX = aligned ? sumX0 + 8 : sumX0 + sumW * 0.44;
+    const originY = aligned
+      ? cellTop + cellH * (compactView ? 0.62 : 0.72)
+      : cellTop + cellH * (compactView ? 0.36 : 0.48);
 
     ctx.beginPath();
-    ctx.arc(centerP.x, centerP.y, 3.2, 0, Math.PI * 2);
+    ctx.arc(originX, originY, 2.2, 0, Math.PI * 2);
     ctx.fillStyle = pal.inkPrimary;
     ctx.fill();
+
+    let curX = originX;
+    let curY = originY;
+    for (let k = 0; k < 4; k++) {
+      const reveal = clamp01(stepFloat - k);
+      if (reveal <= 0.04) continue;
+      const a = angles[k];
+      const nx = curX + Math.cos(a) * segLen * reveal;
+      const ny = curY - Math.sin(a) * segLen * reveal;
+      drawArrowSeg(
+        curX,
+        curY,
+        nx,
+        ny,
+        withAlpha(accent, aligned ? 0.75 : 0.7),
+        1.5,
+        4.2
+      );
+      curX = nx;
+      curY = ny;
+    }
+
+    // Resultant vector from origin to chain tip
+    const netLen = Math.hypot(curX - originX, curY - originY);
+    if (stepFloat > 1.2 && netLen > 3) {
+      ctx.save();
+      if (!aligned) ctx.setLineDash([3, 2.5]);
+      drawArrowSeg(originX, originY, curX, curY, accent, aligned ? 2.4 : 1.6, aligned ? 6.5 : 4.5);
+      ctx.restore();
+    }
+
+    // Live magnitude verdict tag in bottom-right of band
+    const liveMag = segLen > 0 ? netLen / segLen : 0;
+    const doneSteps = stepFloat >= 3.85;
+    ctx.fillStyle = accent;
+    ctx.font = "600 11px 'IBM Plex Mono', monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(
+      doneSteps
+        ? `|S| = ${liveMag.toFixed(1)} · ${aligned ? "kept" : "lost"}`
+        : `|S| = ${liveMag.toFixed(1)}`,
+      bx + bw - 8,
+      by + bh - 5
+    );
   };
 
   const drawWorkDropProof = (bx: number, by: number, bw: number, compactView: boolean) => {
     const unitGap = 4;
-    const blockH = compactView ? 22 : 26;
+    const blockH = compactView ? 20 : 25;
     const unitW = Math.floor((bw - unitGap * 5) / 6);
 
     ctx.fillStyle = pal.oxblood;
@@ -865,7 +1099,7 @@ export function renderKiltzStage4NestedSums(
     ctx.textAlign = "right";
     ctx.fillText("c = √12 ≈ 3.46", bx + bw, by);
 
-    const y1 = by + 8;
+    const y1 = by + 7;
     for (let i = 0; i < 6; i++) {
       const ux = bx + i * (unitW + unitGap);
       const isLift = i < 2;
@@ -882,10 +1116,10 @@ export function renderKiltzStage4NestedSums(
     ctx.fillStyle = pal.inkFaint;
     ctx.font = "400 11px Archivo, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("curve lift (2)", bx + unitW + unitGap / 2, y1 + blockH + 14);
-    ctx.fillText("2g digit levels (4)", bx + 4 * unitW + 3.5 * unitGap, y1 + blockH + 14);
+    ctx.fillText("curve lift (2)", bx + unitW + unitGap / 2, y1 + blockH + 13);
+    ctx.fillText("2g digit levels (4)", bx + 4 * unitW + 3.5 * unitGap, y1 + blockH + 13);
 
-    const yLabel2 = y1 + blockH + (compactView ? 28 : 34);
+    const yLabel2 = y1 + blockH + (compactView ? 27 : 33);
     ctx.fillStyle = pal.moss;
     ctx.font = "600 11px Archivo, sans-serif";
     ctx.textAlign = "left";
@@ -895,7 +1129,7 @@ export function renderKiltzStage4NestedSums(
     ctx.textAlign = "right";
     ctx.fillText("c = 2.00 (all curves)", bx + bw, yLabel2);
 
-    const y2 = yLabel2 + 8;
+    const y2 = yLabel2 + 7;
     for (let i = 0; i < 6; i++) {
       const ux = bx + i * (unitW + unitGap);
       const isKept = i < 2;
@@ -926,13 +1160,14 @@ export function renderKiltzStage4NestedSums(
     ctx.fillStyle = pal.moss;
     ctx.font = "400 11px Archivo, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("g levels (2)", bx + unitW + unitGap / 2, y2 + blockH + 14);
+    ctx.fillText("g levels (2)", bx + unitW + unitGap / 2, y2 + blockH + 13);
     ctx.font = "italic 400 11px Newsreader, Georgia, serif";
-    ctx.fillText("4 powers saved (no lift, no denom.)", bx + 4 * unitW + 3.5 * unitGap, y2 + blockH + 14);
+    ctx.fillText("4 powers saved (no lift, no denom.)", bx + 4 * unitW + 3.5 * unitGap, y2 + blockH + 13);
 
-    const spTitleY = y2 + blockH + (compactView ? 32 : 38);
-    const spTop = spTitleY + 10;
-    const spH = compactView ? 54 : 74;
+    // Labeled U-curve trade-off plot
+    const spTitleY = y2 + blockH + (compactView ? 30 : 35);
+    const spTop = spTitleY + 9;
+    const spH = compactView ? 48 : 68;
     const spL = bx + 2;
     const spR = bx + bw - 2;
     const spW = spR - spL;
@@ -944,17 +1179,19 @@ export function renderKiltzStage4NestedSums(
     const mapX = (u: number) => spL + ((u - uMin) / (uMax - uMin)) * spW;
     const mapY = (cVal: number) => spTop + spH - ((Math.min(cMax, cVal) - cMin) / (cMax - cMin)) * spH;
 
+    // Subtle L-axes (cost c on Y, block size u on X)
     ctx.strokeStyle = pal.frameBorder;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(spL, spTop + spH);
+    ctx.moveTo(spL, spTop);
+    ctx.lineTo(spL, spTop + spH);
     ctx.lineTo(spR, spTop + spH);
     ctx.stroke();
 
     ctx.fillStyle = pal.inkFaint;
     ctx.font = "400 11px Archivo, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText("Optimal block trade-off: κ/u + u/2", spL, spTitleY);
+    ctx.fillText("↑ cost c = κ/u + u/2 (valley floor sets speed)", spL, spTitleY);
 
     const drawCurve = (kappa: number, color: string, width: number, dashed: boolean) => {
       ctx.save();
@@ -991,7 +1228,7 @@ export function renderKiltzStage4NestedSums(
     ctx.font = "600 11px 'IBM Plex Mono', monospace";
     ctx.fillStyle = pal.oxblood;
     ctx.textAlign = "center";
-    ctx.fillText("√12 ≈ 3.46", zMinX, zMinY - 9);
+    ctx.fillText("√12 ≈ 3.46", zMinX, zMinY - 8);
 
     const curKappa = 6 - 4 * morph;
     drawCurve(curKappa, pal.moss, 2.2, false);
@@ -1006,11 +1243,19 @@ export function renderKiltzStage4NestedSums(
     ctx.font = "700 11px 'IBM Plex Mono', monospace";
     ctx.fillStyle = pal.moss;
     ctx.textAlign = "center";
-    ctx.fillText(morph > 0.85 ? "2.00" : kMinC.toFixed(2), kMinX + 4, kMinY + 13);
+    ctx.fillText(morph > 0.85 ? "2.00" : kMinC.toFixed(2), kMinX + 4, kMinY + 12);
+
+    // Plain-English X-axis labels below baseline
+    ctx.fillStyle = pal.inkFaint;
+    ctx.font = "400 11px Archivo, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("← smaller blocks (κ/u)", spL, spTop + spH + 13);
+    ctx.textAlign = "right";
+    ctx.fillText("(u/2) larger blocks →", spR, spTop + spH + 13);
   };
 
   if (!compact) {
-    const splitX = Math.round(cssW * 0.47);
+    const splitX = Math.round(cssW * 0.49);
 
     ctx.strokeStyle = pal.frameBorder;
     ctx.lineWidth = 1;
@@ -1022,30 +1267,25 @@ export function renderKiltzStage4NestedSums(
     ctx.fillStyle = pal.inkPrimary;
     ctx.font = "600 12px Archivo, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText("Sum inside a sum (outer u → inner v)", 18, 26);
+    ctx.fillText("Nested phase sums (outer u → inner v)", 18, 26);
 
     ctx.fillStyle = pal.inkFaint;
+    ctx.font = "400 11px Archivo, sans-serif";
+    ctx.fillText("Each outer step runs an inner Plate-III arrow sum; scale must match", 18, 44);
+
+    const lw = splitX - 34;
+    drawNestedBand(18, 62, lw, 126, false, false);
+    drawNestedBand(18, 202, lw, 134, true, false);
+
+    ctx.fillStyle = pal.moss;
     drawMathRuns(
       ctx,
-      ["Outer ring runs 2", { sup: "O(√log ℓ)" }, " aligned inner Gram stars · drag to orbit"],
+      ["Aligned inner sums preserve signal without the Y", { sup: "4" }, " denominator"],
       18,
-      44,
-      "400 11px Archivo, sans-serif",
+      cssH - 18,
+      "600 11px Archivo, sans-serif",
       11
     );
-
-    const cx = Math.round(splitX / 2);
-    draw3DNestedGimbal(cx, 198, Math.min(96, Math.floor((splitX - 70) * 0.34)));
-
-    ctx.fillStyle = pal.moss;
-    ctx.font = "600 11px Archivo, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("Outer sum u(x)P  ·  Inner star v(x)P", cx, 326);
-
-    ctx.textAlign = "left";
-    ctx.fillStyle = pal.moss;
-    ctx.font = "600 11px Archivo, sans-serif";
-    ctx.fillText("Matching scale keeps arrow cancellation alive across both rings", 18, cssH - 18);
 
     const rx = splitX + 20;
     const rw = cssW - rx - 18;
@@ -1058,7 +1298,7 @@ export function renderKiltzStage4NestedSums(
     ctx.font = "400 11px Archivo, sans-serif";
     ctx.fillText("Powers of block size Y drop 3× (from 6 down to 2)", rx, 44);
 
-    drawWorkDropProof(rx, 74, rw, false);
+    drawWorkDropProof(rx, 70, rw, false);
 
     ctx.fillStyle = pal.inkPrimary;
     ctx.font = "600 11px Archivo, sans-serif";
@@ -1068,20 +1308,16 @@ export function renderKiltzStage4NestedSums(
     ctx.fillStyle = pal.inkPrimary;
     ctx.font = "600 11px Archivo, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText("Sum inside a sum (outer u → inner v) · drag to orbit", 12, 20);
+    ctx.fillText("Nested phase sums: outer u(x)P → inner v(x)P", 12, 20);
 
-    draw3DNestedGimbal(Math.round(cssW / 2), 96, 52);
-
-    ctx.fillStyle = pal.inkFaint;
-    ctx.font = "400 11px Archivo, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("Matching scale keeps cancellation alive across both rings", cssW / 2, 172);
+    drawNestedBand(12, 30, cssW - 24, 70, false, true);
+    drawNestedBand(12, 106, cssW - 24, 72, true, true);
 
     ctx.strokeStyle = pal.frameBorder;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(12, 184);
-    ctx.lineTo(cssW - 12, 184);
+    ctx.moveTo(12, 186);
+    ctx.lineTo(cssW - 12, 186);
     ctx.stroke();
 
     drawWorkDropProof(12, 202, cssW - 24, true);
@@ -1089,7 +1325,7 @@ export function renderKiltzStage4NestedSums(
     ctx.fillStyle = pal.inkPrimary;
     ctx.font = "600 11px Archivo, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText("Holds for all elliptic curves (no special CM needed)", 12, cssH - 16);
+    ctx.fillText("Holds for all elliptic curves (no special CM needed)", 12, cssH - 14);
   }
 
   return {};
