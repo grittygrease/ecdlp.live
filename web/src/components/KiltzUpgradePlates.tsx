@@ -22,7 +22,7 @@ export function Plate1UpgradeSideBySide({
     <div className="lg:col-span-12 pt-5 mt-1 border-t border-ink/12 space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
         <h3 className="font-editorial italic text-base font-medium tracking-[-0.01em] text-ink leading-snug">
-          How Kiltz replaces 20 Questions with a one-shot 4D wall test
+          How Kiltz replaces 20 Questions with four 4D walls
         </h3>
         {onInspectInWalkthrough && (
           <button
@@ -30,7 +30,7 @@ export function Plate1UpgradeSideBySide({
             onClick={onInspectInWalkthrough}
             className="text-xs text-moss hover:underline underline-offset-2 cursor-pointer"
           >
-            Inspect 3D slice in walkthrough ↑
+            Inspect 4D walls in walkthrough ↑
           </button>
         )}
       </div>
@@ -71,21 +71,33 @@ export function Plate1UpgradeSideBySide({
             </span>
           </div>
           <p className="text-xs leading-[1.65] text-ink-body">
-            Kiltz builds two 4D vectors{" "}
+            Kiltz embeds the problem in 4D space (four copies of the curve), building two 4D
+            vectors{" "}
             <code className="font-mono text-[11px] text-ink">
               u({secretD}) = {formatVec4(kiltzTrace.u)}
             </code>{" "}
-            and <code className="font-mono text-[11px] text-ink">v({secretD})</code> directly from{" "}
+            and <code className="font-mono text-[11px] text-ink">v({secretD})</code> from{" "}
             <code className="font-mono text-[11px] text-ink">P</code> and{" "}
             <code className="font-mono text-[11px] text-ink">Q</code> without knowing{" "}
-            <code className="font-mono text-[11px] text-ink">d</code>. Their four perpendicular
-            integer walls <code className="font-mono text-[11px] text-ink">M</code> carve{" "}
-            <code className="font-mono text-[11px] text-ink">49</code> zeros each in the mod-7
-            cube, and combining primes builds a polynomial{" "}
+            <code className="font-mono text-[11px] text-ink">d</code>. They define four
+            perpendicular integer walls <code className="font-mono text-[11px] text-ink">M</code>{" "}
+            where the secret vector vanishes. Because 4D space cannot be drawn directly, the
+            walkthrough above fixes the fourth coordinate (
+            <code className="font-mono text-[11px] text-ink">
+              z<Sub>4</Sub> = 2
+            </code>
+            ) to take a 3D{" "}
+            <code className="font-mono text-[11px] text-ink">7×7×7</code> slice where each wall
+            carves <code className="font-mono text-[11px] text-ink">49</code> zeros (plus a
+            horizontal{" "}
+            <code className="font-mono text-[11px] text-ink">
+              z<Sub>3</Sub> = 1
+            </code>{" "}
+            reference plane), and combining primes builds one check{" "}
             <code className="font-mono text-[11px] text-ink">
               F(W, u(X)) ≡ W<Sup>4</Sup> (mod 19)
             </code>{" "}
-            that matches all 4 walls only at{" "}
+            that fits all four walls only at{" "}
             <code className="font-mono text-[11px] text-moss font-semibold">
               X = {kiltzTrace.uniqueRoot}
             </code>
@@ -124,7 +136,7 @@ export function Plate4UpgradeSideBySide({
             onClick={onInspectInWalkthrough}
             className="text-xs text-moss hover:underline underline-offset-2 cursor-pointer"
           >
-            Inspect 3D gimbal in walkthrough ↑
+            Inspect nested sums in walkthrough ↑
           </button>
         )}
       </div>

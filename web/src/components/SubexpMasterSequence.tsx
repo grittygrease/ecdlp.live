@@ -94,11 +94,17 @@ const KILTZ_STAGES: readonly StageDescriptor[] = [
   {
     kind: "halve",
     numeral: "I",
-    label: "I. 4D Slice",
-    stopLabel: "4 perpendicular walls",
+    label: "I. 4D Walls",
+    stopLabel: "4D zero walls",
     differs: true,
-    summary:
-      "Skip 20 Questions: embed the problem in 4D curve space where the secret key defines four perpendicular zero-walls on a 7×7×7 grid, then test which key X in 0..18 fits all four walls at once.",
+    summary: (
+      <>
+        Skip 20 Questions: embed the key in 4D curve space (four copies of the curve) where the
+        secret defines four perpendicular zero-walls. Holding the fourth coordinate fixed (z
+        <Sub>4</Sub> = 2) takes a 3D 7×7×7 slice (49 zeros per wall), and one check finds which key
+        X in 0..18 fits all four walls at once.
+      </>
+    ),
   },
   {
     kind: "pinch",
@@ -496,7 +502,7 @@ export function SubexpMasterSequence({
   const liveTelemetry = (() => {
     if (activeStage.kind === "halve") {
       if (isKiltz) {
-        return `2nd · Part I/IV · d = ${secretD} · 4 perpendicular walls (49 zeros each in 7×7×7 cube) · one-shot lock at X = ${kiltzTrace.uniqueRoot}`;
+        return `2nd · Part I/IV · d = ${secretD} · 4 perpendicular walls on 3D slice (49 zeros each in 7×7×7 cube) · one-shot lock at X = ${kiltzTrace.uniqueRoot}`;
       }
       return `1st · Part I/IV · secret d = ${secretD} · base-4 digits (${trace.digits.join(", ")}) · [${secretD}]G = ${formatToyPoint(trace.targetPoint)} (${trace.steps.length} rounds)`;
     }

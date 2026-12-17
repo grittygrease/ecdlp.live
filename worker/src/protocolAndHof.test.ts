@@ -583,7 +583,7 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
     expect(subexpHtml).toContain("Small-CM √6 + 20√b");
     expect(subexpHtml).toContain("Kiltz c = 2 + 20√b");
     expect(subexpHtml).toContain("Kiltz general (Dec 16)");
-    expect(subexpHtml).toContain("How Kiltz replaces 20 Questions with a one-shot 4D wall test");
+    expect(subexpHtml).toContain("How Kiltz replaces 20 Questions with four 4D walls");
     expect(subexpHtml).toContain("Why nesting two sums cuts the constant from √12 to 2");
     expect(subexpHtml).toContain("Bare floors (k = 0)");
 

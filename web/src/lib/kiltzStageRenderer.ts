@@ -393,7 +393,7 @@ export function renderKiltzStage1Hyperplanes(
     ctx.fillStyle = pal.inkPrimary;
     drawMathRuns(
       ctx,
-      ["4-copy curve cube (mod 7 slice, z", { sub: "4" }, " = 2)"],
+      ["3D slice of 4D space (mod 7, z", { sub: "4" }, " = 2)"],
       18,
       26,
       "600 12px Archivo, sans-serif",
@@ -412,7 +412,7 @@ export function renderKiltzStage1Hyperplanes(
     } else {
       drawMathRuns(
         ctx,
-        ["Glass slice (z", { sub: "3" }, " = 1) + 2- & 3-wall crossings · drag to orbit"],
+        ["z", { sub: "3" }, " = 1 plane + 2- & 3-wall crossings · drag to orbit"],
         18,
         44,
         "400 11px Archivo, sans-serif",
@@ -427,7 +427,7 @@ export function renderKiltzStage1Hyperplanes(
     if (activeWallFocus !== null) {
       drawMathRuns(
         ctx,
-        ["Wall m", { sub: String(activeWallFocus + 1) }, ": 49 of 343 grid points drop to 0"],
+        ["Wall m", { sub: String(activeWallFocus + 1) }, ": 49 of 343 cube points drop to 0"],
         18,
         cssH - 18,
         "600 11px Archivo, sans-serif",
@@ -436,7 +436,7 @@ export function renderKiltzStage1Hyperplanes(
     } else {
       drawMathRuns(
         ctx,
-        ["343 grid points · 49 zeros per wall · click m", { sub: "1" }, "..m", { sub: "4" }, " to slice"],
+        ["343 cube points · 49 zeros per wall · click m", { sub: "1" }, "..m", { sub: "4" }, " to isolate"],
         18,
         cssH - 18,
         "600 11px Archivo, sans-serif",
@@ -506,7 +506,7 @@ export function renderKiltzStage1Hyperplanes(
       ctx.font = "400 11px Archivo, sans-serif";
       ctx.fillStyle = isFocused ? colors[i] : pal.inkFaint;
       ctx.fillText(
-        revealed ? `${trace.rowCellCounts[i]} zeros on slice` : "pending",
+        revealed ? `${KILTZ_TOY_R * KILTZ_TOY_R} zeros in cube` : "pending",
         rx + rw - 8,
         ry + 16
       );
@@ -589,7 +589,7 @@ export function renderKiltzStage1Hyperplanes(
     ctx.fillStyle = pal.inkPrimary;
     drawMathRuns(
       ctx,
-      ["4-copy cube (mod 7, z", { sub: "4" }, " = 2) · drag to orbit"],
+      ["3D slice of 4D space (z", { sub: "4" }, " = 2) · drag to orbit"],
       12,
       20,
       "600 11px Archivo, sans-serif",
@@ -602,7 +602,7 @@ export function renderKiltzStage1Hyperplanes(
     if (activeWallFocus !== null) {
       drawMathRuns(
         ctx,
-        ["Wall m", { sub: String(activeWallFocus + 1) }, " parallel sheets (49 zeros)"],
+        ["Wall m", { sub: String(activeWallFocus + 1) }, " parallel sheets (49 of 343 cube zeros)"],
         cssW / 2,
         206,
         "400 11px Archivo, sans-serif",
@@ -612,7 +612,7 @@ export function renderKiltzStage1Hyperplanes(
     } else {
       drawMathRuns(
         ctx,
-        ["Glass slice z", { sub: "3" }, " = 1 + 2- & 3-wall crossings"],
+        ["z", { sub: "3" }, " = 1 plane + 2- & 3-wall crossings (49 zeros/wall)"],
         cssW / 2,
         206,
         "400 11px Archivo, sans-serif",
