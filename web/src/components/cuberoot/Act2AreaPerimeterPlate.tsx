@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { Sub, Sup } from "@/components/MathText";
 import { clamp01, easeOutCubic, SvgSub, SvgSup } from "@/components/cuberoot/svgMath";
 import { formatFp2, fp2Pow, modR, type CubeRootTrace } from "@/lib/cubeRootTrace";
-import { cn } from "@/lib/format";
 
 interface Act2AreaPerimeterPlateProps {
   trace: CubeRootTrace;
@@ -11,7 +10,7 @@ interface Act2AreaPerimeterPlateProps {
 
 /**
  * Act 2 (Heart of Botrel's Paper): Visually proves how a geometric walk collapses
- *   2D Area (d x M = 48 additions -> r^(2/3), slower than Pollard's rho!)
+ *   2D Area (d x M = 48 additions -> r^(2/3), slower than Pollard's rho)
  * into
  *   1D Perimeter (d + M = 14 ops -> O~(r^(1/3)))
  * by summing columns vertically as geometric series u^h / (1 - v^h X) into ONE base-field
@@ -31,14 +30,20 @@ export function Act2AreaPerimeterPlate({ trace, progress }: Act2AreaPerimeterPla
     [rows, H, g]
   );
 
-  // Beats:
-  //   0.00 -> 0.28: Naive Area scan across all 6 x 8 = 48 cells
-  //   0.28 -> 0.68: Interior cells skipped; 8 column geometric series merge into N(X)/D(X) in F_1163[X]
-  //   0.68 -> 1.00: Power-series unroll drops all 6 coefficients 292, 489, 537, 971, 439, 964 into right margin
+  // Strict 4-beat causal staging:
+  //   0.00 -> 0.28: Beat 1 (Naive 6x8): scan interior cells row-by-row; hide tree/unroll clutter
+  //   0.28 -> 0.54: Beat 2 (Col series): skip 48 interior cells; collapse each column into u^h / (1 - v^h X)
+  //   0.54 -> 0.76: Beat 3 (Build N/D): pair conjugate fractions so i cancels into F_1163[X] -> N(X)/D(X)
+  //   0.76 -> 1.00: Beat 4 (Unroll M): sweep power series up and pop X^0..X^5 one by one
   const naivePhase = clamp01(progress / 0.28);
-  const treePhase = easeOutCubic(clamp01((progress - 0.26) / 0.42));
-  const unrollPhase = easeOutCubic(clamp01((progress - 0.66) / 0.34));
-  const skippedInterior = progress >= 0.3;
+  const colPhase = easeOutCubic(clamp01((progress - 0.28) / 0.24));
+  const mergePhase = easeOutCubic(clamp01((progress - 0.52) / 0.22));
+  const unrollPhase = easeOutCubic(clamp01((progress - 0.74) / 0.26));
+  const skippedInterior = progress >= 0.28;
+
+  const naiveScannedCount = Math.min(48, Math.max(1, Math.round(naivePhase * 48)));
+  const naiveDoneRows = Math.floor(naiveScannedCount / 8);
+  const unrollVisibleRows = unrollPhase <= 0.02 ? 0 : Math.min(rows.length, Math.ceil(unrollPhase * rows.length));
 
   const hSel = H[selectedCol];
   const colSample0 = matrix[0][selectedCol];
@@ -48,16 +53,16 @@ export function Act2AreaPerimeterPlate({ trace, progress }: Act2AreaPerimeterPla
   const pairH0 = H[pairIdx * 2];
   const pairH1 = H[pairIdx * 2 + 1];
 
-  // Desktop SVG coordinates (840 x 320)
-  const gx0 = 66;
-  const cellW = 47;
+  // Desktop SVG coordinates (840 x 334)
+  const gx0 = 56;
+  const cellW = 48;
   const cellH = 20;
   const gy0 = 42;
   const colX = (c: number) => gx0 + c * cellW + cellW / 2;
   const rowY = (r: number) => gy0 + r * cellH + cellH / 2;
   const outX = 468;
 
-  // Mobile SVG coordinates (326 x 252)
+  // Mobile SVG coordinates (326 x 258)
   const mx0 = 36;
   const mCellW = 28;
   const mCellH = 18;
@@ -67,12 +72,12 @@ export function Act2AreaPerimeterPlate({ trace, progress }: Act2AreaPerimeterPla
 
   return (
     <div className="space-y-3">
-      {/* DESKTOP (>= md): Full 840x320 Matrix-to-Perimeter Proof + Tufte Area vs. Perimeter Sidebar */}
+      {/* DESKTOP (>= md): Full 840x334 Matrix-to-Perimeter Proof + Synced Area vs. Perimeter Sidebar */}
       <div className="hidden md:block">
         <svg
-          viewBox="0 0 840 322"
+          viewBox="0 0 840 334"
           role="img"
-          aria-label="Act 2: A 6 by 8 geometric-walk matrix collapses from 48 row-by-row additions (Area d*M) to summing 8 column fractions into N(X)/D(X) and unrolling 6 coefficients (Perimeter d+M)"
+          aria-label="Act 2: A 6 by 8 geometric-walk matrix collapses from 48 row-by-row additions (Area d times M) to summing 8 column fractions into N(X)/D(X) and unrolling 6 coefficients (Perimeter d plus M)"
           className="w-full h-auto block select-none"
         >
           {/* Left-center zone header */}
@@ -88,7 +93,7 @@ export function Act2AreaPerimeterPlate({ trace, progress }: Act2AreaPerimeterPla
             const xL = gx0 + pIdx * 2 * cellW + 4;
             const xR = gx0 + (pIdx * 2 + 2) * cellW - 4;
             return (
-              <g key={`pair-top-${pIdx}`}>
+              <g key={`pair-top-${pIdx}`} opacity={skippedInterior ? 1 : 0.45}>
                 <path
                   d={`M ${xL} 37 L ${xL} 33 L ${xR} 33 L ${xR} 37`}
                   fill="none"
@@ -132,7 +137,8 @@ export function Act2AreaPerimeterPlate({ trace, progress }: Act2AreaPerimeterPla
               const y = gy0 + rIdx * cellH;
               const isColSel = cIdx === selectedCol;
               const linearIdx = rIdx * 8 + cIdx;
-              const scanned = !skippedInterior && linearIdx / 48 <= naivePhase + 0.04;
+              const scanned = !skippedInterior && linearIdx < naiveScannedCount;
+              const isCurrentScan = !skippedInterior && linearIdx === naiveScannedCount - 1;
               return (
                 <g
                   key={`cell-${rIdx}-${cIdx}`}
@@ -152,18 +158,34 @@ export function Act2AreaPerimeterPlate({ trace, progress }: Act2AreaPerimeterPla
                           : "var(--bg-paper)"
                     }
                     fillOpacity={
-                      isColSel && skippedInterior ? 0.9 : scanned ? 0.14 : skippedInterior ? 0.45 : 0.7
+                      isColSel && skippedInterior
+                        ? 0.92
+                        : isCurrentScan
+                          ? 0.32
+                          : scanned
+                            ? 0.14
+                            : skippedInterior
+                              ? 0.4
+                              : 0.72
                     }
-                    stroke={isColSel && skippedInterior ? "var(--tone-ochre-accent)" : "var(--ink-primary)"}
-                    strokeOpacity={isColSel && skippedInterior ? 0.75 : skippedInterior ? 0.1 : 0.22}
-                    strokeWidth="1"
+                    stroke={
+                      isColSel && skippedInterior
+                        ? "var(--tone-ochre-accent)"
+                        : isCurrentScan
+                          ? "var(--accent-crimson)"
+                          : "var(--ink-primary)"
+                    }
+                    strokeOpacity={
+                      isColSel && skippedInterior ? 0.8 : isCurrentScan ? 0.9 : skippedInterior ? 0.1 : 0.22
+                    }
+                    strokeWidth={isCurrentScan ? 1.5 : 1}
                   />
                   <text
                     x={x + cellW / 2}
                     y={y + 13}
                     textAnchor="middle"
                     fill={isColSel && skippedInterior ? "var(--ink-primary)" : "var(--ink-muted)"}
-                    fillOpacity={isColSel && skippedInterior ? 0.95 : skippedInterior ? 0.38 : 0.85}
+                    fillOpacity={isColSel && skippedInterior ? 0.95 : skippedInterior ? 0.32 : scanned ? 0.9 : 0.45}
                     fontSize="11"
                     className="font-mono"
                   >
@@ -173,7 +195,7 @@ export function Act2AreaPerimeterPlate({ trace, progress }: Act2AreaPerimeterPla
                       </>
                     ) : (
                       <>
-                        ·v<SvgSup exp={h} />
+                        ×v<SvgSup exp={h} />
                       </>
                     )}
                   </text>
@@ -182,22 +204,43 @@ export function Act2AreaPerimeterPlate({ trace, progress }: Act2AreaPerimeterPla
             })
           )}
 
-          {/* Ghost badge across skipped interior */}
-          {skippedInterior && (
-            <g opacity={0.2 + 0.8 * treePhase} pointerEvents="none">
+          {/* BEAT 1 ONLY: Uncluttered naive scan summary below the matrix (no tree/unroll ghosts!) */}
+          {!skippedInterior && (
+            <g>
               <rect
-                x={gx0 + 102}
-                y={gy0 + 44}
+                x={gx0}
+                y="184"
+                width="384"
+                height="62"
+                fill="var(--bg-paper)"
+                stroke="var(--accent-crimson)"
+                strokeOpacity="0.4"
+              />
+              <text x={gx0 + 192} y="208" textAnchor="middle" fill="var(--accent-crimson)" fontSize="12" fontWeight="600" className="font-sans">
+                Naive row-by-row scan: {naiveScannedCount} / 48 interior additions
+              </text>
+              <text x={gx0 + 192} y="228" textAnchor="middle" fill="var(--ink-secondary)" fontSize="11" className="font-sans">
+                Adding 8 orbit terms per row costs d × M ≈ r<SvgSup exp="2/3" after=" (slower than rho)" />
+              </text>
+            </g>
+          )}
+
+          {/* Ghost badge across skipped interior once Beat 2 begins */}
+          {skippedInterior && (
+            <g opacity={colPhase} pointerEvents="none">
+              <rect
+                x={gx0 + 106}
+                y={gy0 + 45}
                 width="172"
                 height="26"
                 fill="var(--bg-paper-lift)"
-                fillOpacity="0.92"
+                fillOpacity="0.93"
                 stroke="var(--ink-primary)"
-                strokeOpacity="0.2"
+                strokeOpacity="0.22"
               />
               <text
-                x={gx0 + 188}
-                y={gy0 + 61}
+                x={gx0 + 192}
+                y={gy0 + 62}
                 textAnchor="middle"
                 fill="var(--ink-secondary)"
                 fontSize="11"
@@ -209,227 +252,288 @@ export function Act2AreaPerimeterPlate({ trace, progress }: Act2AreaPerimeterPla
             </g>
           )}
 
-          {/* Column geometric series collapse -> 8 column fractions -> 4 real pairs -> 1 N(X)/D(X) */}
-          <g opacity={0.22 + 0.78 * treePhase}>
-            {H.map((h, cIdx) => {
-              const cx = colX(cIdx);
-              const isColSel = cIdx === selectedCol;
-              return (
-                <g key={`cf-${cIdx}`} onClick={() => setSelectedCol(cIdx)} className="cursor-pointer">
-                  <line
-                    x1={cx}
-                    y1={gy0 + 6 * cellH + 2}
-                    x2={cx}
-                    y2="178"
-                    stroke={isColSel ? "var(--accent-oxblood)" : "var(--tone-ochre-accent)"}
-                    strokeWidth={isColSel ? 1.8 : 1.1}
-                  />
-                  <rect
-                    x={cx - 21}
-                    y="179"
-                    width="42"
-                    height="32"
-                    fill={isColSel ? "var(--bg-paper-lift)" : "var(--tone-ochre-bg)"}
-                    stroke={isColSel ? "var(--accent-oxblood)" : "var(--tone-ochre-accent)"}
-                    strokeWidth={isColSel ? 1.6 : 1}
-                  />
-                  <text x={cx} y="191" textAnchor="middle" fill="var(--ink-primary)" fontSize="11" className="font-mono">
-                    u<SvgSup exp={h} />
-                  </text>
-                  <line x1={cx - 15} y1="195" x2={cx + 15} y2="195" stroke="var(--ink-primary)" strokeOpacity="0.35" />
-                  <text x={cx} y="207" textAnchor="middle" fill="var(--ink-secondary)" fontSize="11" className="font-mono">
-                    1-v<SvgSup exp={h} after="X" />
-                  </text>
-                </g>
-              );
-            })}
+          {/* BEAT 2+: 8 Column Geometric Series Fractions u^h / (1 - v^h X) */}
+          {colPhase > 0.01 && (
+            <g opacity={colPhase}>
+              {H.map((h, cIdx) => {
+                const cx = colX(cIdx);
+                const isColSel = cIdx === selectedCol;
+                return (
+                  <g key={`cf-${cIdx}`} onClick={() => setSelectedCol(cIdx)} className="cursor-pointer">
+                    <line
+                      x1={cx}
+                      y1={gy0 + 6 * cellH + 2}
+                      x2={cx}
+                      y2="177"
+                      stroke={isColSel ? "var(--accent-oxblood)" : "var(--tone-ochre-accent)"}
+                      strokeWidth={isColSel ? 1.8 : 1.1}
+                    />
+                    <rect
+                      x={cx - 22.5}
+                      y="178"
+                      width="45"
+                      height="34"
+                      fill={isColSel ? "var(--bg-paper-lift)" : "var(--tone-ochre-bg)"}
+                      stroke={isColSel ? "var(--accent-oxblood)" : "var(--tone-ochre-accent)"}
+                      strokeWidth={isColSel ? 1.6 : 1}
+                    />
+                    <text x={cx} y="190" textAnchor="middle" fill="var(--ink-primary)" fontSize="10.5" className="font-mono">
+                      u<SvgSup exp={h} />
+                    </text>
+                    <line x1={cx - 17} y1="195" x2={cx + 17} y2="195" stroke="var(--ink-primary)" strokeOpacity="0.35" />
+                    <text x={cx} y="207" textAnchor="middle" fill="var(--ink-secondary)" fontSize="10" className="font-mono">
+                      1-v<SvgSup exp={h} after="X" />
+                    </text>
+                  </g>
+                );
+              })}
+            </g>
+          )}
 
-            {/* Pair merges into base field F_1163[X] -> N(X)/D(X) */}
-            {[0, 1, 2, 3].map((pIdx) => {
-              const xL = colX(pIdx * 2);
-              const xR = colX(pIdx * 2 + 1);
-              const xM = (xL + xR) / 2;
-              return (
-                <g key={`pm-${pIdx}`}>
-                  <path
-                    d={`M ${xL} 211 C ${xL} 224, ${xM} 224, ${xM} 234`}
-                    fill="none"
-                    stroke="var(--tone-ochre-accent)"
-                    strokeWidth="1.2"
-                  />
-                  <path
-                    d={`M ${xR} 211 C ${xR} 224, ${xM} 224, ${xM} 234`}
-                    fill="none"
-                    stroke="var(--tone-ochre-accent)"
-                    strokeWidth="1.2"
-                  />
-                  <path
-                    d={`M ${xM} 234 C ${xM} 250, 254 246, 254 260`}
-                    fill="none"
-                    stroke="var(--accent-oxblood)"
-                    strokeWidth="1.4"
-                  />
-                  <circle cx={xM} cy="234" r="3" fill="var(--accent-oxblood)" />
-                </g>
-              );
-            })}
+          {/* BEAT 3+: Conjugate Pair Merges (i cancels into F_1163[X]) -> N(X)/D(X) */}
+          {mergePhase > 0.01 && (
+            <g opacity={mergePhase}>
+              {[0, 1, 2, 3].map((pIdx) => {
+                const xL = colX(pIdx * 2);
+                const xR = colX(pIdx * 2 + 1);
+                const xM = (xL + xR) / 2;
+                return (
+                  <g key={`pm-${pIdx}`}>
+                    <path
+                      d={`M ${xL} 212 C ${xL} 226, ${xM} 226, ${xM} 237`}
+                      fill="none"
+                      stroke="var(--tone-ochre-accent)"
+                      strokeWidth="1.2"
+                    />
+                    <path
+                      d={`M ${xR} 212 C ${xR} 226, ${xM} 226, ${xM} 237`}
+                      fill="none"
+                      stroke="var(--tone-ochre-accent)"
+                      strokeWidth="1.2"
+                    />
+                    <path
+                      d={`M ${xM} 237 C ${xM} 256, 248 252, 248 270`}
+                      fill="none"
+                      stroke="var(--accent-oxblood)"
+                      strokeWidth="1.4"
+                    />
+                    <circle cx={xM} cy="237" r="3.2" fill="var(--accent-oxblood)" />
+                  </g>
+                );
+              })}
 
-            {/* One rational fraction capsule */}
-            <rect
-              x="120"
-              y="260"
-              width="268"
-              height="44"
-              fill="var(--bg-paper-lift)"
-              stroke="var(--accent-oxblood)"
-              strokeWidth="1.8"
-            />
-            <text x="254" y="279" textAnchor="middle" fill="var(--accent-oxblood)" fontSize="12" fontWeight="600" className="font-mono">
-              N(X) / D(X) in 𝔽<SvgSub sub="1163" after="[X]" />
-            </text>
-            <text x="254" y="296" textAnchor="middle" fill="var(--ink-secondary)" fontSize="11" className="font-sans">
-              Sum d = 8 fractions once: O~(d) work
-            </text>
-          </g>
+              {/* Level-1 Frobenius base-field collapse pill */}
+              <rect
+                x="154"
+                y="244"
+                width="188"
+                height="18"
+                fill="var(--bg-paper-lift)"
+                fillOpacity="0.94"
+                stroke="var(--tone-ochre-accent)"
+                strokeOpacity="0.45"
+              />
+              <text x="248" y="256" textAnchor="middle" fill="var(--tone-ochre-accent)" fontSize="10.5" fontWeight="600" className="font-sans">
+                Conjugate pairs cancel i → 𝔽<SvgSub sub="1163" after="[X]" />
+              </text>
 
-          {/* Sweeping power-series unroll from N(X)/D(X) up into the M=6 output column */}
-          <g opacity={0.18 + 0.82 * unrollPhase}>
-            <path
-              d="M 388 282 C 446 282, 444 210, 466 152"
-              fill="none"
-              stroke="var(--accent-oxblood)"
-              strokeWidth="2.2"
-            />
-            <polygon points="468,147 461,155 469,157" fill="var(--accent-oxblood)" />
-            <text x="470" y="226" fill="var(--accent-oxblood)" fontSize="11" fontWeight="600" className="font-sans">
-              Unroll series
-            </text>
-            <text x="470" y="241" fill="var(--ink-secondary)" fontSize="11" className="font-sans">
-              O~(M) work
-            </text>
-            <text x="470" y="258" fill="var(--ink-muted)" fontSize="11" className="font-mono">
-              292 + 489X
-            </text>
-            <text x="470" y="272" fill="var(--ink-muted)" fontSize="11" className="font-mono">
-              + 537X<SvgSup exp="2" after=" + …" />
-            </text>
+              {/* Single rational fraction capsule */}
+              <rect
+                x="114"
+                y="270"
+                width="268"
+                height="46"
+                fill="var(--bg-paper-lift)"
+                stroke="var(--accent-oxblood)"
+                strokeWidth="1.8"
+              />
+              <text x="248" y="290" textAnchor="middle" fill="var(--accent-oxblood)" fontSize="12" fontWeight="600" className="font-mono">
+                N(X) / D(X) in 𝔽<SvgSub sub="1163" after="[X]" />
+              </text>
+              <text x="248" y="307" textAnchor="middle" fill="var(--ink-secondary)" fontSize="11" className="font-sans">
+                Sum d = 8 fractions once: Õ(d) work
+              </text>
+            </g>
+          )}
 
-            {/* Right-margin output column (all M=6 row sums) */}
-            {rows.map((r, rIdx) => {
-              const y = gy0 + rIdx * cellH;
-              const isColl = rIdx === trace.collision.j;
-              return (
-                <g key={`out-${rIdx}`}>
-                  <rect
-                    x={outX}
-                    y={y + 1}
-                    width="92"
-                    height={cellH - 2}
-                    fill={isColl ? "var(--bg-paper-lift)" : "var(--tone-teal-bg)"}
-                    stroke={isColl ? "var(--accent-crimson)" : "var(--tone-teal-accent)"}
-                    strokeWidth={isColl ? 1.6 : 1}
-                  />
-                  <text
-                    x={outX + 10}
-                    y={y + 13}
-                    fill="var(--ink-muted)"
-                    fontSize="11"
-                    className="font-mono"
-                  >
-                    X<SvgSup exp={rIdx} />
-                  </text>
-                  <text
-                    x={outX + 82}
-                    y={y + 13}
-                    textAnchor="end"
-                    fill={isColl ? "var(--accent-crimson)" : "var(--ink-primary)"}
-                    fontSize="11"
-                    fontWeight="600"
-                    className="font-mono"
-                  >
-                    {r.fingerprint}
-                  </text>
-                </g>
-              );
-            })}
-          </g>
+          {/* BEAT 4: Sweeping power-series unroll from N(X)/D(X) up into the M=6 output column */}
+          {unrollPhase > 0.01 && (
+            <g opacity={unrollPhase}>
+              <path
+                d="M 382 293 C 446 293, 444 218, 466 154"
+                fill="none"
+                stroke="var(--accent-oxblood)"
+                strokeWidth="2.2"
+              />
+              <polygon points="468,149 461,157 469,159" fill="var(--accent-oxblood)" />
+              <text x="470" y="226" fill="var(--accent-oxblood)" fontSize="11" fontWeight="600" className="font-sans">
+                Unroll series
+              </text>
+              <text x="470" y="241" fill="var(--ink-secondary)" fontSize="11" className="font-sans">
+                Õ(M) work
+              </text>
+              <text x="470" y="258" fill="var(--ink-muted)" fontSize="11" className="font-mono">
+                {rows[0].fingerprint} + {rows[1].fingerprint}X
+              </text>
+              <text x="470" y="272" fill="var(--ink-muted)" fontSize="11" className="font-mono">
+                + {rows[2].fingerprint}X<SvgSup exp="2" after=" + …" />
+              </text>
+            </g>
+          )}
 
-          {/* Right Tufte Sidebar (x = 588..828): Geometric Proof, 2D Area vs. 1D Perimeter */}
-          <line x1="582" y1="18" x2="582" y2="306" stroke="var(--ink-primary)" strokeOpacity="0.14" />
+          {/* Right-margin output column: populates row-by-row during Beat 1 OR sweeps in sequentially during Beat 4 */}
+          {rows.map((r, rIdx) => {
+            const y = gy0 + rIdx * cellH;
+            const isColl = rIdx === trace.collision.j;
+            const showFromNaive = !skippedInterior && rIdx < naiveDoneRows;
+            const showFromUnroll = skippedInterior && rIdx < unrollVisibleRows;
+            const visible = showFromNaive || showFromUnroll;
+            return (
+              <g key={`out-${rIdx}`} opacity={visible ? 1 : 0.14}>
+                <rect
+                  x={outX}
+                  y={y + 1}
+                  width="92"
+                  height={cellH - 2}
+                  fill={isColl && showFromUnroll ? "var(--bg-paper-lift)" : "var(--tone-teal-bg)"}
+                  stroke={isColl && showFromUnroll ? "var(--accent-crimson)" : "var(--tone-teal-accent)"}
+                  strokeWidth={isColl && showFromUnroll ? 1.6 : 1}
+                />
+                <text
+                  x={outX + 10}
+                  y={y + 13}
+                  fill="var(--ink-muted)"
+                  fontSize="11"
+                  className="font-mono"
+                >
+                  X<SvgSup exp={rIdx} />
+                </text>
+                <text
+                  x={outX + 82}
+                  y={y + 13}
+                  textAnchor="end"
+                  fill={isColl && showFromUnroll ? "var(--accent-crimson)" : "var(--ink-primary)"}
+                  fontSize="11"
+                  fontWeight="600"
+                  className="font-mono"
+                >
+                  {visible ? r.fingerprint : "···"}
+                </text>
+              </g>
+            );
+          })}
 
-          <text x="600" y="26" fill="var(--ink-primary)" fontSize="12" fontWeight="600" className="font-sans">
+          {/* Right Tufte Sidebar (x = 582..834): Synced Geometric Proof, 2D Area vs. 1D Perimeter */}
+          <line x1="580" y1="18" x2="580" y2="318" stroke="var(--ink-primary)" strokeOpacity="0.14" />
+
+          <text x="596" y="26" fill="var(--ink-primary)" fontSize="12" fontWeight="600" className="font-sans">
             Why it is faster: Area vs. Perimeter
           </text>
 
-          {/* Card 1: Naive Area d * M */}
-          <text x="600" y="54" fill="var(--ink-secondary)" fontSize="11" fontWeight="600" className="font-sans">
-            Naive: fill the whole grid
-          </text>
-          <rect
-            x="600"
-            y="64"
-            width="92"
-            height="62"
-            fill="var(--accent-crimson)"
-            fillOpacity="0.12"
-            stroke="var(--accent-crimson)"
-            strokeOpacity="0.55"
-          />
-          <text x="646" y="99" textAnchor="middle" fill="var(--accent-crimson)" fontSize="12" fontWeight="600" className="font-mono">
-            d × M
-          </text>
-          <text x="706" y="84" fill="var(--ink-primary)" fontSize="12" fontWeight="600" className="font-mono">
-            Area = r<SvgSup exp="2/3" />
-          </text>
-          <text x="706" y="102" fill="var(--ink-muted)" fontSize="11" className="font-sans">
-            48 additions here
-          </text>
-          <text x="706" y="118" fill="var(--accent-crimson)" fontSize="11" className="font-sans">
-            Slower than Pollard r<SvgSup exp="1/2" />
-          </text>
+          {/* Card 1: Naive Area d * M (Hero in Beat 1, quiet baseline in Beats 2-4) */}
+          <g opacity={!skippedInterior ? 1 : 0.62}>
+            <text x="596" y="54" fill="var(--ink-secondary)" fontSize="11" fontWeight="600" className="font-sans">
+              Naive: fill the whole grid
+            </text>
+            <rect
+              x="596"
+              y="64"
+              width="82"
+              height="58"
+              fill="var(--accent-crimson)"
+              fillOpacity={!skippedInterior ? 0.18 : 0.1}
+              stroke="var(--accent-crimson)"
+              strokeOpacity={!skippedInterior ? 0.85 : 0.45}
+              strokeWidth={!skippedInterior ? 1.6 : 1}
+            />
+            <text x="637" y="97" textAnchor="middle" fill="var(--accent-crimson)" fontSize="12" fontWeight="600" className="font-mono">
+              d × M
+            </text>
+            <text x="698" y="83" fill="var(--ink-primary)" fontSize="12" fontWeight="600" className="font-mono">
+              Area = r<SvgSup exp="2/3" />
+            </text>
+            <text x="698" y="101" fill="var(--ink-muted)" fontSize="11" className="font-sans">
+              48 additions here
+            </text>
+            <text x="698" y="117" fill="var(--accent-crimson)" fontSize="11" className="font-sans">
+              Slower than Pollard r<SvgSup exp="1/2" />
+            </text>
+          </g>
 
-          {/* Card 2: Botrel Perimeter d + M */}
-          <text x="600" y="164" fill="var(--accent-oxblood)" fontSize="11" fontWeight="600" className="font-sans">
-            Geometric walk: trace two edges
-          </text>
-          <rect
-            x="600"
-            y="174"
-            width="92"
-            height="62"
-            fill="transparent"
-            stroke="var(--ink-primary)"
-            strokeOpacity="0.18"
-            strokeDasharray="3 2"
-          />
-          {/* Bold Top Edge d + Bold Right Edge M */}
-          <line x1="600" y1="174" x2="692" y2="174" stroke="var(--tone-ochre-accent)" strokeWidth="3.2" />
-          <line x1="692" y1="174" x2="692" y2="236" stroke="var(--accent-oxblood)" strokeWidth="3.2" />
-          <text x="646" y="191" textAnchor="middle" fill="var(--tone-ochre-accent)" fontSize="11" fontWeight="600" className="font-mono">
-            build d
-          </text>
-          <text x="646" y="214" textAnchor="middle" fill="var(--ink-muted)" fontSize="11" className="font-sans">
-            interior
-          </text>
-          <text x="646" y="227" textAnchor="middle" fill="var(--ink-muted)" fontSize="11" className="font-sans">
-            skipped
-          </text>
-          <text x="706" y="194" fill="var(--accent-oxblood)" fontSize="12" fontWeight="600" className="font-mono">
-            d + M = O~(r<SvgSup exp="1/3" after=")" />
-          </text>
-          <text x="706" y="212" fill="var(--ink-secondary)" fontSize="11" className="font-sans">
-            8 + 6 = 14 ops here
-          </text>
-          <text x="706" y="228" fill="var(--accent-moss)" fontSize="11" fontWeight="600" className="font-sans">
-            Beats Pollard r<SvgSup exp="1/2" />
-          </text>
+          {/* Card 2: Botrel Perimeter d + M (Animates top edge d in Beat 2-3, right edge M in Beat 4!) */}
+          <g opacity={skippedInterior ? 1 : 0.32}>
+            <text x="596" y="160" fill="var(--accent-oxblood)" fontSize="11" fontWeight="600" className="font-sans">
+              Geometric walk: trace two edges
+            </text>
+            <rect
+              x="596"
+              y="182"
+              width="82"
+              height="58"
+              fill="transparent"
+              stroke="var(--ink-primary)"
+              strokeOpacity="0.18"
+              strokeDasharray="3 2"
+            />
+            {/* Animated Top Edge d (draws left -> right during colPhase/mergePhase) */}
+            <line
+              x1="596"
+              y1="182"
+              x2={596 + 82 * Math.max(colPhase, mergePhase)}
+              y2="182"
+              stroke="var(--tone-ochre-accent)"
+              strokeWidth="3.2"
+            />
+            <text x="637" y="176" textAnchor="middle" fill="var(--tone-ochre-accent)" fontSize="11" fontWeight="600" className="font-mono">
+              build d
+            </text>
+
+            {/* Animated Right Edge M (draws top -> bottom during unrollPhase) */}
+            <line
+              x1="678"
+              y1="182"
+              x2="678"
+              y2={182 + 58 * unrollPhase}
+              stroke="var(--accent-oxblood)"
+              strokeWidth="3.2"
+            />
+            <text
+              x="689"
+              y="211"
+              textAnchor="middle"
+              transform="rotate(90 689 211)"
+              fill={unrollPhase > 0.1 ? "var(--accent-oxblood)" : "var(--ink-muted)"}
+              fontSize="10.5"
+              fontWeight="600"
+              className="font-mono"
+            >
+              unroll M
+            </text>
+
+            <text x="637" y="208" textAnchor="middle" fill="var(--ink-muted)" fontSize="11" className="font-sans">
+              interior
+            </text>
+            <text x="637" y="221" textAnchor="middle" fill="var(--ink-muted)" fontSize="11" className="font-sans">
+              skipped
+            </text>
+
+            <text x="704" y="198" fill="var(--accent-oxblood)" fontSize="11.5" fontWeight="600" className="font-mono">
+              d + M = Õ(r<SvgSup exp="1/3" after=")" />
+            </text>
+            <text x="704" y="216" fill="var(--ink-secondary)" fontSize="11" className="font-sans">
+              8 + 6 = 14 ops here
+            </text>
+            <text x="704" y="232" fill="var(--accent-moss)" fontSize="11" fontWeight="600" className="font-sans">
+              Beats Pollard r<SvgSup exp="1/2" />
+            </text>
+          </g>
 
           {/* Scale footnote */}
-          <line x1="600" y1="256" x2="824" y2="256" stroke="var(--ink-primary)" strokeOpacity="0.12" />
-          <text x="600" y="276" fill="var(--ink-secondary)" fontSize="11" className="font-sans">
+          <line x1="596" y1="264" x2="830" y2="264" stroke="var(--ink-primary)" strokeOpacity="0.12" />
+          <text x="596" y="284" fill="var(--ink-secondary)" fontSize="11" className="font-sans">
             On BLS12-381 (r ≈ 2<SvgSup exp="255" after="):" />
           </text>
-          <text x="600" y="294" fill="var(--ink-muted)" fontSize="11" className="font-mono">
+          <text x="596" y="302" fill="var(--ink-muted)" fontSize="11" className="font-mono">
             d×M ≈ 2<SvgSup exp="170" after="  →  d+M ≈ 2" /><SvgSup exp="94" />
           </text>
         </svg>
@@ -438,7 +542,7 @@ export function Act2AreaPerimeterPlate({ trace, progress }: Act2AreaPerimeterPla
       {/* MOBILE (< md): 1:1 326px Matrix-to-Perimeter SVG + 2-column Area vs. Perimeter Cards */}
       <div className="block md:hidden space-y-3">
         <svg
-          viewBox="0 0 326 254"
+          viewBox="0 0 326 258"
           role="img"
           aria-label="Act 2: A 6 by 8 geometric-walk matrix skips 48 cells, sums 8 column fractions into N(X)/D(X), and unrolls all 6 outputs"
           className="w-full h-auto block select-none"
@@ -471,7 +575,7 @@ export function Act2AreaPerimeterPlate({ trace, progress }: Act2AreaPerimeterPla
               const x = mx0 + cIdx * mCellW;
               const y = my0 + rIdx * mCellH;
               const isColSel = cIdx === selectedCol;
-              const scanned = !skippedInterior && (rIdx * 8 + cIdx) / 48 <= naivePhase + 0.04;
+              const scanned = !skippedInterior && rIdx * 8 + cIdx < naiveScannedCount;
               return (
                 <g key={`mc-${rIdx}-${cIdx}`} onClick={() => setSelectedCol(cIdx)} className="cursor-pointer">
                   <rect
@@ -486,7 +590,7 @@ export function Act2AreaPerimeterPlate({ trace, progress }: Act2AreaPerimeterPla
                           ? "var(--accent-crimson)"
                           : "var(--bg-paper)"
                     }
-                    fillOpacity={isColSel && skippedInterior ? 0.95 : scanned ? 0.16 : skippedInterior ? 0.45 : 0.7}
+                    fillOpacity={isColSel && skippedInterior ? 0.95 : scanned ? 0.18 : skippedInterior ? 0.42 : 0.7}
                     stroke={isColSel && skippedInterior ? "var(--tone-ochre-accent)" : "var(--ink-primary)"}
                     strokeOpacity={isColSel && skippedInterior ? 0.85 : skippedInterior ? 0.12 : 0.22}
                   />
@@ -508,7 +612,7 @@ export function Act2AreaPerimeterPlate({ trace, progress }: Act2AreaPerimeterPla
           )}
 
           {skippedInterior && (
-            <g opacity={0.25 + 0.75 * treePhase} pointerEvents="none">
+            <g opacity={colPhase} pointerEvents="none">
               <rect
                 x={mx0 + 36}
                 y={my0 + 44}
@@ -534,98 +638,113 @@ export function Act2AreaPerimeterPlate({ trace, progress }: Act2AreaPerimeterPla
           )}
 
           {/* Right output column (6 streamed fingerprints) */}
-          <g opacity={0.2 + 0.8 * unrollPhase}>
-            {rows.map((r, rIdx) => {
-              const y = my0 + rIdx * mCellH;
-              const isColl = rIdx === trace.collision.j;
-              return (
-                <g key={`mo-${rIdx}`}>
-                  <rect
-                    x="270"
-                    y={y + 0.8}
-                    width="54"
-                    height={mCellH - 1.6}
-                    fill={isColl ? "var(--bg-paper-lift)" : "var(--tone-teal-bg)"}
-                    stroke={isColl ? "var(--accent-crimson)" : "var(--tone-teal-accent)"}
-                    strokeWidth={isColl ? 1.5 : 1}
-                  />
-                  <text
-                    x="297"
-                    y={y + 12.5}
-                    textAnchor="middle"
-                    fill={isColl ? "var(--accent-crimson)" : "var(--ink-primary)"}
-                    fontSize="11"
-                    fontWeight="600"
-                    className="font-mono"
-                  >
-                    {r.fingerprint}
-                  </text>
-                </g>
-              );
-            })}
-          </g>
+          {rows.map((r, rIdx) => {
+            const y = my0 + rIdx * mCellH;
+            const isColl = rIdx === trace.collision.j;
+            const visible = (!skippedInterior && rIdx < naiveDoneRows) || (skippedInterior && rIdx < unrollVisibleRows);
+            return (
+              <g key={`mo-${rIdx}`} opacity={visible ? 1 : 0.16}>
+                <rect
+                  x="270"
+                  y={y + 0.8}
+                  width="54"
+                  height={mCellH - 1.6}
+                  fill={isColl && skippedInterior ? "var(--bg-paper-lift)" : "var(--tone-teal-bg)"}
+                  stroke={isColl && skippedInterior ? "var(--accent-crimson)" : "var(--tone-teal-accent)"}
+                  strokeWidth={isColl && skippedInterior ? 1.5 : 1}
+                />
+                <text
+                  x="297"
+                  y={y + 12.5}
+                  textAnchor="middle"
+                  fill={isColl && skippedInterior ? "var(--accent-crimson)" : "var(--ink-primary)"}
+                  fontSize="11"
+                  fontWeight="600"
+                  className="font-mono"
+                >
+                  {visible ? r.fingerprint : "···"}
+                </text>
+              </g>
+            );
+          })}
 
-          {/* Column merges below the matrix -> N(X)/D(X) -> sweeping arrow up to outputs */}
-          <g opacity={0.25 + 0.75 * treePhase}>
-            {[0, 1, 2, 3].map((pIdx) => {
-              const xL = mColX(pIdx * 2);
-              const xR = mColX(pIdx * 2 + 1);
-              const xM = (xL + xR) / 2;
-              return (
-                <g key={`mpm-${pIdx}`}>
+          {!skippedInterior ? (
+            <g>
+              <rect x="24" y="160" width="278" height="50" fill="var(--bg-paper)" stroke="var(--accent-crimson)" strokeOpacity="0.4" />
+              <text x="163" y="182" textAnchor="middle" fill="var(--accent-crimson)" fontSize="11" fontWeight="600" className="font-sans">
+                Naive scan: {naiveScannedCount} / 48 additions
+              </text>
+              <text x="163" y="198" textAnchor="middle" fill="var(--ink-secondary)" fontSize="11" className="font-sans">
+                Adding every cell row-by-row scales as r<SvgSup exp="2/3" />
+              </text>
+            </g>
+          ) : (
+            <>
+              {/* Column merges below the matrix -> N(X)/D(X) */}
+              <g opacity={Math.max(0.2, mergePhase)}>
+                {[0, 1, 2, 3].map((pIdx) => {
+                  const xL = mColX(pIdx * 2);
+                  const xR = mColX(pIdx * 2 + 1);
+                  const xM = (xL + xR) / 2;
+                  return (
+                    <g key={`mpm-${pIdx}`}>
+                      <path
+                        d={`M ${xL} 138 C ${xL} 152, ${xM} 152, ${xM} 164`}
+                        fill="none"
+                        stroke="var(--tone-ochre-accent)"
+                        strokeWidth="1.2"
+                      />
+                      <path
+                        d={`M ${xR} 138 C ${xR} 152, ${xM} 152, ${xM} 164`}
+                        fill="none"
+                        stroke="var(--tone-ochre-accent)"
+                        strokeWidth="1.2"
+                      />
+                      <path
+                        d={`M ${xM} 164 C ${xM} 184, 148 182, 148 198`}
+                        fill="none"
+                        stroke="var(--accent-oxblood)"
+                        strokeWidth="1.4"
+                      />
+                      <circle cx={xM} cy="164" r="3" fill="var(--accent-oxblood)" />
+                    </g>
+                  );
+                })}
+
+                <rect
+                  x="44"
+                  y="198"
+                  width="206"
+                  height="46"
+                  fill="var(--bg-paper-lift)"
+                  stroke="var(--accent-oxblood)"
+                  strokeWidth="1.8"
+                />
+                <text x="147" y="216" textAnchor="middle" fill="var(--accent-oxblood)" fontSize="12" fontWeight="600" className="font-mono">
+                  N(X) / D(X) in 𝔽<SvgSub sub="1163" after="[X]" />
+                </text>
+                <text x="147" y="234" textAnchor="middle" fill="var(--ink-secondary)" fontSize="11" className="font-sans">
+                  Conjugate pairs cancel i once
+                </text>
+              </g>
+
+              {/* Unroll sweep up to right column */}
+              {unrollPhase > 0.02 && (
+                <g opacity={unrollPhase}>
                   <path
-                    d={`M ${xL} 138 C ${xL} 152, ${xM} 152, ${xM} 164`}
-                    fill="none"
-                    stroke="var(--tone-ochre-accent)"
-                    strokeWidth="1.2"
-                  />
-                  <path
-                    d={`M ${xR} 138 C ${xR} 152, ${xM} 152, ${xM} 164`}
-                    fill="none"
-                    stroke="var(--tone-ochre-accent)"
-                    strokeWidth="1.2"
-                  />
-                  <path
-                    d={`M ${xM} 164 C ${xM} 184, 148 182, 148 198`}
+                    d="M 250 220 C 296 220, 297 180, 297 142"
                     fill="none"
                     stroke="var(--accent-oxblood)"
-                    strokeWidth="1.4"
+                    strokeWidth="2.2"
                   />
-                  <circle cx={xM} cy="164" r="3" fill="var(--accent-oxblood)" />
+                  <polygon points="297,138 293,146 301,146" fill="var(--accent-oxblood)" />
+                  <text x="296" y="248" textAnchor="middle" fill="var(--accent-oxblood)" fontSize="11" fontWeight="600" className="font-sans">
+                    Unroll M
+                  </text>
                 </g>
-              );
-            })}
-
-            <rect
-              x="44"
-              y="198"
-              width="206"
-              height="44"
-              fill="var(--bg-paper-lift)"
-              stroke="var(--accent-oxblood)"
-              strokeWidth="1.8"
-            />
-            <text x="147" y="216" textAnchor="middle" fill="var(--accent-oxblood)" fontSize="12" fontWeight="600" className="font-mono">
-              N(X) / D(X) in 𝔽<SvgSub sub="1163" after="[X]" />
-            </text>
-            <text x="147" y="233" textAnchor="middle" fill="var(--ink-secondary)" fontSize="11" className="font-sans">
-              Sum 8 column series once
-            </text>
-          </g>
-
-          {/* Unroll sweep up to right column */}
-          <g opacity={0.2 + 0.8 * unrollPhase}>
-            <path
-              d="M 250 220 C 296 220, 297 180, 297 142"
-              fill="none"
-              stroke="var(--accent-oxblood)"
-              strokeWidth="2.2"
-            />
-            <polygon points="297,138 293,146 301,146" fill="var(--accent-oxblood)" />
-            <text x="296" y="246" textAnchor="middle" fill="var(--accent-oxblood)" fontSize="11" fontWeight="600" className="font-sans">
-              Unroll M
-            </text>
-          </g>
+              )}
+            </>
+          )}
         </svg>
 
         {/* 2-Column Area vs. Perimeter Summary Cards */}

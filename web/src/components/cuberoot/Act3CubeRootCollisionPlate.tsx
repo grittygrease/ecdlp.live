@@ -1,6 +1,7 @@
+import { useMemo } from "react";
 import { Sup } from "@/components/MathText";
 import { SvgSub, SvgSup } from "@/components/cuberoot/svgMath";
-import type { CubeRootTrace } from "@/lib/cubeRootTrace";
+import { invModR, modR, type CubeRootTrace } from "@/lib/cubeRootTrace";
 import { cn } from "@/lib/format";
 
 interface Act3CubeRootCollisionPlateProps {
@@ -13,24 +14,51 @@ interface Act3CubeRootCollisionPlateProps {
  *   1. Top 3-Step Reduction Bar explains WHY the exponent drops from 1/2 to 1/3:
  *      Unfolded r keys (Pollard rho = r^(1/2)) -> fold by d = r^(1/3) -> r^(2/3) buckets -> birthday sqrt(r^(2/3)) = r^(1/3).
  *   2. Spatial 12-Bucket Arena: Stream A (from known g) and Stream B (from secret target z = g^a) drop chips into
- *      the 4x3 grid of 12 coset buckets until BOTH land in the SAME bucket, revealing its 8 surviving candidate secrets.
+ *      the 4x3 grid of 12 coset buckets until the EXACT moment BOTH land in the SAME bucket, stopping immediately
+ *      and handing the 8 implied candidate secrets for `a` to Act 4.
  */
 export function Act3CubeRootCollisionPlate({
   trace,
   progress,
 }: Act3CubeRootCollisionPlateProps) {
-  const { streamA, streamB, collision, cosets } = trace;
-  const visibleCount = Math.max(
-    1,
-    Math.min(streamA.length, Math.ceil(progress * streamA.length + 0.05))
-  );
-  const showCollision = progress >= 0.68;
+  const { streamA, streamB, collision, cosets, params } = trace;
 
-  const visitedA = new Set(streamA.slice(0, visibleCount).map((e) => e.cosetId));
-  const visitedB = new Set(streamB.slice(0, visibleCount).map((e) => e.cosetId));
-  const collidedCoset = cosets[collision.cosetId];
+  // Exact causal stopping step: real birthday search halts the instant the first collision occurs.
+  const stopStep = Math.max(collision.j, collision.k);
+  const stopCount = stopStep + 1;
 
-  // Desktop 4x3 bucket grid coordinates inside 840x314 SVG (centered at x = 420: width 4*96 + 3*10 = 414)
+  // Compute exact visible counts for Stream A and Stream B so it is mathematically impossible
+  // for BOTH colliding dots to land inside the colliding bucket before `showCollision` fires.
+  const showCollision = progress >= 0.72;
+  const showSuspects = progress >= 0.88;
+
+  let visibleA: number;
+  let visibleB: number;
+  if (showCollision) {
+    visibleA = stopCount;
+    visibleB = stopCount;
+  } else if (stopStep === 0) {
+    visibleA = 1;
+    visibleB = 0;
+  } else {
+    const preDrops = Math.max(1, Math.min(stopStep, Math.ceil((progress / 0.72) * stopStep + 0.02)));
+    visibleA = preDrops;
+    visibleB = preDrops;
+  }
+
+  // Exact 8 surviving candidate secrets for `a`: a = eA * eB^-1 * h (mod r) for h in H
+  const suspectSecrets = useMemo(() => {
+    const scale = modR(collision.eA * invModR(collision.eB));
+    return params.H.map((h) => modR(h * scale)).sort((x, y) => x - y);
+  }, [params.H, collision.eA, collision.eB]);
+
+  const visitedA = new Set(streamA.slice(0, visibleA).map((e) => e.cosetId));
+  const visitedB = new Set(streamB.slice(0, visibleB).map((e) => e.cosetId));
+
+  // Highlight active step in the 3-step reduction rail (all full-readable at progress = 1)
+  const railPhase = progress < 0.25 ? 0 : progress < 0.72 ? 1 : 2;
+
+  // Desktop 4x3 bucket grid coordinates inside 840x324 SVG (centered at x = 420: width 4*96 + 3*10 = 414)
   const gridX0 = 213;
   const gridY0 = 88;
   const bW = 96;
@@ -51,10 +79,7 @@ export function Act3CubeRootCollisionPlate({
 
   // Route foreground collision arcs cleanly through the 10px inter-row channel whenever
   // the collided bucket is not on the facing outer column, so lines never cross another bucket.
-  const collLaneY =
-    collBox.row < 2
-      ? collBox.y + bH + bGap / 2
-      : collBox.y + bH + 7;
+  const collLaneY = collBox.row < 2 ? collBox.y + bH + bGap / 2 : collBox.y + bH + 7;
   const bothBottom = collBox.col > 0 && collBox.col < 3;
   const leftEndX = collBox.col === 0 ? collBox.x : bothBottom ? collBox.cx - 10 : collBox.cx;
   const leftEndY = collBox.col === 0 ? collBox.cy : collBox.y + bH;
@@ -70,7 +95,7 @@ export function Act3CubeRootCollisionPlate({
       ? `M 668 ${hitBy} C 644 ${hitBy}, 644 ${collBox.cy}, ${collBox.x + bW} ${collBox.cy}`
       : `M 668 ${hitBy} C 646 ${hitBy}, 646 ${collLaneY}, 634 ${collLaneY} L ${rightEndX + 6} ${collLaneY} Q ${rightEndX} ${collLaneY}, ${rightEndX} ${rightEndY}`;
 
-  // Mobile 4x3 bucket grid coordinates inside 326x178 SVG
+  // Mobile 4x3 bucket grid coordinates inside 326x172 SVG
   const mGridX0 = 4;
   const mGridY0 = 18;
   const mbW = 76;
@@ -86,22 +111,33 @@ export function Act3CubeRootCollisionPlate({
 
   return (
     <div className="space-y-3">
-      {/* DESKTOP (>= md): 840x314 SVG (also captured cleanly by scripts/generate-og-previews.mjs) */}
+      {/* DESKTOP (>= md): 840x324 SVG (also captured cleanly by scripts/generate-og-previews.mjs) */}
       <div className="hidden md:block">
         <svg
-          viewBox="0 0 840 314"
+          viewBox="0 0 840 324"
           role="img"
-          aria-label="Act 3: Folding r keys by d = r^(1/3) leaves r^(2/3) coset buckets, so two r^(1/3) streams collide inside one 8-key bucket"
+          aria-label="Act 3: Folding r keys by d = r^(1/3) leaves r^(2/3) coset buckets, so two r^(1/3) streams collide inside one bucket and narrow secret a to 8 suspects"
           className="w-full h-auto block select-none"
         >
-          {/* Top 3-Step Cube-Root Balance Rail (y = 4..60) */}
-          <rect x="12" y="4" width="222" height="54" fill="var(--bg-paper)" stroke="var(--ink-primary)" strokeOpacity="0.16" />
-          <text x="24" y="23" fill="var(--ink-muted)" fontSize="11" className="font-sans">
-            1. Unfolded keys: r (96 here)
-          </text>
-          <text x="24" y="44" fill="var(--ink-primary)" fontSize="12" fontWeight="600" className="font-mono">
-            Pollard rho: r<SvgSup exp="1/2" />
-          </text>
+          {/* Top 3-Step Cube-Root Balance Rail (y = 4..58) */}
+          <g opacity={railPhase === 0 || showCollision ? 1 : 0.72}>
+            <rect
+              x="12"
+              y="4"
+              width="222"
+              height="54"
+              fill="var(--bg-paper)"
+              stroke="var(--ink-primary)"
+              strokeOpacity={railPhase === 0 ? 0.45 : 0.16}
+              strokeWidth={railPhase === 0 ? 1.5 : 1}
+            />
+            <text x="24" y="23" fill="var(--ink-muted)" fontSize="11" className="font-sans">
+              1. Unfolded keys: r (96 here)
+            </text>
+            <text x="24" y="44" fill="var(--ink-primary)" fontSize="12" fontWeight="600" className="font-mono">
+              Pollard rho: r<SvgSup exp="1/2" />
+            </text>
+          </g>
 
           <line x1="238" y1="31" x2="292" y2="31" stroke="var(--ink-primary)" strokeOpacity="0.28" strokeWidth="1.2" />
           <polygon points="296,31 289,27 289,35" fill="var(--ink-primary)" fillOpacity="0.4" />
@@ -109,13 +145,24 @@ export function Act3CubeRootCollisionPlate({
             ÷ d (r<SvgSup exp="1/3" after=")" />
           </text>
 
-          <rect x="300" y="4" width="228" height="54" fill="var(--bg-paper)" stroke="var(--accent-oxblood)" strokeOpacity="0.35" />
-          <text x="312" y="23" fill="var(--ink-secondary)" fontSize="11" className="font-sans">
-            2. Coset buckets: r/d (12 here)
-          </text>
-          <text x="312" y="44" fill="var(--accent-oxblood)" fontSize="12" fontWeight="600" className="font-mono">
-            Only r<SvgSup exp="2/3" after=" buckets" />
-          </text>
+          <g opacity={railPhase >= 1 || showCollision ? 1 : 0.55}>
+            <rect
+              x="300"
+              y="4"
+              width="228"
+              height="54"
+              fill="var(--bg-paper)"
+              stroke="var(--accent-oxblood)"
+              strokeOpacity={railPhase === 1 ? 0.85 : 0.35}
+              strokeWidth={railPhase === 1 ? 1.6 : 1}
+            />
+            <text x="312" y="23" fill="var(--ink-secondary)" fontSize="11" className="font-sans">
+              2. Coset buckets: r/d (12 here)
+            </text>
+            <text x="312" y="44" fill="var(--accent-oxblood)" fontSize="12" fontWeight="600" className="font-mono">
+              Only r<SvgSup exp="2/3" after=" buckets" />
+            </text>
+          </g>
 
           <line x1="532" y1="31" x2="586" y2="31" stroke="var(--accent-oxblood)" strokeOpacity="0.45" strokeWidth="1.2" />
           <polygon points="590,31 583,27 583,35" fill="var(--accent-oxblood)" fillOpacity="0.65" />
@@ -123,24 +170,35 @@ export function Act3CubeRootCollisionPlate({
             √(r<SvgSup exp="2/3" after=")" />
           </text>
 
-          <rect x="594" y="4" width="234" height="54" fill="var(--bg-paper-lift)" stroke="var(--accent-oxblood)" strokeWidth="1.6" />
-          <text x="606" y="23" fill="var(--accent-oxblood)" fontSize="11" fontWeight="600" className="font-sans">
-            3. Balanced birthday cost
-          </text>
-          <text x="606" y="44" fill="var(--accent-oxblood)" fontSize="12" fontWeight="600" className="font-mono">
-            Build d + Stream M = O~(r<SvgSup exp="1/3" after=")" />
-          </text>
+          <g opacity={showCollision ? 1 : 0.55}>
+            <rect
+              x="594"
+              y="4"
+              width="234"
+              height="54"
+              fill="var(--bg-paper-lift)"
+              stroke="var(--accent-oxblood)"
+              strokeWidth={showCollision ? 1.8 : 1.1}
+            />
+            <text x="606" y="23" fill="var(--accent-oxblood)" fontSize="11" fontWeight="600" className="font-sans">
+              3. Balanced birthday cost
+            </text>
+            <text x="606" y="44" fill="var(--accent-oxblood)" fontSize="12" fontWeight="600" className="font-mono">
+              Build d + Stream M = Õ(r<SvgSup exp="1/3" after=")" />
+            </text>
+          </g>
 
           {/* Left column: Stream A (known base g) */}
           <text x="12" y="83" fill="var(--tone-teal-accent)" fontSize="12" fontWeight="600" className="font-sans">
             Stream A · N<SvgSub sub="A" after="/D" /><SvgSub sub="A" after=" from g" />
           </text>
           {streamA.map((entry, idx) => {
-            const revealed = idx < visibleCount;
+            const revealed = idx < visibleA;
+            const afterStop = showCollision && idx >= stopCount;
             const isHit = showCollision && idx === collision.j;
             const y = streamRowY(idx);
             return (
-              <g key={`sa-${idx}`} opacity={revealed ? 1 : 0.28}>
+              <g key={`sa-${idx}`} opacity={revealed ? 1 : afterStop ? 0.2 : 0.28}>
                 <rect
                   x="12"
                   y={y}
@@ -163,7 +221,7 @@ export function Act3CubeRootCollisionPlate({
                   fontWeight="600"
                   className="font-mono"
                 >
-                  T = {entry.fingerprint}
+                  {afterStop ? "stopped" : `T = ${entry.fingerprint}`}
                 </text>
               </g>
             );
@@ -174,11 +232,12 @@ export function Act3CubeRootCollisionPlate({
             Stream B · N<SvgSub sub="B" after="/D" /><SvgSub sub="B" after=" from z = g" /><SvgSup exp="a" />
           </text>
           {streamB.map((entry, idx) => {
-            const revealed = idx < visibleCount;
+            const revealed = idx < visibleB;
+            const afterStop = showCollision && idx >= stopCount;
             const isHit = showCollision && idx === collision.k;
             const y = streamRowY(idx);
             return (
-              <g key={`sb-${idx}`} opacity={revealed ? 1 : 0.28}>
+              <g key={`sb-${idx}`} opacity={revealed ? 1 : afterStop ? 0.2 : 0.28}>
                 <rect
                   x="668"
                   y={y}
@@ -197,7 +256,7 @@ export function Act3CubeRootCollisionPlate({
                   fontWeight="600"
                   className="font-mono"
                 >
-                  T = {entry.fingerprint}
+                  {afterStop ? "stopped" : `T = ${entry.fingerprint}`}
                 </text>
                 <text x="818" y={y + 16} textAnchor="end" fill="var(--ink-secondary)" fontSize="11" className="font-mono">
                   z<SvgSup exp={entry.multiplier} />
@@ -212,7 +271,7 @@ export function Act3CubeRootCollisionPlate({
           </text>
 
           {/* Subtle non-colliding trajectories drawn behind bucket boxes */}
-          {streamA.slice(0, visibleCount).map((entry, idx) => {
+          {streamA.slice(0, visibleA).map((entry, idx) => {
             if (showCollision && idx === collision.j) return null;
             const b = bucketRect(entry.cosetId);
             const sy = streamRowY(idx) + 12;
@@ -227,7 +286,7 @@ export function Act3CubeRootCollisionPlate({
               />
             );
           })}
-          {streamB.slice(0, visibleCount).map((entry, idx) => {
+          {streamB.slice(0, visibleB).map((entry, idx) => {
             if (showCollision && idx === collision.k) return null;
             const b = bucketRect(entry.cosetId);
             const sy = streamRowY(idx) + 12;
@@ -258,14 +317,14 @@ export function Act3CubeRootCollisionPlate({
                   height={bH}
                   fill={isColl ? "var(--bg-paper-lift)" : "var(--bg-paper)"}
                   stroke={isColl ? "var(--accent-crimson)" : "var(--ink-primary)"}
-                  strokeOpacity={isColl ? 1 : hitA || hitB ? 0.32 : 0.14}
+                  strokeOpacity={isColl ? 1 : hitA || hitB ? 0.34 : 0.14}
                   strokeWidth={isColl ? 2.2 : 1}
                 />
                 {isColl ? (
                   <>
                     <text
                       x={x + bW / 2}
-                      y={y + 16}
+                      y={y + 15}
                       textAnchor="middle"
                       fill="var(--accent-crimson)"
                       fontSize="11"
@@ -276,23 +335,23 @@ export function Act3CubeRootCollisionPlate({
                     </text>
                     <text
                       x={x + bW / 2}
-                      y={y + 31}
+                      y={y + 30}
                       textAnchor="middle"
                       fill="var(--ink-primary)"
-                      fontSize="11"
+                      fontSize="10.5"
                       className="font-mono"
                     >
-                      {c.sortedExponents.slice(0, 4).join(",")}
+                      {suspectSecrets.slice(0, 4).join(",")}
                     </text>
                     <text
                       x={x + bW / 2}
                       y={y + 44}
                       textAnchor="middle"
                       fill="var(--ink-primary)"
-                      fontSize="11"
+                      fontSize="10.5"
                       className="font-mono"
                     >
-                      {c.sortedExponents.slice(4).join(",")}
+                      {suspectSecrets.slice(4).join(",")}
                     </text>
                   </>
                 ) : (
@@ -352,7 +411,7 @@ export function Act3CubeRootCollisionPlate({
           {/* Bottom verdict explaining what the collision actually yields */}
           <text
             x="420"
-            y="298"
+            y="297"
             textAnchor="middle"
             fill={showCollision ? "var(--accent-crimson)" : "var(--ink-muted)"}
             fontSize="12"
@@ -361,14 +420,26 @@ export function Act3CubeRootCollisionPlate({
           >
             {showCollision ? (
               <>
-                Collision at T = {collision.fingerprint}: g<SvgSup exp={collision.eA} after=" and z" />
-                <SvgSup exp={collision.eB} after=" land in the same 8-key bucket → a·" />
-                {collision.eB} ≡ {collision.eA}·h (mod 97) leaves just 8 suspects
+                Hit in bucket T = {collision.fingerprint}: g<SvgSup exp={collision.eA} after=" and z" />
+                <SvgSup exp={collision.eB} after=" share an H-coset → a·" />
+                {collision.eB} ≡ {collision.eA}·h (mod 97) for one h ∈ H
               </>
             ) : (
-              "Dropping both rational power-series streams into the 12 coset buckets…"
+              `Step ${visibleA} of ${stopCount}: dropping Stream A and Stream B into the 12 coset buckets (no collision yet)...`
             )}
           </text>
+          {showCollision && (
+            <text
+              x="420"
+              y="316"
+              textAnchor="middle"
+              fill={showSuspects ? "var(--ink-primary)" : "var(--ink-muted)"}
+              fontSize="11"
+              className="font-mono"
+            >
+              8 surviving suspects for secret a: {`{${suspectSecrets.join(", ")}}`}
+            </text>
+          )}
         </svg>
       </div>
 
@@ -452,7 +523,7 @@ export function Act3CubeRootCollisionPlate({
           })}
         </svg>
 
-        {/* Expanded collided bucket verdict revealing the 8 suspects */}
+        {/* Expanded collided bucket verdict revealing the 8 surviving suspects for a */}
         <div
           className={cn(
             "ledger-status text-xs space-y-1.5",
@@ -470,17 +541,17 @@ export function Act3CubeRootCollisionPlate({
                 <span className="font-mono">
                   z<Sup>{collision.eB}</Sup>
                 </span>{" "}
-                land in the same 8-key bucket →{" "}
+                share a bucket →{" "}
                 <span className="font-mono">
                   a·{collision.eB} ≡ {collision.eA}·h (mod 97)
                 </span>
               </div>
               <div className="font-mono text-[11px] text-ink-secondary">
-                Bucket keys: {`{${collidedCoset.sortedExponents.join(", ")}}`}
+                8 suspects for a: {`{${suspectSecrets.join(", ")}}`}
               </div>
             </>
           ) : (
-            "Dropping both streams into the 12 coset buckets..."
+            `Step ${visibleA} of ${stopCount}: dropping both streams into the 12 coset buckets...`
           )}
         </div>
 
@@ -493,12 +564,13 @@ export function Act3CubeRootCollisionPlate({
             <div className="grid grid-cols-2 gap-1">
               {streamA.map((e, idx) => {
                 const isHit = showCollision && idx === collision.j;
+                const afterStop = showCollision && idx >= stopCount;
                 return (
                   <div
                     key={`msa-${idx}`}
                     className={cn(
                       "px-1.5 py-1 border flex justify-between",
-                      idx >= visibleCount && "opacity-35",
+                      (idx >= visibleA || afterStop) && "opacity-30",
                       isHit
                         ? "border-crimson bg-paper-lift text-crimson font-semibold"
                         : "border-[var(--tone-teal-border)] bg-[var(--tone-teal-bg)] text-ink"
@@ -507,7 +579,7 @@ export function Act3CubeRootCollisionPlate({
                     <span>
                       g<Sup>{e.multiplier}</Sup>
                     </span>
-                    <span>{e.fingerprint}</span>
+                    <span>{afterStop ? "·" : e.fingerprint}</span>
                   </div>
                 );
               })}
@@ -520,12 +592,13 @@ export function Act3CubeRootCollisionPlate({
             <div className="grid grid-cols-2 gap-1">
               {streamB.map((e, idx) => {
                 const isHit = showCollision && idx === collision.k;
+                const afterStop = showCollision && idx >= stopCount;
                 return (
                   <div
                     key={`msb-${idx}`}
                     className={cn(
                       "px-1.5 py-1 border flex justify-between",
-                      idx >= visibleCount && "opacity-35",
+                      (idx >= visibleB || afterStop) && "opacity-30",
                       isHit
                         ? "border-crimson bg-paper-lift text-crimson font-semibold"
                         : "border-oxblood/35 bg-paper-lift text-ink"
@@ -534,7 +607,7 @@ export function Act3CubeRootCollisionPlate({
                     <span>
                       z<Sup>{e.multiplier}</Sup>
                     </span>
-                    <span>{e.fingerprint}</span>
+                    <span>{afterStop ? "·" : e.fingerprint}</span>
                   </div>
                 );
               })}

@@ -1,9 +1,35 @@
-import { memo, useState } from "react";
+import { memo, type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { ArrowRight } from "@/components/icons";
-import { Pow2, Sup } from "@/components/MathText";
+import { Pow2, Sub, Sup } from "@/components/MathText";
+import { SvgSub, SvgSup } from "@/components/cuberoot/svgMath";
 import { DEPLOYED_CURVE_EXPOSURE, type DeployedCurveExposure } from "@/lib/cubeRootTrace";
 import { cn } from "@/lib/format";
+
+/** Formats inline factorization strings like `2^32 · p_29b · u^4` using native `<Sup>`/`<Sub>`. */
+function formatMathInline(text: string): ReactNode[] {
+  const parts = text.split(/([A-Za-z0-9]+\^[0-9]+|p_[0-9]+b)/g);
+  return parts.map((part, idx) => {
+    const powMatch = part.match(/^([A-Za-z0-9]+)\^([0-9]+)$/);
+    if (powMatch) {
+      return (
+        <span key={idx}>
+          {powMatch[1]}
+          <Sup>{powMatch[2]}</Sup>
+        </span>
+      );
+    }
+    const subMatch = part.match(/^p_([0-9]+b)$/);
+    if (subMatch) {
+      return (
+        <span key={idx}>
+          p<Sub>{subMatch[1]}</Sub>
+        </span>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
+}
 
 type CostModel = "unconditional" | "ideal";
 
@@ -276,10 +302,10 @@ export const CubeRootExposurePlate = memo(function CubeRootExposurePlate() {
             className="w-full h-auto block select-none"
           >
             <text x="148" y="20" fill="var(--ink-primary)" fontSize="12" fontWeight="600" className="font-sans">
-              Total work (log2 operations)
+              Total work (log<SvgSub sub="2" after=" operations)" />
             </text>
             <text x="568" y="20" fill="var(--ink-primary)" fontSize="12" fontWeight="600" className="font-sans">
-              Required RAM (log2 bytes)
+              Required RAM (log<SvgSub sub="2" after=" bytes)" />
             </text>
 
             <rect
@@ -305,7 +331,7 @@ export const CubeRootExposurePlate = memo(function CubeRootExposurePlate() {
                     strokeDasharray={b === 128 ? "3 3" : undefined}
                   />
                   <text x={gx} y={chartBottom + 16} textAnchor="middle" fill="var(--ink-muted)" fontSize="11" className="font-mono">
-                    2^{b}
+                    2<SvgSup exp={b} />
                   </text>
                 </g>
               );
@@ -332,13 +358,13 @@ export const CubeRootExposurePlate = memo(function CubeRootExposurePlate() {
                     fontSize="11"
                     className="font-mono"
                   >
-                    2^{b}
+                    2<SvgSup exp={b} />
                   </text>
                 </g>
               );
             })}
             <text x={earthRamX + 5} y="43" fill="var(--accent-ochre)" fontSize="11" fontWeight="600" className="font-sans">
-              Global storage (~2^75 B)
+              Global storage (~2<SvgSup exp="75" after=" B)" />
             </text>
 
             {DEPLOYED_CURVE_EXPOSURE.map((c, idx) => {
@@ -417,7 +443,7 @@ export const CubeRootExposurePlate = memo(function CubeRootExposurePlate() {
                     </text>
                   ) : isOffScaleWork ? (
                     <text x="512" y={y + 4} textAnchor="end" fill="var(--ink-muted)" fontSize="11" className="font-mono">
-                      &gt; 2^{Math.round(orbitBits)} →
+                      &gt; 2<SvgSup exp={Math.round(orbitBits)} after=" →" />
                     </text>
                   ) : (
                     orbitX !== null && (
@@ -432,7 +458,7 @@ export const CubeRootExposurePlate = memo(function CubeRootExposurePlate() {
                     </text>
                   ) : c.ramLog2Bytes > RAM_MAX ? (
                     <text x="812" y={y + 4} textAnchor="end" fill="var(--ink-muted)" fontSize="11" className="font-mono">
-                      2^{Math.round(c.ramLog2Bytes)} B →
+                      2<SvgSup exp={Math.round(c.ramLog2Bytes)} after=" B →" />
                     </text>
                   ) : (
                     ramX !== null && (
@@ -440,7 +466,7 @@ export const CubeRootExposurePlate = memo(function CubeRootExposurePlate() {
                         <line x1="568" y1={y} x2={ramX} y2={y} stroke="var(--accent-ochre)" strokeOpacity="0.55" strokeWidth="2.2" />
                         <circle cx={ramX} cy={y} r="3.8" fill="var(--accent-ochre)" />
                         <text x={Math.min(808, ramX + 7)} y={y + 4} fill="var(--ink-secondary)" fontSize="11" className="font-mono">
-                          2^{Math.round(c.ramLog2Bytes)}
+                          2<SvgSup exp={Math.round(c.ramLog2Bytes)} />
                         </text>
                       </>
                     )
@@ -543,7 +569,7 @@ export const CubeRootExposurePlate = memo(function CubeRootExposurePlate() {
           </dl>
 
           <p className="text-xs text-ink-body leading-relaxed">
-            <span className="font-mono text-[11px] text-ink-muted mr-2">r - 1: {selected.smoothSummary}</span>
+            <span className="font-mono text-[11px] text-ink-muted mr-2">r - 1: {formatMathInline(selected.smoothSummary)}</span>
             {selected.verdict}
           </p>
         </div>
