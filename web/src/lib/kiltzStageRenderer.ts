@@ -665,7 +665,7 @@ export function renderKiltzStage1Hyperplanes(
     ctx.textAlign = "left";
     ctx.fillText("4-of-4 key lock · tap 0..18 to move secret d", 12, 294);
 
-    const tileW = Math.min(29, Math.floor((cssW - 24 - 9 * 3) / 10));
+    const tileW = Math.min(44, Math.floor((cssW - 24 - 9 * 3) / 10));
     const tileH = 38;
     const gap = 3;
 
@@ -688,7 +688,7 @@ export function renderKiltzStage1Hyperplanes(
       ctx.textAlign = "center";
       ctx.fillText(String(cand.x), bx + tileW / 2, by + 17);
 
-      const pipW = Math.max(3, Math.floor((tileW - 10) / 4));
+      const pipW = Math.max(3, Math.min(7, Math.floor((tileW - 10) / 4)));
       const startPipX = bx + Math.round((tileW - (4 * pipW + 3)) / 2);
       for (let wIdx = 0; wIdx < 4; wIdx++) {
         const matched = cand.matchedRows.includes(wIdx);
