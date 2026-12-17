@@ -190,12 +190,12 @@ export const CURVE_DOSSIER: Record<CurveId, CurveDossier> = {
   "bls12-184": {
     category: "Pairing-friendly · Mini-BLS12 (k = 12, u = 0x73310b6c)",
     origin: "Constructed benchmark; not used in production. Scaled-down BLS12 stepping stone mirroring BLS12-381's polynomial family.",
-    weaknesses: "124-bit G_1 subgroup is curve-limited at 2^61 cold GLV rho (2^41 with precomputation; its 2,208-bit GF(p^12)* target field sits higher at 2^74 Special exTNFS); large cofactor requires strict subgroup checks.",
+    weaknesses: "19-bit-smooth r - 1 exposes cold G_T cube-root orbits (~2^47 unconditional, 2^41 ideal balance) below 60.7-bit G_1 GLV rho and 82.5-bit Special exTNFS; large cofactor requires strict subgroup checks.",
   },
   "bn-128": {
     category: "Pairing-friendly · Barreto-Naehrig (k = 12, h = 1)",
     origin: "Constructed benchmark; not used in production. Half-size Barreto-Naehrig stepping stone on the path to BN254.",
-    weaknesses: "G_1 GLV rho (2^63 cold / 2^44 precomputed) sits below Special exTNFS on its 1,536-bit target field (2^74), making G_1 the limiting classical front.",
+    weaknesses: "60.9-bit smooth part of r - 1 exposes cold G_T cube-root orbits (~2^48 unconditional, 2^42 ideal balance) below 62.5-bit G_1 GLV rho and 72.7-bit (6,2) SexTNFS, making G_T the limiting classical front.",
   },
   "ss-512": {
     category: "Pairing-friendly · Supersingular (y^2 = x^3 + x, k = 2, h = 4)",

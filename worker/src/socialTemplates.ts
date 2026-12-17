@@ -94,12 +94,12 @@ export const CURVE_HISTORICAL_BENCHMARKS: Partial<Record<CurveId, HistoricalBenc
     shortBenchmark: "384-bit size, 768-bit F_{p^2}* NFS (~2^60 precomp)",
   },
   "bls12-184": {
-    benchmarkNote: "Mini-BLS12 k=12 curve (184-bit p, 124-bit r, 2,208-bit F_{p^12}*): G1 GLV Pollard's rho (~2^61 ops) bridges MNT6-159 (~2^58) and BN-128 (2^64).",
-    shortBenchmark: "mini-BLS12 k=12, 124-bit G1 subgroup (~2^61 ops)",
+    benchmarkNote: "Mini-BLS12 k=12 (2,208-bit F_{p^12}*): smooth r-1 exposes ~2^47 GT cube-root orbits, below 2^61 G1 GLV rho.",
+    shortBenchmark: "mini-BLS12 k=12, ~2^47 GT cube-root vs 2^61 rho",
   },
   "bn-128": {
-    benchmarkNote: "With k=12 pushing the target field to 1,536 bits, 2^64 curve rho is the bottleneck again, 14 bits past 2017's 114-bit BN prime-field world record.",
-    shortBenchmark: "2^64 curve rho, 14 bits past 2017's 114-bit BN record",
+    benchmarkNote: "With k=12 (1,536-bit F_{p^12}*), smooth r-1 exposes ~2^48 GT cube-root orbits below 2^63 G1 GLV rho, 14 bits past 2017's 114-bit BN record.",
+    shortBenchmark: "GT cube-root (~2^48 vs 2^63 rho), 14 bits past 2017's 114-bit BN record",
   },
   "ss-512": {
     benchmarkNote: "Supersingular k=2 at classic Boneh-Franklin / PBC Type-A scale (512-bit p, 510-bit subgroup, 1,024-bit F_{p^2}*): ~2^70 NFS baseline (~2^65 under Multi-Plane Shared-FB K_0).",

@@ -68,10 +68,18 @@ describe("Cube-root pairing Gaussian-period rational-series engine (cubeRootTrac
   });
 
   it("keeps deployed curve exposure invariants consistent across pairing and prime curves", () => {
-    expect(DEPLOYED_CURVE_EXPOSURE.length).toBeGreaterThanOrEqual(7);
+    expect(DEPLOYED_CURVE_EXPOSURE.length).toBeGreaterThanOrEqual(9);
     const bls381 = DEPLOYED_CURVE_EXPOSURE.find((c) => c.id === "bls12-381")!;
     expect(bls381.unconditionalWorkLog2).toBeLessThan(bls381.nfsColdLog2!);
     expect(bls381.ramLog2Bytes).toBeGreaterThan(90);
+
+    const bls184 = DEPLOYED_CURVE_EXPOSURE.find((c) => c.id === "bls12-184")!;
+    expect(bls184.unconditionalWorkLog2).toBeLessThan(bls184.rhoLog2);
+    expect(bls184.ramLog2Bytes).toBeLessThan(55);
+
+    const bn128 = DEPLOYED_CURVE_EXPOSURE.find((c) => c.id === "bn-128")!;
+    expect(bn128.unconditionalWorkLog2).toBeLessThan(bn128.rhoLog2);
+    expect(bn128.ramLog2Bytes).toBeLessThan(55);
 
     const prime = DEPLOYED_CURVE_EXPOSURE.find((c) => c.id === "prime-curves")!;
     expect(prime.unconditionalWorkLog2).toBeNull();

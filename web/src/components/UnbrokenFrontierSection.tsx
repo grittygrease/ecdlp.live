@@ -231,39 +231,42 @@ export const UNBROKEN_FRONTIER_MATRIX: readonly UnbrokenFrontierEntry[] = [
     orderBits: "124b",
     bestAttack: (
       <>
-        G<Sub>1</Sub> GLV-6 Pollard’s ρ
+        G<Sub>T</Sub> Orbit Cube-Root (r<Sup>1/3</Sup>)
       </>
     ),
-    bestBits: "60.73b",
-    bestDelta: "plain 61.52b",
+    bestBits: "46.7b",
+    bestDelta: "ideal 41.1b",
     alternatives: [
       {
         label: (
           <>
-            Direct Λ<Sub>g</Sub>(p)
+            G<Sub>1</Sub> GLV-6 ρ
           </>
         ),
-        value: "150.17b (+89.44b loss)",
+        value: "60.73b (+14.0b; plain 61.52b)",
       },
-      { label: "MITM / Union", value: "Dominated" },
-      { label: "Split-tensor", value: "104.04b (+43.31b)" },
+      {
+        label: (
+          <>
+            G<Sub>T</Sub> STNFS
+          </>
+        ),
+        value: "82.49b (+35.8b)",
+      },
+      { label: "Split-tensor", value: "104.04b (+57.3b)" },
     ],
     buiumGain: "1×",
     buiumDetail: (
       <>
-        Φ<Sub>12</Sub> [1<Sup>4</Sup>]; G<Sub>T</Sub> STNFS 82.49b
+        Φ<Sub>12</Sub> [1<Sup>4</Sup>]
       </>
     ),
     verdict: (
       <>
-        Strictly G<Sub>1</Sub>-limited
+        G<Sub>T</Sub> Cube-Root-limited
       </>
     ),
-    verdictQualifier: (
-      <>
-        all G<Sub>T</Sub> trails by ≥ +21.8b
-      </>
-    ),
+    verdictQualifier: "19-bit smooth r - 1",
   },
   {
     curveId: "curve125",
@@ -301,40 +304,43 @@ export const UNBROKEN_FRONTIER_MATRIX: readonly UnbrokenFrontierEntry[] = [
     orderBits: "128b",
     bestAttack: (
       <>
-        G<Sub>1</Sub> GLV-6 Pollard’s ρ
+        G<Sub>T</Sub> Orbit Cube-Root (r<Sup>1/3</Sup>)
       </>
     ),
-    bestBits: "62.53b",
-    bestDelta: "plain 63.33b",
+    bestBits: "47.6b",
+    bestDelta: "ideal 42.3b",
     alternatives: [
       {
         label: (
           <>
-            Direct Λ<Sub>g</Sub>(p)
+            G<Sub>1</Sub> GLV-6 ρ
           </>
         ),
-        value: "134.46b (+71.93b loss)",
+        value: "62.53b (+14.9b; plain 63.33b)",
       },
-      { label: "MITM / Union", value: "Dominated" },
-      { label: "Split-tensor", value: "82.83b (+20.30b)" },
+      {
+        label: (
+          <>
+            G<Sub>T</Sub> (6,2) SexTNFS
+          </>
+        ),
+        value: "72.72b (+25.1b)",
+      },
+      { label: "Split-tensor", value: "82.83b (+35.2b)" },
     ],
     buiumGain: "3×",
     buiumEmphasized: true,
     buiumDetail: (
       <>
-        on K<Sub>3</Sub>; G<Sub>T</Sub> (6,2) SexTNFS 72.72b
+        on K<Sub>3</Sub>
       </>
     ),
     verdict: (
       <>
-        Strictly G<Sub>1</Sub>-limited
+        G<Sub>T</Sub> Cube-Root-limited
       </>
     ),
-    verdictQualifier: (
-      <>
-        all G<Sub>T</Sub> trails by ≥ +10.2b
-      </>
-    ),
+    verdictQualifier: "60.9b smooth r - 1",
   },
   {
     curveId: "eccp-131",

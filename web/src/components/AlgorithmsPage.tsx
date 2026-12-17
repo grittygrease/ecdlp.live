@@ -708,10 +708,8 @@ export function AlgorithmsPage() {
             Gautam Botrel’s December 2026 unconditional attack uses field addition inside a
             pairing’s target field <FieldStar exp="k" /> to fold smooth{" "}
             <code className="font-mono text-xs text-ink">r - 1</code> orbits into base-field
-            Gaussian periods and stream collisions from a rational fraction{" "}
-            <code className="font-mono text-xs text-ink">N(X)/D(X)</code>. It lowers total
-            arithmetic work on BLS12-381 to roughly <Pow2 exp={92.5} />–<Pow2 exp={95.9} /> with
-            zero heuristics and no auxiliary powers, while remaining blocked in practice by{" "}
+            Gaussian periods. It lowers total arithmetic work on BLS12-381 to roughly{" "}
+            <Pow2 exp={92.5} />–<Pow2 exp={95.9} />, while remaining blocked in practice by{" "}
             <code className="font-mono text-xs text-ink">Ω(r<Sup>1/3</Sup>)</code> RAM (~
             <Pow2 exp={96} /> B).
           </p>
@@ -891,19 +889,26 @@ export function AlgorithmsPage() {
                       size={14}
                     />
                     <Link to="/curve/bls12-184" className="hover:text-oxblood transition-colors">
-                      BLS12-184 (<Pow2 exp={61} />)
+                      BLS12-184 (<Pow2 exp={47} />)
                     </Link>
                   </div>
                   <p className="text-ink-body leading-[1.6]">
-                    Mini-BLS12 <code className="font-mono text-[11px]">k = 12</code> bridge (2,208-bit{" "}
+                    Mini-BLS12 <code className="font-mono text-[11px]">k = 12</code> (2,208-bit{" "}
                     <code className="font-mono text-[11px]">
                       <FieldStar exp="12" />
                     </code>
-                    ) limited by 61-bit cold GLV rho (41-bit precomputed) in its 124-bit{" "}
+                    ): 19-bit-smooth <code className="font-mono text-[11px]">r - 1</code> exposes{" "}
+                    <Link to="/cube-root" className="editorial-link text-ink hover:text-oxblood">
+                      <code className="font-mono text-[11px]">
+                        G<Sub>T</Sub>
+                      </code>{" "}
+                      cube-root orbits
+                    </Link>{" "}
+                    (41-bit ideal balance), well below 60.7-bit{" "}
                     <code className="font-mono text-[11px]">
                       G<Sub>1</Sub>
                     </code>{" "}
-                    subgroup.
+                    GLV rho and 82.5-bit STNFS.
                   </p>
                 </div>
               )}

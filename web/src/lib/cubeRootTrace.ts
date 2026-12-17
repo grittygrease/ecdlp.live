@@ -530,10 +530,10 @@ export const DEPLOYED_CURVE_EXPOSURE: readonly DeployedCurveExposure[] = [
     unconditionalWorkLog2: 94.3,
     ramLog2Bytes: 96.2,
     rhoLog2: 127.4,
-    nfsColdLog2: 108,
+    nfsColdLog2: 124,
     whereUsed: "Ethereum consensus, drand quicknet, Zcash, Filecoin",
     verdict:
-      "Fully exposed in total-work models (92.5–95.9b unconditional vs. ~108b STNFS), blocked in practice by ~2^96 B RAM.",
+      "Exposed in total work, yet blocked in practice by its memory wall far past global storage.",
   },
   {
     id: "bn254",
@@ -552,7 +552,7 @@ export const DEPLOYED_CURVE_EXPOSURE: readonly DeployedCurveExposure[] = [
     nfsColdLog2: 100,
     whereUsed: "Ethereum ecPairing (EIP-196/197), Groth16 zk-SNARKs",
     verdict:
-      "109.5-bit smooth part hits exact r^(1/3) = 2^84.5 balance, below cold STNFS (~2^100) at ~2^96 B RAM.",
+      "Smooth factors hit the ideal r^(1/3) balance below cold STNFS, still blocked by unrealizable RAM.",
   },
   {
     id: "bls12-377",
@@ -568,10 +568,10 @@ export const DEPLOYED_CURVE_EXPOSURE: readonly DeployedCurveExposure[] = [
     unconditionalWorkLog2: 100.9,
     ramLog2Bytes: 101.0,
     rhoLog2: 126.1,
-    nfsColdLog2: 108,
+    nfsColdLog2: 121,
     whereUsed: "Aleo, Celo Plumo, recursive zk-SNARK cycles (with BW6-761)",
     verdict:
-      "Smooth part stalls at 66.4 bits (short of 84.1b), forcing larger streams M = 2^92.9 but still below STNFS.",
+      "Smoothness stalls short of r^(1/3), widening the collision streams while staying below STNFS.",
   },
   {
     id: "bls24-509",
@@ -590,7 +590,7 @@ export const DEPLOYED_CURVE_EXPOSURE: readonly DeployedCurveExposure[] = [
     nfsColdLog2: 185,
     whereUsed: "High-margin 192-bit-class recursive zk-SNARK pairing curve",
     verdict:
-      "Largest asymptotic drop (~40 bits below 185b STNFS) because r - 1 = u^4(u^4 - 1) splits completely; requires ~2^147 B RAM.",
+      "Complete algebraic splitting of u^4(u^4 - 1) creates the widest asymptotic drop, still memory-walled.",
   },
   {
     id: "bw6-761",
@@ -609,7 +609,7 @@ export const DEPLOYED_CURVE_EXPOSURE: readonly DeployedCurveExposure[] = [
     nfsColdLog2: 132,
     whereUsed: "Outer verification curve paired with BLS12-377",
     verdict:
-      "88.8-bit smooth part leaves M = 2^144, slower than k = 6 STNFS (~2^132) on its 4,566-bit target field.",
+      "Partial smoothness leaves orbit streams slower than k = 6 STNFS on its 4,566-bit target field.",
   },
   {
     id: "mnt4-298",
@@ -628,7 +628,7 @@ export const DEPLOYED_CURVE_EXPOSURE: readonly DeployedCurveExposure[] = [
     nfsColdLog2: 75,
     whereUsed: "Retired libsnark recursive zk-SNARK cycle",
     verdict:
-      "Non-smooth r - 1 gives little orbit reduction (2^128 balance), far behind 4D-TNFS (2^75).",
+      "Non-smooth r - 1 blocks orbit reduction, leaving 4D-TNFS far ahead.",
   },
   {
     id: "rfc6509",
@@ -647,7 +647,45 @@ export const DEPLOYED_CURVE_EXPOSURE: readonly DeployedCurveExposure[] = [
     nfsColdLog2: 97,
     whereUsed: "MIKEY-SAKKE (3GPP MCPTT, UK ESN)",
     verdict:
-      "951-bit prime cofactor in r - 1 blocks cube-root orbits completely; Conjugation NFS (~2^97) dominates.",
+      "A 951-bit prime cofactor blocks cube-root orbits completely; Conjugation NFS dominates.",
+  },
+  {
+    id: "bls12-184",
+    name: "BLS12-184",
+    ecdlpSlug: "bls12-184",
+    category: "pairing-smooth",
+    k: 12,
+    rBits: 123.4,
+    smoothBits: 123.4,
+    smoothSummary: "2^4 · 3 · 7 · 13 · 37^2 · 59 · 67 · 1039^2 · 5171 · 465013^2 · 488893 (<= 19b)",
+    bestDLog2: 41.1,
+    orbitBalanceLog2: 41.1,
+    unconditionalWorkLog2: 46.7,
+    ramLog2Bytes: 47.9,
+    rhoLog2: 60.7,
+    nfsColdLog2: 82,
+    whereUsed: "ecdlp.live stepping-stone mini-BLS12 benchmark (184b p, 124b r)",
+    verdict:
+      "19-bit smooth r - 1 cuts cube-root work ~14 bits below G1 GLV-6 rho inside single-server memory.",
+  },
+  {
+    id: "bn-128",
+    name: "BN-128",
+    ecdlpSlug: "bn-128",
+    category: "pairing-smooth",
+    k: 12,
+    rBits: 127.0,
+    smoothBits: 60.9,
+    smoothSummary: "2^6 · 3 · 5 · 23 · 37 · 59 · 3469 · 12821227 · p_66b",
+    bestDLog2: 42.3,
+    orbitBalanceLog2: 42.3,
+    unconditionalWorkLog2: 47.6,
+    ramLog2Bytes: 49.2,
+    rhoLog2: 62.5,
+    nfsColdLog2: 73,
+    whereUsed: "ecdlp.live stepping-stone mini-BN benchmark (127b p, 127b r)",
+    verdict:
+      "60.9-bit smooth part hits r^(1/3) below G1 GLV-6 rho inside single-server memory.",
   },
   {
     id: "prime-curves",
