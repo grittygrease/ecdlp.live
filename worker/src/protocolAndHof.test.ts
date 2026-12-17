@@ -531,10 +531,12 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
     for (const relPath of [
       "web/src/components/UnbrokenFrontierSection.tsx",
       "web/src/components/SubexponentialPage.tsx",
+      "web/src/components/KiltzUpgradePlates.tsx",
       "web/src/components/SubexpStagePlate.tsx",
       "web/src/components/SubexpMasterSequence.tsx",
       "web/src/lib/subexpStageRenderer.ts",
       "web/src/lib/subexpTrace.ts",
+      "web/src/lib/kiltzTrace.ts",
       "web/src/components/CubeRootPairingPage.tsx",
       "web/src/components/CubeRootTheatre.tsx",
       "web/src/components/CubeRootExposurePlate.tsx",
@@ -577,6 +579,10 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
     expect(subexpHtml).toContain("bare floor ~418b");
     expect(subexpHtml).toContain("bare ~180b");
     expect(subexpHtml).toContain("Small-CM √6 + 20√b");
+    expect(subexpHtml).toContain("Kiltz c = 2 + 20√b");
+    expect(subexpHtml).toContain("Kiltz general (Dec 16)");
+    expect(subexpHtml).toContain("Replace 20 Questions with 4D zero hyperplanes on E");
+    expect(subexpHtml).toContain("Why two nested sums cut the constant from √12 to 2");
     expect(subexpHtml).toContain("Bare floors (k = 0)");
 
     // Dedicated /cube-root unified 4-act theatre + deployed-curves Work vs. RAM plate (zero OpSec leaks, zero em-dashes, zero "worked")

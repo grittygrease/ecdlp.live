@@ -517,6 +517,7 @@ function buildSubexpOgCaptureCss() {
     #sequence,
     #plate-halve,
     #plate-arrows,
+    #plate-budget,
     #scaling,
     footer {
       display: none !important;

@@ -190,6 +190,41 @@ function buildAlgorithms(today: string, includeScheduled: boolean): AlgoEntry[] 
       ),
     },
     {
+      name: "Isotropic-plane fourfold theta sums (Kiltz, Dec 2026)",
+      time: (
+        <>
+          L<Sub>ℓ</Sub>[1/2, 2]
+        </>
+      ),
+      memory: (
+        <>
+          2<Sup>O(√b)</Sup> working bits
+        </>
+      ),
+      model: "Any curve (given ord(P))",
+      notes: (
+        <>
+          Unverified follow-up preprint (
+          <a
+            href="https://hexagonmath.org/pdf/2612.03048v1"
+            target="_blank"
+            rel="noreferrer"
+            className="text-moss hover:underline"
+          >
+            2612.03048v1
+          </a>
+          , AI-assisted proof disclosure): replaces binary search with two nested 4-theta sums over
+          an isotropic plane in E<Sup>4</Sup> whose torsion zeros reveal orthogonal hyperplanes via
+          CRT, cutting Y<Sup>6</Sup> to Y<Sup>2</Sup>. Large hidden constants keep Pollard’s rho
+          fastest at 256 bits (
+          <Link to="/subexponential" className="editorial-link text-moss">
+            side-by-side comparison →
+          </Link>
+          ).
+        </>
+      ),
+    },
+    {
       name: "MOV / Frey–Rück pairing transfer",
       time: "L[1/3, c]",
       memory: "Sub-exponential",
@@ -657,6 +692,15 @@ export function AlgorithmsPage() {
                 <span>Zhang, Deterministic subexponential ECDLP preprint (Dec 2026)</span>
                 <ExternalLink className="h-2.5 w-2.5 shrink-0" />
               </a>
+              <a
+                href="https://hexagonmath.org/pdf/2612.03048v1"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-ink-secondary hover:text-moss hover:underline"
+              >
+                <span>Kiltz, Elliptic Curve Discrete Logarithms in L[1/2, 2] Time (Dec 2026)</span>
+                <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+              </a>
             </div>
           </div>
         </div>
@@ -680,15 +724,21 @@ export function AlgorithmsPage() {
             </Link>
           </div>
           <p className="max-w-[68ch] text-sm leading-relaxed text-ink-body">
-            Kaiyi Zhang’s December 2026 preprint (currently under independent mathematical review)
-            replaces Pollard’s random walk with binary search over elliptic-net zero tests, claiming
-            leading asymptotic time{" "}
+            Kaiyi Zhang’s Dec 15 preprint claims{" "}
             <code className="font-mono text-xs text-oxblood">
               L<Sub>q</Sub>[1/2, √12]
             </code>{" "}
-            on arbitrary curves (and <code className="font-mono text-xs text-ink">√6</code> on
-            restricted families). Omitted lower-order overhead keeps Pollard’s rho faster on every
-            deployed 64–521-bit curve.
+            on arbitrary curves (<code className="font-mono text-xs text-ink">√6</code> on small-CM
+            families), and Eike Kiltz’s Dec 16 follow-up replaces binary search with{" "}
+            <code className="font-mono text-xs text-ink">
+              E<Sup>4</Sup>
+            </code>{" "}
+            zero hyperplanes to claim{" "}
+            <code className="font-mono text-xs text-moss">
+              L<Sub>ℓ</Sub>[1/2, 2]
+            </code>{" "}
+            on all curves (both preprints remain unverified). Omitted lower-order overhead keeps
+            Pollard’s rho faster on every deployed 64–521-bit curve.
           </p>
         </div>
 

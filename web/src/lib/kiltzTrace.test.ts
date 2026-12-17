@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildKiltzTraceForSecret,
+  dot4,
+  KILTZ_TOY_ELL,
+  KILTZ_TOY_R,
+  makeKiltzIsotropicPlane,
+} from "./kiltzTrace";
+
+describe("Kiltz Dec 2026 E^4 isotropic-plane zero-locus trace (kiltzTrace)", () => {
+  it("verifies self-orthogonality, M * M^T = 19 * I_4, 4/4 slice lines, and unique root for all 19 secrets", () => {
+    for (let d = 0; d < KILTZ_TOY_ELL; d++) {
+      const trace = buildKiltzTraceForSecret(d);
+
+      // Self-orthogonal isotropic plane V_d = <u(d), v(d)>
+      expect(dot4(trace.u, trace.u) % KILTZ_TOY_ELL).toBe(0);
+      expect(dot4(trace.v, trace.v) % KILTZ_TOY_ELL).toBe(0);
+      expect(dot4(trace.u, trace.v) % KILTZ_TOY_ELL).toBe(0);
+
+      // Lemma 16.1: M * M^T = ell * I_4 and every row lies in V_d^perp = V_d mod ell
+      for (let i = 0; i < 4; i++) {
+        expect(((dot4(trace.M[i], trace.u) % KILTZ_TOY_ELL) + KILTZ_TOY_ELL) % KILTZ_TOY_ELL).toBe(0);
+        expect(((dot4(trace.M[i], trace.v) % KILTZ_TOY_ELL) + KILTZ_TOY_ELL) % KILTZ_TOY_ELL).toBe(0);
+        for (let j = 0; j < 4; j++) {
+          expect(dot4(trace.M[i], trace.M[j])).toBe(i === j ? KILTZ_TOY_ELL : 0);
+        }
+      }
+
+      // All 4 zero hyperplanes appear on the 7x7 cross-section z = (z1, z2, 1, 2) mod 7
+      expect(trace.sliceCells).toHaveLength(KILTZ_TOY_R * KILTZ_TOY_R);
+      for (const count of trace.rowCellCounts) {
+        expect(count).toBeGreaterThan(0);
+      }
+
+      // Polynomial test F(W, u(X)) == W^4 (mod 19) uniquely singles out X = d
+      const matches = trace.candidates.filter((c) => c.isMatch).map((c) => c.x);
+      expect(matches).toEqual([d]);
+      expect(trace.uniqueRoot).toBe(d);
+    }
+  });
+
+  it("ensures distinct secrets produce pairwise trivially intersecting planes in F_19^4", () => {
+    const planes = Array.from({ length: KILTZ_TOY_ELL }, (_, d) => {
+      const { u, v } = makeKiltzIsotropicPlane(d);
+      const pts = new Set<string>();
+      for (let a = 0; a < KILTZ_TOY_ELL; a++) {
+        for (let b = 0; b < KILTZ_TOY_ELL; b++) {
+          const w = [0, 1, 2, 3].map((k) => (a * u[k] + b * v[k]) % KILTZ_TOY_ELL);
+          pts.add(w.join(","));
+        }
+      }
+      return pts;
+    });
+
+    for (let x1 = 0; x1 < KILTZ_TOY_ELL; x1++) {
+      for (let x2 = x1 + 1; x2 < KILTZ_TOY_ELL; x2++) {
+        let overlap = 0;
+        for (const p of planes[x1]) {
+          if (planes[x2].has(p)) overlap += 1;
+        }
+        expect(overlap).toBe(1); // Only (0, 0, 0, 0)
+      }
+    }
+  });
+});
