@@ -32,6 +32,9 @@ interface MasterSequenceProps {
   pinnedH?: number | null;
   onPinnedHChange?: (h: number | null) => void;
   onMasterRunOrReset?: () => void;
+  iteration?: WalkthroughIteration;
+  onIterationChange?: (next: WalkthroughIteration) => void;
+  stageJumpRequest?: { stageIdx: number; nonce: number } | null;
 }
 
 interface StageDescriptor {
@@ -48,21 +51,22 @@ const ZHANG_STAGES: readonly StageDescriptor[] = [
     kind: "halve",
     numeral: "I",
     label: "I. Halve",
-    stopLabel: "Test interval",
+    stopLabel: "Weigh each half",
     differs: true,
     summary:
-      "Binary search over the 19 admissible base-4 digit cells using precomputed toy Ω answers; Stages II–IV illustrate how Zhang evaluates such sums without scanning every key.",
+      "Play 20 Questions over the 19 possible keys (0 to 18) using precomputed interval answers; Parts II to IV show how to sum a whole half without testing keys one by one.",
   },
   {
     kind: "pinch",
     numeral: "II",
     label: "II. Pinch",
-    stopLabel: "Pinch to node",
+    stopLabel: "Pinch curve to loop",
     differs: false,
     summary: (
       <>
-        Separate topological, real, and mod-17 views showing how pinching turns point addition into
-        nonsingular multiplication, with a toy f(S) = 2 + 3S + S<Sup>2</Sup> lift back to S = 1.
+        Pinch the smooth elliptic curve until point addition turns into simple modular
+        multiplication, compute there, then lift the result back via f(S) = 2 + 3S + S<Sup>2</Sup>
+        .
       </>
     ),
   },
@@ -70,23 +74,19 @@ const ZHANG_STAGES: readonly StageDescriptor[] = [
     kind: "arrows",
     numeral: "III",
     label: "III. Arrows",
-    stopLabel: "Align phases",
+    stopLabel: "Line up arrows",
     differs: false,
-    summary: (
-      <>
-        Illustrative 1D Gaussian slice (x<Sub>1</Sub> = 3, x<Sub>2</Sub> = 0) modulo helper prime ℓ
-        = 29: quadratic phases cancel at h = 1 and align on this slice at h = 7.
-      </>
-    ),
+    summary:
+      "Turn each candidate point into a spinning arrow weighted by a bell curve (mod 29): wrong frequencies tangle up, while special harmonics like h = 7 pull into one straight beam.",
   },
   {
     kind: "collapse",
     numeral: "IV",
     label: "IV. Collapse",
-    stopLabel: "Recover column",
+    stopLabel: "Recover from 1 pivot",
     differs: true,
     summary:
-      "Gram-column identity on 8 precomputed parity pieces (s = 3, h = 1): one measured pivot (011) fixes the shared rotation and scale for all 7 siblings.",
+      "Instead of expanding an 8-way tree, measure just one strong branch (011) and use a pairwise correlation table (Gram matrix) to scale and rotate all 7 siblings at once.",
   },
 ];
 
@@ -94,28 +94,23 @@ const KILTZ_STAGES: readonly StageDescriptor[] = [
   {
     kind: "halve",
     numeral: "I",
-    label: "I. Hyperplanes",
-    stopLabel: "4D zero lines",
+    label: "I. 4D Slice",
+    stopLabel: "4 perpendicular walls",
     differs: true,
-    summary: (
-      <>
-        Replaces binary search and spike Ω: isotropic generators u(d)P, v(d)P on E<Sup>4</Sup>{" "}
-        define four orthogonal zero hyperplanes on small r-torsion slices whose CRT polynomial
-        uniquely recovers d.
-      </>
-    ),
+    summary:
+      "Skip 20 Questions: embed the problem in 4D curve space where the secret key defines four perpendicular zero-walls on a 7×7×7 grid, then test which key X in 0..18 fits all four walls at once.",
   },
   {
     kind: "pinch",
     numeral: "II",
     label: "II. Pinch",
-    stopLabel: "Shared core",
+    stopLabel: "Shared pinching core",
     differs: false,
     summary: (
       <>
-        Shared nodal-lifting core: Kiltz absorbs place values into precomputed [c]([B<Sup>j</Sup>
-        ]P) and takes a fixed-degree E<Sup>4</Sup> projection trace, cutting interpolation points
-        from Y<Sup>2</Sup> to 1.
+        Uses the same curve-pinching trick, but bakes digit weights into precomputed points on E
+        <Sup>4</Sup> and reads a single trace, cutting curve interpolations from Y<Sup>2</Sup> down
+        to 1.
       </>
     ),
   },
@@ -123,27 +118,27 @@ const KILTZ_STAGES: readonly StageDescriptor[] = [
     kind: "arrows",
     numeral: "III",
     label: "III. Arrows",
-    stopLabel: "Shared core",
+    stopLabel: "Shared phase engine",
     differs: false,
     summary: (
       <>
-        Shared base-B Gaussian phase engine: dropping Zhang’s Ward denominator expansion halves
-        digit levels from 2g to g, cutting frequencies per point from Y<Sup>4</Sup> to Y<Sup>2</Sup>
-        .
+        Uses the same bell-weighted spinning arrows, but removes Zhang’s denominator expansion so
+        digit levels drop by half (2g to g) and frequencies per point drop from Y<Sup>4</Sup> to Y
+        <Sup>2</Sup>.
       </>
     ),
   },
   {
     kind: "collapse",
     numeral: "IV",
-    label: "IV. Nested sums",
-    stopLabel: "u(x)P → v(x)P",
+    label: "IV. Nest",
+    stopLabel: "Sum inside a sum",
     differs: true,
     summary: (
       <>
-        Composes two complete Gram-halving sums (outer u(x)P feeding 2<Sup>O(√log ℓ)</Sup> inner
-        v(x)P stars) with compatible normalization, collapsing work from Y<Sup>6</Sup> (√12) to Y
-        <Sup>2</Sup> (2) on all curves.
+        Nests an inner sum along v(x)P inside an outer sum along u(x)P with matching scale factors
+        so arrows stay aligned, dropping the Y exponent from 6 to 2 and the constant from √12 to 2
+        on every curve.
       </>
     ),
   },
@@ -171,8 +166,16 @@ export function SubexpMasterSequence({
   pinnedH: controlledPinnedH,
   onPinnedHChange,
   onMasterRunOrReset,
+  iteration: controlledIteration,
+  onIterationChange,
+  stageJumpRequest,
 }: MasterSequenceProps) {
-  const [iteration, setIteration] = useState<WalkthroughIteration>("zhang");
+  const [localIteration, setLocalIteration] = useState<WalkthroughIteration>("zhang");
+  const iteration = controlledIteration ?? localIteration;
+  const setIteration = (next: WalkthroughIteration) => {
+    setLocalIteration(next);
+    onIterationChange?.(next);
+  };
   const [kiltzFocusRow, setKiltzFocusRow] = useState<number | null>(null);
   const [globalProgress, setGlobalProgress] = useState<number>(0);
   const [playing, setPlaying] = useState<boolean>(false);
@@ -182,6 +185,15 @@ export function SubexpMasterSequence({
   const [localPinnedH, setLocalPinnedH] = useState<number | null>(null);
   const [astrolabeOffset, setAstrolabeOffset] = useState<number>(0);
   const [unlockGramTest, setUnlockGramTest] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!stageJumpRequest) return;
+    setPlaying(false);
+    setPinnedH(null);
+    const target = Math.max(0, Math.min(3, stageJumpRequest.stageIdx)) * 0.25;
+    globalProgRef.current = target;
+    setGlobalProgress(target);
+  }, [stageJumpRequest]);
 
   const pinnedH = controlledPinnedH !== undefined ? controlledPinnedH : localPinnedH;
   const setPinnedH = (h: number | null) => {
@@ -295,6 +307,8 @@ export function SubexpMasterSequence({
         cssW,
         cssH,
         pal,
+        orbitYaw: orbit.yaw,
+        orbitPitch: orbit.pitch,
         secretD,
         focusRow: kiltzFocusRow,
       });
@@ -304,6 +318,8 @@ export function SubexpMasterSequence({
         cssW,
         cssH,
         pal,
+        orbitYaw: orbit.yaw,
+        orbitPitch: orbit.pitch,
         secretD,
       });
     } else {
@@ -424,13 +440,9 @@ export function SubexpMasterSequence({
       }
     }
 
-    if (isKiltz && (activeStage.kind === "halve" || activeStage.kind === "collapse")) {
-      return;
-    }
-
-    // Check whether dragging Stage IV rigid astrolabe dial vs. 3D orbit
+    // Check whether dragging Stage IV rigid astrolabe dial vs. 3D orbit (3D orbit works on all stages in both iterations)
     let mode: "orbit" | "astrolabe" = "orbit";
-    if (activeStage.kind === "collapse" && hitRef.current.astrolabeDial) {
+    if (!isKiltz && activeStage.kind === "collapse" && hitRef.current.astrolabeDial) {
       const d = hitRef.current.astrolabeDial;
       if (Math.hypot(x - d.cx, y - d.cy) <= d.r + 22) {
         mode = "astrolabe";
@@ -484,7 +496,7 @@ export function SubexpMasterSequence({
   const liveTelemetry = (() => {
     if (activeStage.kind === "halve") {
       if (isKiltz) {
-        return `2nd · Part I/IV · d = ${secretD} · u(d) = ${formatVec4(kiltzTrace.u)} · ${kiltzTrace.zeroCellCount}/49 slice zeros · unique CRT root X = ${kiltzTrace.uniqueRoot}`;
+        return `2nd · Part I/IV · d = ${secretD} · 4 perpendicular walls (49 zeros each in 7×7×7 cube) · one-shot lock at X = ${kiltzTrace.uniqueRoot}`;
       }
       return `1st · Part I/IV · secret d = ${secretD} · base-4 digits (${trace.digits.join(", ")}) · [${secretD}]G = ${formatToyPoint(trace.targetPoint)} (${trace.steps.length} rounds)`;
     }
@@ -492,40 +504,66 @@ export function SubexpMasterSequence({
       const st = stagePinchStateAt(localProgress);
       const prefix = isKiltz ? "2nd (shared) · Part II/IV" : "1st · Part II/IV";
       return st.returnT > 0.1
-        ? `${prefix} · toy lift f(S) = 2 + 3S + S^2 -> f(1) = 6 (mod 17)${isKiltz ? " · E^4 trace cuts Y^2 -> 1" : ""}`
-        : `${prefix} · torus S = ${st.sCurve.toFixed(2)} · mod-17 turns: 8×8 ≡ 13, 8×13 ≡ 2${isKiltz ? " · Y^2 -> 1" : ""}`;
+        ? `${prefix} · lift f(S) = 2 + 3S + S^2 → f(1) = 6 (mod 17)${isKiltz ? " · single E^4 trace (Y^2 → 1)" : ""}`
+        : `${prefix} · pinch S = ${st.sCurve.toFixed(2)} · mod-17 turns: 8×8 ≡ 13, 8×13 ≡ 2${isKiltz ? " · Y^2 → 1" : ""}`;
     }
     if (activeStage.kind === "arrows") {
       const hNow = pinnedH ?? stageArrowsFrequencyAt(localProgress);
       const ph = computeContinuousNodalPhasor(3, 0, hNow, 2.4);
       const sign = ph.totalIm >= 0 ? "+" : "-";
       const prefix = isKiltz ? "2nd (shared) · Part III/IV" : "1st · Part III/IV";
-      return `${prefix} · h = ${Math.abs(hNow - Math.round(hNow)) < 0.05 ? Math.round(hNow) : hNow.toFixed(2)} · S = ${ph.totalRe.toFixed(2)} ${sign} ${Math.abs(ph.totalIm).toFixed(2)}i (|S| = ${ph.totalMag.toFixed(2)})${isKiltz ? " · 2g -> g levels" : ""}`;
+      return `${prefix} · h = ${Math.abs(hNow - Math.round(hNow)) < 0.05 ? Math.round(hNow) : hNow.toFixed(2)} · arrow sum = ${ph.totalRe.toFixed(2)} ${sign} ${Math.abs(ph.totalIm).toFixed(2)}i (|S| = ${ph.totalMag.toFixed(2)})${isKiltz ? " · half levels (2g → g)" : ""}`;
     }
     if (isKiltz) {
-      return "2nd · Part IV/IV · nested u(x)P -> v(x)P Gram sums · Y^6 -> Y^2 cuts constant √12 ≈ 3.464 -> 2.000 (all curves)";
+      return `2nd · Part IV/IV · nested u(x)P → v(x)P rings · 6 powers of Y drop to 2 · constant √12 ≈ 3.46 → 2.00 (${formatVec4(kiltzTrace.u)} mod 19)`;
     }
     const pSign = LIVE_8CHILD_GRAM.parentIm >= 0 ? "+" : "-";
     return `1st · Part IV/IV · pivot ${LIVE_8CHILD_GRAM.dominantBits} (1.096 ∠ +92.2°) · parent S = ${LIVE_8CHILD_GRAM.parentRe.toFixed(2)} ${pSign} ${Math.abs(LIVE_8CHILD_GRAM.parentIm).toFixed(2)}i · residual ${LIVE_8CHILD_GRAM.parentErr.toExponential(1)}`;
   })();
 
   return (
-    <section id="sequence" className="space-y-3 pt-6 border-t border-t-ink/24 scroll-mt-20">
-      {/* Header row & full-sequence controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-0.5">
-          <div className="flex flex-wrap items-baseline gap-x-2.5">
-            <h2 className="font-editorial italic text-base font-medium text-ink">
-              Four-part conceptual walkthrough
-            </h2>
-            <span className="font-sans text-xs text-ink-secondary">
-              Toy curve E/𝔽<Sub>17</Sub> (order N = 19, d ={" "}
-              <span className="font-mono tabular text-ink">{secretD}</span>)
-            </span>
+    <section id="sequence" className="space-y-2.5 pt-6 border-t border-t-ink/24 scroll-mt-20">
+      {/* Row 1: Title + Inline Minimal Edition Switch + Compact Transport */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5">
+          <h2 className="font-editorial italic text-base font-medium text-ink">
+            Four-part conceptual walkthrough
+          </h2>
+          <div
+            role="group"
+            aria-label="Select attack iteration"
+            className="inline-flex items-baseline gap-4 text-xs"
+          >
+            <button
+              type="button"
+              aria-pressed={!isKiltz}
+              onClick={() => setIteration("zhang")}
+              className={cn(
+                "pb-0.5 border-b-2 transition-colors cursor-pointer whitespace-nowrap",
+                !isKiltz
+                  ? "border-oxblood text-ink font-semibold"
+                  : "border-transparent text-ink-secondary hover:text-ink"
+              )}
+            >
+              1st · Zhang <span className="font-mono text-[11px] text-oxblood">(√12)</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={isKiltz}
+              onClick={() => setIteration("kiltz")}
+              className={cn(
+                "pb-0.5 border-b-2 transition-colors cursor-pointer whitespace-nowrap",
+                isKiltz
+                  ? "border-moss text-ink font-semibold"
+                  : "border-transparent text-ink-secondary hover:text-ink"
+              )}
+            >
+              2nd · Kiltz <span className="font-mono text-[11px] text-moss">(2)</span>
+            </button>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           <Button variant={playing ? "danger" : "primary"} size="sm" onClick={handlePlay}>
             {playing ? (
               <>
@@ -535,7 +573,7 @@ export function SubexpMasterSequence({
             ) : (
               <>
                 <Play className="h-3 w-3 fill-current" />
-                <span>Play all 4 parts</span>
+                <span>Play</span>
               </>
             )}
           </Button>
@@ -549,207 +587,57 @@ export function SubexpMasterSequence({
         </div>
       </div>
 
-      {/* Minimal iteration switcher: compare 1st (Zhang) vs. 2nd (Kiltz) across the 4 parts */}
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5 border-b border-ink/12 pb-2">
-        <div
-          role="group"
-          aria-label="Select attack iteration"
-          className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs"
-        >
-          <span className="text-[11px] text-ink-muted">Iteration:</span>
-          <button
-            type="button"
-            aria-pressed={!isKiltz}
-            onClick={() => setIteration("zhang")}
-            className={cn(
-              "pb-0.5 border-b-2 transition-colors cursor-pointer whitespace-nowrap",
-              !isKiltz
-                ? "border-oxblood text-ink font-semibold"
-                : "border-transparent text-ink-secondary hover:text-ink"
-            )}
-          >
-            1st · Zhang <span className="font-mono text-[11px] text-oxblood">(√12)</span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={isKiltz}
-            onClick={() => setIteration("kiltz")}
-            className={cn(
-              "pb-0.5 border-b-2 transition-colors cursor-pointer whitespace-nowrap",
-              isKiltz
-                ? "border-moss text-ink font-semibold"
-                : "border-transparent text-ink-secondary hover:text-ink"
-            )}
-          >
-            2nd · Kiltz <span className="font-mono text-[11px] text-moss">(2)</span>
-          </button>
-        </div>
-        <span className="text-[11px] text-ink-muted">
-          Parts I &amp; IV differ · II &amp; III share core
-        </span>
-      </div>
-
-      {/* Single-row hairline underline stage switcher + keyboard-accessible parameter controls */}
-      <div className="flex flex-wrap items-center justify-between gap-y-2 gap-x-4 border-b border-ink/12">
-        <div
-          role="tablist"
-          aria-label="Walkthrough parts"
-          className="flex flex-nowrap items-center gap-5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          {stages.map((st, idx) => {
-            const active = idx === stageIdx;
-            return (
-              <button
-                key={st.kind}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => jumpToStage(idx)}
-                className={cn(
-                  "relative inline-flex items-center gap-1.5 pb-2 text-xs font-sans whitespace-nowrap shrink-0 transition-colors cursor-pointer",
-                  active
-                    ? cn(
-                        "text-ink font-medium border-b-2 -mb-px",
-                        isKiltz ? "border-moss" : "border-oxblood"
-                      )
-                    : "text-ink-secondary hover:text-ink"
-                )}
-              >
-                {st.differs && (
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "h-1.5 w-1.5 rounded-full shrink-0",
-                      isKiltz ? "bg-moss" : "bg-oxblood/65"
-                    )}
-                  />
-                )}
-                <span>{st.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Keyboard-operable inline parameter control for the active part */}
-        {activeStage.kind === "halve" && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-1.5 font-sans text-xs text-ink-secondary">
-            {isKiltz && (
-              <div className="flex items-center gap-2 font-mono text-[11px] tabular">
-                <button
-                  type="button"
-                  onClick={() => setKiltzFocusRow(null)}
-                  aria-pressed={kiltzFocusRow === null}
-                  className={cn(
-                    "border-b pb-0.5 cursor-pointer transition-colors",
-                    kiltzFocusRow === null
-                      ? "border-moss text-ink font-semibold"
-                      : "border-transparent text-ink-muted hover:text-ink"
-                  )}
-                >
-                  All 4
-                </button>
-                {[0, 1, 2, 3].map((rowIdx) => (
-                  <button
-                    key={rowIdx}
-                    type="button"
-                    onClick={() => setKiltzFocusRow(kiltzFocusRow === rowIdx ? null : rowIdx)}
-                    aria-pressed={kiltzFocusRow === rowIdx}
-                    className={cn(
-                      "border-b pb-0.5 cursor-pointer transition-colors",
-                      kiltzFocusRow === rowIdx
-                        ? "border-moss text-ink font-semibold"
-                        : "border-transparent text-ink-muted hover:text-ink"
-                    )}
-                  >
-                    m<Sub>{rowIdx + 1}</Sub>
-                  </button>
-                ))}
-              </div>
-            )}
-            {onSecretDChange && (
-              <div className="flex items-center gap-1.5">
-                <span className="text-[11px] text-ink-muted">d:</span>
-                <button
-                  type="button"
-                  onClick={() => onSecretDChange((secretD + TOY_N - 1) % TOY_N)}
-                  aria-label="Decrease secret key d"
-                  className="min-w-[24px] min-h-[24px] inline-flex items-center justify-center font-mono text-xs text-ink-secondary hover:text-oxblood cursor-pointer"
-                >
-                  −
-                </button>
-                <span className="font-mono text-xs text-ink font-semibold tabular w-5 text-center">
-                  {secretD}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onSecretDChange((secretD + 1) % TOY_N)}
-                  aria-label="Increase secret key d"
-                  className="min-w-[24px] min-h-[24px] inline-flex items-center justify-center font-mono text-xs text-ink-secondary hover:text-oxblood cursor-pointer"
-                >
-                  +
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-        {activeStage.kind === "arrows" && (
-          <div className="flex items-center gap-1.5 pb-1.5 font-sans text-xs text-ink-secondary">
-            <span>h:</span>
-            {[1, 2, 3, 4, 5, 6, 7].map((hv) => {
-              const activeH = Math.round(pinnedH ?? stageArrowsFrequencyAt(localProgress)) === hv;
-              return (
-                <button
-                  key={hv}
-                  type="button"
-                  onClick={() => {
-                    setPlaying(false);
-                    setPinnedH(hv);
-                  }}
-                  aria-label={`Select harmonic h = ${hv}`}
-                  className={cn(
-                    "px-1 py-0.5 border-b font-mono text-[11px] cursor-pointer tabular transition-colors",
-                    activeH
-                      ? isKiltz
-                        ? "border-moss text-moss font-semibold"
-                        : "border-oxblood text-oxblood font-semibold"
-                      : "border-transparent text-ink-secondary hover:text-ink"
-                  )}
-                >
-                  {hv}
-                </button>
-              );
-            })}
-          </div>
-        )}
-        {activeStage.kind === "collapse" && !isKiltz && (
-          <div className="flex items-center gap-2 pb-1.5 font-sans text-xs">
+      {/* Row 2: Clean Single-Row 4-Part Track (I & IV accent-coded when Kiltz; II & III shared) */}
+      <div
+        role="tablist"
+        aria-label="Walkthrough parts"
+        className="flex flex-nowrap items-center gap-5 overflow-x-auto border-b border-ink/12 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {stages.map((st, idx) => {
+          const active = idx === stageIdx;
+          const isChangedOnKiltz = isKiltz && st.differs;
+          const isSharedOnKiltz = isKiltz && !st.differs;
+          return (
             <button
+              key={st.kind}
               type="button"
-              onClick={() => {
-                setPlaying(false);
-                setUnlockGramTest((u) => !u);
-              }}
-              className="text-oxblood hover:underline cursor-pointer"
+              role="tab"
+              aria-selected={active}
+              onClick={() => jumpToStage(idx)}
+              className={cn(
+                "relative inline-flex items-center gap-1.5 pb-2 text-xs font-sans whitespace-nowrap shrink-0 transition-colors cursor-pointer",
+                active
+                  ? cn(
+                      "text-ink font-medium border-b-2 -mb-px",
+                      isChangedOnKiltz
+                        ? "border-moss"
+                        : isSharedOnKiltz
+                          ? "border-ink"
+                          : "border-oxblood"
+                    )
+                  : "text-ink-secondary hover:text-ink"
+              )}
             >
-              {unlockGramTest ? "Lock with pivot 011 →" : "Unlock Gram ring to drag"}
+              {isChangedOnKiltz && (
+                <span aria-hidden="true" className="h-1.5 w-1.5 bg-moss shrink-0" />
+              )}
+              <span>{st.label}</span>
+              {isSharedOnKiltz && (
+                <span className="hidden sm:inline text-[11px] font-normal text-ink-muted">
+                  (shared)
+                </span>
+              )}
             </button>
-          </div>
-        )}
+          );
+        })}
       </div>
 
-      {/* Panoramic 3D/2D engraved theatre canvas */}
+      {/* Panoramic 3D/2D engraved theatre canvas (draggable 3D orbit on all 4 parts in both iterations) */}
       <div ref={wrapRef} className="overflow-hidden border-y border-ink/18 bg-paper-lift">
         <canvas
           ref={canvasRef}
           style={{ height: `${cssH}px` }}
-          className={cn(
-            "block w-full touch-pan-y",
-            isKiltz && activeStage.kind === "halve"
-              ? "cursor-pointer"
-              : isKiltz && activeStage.kind === "collapse"
-                ? "cursor-default"
-                : "cursor-grab active:cursor-grabbing"
-          )}
+          className="block w-full cursor-grab active:cursor-grabbing touch-pan-y"
           aria-label="Interactive four-part conceptual walkthrough comparing the 1st (Zhang) and 2nd (Kiltz) Dec 2026 subexponential elliptic curve iterations on toy examples"
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
@@ -760,6 +648,115 @@ export function SubexpMasterSequence({
             setAstrolabeOffset(0);
           }}
         />
+      </div>
+
+      {/* Quiet below-canvas parameter & direct-manipulation control strip */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs text-ink-secondary">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {activeStage.kind === "halve" && isKiltz && (
+            <div className="flex items-center gap-2 font-mono text-[11px] tabular">
+              <span className="font-sans text-ink-muted">Wall:</span>
+              <button
+                type="button"
+                onClick={() => setKiltzFocusRow(null)}
+                aria-pressed={kiltzFocusRow === null}
+                className={cn(
+                  "border-b pb-0.5 cursor-pointer transition-colors",
+                  kiltzFocusRow === null
+                    ? "border-moss text-ink font-semibold"
+                    : "border-transparent text-ink-muted hover:text-ink"
+                )}
+              >
+                All 4
+              </button>
+              {[0, 1, 2, 3].map((rowIdx) => (
+                <button
+                  key={rowIdx}
+                  type="button"
+                  onClick={() => setKiltzFocusRow(kiltzFocusRow === rowIdx ? null : rowIdx)}
+                  aria-pressed={kiltzFocusRow === rowIdx}
+                  className={cn(
+                    "border-b pb-0.5 cursor-pointer transition-colors",
+                    kiltzFocusRow === rowIdx
+                      ? "border-moss text-ink font-semibold"
+                      : "border-transparent text-ink-muted hover:text-ink"
+                  )}
+                >
+                  m<Sub>{rowIdx + 1}</Sub>
+                </button>
+              ))}
+            </div>
+          )}
+          {activeStage.kind === "halve" && onSecretDChange && (
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] text-ink-muted">Secret d:</span>
+              <button
+                type="button"
+                onClick={() => onSecretDChange((secretD + TOY_N - 1) % TOY_N)}
+                aria-label="Decrease secret key d"
+                className="min-w-[24px] min-h-[24px] inline-flex items-center justify-center font-mono text-xs text-ink-secondary hover:text-oxblood cursor-pointer"
+              >
+                −
+              </button>
+              <span className="font-mono text-xs text-ink font-semibold tabular w-5 text-center">
+                {secretD}
+              </span>
+              <button
+                type="button"
+                onClick={() => onSecretDChange((secretD + 1) % TOY_N)}
+                aria-label="Increase secret key d"
+                className="min-w-[24px] min-h-[24px] inline-flex items-center justify-center font-mono text-xs text-ink-secondary hover:text-oxblood cursor-pointer"
+              >
+                +
+              </button>
+            </div>
+          )}
+          {activeStage.kind === "arrows" && (
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] text-ink-muted">Frequency h:</span>
+              {[1, 2, 3, 4, 5, 6, 7].map((hv) => {
+                const activeH = Math.round(pinnedH ?? stageArrowsFrequencyAt(localProgress)) === hv;
+                return (
+                  <button
+                    key={hv}
+                    type="button"
+                    onClick={() => {
+                      setPlaying(false);
+                      setPinnedH(hv);
+                    }}
+                    aria-label={`Select harmonic h = ${hv}`}
+                    className={cn(
+                      "px-1 py-0.5 border-b font-mono text-[11px] cursor-pointer tabular transition-colors",
+                      activeH
+                        ? isKiltz
+                          ? "border-moss text-moss font-semibold"
+                          : "border-oxblood text-oxblood font-semibold"
+                        : "border-transparent text-ink-secondary hover:text-ink"
+                    )}
+                  >
+                    {hv}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {activeStage.kind === "collapse" && !isKiltz && (
+            <button
+              type="button"
+              onClick={() => {
+                setPlaying(false);
+                setUnlockGramTest((u) => !u);
+              }}
+              className="text-oxblood hover:underline cursor-pointer"
+            >
+              {unlockGramTest ? "Lock with pivot 011 →" : "Unlock Gram ring to drag"}
+            </button>
+          )}
+        </div>
+
+        <span className="text-[11px] text-ink-muted">
+          Toy curve E/𝔽<Sub>17</Sub> (order 19) · drag 3D view to orbit
+        </span>
       </div>
 
       {/* Unified timeline scrubber with named mathematical stop label */}

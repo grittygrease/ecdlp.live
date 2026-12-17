@@ -5,6 +5,7 @@ import { Plate1UpgradeSideBySide, Plate4UpgradeSideBySide } from "@/components/K
 import { Sub, Sup } from "@/components/MathText";
 import { SubexpMasterSequence } from "@/components/SubexpMasterSequence";
 import { SubexpStagePlate } from "@/components/SubexpStagePlate";
+import type { WalkthroughIteration } from "@/lib/kiltzStageRenderer";
 import { cn } from "@/lib/format";
 import { stageArrowsFrequencyAt, stagePinchStateAt } from "@/lib/subexpStageRenderer";
 import {
@@ -379,6 +380,16 @@ export function SubexponentialPage() {
   const [p2, setP2] = useState<number>(isOgShowcase ? 0.72 : 0);
   const [p3, setP3] = useState<number>(isOgShowcase ? 0.9 : 0);
   const [p4, setP4] = useState<number>(isOgShowcase ? 0.86 : 0);
+  const [walkthroughIteration, setWalkthroughIteration] = useState<WalkthroughIteration>("zhang");
+  const [stageJumpRequest, setStageJumpRequest] = useState<{ stageIdx: number; nonce: number } | null>(null);
+
+  const inspectKiltzInWalkthrough = useCallback((stageIdx: number) => {
+    setWalkthroughIteration("kiltz");
+    setStageJumpRequest((prev) => ({ stageIdx, nonce: (prev?.nonce ?? 0) + 1 }));
+    if (typeof document !== "undefined") {
+      document.getElementById("sequence")?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, []);
 
   const handleMasterRunOrReset = useCallback(() => {
     setPinnedH(null);
@@ -463,21 +474,21 @@ export function SubexponentialPage() {
               <span>2612.03048v1</span>
               <ExternalLink className="h-2.5 w-2.5 shrink-0" />
             </a>
-            , also unverified, with an explicit AI-assisted proof disclosure) cutting the constant on
-            arbitrary curves to{" "}
+            , also unverified, with an explicit AI-assisted proof disclosure). It keeps the middle
+            pinching and phase-sum core, replaces binary search and the denominator expansion, and
+            cuts the constant on all curves to{" "}
             <code className="font-mono text-xs text-moss">
               L<Sub>ℓ</Sub>[1/2, 2]
-            </code>{" "}
-            by replacing binary search and the denominator expansion while reusing the pinching and
-            phase-sum core. Upgraded stages appear side by side below.
+            </code>
+            . Switch between both versions in the walkthrough below.
           </p>
           <p className="text-sm leading-relaxed text-ink-body">
             <span className="font-editorial italic text-ink">Does it run on a toy curve?</span>{" "}
             Each piece can be checked individually on small fields below (and Zhang tests individual
             routines on small parameters), though running the full algebraic pipeline carries far
             too much overhead to beat checking 19 points directly. Press{" "}
-            <span className="font-medium text-ink">Play all 4 parts</span> below to step through
-            four conceptual toy examples, or inspect and drag each plate on its own.
+            <span className="font-medium text-ink">Play</span> below to step through all four parts,
+            or switch between the 1st and 2nd iterations to compare Parts I and IV.
           </p>
         </div>
 
@@ -515,6 +526,9 @@ export function SubexponentialPage() {
         pinnedH={pinnedH}
         onPinnedHChange={setPinnedH}
         onMasterRunOrReset={handleMasterRunOrReset}
+        iteration={walkthroughIteration}
+        onIterationChange={setWalkthroughIteration}
+        stageJumpRequest={stageJumpRequest}
       />
 
       {/* ========================================================================
@@ -577,7 +591,10 @@ export function SubexponentialPage() {
           </div>
         </div>
 
-        <Plate1UpgradeSideBySide secretD={secretD} onSecretDChange={setSecretD} />
+        <Plate1UpgradeSideBySide
+          secretD={secretD}
+          onInspectInWalkthrough={() => inspectKiltzInWalkthrough(0)}
+        />
       </section>
 
       {/* ========================================================================
@@ -634,19 +651,19 @@ export function SubexponentialPage() {
           </div>
           <p className="border-l-2 border-moss/45 pl-3.5 py-0.5 text-xs leading-relaxed text-ink-body">
             <span className="font-semibold text-moss">Kiltz upgrade (Y<Sup>2</Sup> → 1):</span>{" "}
-            reuses nodal lifting, but absorbs place values into precomputed{" "}
+            Uses the same curve-pinching step, but precomputes the digit weights{" "}
             <code className="font-mono text-[11px] text-ink">
               [c]([B<Sup>j</Sup>]P)
             </code>{" "}
-            with a fixed-degree projection and trace on{" "}
+            up front and replaces polynomial recovery with a single trace on{" "}
             <code className="font-mono text-[11px] text-ink">
               E<Sup>4</Sup>
             </code>
-            , cutting interpolation points from{" "}
+            , cutting curve interpolations from{" "}
             <code className="font-mono text-[11px] text-ink">
               Y<Sup>2</Sup>
             </code>{" "}
-            to <code className="font-mono text-[11px] text-ink">1</code>.
+            down to <code className="font-mono text-[11px] text-ink">1</code>.
           </p>
         </div>
       </section>
@@ -710,12 +727,11 @@ export function SubexponentialPage() {
             <span className="font-semibold text-moss">
               Kiltz upgrade (Y<Sup>4</Sup> → Y<Sup>2</Sup>):
             </span>{" "}
-            reuses the same base-
-            <code className="font-mono text-[11px] text-ink">B</code> Gaussian weights and Fourier
-            cancellation, but dropping Zhang’s denominator series cuts digit levels from{" "}
+            Uses the same bell-weighted spinning arrows, but removes Zhang’s denominator expansion.
+            That halves the digit levels from{" "}
             <code className="font-mono text-[11px] text-ink">2g</code> to{" "}
-            <code className="font-mono text-[11px] text-ink">g</code>, halving the frequency
-            exponent from{" "}
+            <code className="font-mono text-[11px] text-ink">g</code>, shrinking frequencies per
+            point from{" "}
             <code className="font-mono text-[11px] text-ink">
               Y<Sup>4</Sup>
             </code>{" "}
@@ -789,7 +805,9 @@ export function SubexponentialPage() {
         </div>
       </section>
 
-      <Plate4UpgradeSideBySide />
+      <Plate4UpgradeSideBySide
+        onInspectInWalkthrough={() => inspectKiltzInWalkthrough(3)}
+      />
 
       {/* ========================================================================
           PLATE V: ASYMPTOTIC SCALING IN CONTEXT (STRICTLY PUBLIC FORMULAS ONLY)

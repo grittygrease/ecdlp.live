@@ -570,10 +570,8 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
     expect(subexpHtml).not.toContain("Small-k pairing NFS");
     expect(subexpHtml).toContain("How the Dec 2026 subexponential elliptic curve attack works");
     expect(subexpHtml).toContain("Four-part conceptual walkthrough");
-    expect(subexpHtml).toContain("Play all 4 parts");
     expect(subexpHtml).toContain("1st · Zhang");
     expect(subexpHtml).toContain("2nd · Kiltz");
-    expect(subexpHtml).toContain("Parts I &amp; IV differ");
     expect(subexpHtml).toContain("Play 20 Questions instead of walking randomly");
     expect(subexpHtml).toContain("Pinch the smooth curve until adding turns into multiplying");
     expect(subexpHtml).toContain("Turn products into spinning arrows that cancel noise");
@@ -585,8 +583,8 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
     expect(subexpHtml).toContain("Small-CM √6 + 20√b");
     expect(subexpHtml).toContain("Kiltz c = 2 + 20√b");
     expect(subexpHtml).toContain("Kiltz general (Dec 16)");
-    expect(subexpHtml).toContain("Replace 20 Questions with 4D zero hyperplanes on E");
-    expect(subexpHtml).toContain("Why two nested sums cut the constant from √12 to 2");
+    expect(subexpHtml).toContain("How Kiltz replaces 20 Questions with a one-shot 4D wall test");
+    expect(subexpHtml).toContain("Why nesting two sums cuts the constant from √12 to 2");
     expect(subexpHtml).toContain("Bare floors (k = 0)");
 
     // Dedicated /cube-root unified 4-act theatre + deployed-curves Work vs. RAM plate (zero OpSec leaks, zero em-dashes, zero "worked")

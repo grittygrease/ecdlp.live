@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildKiltz3DCubePoints,
   buildKiltzTraceForSecret,
+  clipWallPlanesToCube,
   dot4,
+  KILTZ_SLICE_Z4,
   KILTZ_TOY_ELL,
   KILTZ_TOY_R,
   makeKiltzIsotropicPlane,
@@ -36,6 +39,30 @@ describe("Kiltz Dec 2026 E^4 isotropic-plane zero-locus trace (kiltzTrace)", () 
       const matches = trace.candidates.filter((c) => c.isMatch).map((c) => c.x);
       expect(matches).toEqual([d]);
       expect(trace.uniqueRoot).toBe(d);
+      expect(trace.candidates[d].matchedRows).toEqual([0, 1, 2, 3]);
+    }
+  });
+
+  it("computes exact 343-point 3D torsion cubes (49 zeros per wall) and valid clipped wall sheets", () => {
+    const trace = buildKiltzTraceForSecret(13);
+    const cubePts = buildKiltz3DCubePoints(trace.M, KILTZ_TOY_R, KILTZ_SLICE_Z4);
+    expect(cubePts).toHaveLength(KILTZ_TOY_R ** 3);
+    for (let i = 0; i < 4; i++) {
+      const zerosOnWall = cubePts.filter((p) => p.hitRows.includes(i));
+      expect(zerosOnWall).toHaveLength(KILTZ_TOY_R * KILTZ_TOY_R);
+      const sheets = clipWallPlanesToCube(trace.M[i], KILTZ_TOY_R, KILTZ_SLICE_Z4);
+      expect(sheets.length).toBeGreaterThanOrEqual(2);
+      for (const poly of sheets) {
+        expect(poly.length).toBeGreaterThanOrEqual(3);
+        for (const v of poly) {
+          expect(v.x).toBeGreaterThanOrEqual(-1e-5);
+          expect(v.x).toBeLessThanOrEqual(KILTZ_TOY_R - 1 + 1e-5);
+          expect(v.y).toBeGreaterThanOrEqual(-1e-5);
+          expect(v.y).toBeLessThanOrEqual(KILTZ_TOY_R - 1 + 1e-5);
+          expect(v.z).toBeGreaterThanOrEqual(-1e-5);
+          expect(v.z).toBeLessThanOrEqual(KILTZ_TOY_R - 1 + 1e-5);
+        }
+      }
     }
   });
 

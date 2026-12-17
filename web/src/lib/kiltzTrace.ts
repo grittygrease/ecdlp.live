@@ -30,7 +30,23 @@ export interface KiltzCandidateScore {
   readonly x: number;
   /** Number of rows m_i (0..4) orthogonal to u(x) mod ell. Equals 4 iff x == secretD. */
   readonly zeroFactors: number;
+  /** Exact indices in {0, 1, 2, 3} of walls m_i orthogonal to u(x) mod ell. */
+  readonly matchedRows: readonly number[];
   readonly isMatch: boolean;
+}
+
+export interface KiltzCubePoint {
+  readonly z1: number;
+  readonly z2: number;
+  readonly z3: number;
+  /** Wall indices in {0, 1, 2, 3} with m_i . (z1, z2, z3, z4) == 0 (mod r). */
+  readonly hitRows: readonly number[];
+}
+
+export interface Point3D {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
 }
 
 export interface KiltzToyTrace {
@@ -249,15 +265,16 @@ export function buildKiltzTraceForSecret(
   let uniqueRoot = -1;
   for (let x = 0; x < ell; x++) {
     const { u: uX } = makeKiltzIsotropicPlane(x, ell);
-    let zeroFactors = 0;
+    const matchedRows: number[] = [];
     for (let i = 0; i < 4; i++) {
       if (mod(dot4(M[i], uX), ell) === 0) {
-        zeroFactors += 1;
+        matchedRows.push(i);
       }
     }
+    const zeroFactors = matchedRows.length;
     const isMatch = zeroFactors === 4;
     if (isMatch) uniqueRoot = x;
-    candidates.push({ x, zeroFactors, isMatch });
+    candidates.push({ x, zeroFactors, matchedRows, isMatch });
   }
 
   return {
@@ -277,4 +294,138 @@ export function buildKiltzTraceForSecret(
 
 export function formatVec4(v: Vec4): string {
   return `(${v[0]}, ${v[1]}, ${v[2]}, ${v[3]})`;
+}
+
+/**
+ * Evaluates all r^3 points of the 3D cross-section z = (z1, z2, z3, z4) mod r
+ * (default 7x7x7 = 343 points at z4 = 2), recording which walls m_i vanish at each point.
+ */
+export function buildKiltz3DCubePoints(
+  M: Mat4,
+  r: number = KILTZ_TOY_R,
+  z4: number = KILTZ_SLICE_Z4
+): readonly KiltzCubePoint[] {
+  const pts: KiltzCubePoint[] = [];
+  for (let z3 = 0; z3 < r; z3++) {
+    for (let z2 = 0; z2 < r; z2++) {
+      for (let z1 = 0; z1 < r; z1++) {
+        const z: Vec4 = [z1, z2, z3, z4];
+        const hitRows: number[] = [];
+        for (let i = 0; i < 4; i++) {
+          if (mod(dot4(M[i], z), r) === 0) {
+            hitRows.push(i);
+          }
+        }
+        pts.push({ z1, z2, z3, hitRows });
+      }
+    }
+  }
+  return pts;
+}
+
+const CUBE_EDGES: readonly (readonly [readonly [number, number, number], readonly [number, number, number]])[] = [
+  [[0, 0, 0], [1, 0, 0]],
+  [[0, 1, 0], [1, 1, 0]],
+  [[0, 0, 1], [1, 0, 1]],
+  [[0, 1, 1], [1, 1, 1]],
+  [[0, 0, 0], [0, 1, 0]],
+  [[1, 0, 0], [1, 1, 0]],
+  [[0, 0, 1], [0, 1, 1]],
+  [[1, 0, 1], [1, 1, 1]],
+  [[0, 0, 0], [0, 0, 1]],
+  [[1, 0, 0], [1, 0, 1]],
+  [[0, 1, 0], [0, 1, 1]],
+  [[1, 1, 0], [1, 1, 1]],
+];
+
+/**
+ * Clips all parallel integer sheets of a single wall
+ *   row[0]*z1 + row[1]*z2 + row[2]*z3 = r*k - row[3]*z4
+ * to the closed cube [0, r-1]^3, returning cyclically ordered convex polygons
+ * ready for 3D copperplate rendering.
+ */
+export function clipWallPlanesToCube(
+  row: Vec4,
+  r: number = KILTZ_TOY_R,
+  z4: number = KILTZ_SLICE_Z4
+): readonly (readonly Point3D[])[] {
+  const [a, b, c, d4] = row;
+  const norm = Math.hypot(a, b, c);
+  if (norm < 1e-9) return [];
+
+  const maxC = r - 1;
+  const minVal = Math.min(0, a * maxC) + Math.min(0, b * maxC) + Math.min(0, c * maxC);
+  const maxVal = Math.max(0, a * maxC) + Math.max(0, b * maxC) + Math.max(0, c * maxC);
+
+  const kMin = Math.floor((minVal + d4 * z4) / r) - 1;
+  const kMax = Math.ceil((maxVal + d4 * z4) / r) + 1;
+
+  // Orthonormal tangent basis (uAxis, vAxis) perpendicular to normal n = (a, b, c)/norm
+  const nx = a / norm;
+  const ny = b / norm;
+  const nz = c / norm;
+  const refX = Math.abs(nx) < 0.8 ? 1 : 0;
+  const refY = Math.abs(nx) < 0.8 ? 0 : 1;
+  const refZ = 0;
+  let ux = ny * refZ - nz * refY;
+  let uy = nz * refX - nx * refZ;
+  let uz = nx * refY - ny * refX;
+  const uLen = Math.hypot(ux, uy, uz);
+  ux /= uLen;
+  uy /= uLen;
+  uz /= uLen;
+  const vx = ny * uz - nz * uy;
+  const vy = nz * ux - nx * uz;
+  const vz = nx * uy - ny * ux;
+
+  const polygons: Point3D[][] = [];
+  for (let k = kMin; k <= kMax; k++) {
+    const rhs = r * k - d4 * z4;
+    if (rhs < minVal - 1e-6 || rhs > maxVal + 1e-6) continue;
+
+    const verts: Point3D[] = [];
+    for (const [p0, p1] of CUBE_EDGES) {
+      const x0 = p0[0] * maxC;
+      const y0 = p0[1] * maxC;
+      const z0 = p0[2] * maxC;
+      const x1 = p1[0] * maxC;
+      const y1 = p1[1] * maxC;
+      const z1 = p1[2] * maxC;
+      const f0 = a * x0 + b * y0 + c * z0 - rhs;
+      const f1 = a * x1 + b * y1 + c * z1 - rhs;
+      if (Math.abs(f0) < 1e-7 && Math.abs(f1) < 1e-7) {
+        verts.push({ x: x0, y: y0, z: z0 }, { x: x1, y: y1, z: z1 });
+      } else if (f0 * f1 <= 1e-9 && Math.abs(f1 - f0) > 1e-9) {
+        const t = Math.max(0, Math.min(1, -f0 / (f1 - f0)));
+        verts.push({
+          x: x0 + (x1 - x0) * t,
+          y: y0 + (y1 - y0) * t,
+          z: z0 + (z1 - z0) * t,
+        });
+      }
+    }
+
+    // Deduplicate near-identical corner intersections
+    const unique: Point3D[] = [];
+    for (const pt of verts) {
+      if (!unique.some((q) => Math.hypot(q.x - pt.x, q.y - pt.y, q.z - pt.z) < 1e-4)) {
+        unique.push(pt);
+      }
+    }
+    if (unique.length < 3) continue;
+
+    // Sort cyclically around centroid in the plane's (u, v) tangent basis
+    const cx = unique.reduce((s, p) => s + p.x, 0) / unique.length;
+    const cy = unique.reduce((s, p) => s + p.y, 0) / unique.length;
+    const cz = unique.reduce((s, p) => s + p.z, 0) / unique.length;
+    unique.sort((p, q) => {
+      const pu = (p.x - cx) * ux + (p.y - cy) * uy + (p.z - cz) * uz;
+      const pv = (p.x - cx) * vx + (p.y - cy) * vy + (p.z - cz) * vz;
+      const qu = (q.x - cx) * ux + (q.y - cy) * uy + (q.z - cz) * uz;
+      const qv = (q.x - cx) * vx + (q.y - cy) * vy + (q.z - cz) * vz;
+      return Math.atan2(pv, pu) - Math.atan2(qv, qu);
+    });
+    polygons.push(unique);
+  }
+  return polygons;
 }
