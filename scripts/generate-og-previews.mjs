@@ -30,6 +30,7 @@ const MANIFEST_PATH = path.join(PUBLIC_DIR, "og-manifest.json");
 const PRIME_PNG = path.join(PUBLIC_DIR, "og-image.png");
 const PAIRING_PNG = path.join(PUBLIC_DIR, "og-pairings.png");
 const SUBEXP_PNG = path.join(PUBLIC_DIR, "og-subexponential.png");
+const CUBE_ROOT_PNG = path.join(PUBLIC_DIR, "og-cube-root.png");
 const OG_META_PATH = path.join(ROOT, "worker/src/ogMeta.ts");
 const INDEX_HTML_PATH = path.join(ROOT, "web/index.html");
 const LLMS_FULL_PATH = path.join(PUBLIC_DIR, "llms-full.txt");
@@ -115,7 +116,7 @@ export function checkOgFreshness(pkgVersion) {
     );
   }
 
-  for (const pngPath of [PRIME_PNG, PAIRING_PNG, SUBEXP_PNG]) {
+  for (const pngPath of [PRIME_PNG, PAIRING_PNG, SUBEXP_PNG, CUBE_ROOT_PNG]) {
     const rel = path.relative(ROOT, pngPath);
     if (!fs.existsSync(pngPath)) {
       issues.push(`Missing ${rel}`);
@@ -138,6 +139,7 @@ export function checkOgFreshness(pkgVersion) {
   const expectedPrime = `/og-image.png?v=${full}`;
   const expectedPairing = `/og-pairings.png?v=${full}`;
   const expectedSubexp = `/og-subexponential.png?v=${full}`;
+  const expectedCubeRoot = `/og-cube-root.png?v=${full}`;
 
   const ogMeta = fs.readFileSync(OG_META_PATH, "utf8");
   if (!ogMeta.includes(`OG_PRIME_IMAGE_PATH = "${expectedPrime}"`)) {
@@ -149,6 +151,11 @@ export function checkOgFreshness(pkgVersion) {
   if (!ogMeta.includes(`OG_SUBEXPONENTIAL_IMAGE_PATH = "${expectedSubexp}"`)) {
     issues.push(
       `worker/src/ogMeta.ts OG_SUBEXPONENTIAL_IMAGE_PATH does not match "${expectedSubexp}"`
+    );
+  }
+  if (!ogMeta.includes(`OG_CUBE_ROOT_IMAGE_PATH = "${expectedCubeRoot}"`)) {
+    issues.push(
+      `worker/src/ogMeta.ts OG_CUBE_ROOT_IMAGE_PATH does not match "${expectedCubeRoot}"`
     );
   }
 
@@ -411,6 +418,63 @@ function buildOgCaptureCss(track, rowCount = 12) {
   `;
 }
 
+function buildCubeRootOgCaptureCss() {
+  return `
+    html, body {
+      overflow: hidden !important;
+      width: ${OG_WIDTH}px !important;
+      height: ${OG_HEIGHT}px !important;
+      margin: 0 !important;
+    }
+    header > div, main {
+      max-width: 1120px !important;
+      padding-left: 36px !important;
+      padding-right: 36px !important;
+    }
+    header > div {
+      height: 44px !important;
+    }
+    main {
+      padding-top: 16px !important;
+      padding-bottom: 14px !important;
+    }
+    main > * {
+      margin-top: 0 !important;
+    }
+    main > header > div:first-of-type,
+    main > header > p,
+    main > section:not(#theatre),
+    #theatre [data-og-hide="1"],
+    footer {
+      display: none !important;
+    }
+    main > header {
+      margin-bottom: 10px !important;
+    }
+    main > header h1 {
+      font-size: 30px !important;
+      line-height: 1.08 !important;
+    }
+    main > header dl {
+      margin-top: 8px !important;
+      padding-top: 6px !important;
+      padding-bottom: 6px !important;
+    }
+    #theatre [data-og-heading="1"] h2 {
+      font-size: 16px !important;
+      line-height: 1.25 !important;
+    }
+    #theatre [data-og-heading="1"] p {
+      display: none !important;
+    }
+    #theatre [data-og-stage="1"] svg {
+      max-height: 392px !important;
+      width: 100% !important;
+      margin: 0 auto !important;
+    }
+  `;
+}
+
 function buildSubexpOgCaptureCss() {
   return `
     html, body {
@@ -605,6 +669,7 @@ async function capturePreviews(baseUrl) {
       { route: "/?theme=light", track: "prime", outPath: PRIME_PNG },
       { route: "/pairings?theme=light", track: "pairing", outPath: PAIRING_PNG },
       { route: "/subexponential?theme=light&og=1", track: "subexponential", outPath: SUBEXP_PNG },
+      { route: "/cube-root?theme=light&og=1", track: "cuberoot", outPath: CUBE_ROOT_PNG },
     ];
 
     for (const target of targets) {
@@ -627,6 +692,21 @@ async function capturePreviews(baseUrl) {
           awaitPromise: true,
         });
         css = buildSubexpOgCaptureCss();
+      } else if (target.track === "cuberoot") {
+        await cdp("Runtime.evaluate", {
+          expression: `(() => new Promise((resolve) => {
+            const check = () => {
+              if (document.querySelector('#theatre svg')) {
+                resolve(true);
+              } else {
+                setTimeout(check, 80);
+              }
+            };
+            check();
+          }))()`,
+          awaitPromise: true,
+        });
+        css = buildCubeRootOgCaptureCss();
       } else {
         const evalRes = await cdp("Runtime.evaluate", {
           expression: `(() => {
@@ -715,6 +795,10 @@ function updateCacheBusters(versionTag) {
     .replace(
       /export const OG_SUBEXPONENTIAL_IMAGE_PATH = "\/og-subexponential\.png\?v=[^"]+";/,
       `export const OG_SUBEXPONENTIAL_IMAGE_PATH = "/og-subexponential.png?v=${versionTag}";`
+    )
+    .replace(
+      /export const OG_CUBE_ROOT_IMAGE_PATH = "\/og-cube-root\.png\?v=[^"]+";/,
+      `export const OG_CUBE_ROOT_IMAGE_PATH = "/og-cube-root.png?v=${versionTag}";`
     );
   fs.writeFileSync(OG_META_PATH, ogMeta);
 
@@ -790,6 +874,7 @@ async function main() {
   const primeInfo = readPngDimensions(PRIME_PNG);
   const pairingInfo = readPngDimensions(PAIRING_PNG);
   const subexpInfo = readPngDimensions(SUBEXP_PNG);
+  const cubeRootInfo = readPngDimensions(CUBE_ROOT_PNG);
   const manifest = {
     majorMinor: ver.majorMinor,
     version: ver.full,
@@ -813,13 +898,19 @@ async function main() {
         bytes: subexpInfo.bytes,
         sha256: subexpInfo.sha256,
       },
+      "og-cube-root.png": {
+        width: cubeRootInfo.width,
+        height: cubeRootInfo.height,
+        bytes: cubeRootInfo.bytes,
+        sha256: cubeRootInfo.sha256,
+      },
     },
   };
   fs.writeFileSync(MANIFEST_PATH, JSON.stringify(manifest, null, 2) + "\n");
 
   // Mirror newly generated OG previews + manifest + llms*.txt straight into dist/ so releases never need a second build:web
   if (fs.existsSync(DIST_DIR)) {
-    for (const fileName of ["og-image.png", "og-pairings.png", "og-subexponential.png", "og-manifest.json", "llms.txt", "llms-full.txt"]) {
+    for (const fileName of ["og-image.png", "og-pairings.png", "og-subexponential.png", "og-cube-root.png", "og-manifest.json", "llms.txt", "llms-full.txt"]) {
       const src = path.join(PUBLIC_DIR, fileName);
       if (fs.existsSync(src)) {
         fs.copyFileSync(src, path.join(DIST_DIR, fileName));

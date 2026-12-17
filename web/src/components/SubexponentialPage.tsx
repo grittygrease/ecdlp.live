@@ -2174,6 +2174,10 @@ function SubexpScalingSection() {
           lands in a small extension field with small embedding degree, see{" "}
           <Link to="/algorithms#pairings" className="editorial-link text-oxblood">
             pairing attacks on /algorithms
+          </Link>{" "}
+          and the{" "}
+          <Link to="/cube-root" className="editorial-link text-oxblood">
+            Dec 2026 cube-root pairing walkthrough
           </Link>
           .
         </p>

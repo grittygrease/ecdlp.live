@@ -43,6 +43,7 @@ import { DrandHistoryPage } from "../../web/src/components/DrandHistoryPage";
 import { HallOfFameScalingChart } from "../../web/src/components/HallOfFameScalingChart";
 import { AlgorithmsPage } from "../../web/src/components/AlgorithmsPage";
 import { SubexponentialPage } from "../../web/src/components/SubexponentialPage";
+import { CubeRootPairingPage } from "../../web/src/components/CubeRootPairingPage";
 import { UNBROKEN_FRONTIER_MATRIX } from "../../web/src/components/UnbrokenFrontierSection";
 import type { HallOfFameCurveRecord, HallOfFameResponse } from "../../web/src/lib/api";
 
@@ -534,6 +535,10 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
       "web/src/components/SubexpMasterSequence.tsx",
       "web/src/lib/subexpStageRenderer.ts",
       "web/src/lib/subexpTrace.ts",
+      "web/src/components/CubeRootPairingPage.tsx",
+      "web/src/components/CubeRootTheatre.tsx",
+      "web/src/components/CubeRootExposurePlate.tsx",
+      "web/src/lib/cubeRootTrace.ts",
     ]) {
       const src = fs.readFileSync(path.resolve(process.cwd(), relPath), "utf8");
       expect(src).not.toMatch(/[\u2070-\u209F\u00B2\u00B3\u00B9\u02E0-\u02E4\u1D2C-\u1D6A]/);
@@ -573,6 +578,30 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
     expect(subexpHtml).toContain("bare ~180b");
     expect(subexpHtml).toContain("Small-CM √6 + 20√b");
     expect(subexpHtml).toContain("Bare floors (k = 0)");
+
+    // Dedicated /cube-root unified 4-act theatre + deployed-curves Work vs. RAM plate (zero OpSec leaks, zero em-dashes, zero "worked")
+    expect(html).toContain('id="cube-root"');
+    expect(html).toContain('href="/cube-root"');
+    const cubeRootHtml = renderToStaticMarkup(
+      React.createElement(
+        MemoryRouter,
+        { initialEntries: ["/cube-root"] },
+        React.createElement(CubeRootPairingPage)
+      )
+    );
+    expect(cubeRootHtml).not.toContain("—");
+    expect(cubeRootHtml.toLowerCase()).not.toContain("worked");
+    expect(cubeRootHtml).not.toMatch(/yukon|curvesmash|afe89331|b95c8492|verify_cap/i);
+    expect(cubeRootHtml).toContain("How the Dec 2026 cube-root pairing attack works");
+    expect(cubeRootHtml).toContain("Play all");
+    expect(cubeRootHtml).toContain("1. Fold");
+    expect(cubeRootHtml).toContain("2. Tree");
+    expect(cubeRootHtml).toContain("3. Collide");
+    expect(cubeRootHtml).toContain("4. Recover");
+    expect(cubeRootHtml).toContain("Exposed curves vs. the memory wall");
+    expect(cubeRootHtml).toContain("BLS12-381");
+    expect(cubeRootHtml).toContain("BLS24-509");
+    expect(cubeRootHtml).toContain("P-256 / secp256k1");
   });
 });
 

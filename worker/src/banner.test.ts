@@ -818,11 +818,11 @@ describe("Difficulty sorting & Production Use Line invariants", () => {
     expect(posSs128).toBeLessThan(posSs192);
     expect(posSs192).toBeLessThan(posBn96);
     expect(posBn96).toBeLessThan(posMnt4);
-    expect(posMnt4).toBeLessThan(posMnt6);
-    expect(posMnt6).toBeLessThan(posBls12184);
-    expect(posBls12184).toBeLessThan(posCp3);
-    expect(posCp3).toBeLessThan(posBn128);
-    expect(posBn128).toBeLessThan(posMnt4298);
+    expect(posMnt4).toBeLessThan(posBls12184);
+    expect(posBls12184).toBeLessThan(posMnt6);
+    expect(posMnt6).toBeLessThan(posBn128);
+    expect(posBn128).toBeLessThan(posCp3);
+    expect(posCp3).toBeLessThan(posMnt4298);
     expect(posMnt4298).toBeLessThan(posBls12256);
     expect(posBls12256).toBeLessThan(posPairLine);
     expect(posPairLine).toBeLessThan(posBn254);
