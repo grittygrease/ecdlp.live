@@ -1,12 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Play, RotateCcw, Square, StepForward } from "@/components/icons";
+import { Sub } from "@/components/MathText";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/format";
+import {
+  renderKiltzStage1Hyperplanes,
+  renderKiltzStage4NestedSums,
+  type KiltzStageRenderResult,
+  type WalkthroughIteration,
+} from "@/lib/kiltzStageRenderer";
 import { getCanvasThemePalette, subscribeThemeChange } from "@/lib/solarTheme";
 import {
   renderSubexpStage,
   stageArrowsFrequencyAt,
-  type StageRenderResult,
   type SubexpStageKind,
 } from "@/lib/subexpStageRenderer";
 import { TOY_N, TOY_SECRET_D } from "@/lib/subexpTrace";
@@ -16,7 +22,7 @@ export type SubexpPlateKind = SubexpStageKind;
 interface SubexpStagePlateProps {
   kind: SubexpPlateKind;
   numeral: string;
-  caption: string;
+  caption: ReactNode;
   ariaLabel: string;
   initialProgress?: number;
   resetNonce?: number;
@@ -25,6 +31,10 @@ interface SubexpStagePlateProps {
   onSecretDChange?: (d: number) => void;
   pinnedH?: number | null;
   onPinnedHChange?: (h: number | null) => void;
+  iteration?: WalkthroughIteration;
+  onIterationChange?: (iter: WalkthroughIteration) => void;
+  focusRow?: number | null;
+  onFocusRowChange?: (row: number | null) => void;
 }
 
 const DURATION_MS: Record<SubexpPlateKind, number> = {
@@ -58,6 +68,10 @@ export function SubexpStagePlate({
   onSecretDChange,
   pinnedH: controlledPinnedH,
   onPinnedHChange,
+  iteration = "zhang",
+  onIterationChange,
+  focusRow: controlledFocusRow,
+  onFocusRowChange,
 }: SubexpStagePlateProps) {
   const [progress, setProgress] = useState<number>(initialProgress);
   const [playing, setPlaying] = useState<boolean>(false);
@@ -65,8 +79,12 @@ export function SubexpStagePlate({
   const [canvasW, setCanvasW] = useState<number>(520);
   const [orbit, setOrbit] = useState<{ yaw: number; pitch: number }>({ yaw: 0, pitch: 0 });
   const [localPinnedH, setLocalPinnedH] = useState<number | null>(null);
+  const [localFocusRow, setLocalFocusRow] = useState<number | null>(null);
   const [astrolabeOffset, setAstrolabeOffset] = useState<number>(0);
   const [unlockGramTest, setUnlockGramTest] = useState<boolean>(false);
+
+  const supportsKiltz = kind === "halve" || kind === "collapse";
+  const isKiltz = supportsKiltz && iteration === "kiltz";
 
   const pinnedH = controlledPinnedH !== undefined ? controlledPinnedH : localPinnedH;
   const setPinnedH = (h: number | null) => {
@@ -74,9 +92,15 @@ export function SubexpStagePlate({
     onPinnedHChange?.(h);
   };
 
+  const focusRow = controlledFocusRow !== undefined ? controlledFocusRow : localFocusRow;
+  const setFocusRow = (row: number | null) => {
+    setLocalFocusRow(row);
+    onFocusRowChange?.(row);
+  };
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
-  const hitRef = useRef<StageRenderResult>({});
+  const hitRef = useRef<KiltzStageRenderResult>({});
   const dragRef = useRef<{
     active: boolean;
     mode: "orbit" | "astrolabe";
@@ -156,7 +180,7 @@ export function SubexpStagePlate({
   }, [playing, kind]);
 
   const compact = canvasW < 460;
-  const cssH = compact ? 430 : 336;
+  const cssH = isKiltz ? (canvasW < 540 ? 440 : 384) : compact ? 430 : 336;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -179,22 +203,47 @@ export function SubexpStagePlate({
     ctx.fillStyle = pal.paperBg;
     ctx.fillRect(0, 0, cssW, cssH);
 
-    hitRef.current = renderSubexpStage(ctx, {
-      kind,
-      progress,
-      cssW,
-      cssH,
-      pal,
-      orbitYaw: orbit.yaw,
-      orbitPitch: orbit.pitch,
-      secretD,
-      pinnedH: kind === "arrows" ? pinnedH : null,
-      astrolabeOffset,
-      unlockGramTest: kind === "collapse" ? unlockGramTest : false,
-      panoramic: false,
-    });
+    if (isKiltz && kind === "halve") {
+      hitRef.current = renderKiltzStage1Hyperplanes(ctx, {
+        progress,
+        cssW,
+        cssH,
+        pal,
+        orbitYaw: orbit.yaw,
+        orbitPitch: orbit.pitch,
+        secretD,
+        focusRow,
+      });
+    } else if (isKiltz && kind === "collapse") {
+      hitRef.current = renderKiltzStage4NestedSums(ctx, {
+        progress,
+        cssW,
+        cssH,
+        pal,
+        orbitYaw: orbit.yaw,
+        orbitPitch: orbit.pitch,
+        secretD,
+      });
+    } else {
+      hitRef.current = renderSubexpStage(ctx, {
+        kind,
+        progress,
+        cssW,
+        cssH,
+        pal,
+        orbitYaw: orbit.yaw,
+        orbitPitch: orbit.pitch,
+        secretD,
+        pinnedH: kind === "arrows" ? pinnedH : null,
+        astrolabeOffset,
+        unlockGramTest: kind === "collapse" ? unlockGramTest : false,
+        panoramic: false,
+      });
+    }
     ctx.restore();
   }, [
+    isKiltz,
+    focusRow,
     kind,
     progress,
     themeRev,
@@ -240,6 +289,7 @@ export function SubexpStagePlate({
   const handleReset = () => {
     setPlaying(false);
     setPinnedH(null);
+    setFocusRow(null);
     setUnlockGramTest(false);
     setOrbit({ yaw: 0, pitch: 0 });
     setAstrolabeOffset(0);
@@ -273,8 +323,18 @@ export function SubexpStagePlate({
       }
     }
 
+    if (isKiltz && kind === "halve" && hitRef.current.hyperplaneRows) {
+      for (const row of hitRef.current.hyperplaneRows) {
+        if (x >= row.x && x <= row.x + row.w && y >= row.y && y <= row.y + row.h) {
+          setPlaying(false);
+          setFocusRow(focusRow === row.row ? null : row.row);
+          return;
+        }
+      }
+    }
+
     let mode: "orbit" | "astrolabe" = "orbit";
-    if (kind === "collapse" && hitRef.current.astrolabeDial) {
+    if (!isKiltz && kind === "collapse" && hitRef.current.astrolabeDial) {
       const d = hitRef.current.astrolabeDial;
       if (Math.hypot(x - d.cx, y - d.cy) <= d.r + 22) {
         mode = "astrolabe";
@@ -325,33 +385,73 @@ export function SubexpStagePlate({
   return (
     <div className="space-y-3">
       {/* Top plate header & Play/Step/Reset controls (exact EcdlpTutorial grammar) */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-baseline gap-x-2 text-xs">
-          <span className="font-editorial italic text-ink-muted">Plate {numeral}</span>
-          <span className="font-sans text-xs text-ink-secondary">{caption}</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Button variant={playing ? "danger" : "primary"} size="sm" onClick={handlePlay}>
-            {playing ? (
-              <>
-                <Square className="h-3 w-3" />
-                <span>Pause</span>
-              </>
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
+            <span className="font-editorial italic text-ink-muted">Plate {numeral}</span>
+            {supportsKiltz && onIterationChange ? (
+              <div
+                role="group"
+                aria-label={`Select attack iteration for Plate ${numeral}`}
+                className="inline-flex items-baseline gap-3 text-xs"
+              >
+                <button
+                  type="button"
+                  aria-pressed={!isKiltz}
+                  onClick={() => onIterationChange("zhang")}
+                  className={cn(
+                    "pb-0.5 border-b-2 transition-colors cursor-pointer whitespace-nowrap",
+                    !isKiltz
+                      ? "border-oxblood text-ink font-semibold"
+                      : "border-transparent text-ink-secondary hover:text-ink"
+                  )}
+                >
+                  1st · Zhang <span className="font-mono text-[11px] text-oxblood">(√12)</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={isKiltz}
+                  onClick={() => onIterationChange("kiltz")}
+                  className={cn(
+                    "pb-0.5 border-b-2 transition-colors cursor-pointer whitespace-nowrap",
+                    isKiltz
+                      ? "border-moss text-ink font-semibold"
+                      : "border-transparent text-ink-secondary hover:text-ink"
+                  )}
+                >
+                  2nd · Kiltz <span className="font-mono text-[11px] text-moss">(2)</span>
+                </button>
+              </div>
             ) : (
-              <>
-                <Play className="h-3 w-3 fill-current" />
-                <span>Play</span>
-              </>
+              <span className="font-sans text-xs text-ink-secondary">{caption}</span>
             )}
-          </Button>
-          <Button variant="outline" size="sm" onClick={handleStep}>
-            <StepForward className="h-3.5 w-3.5" />
-            <span>Step</span>
-          </Button>
-          <Button variant="outline" size="sm" onClick={handleReset} aria-label={`Reset Plate ${numeral}`}>
-            <RotateCcw className="h-3.5 w-3.5" />
-          </Button>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button variant={playing ? "danger" : "primary"} size="sm" onClick={handlePlay}>
+              {playing ? (
+                <>
+                  <Square className="h-3 w-3" />
+                  <span>Pause</span>
+                </>
+              ) : (
+                <>
+                  <Play className="h-3 w-3 fill-current" />
+                  <span>Play</span>
+                </>
+              )}
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleStep}>
+              <StepForward className="h-3.5 w-3.5" />
+              <span>Step</span>
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleReset} aria-label={`Reset Plate ${numeral}`}>
+              <RotateCcw className="h-3.5 w-3.5" />
+            </Button>
+          </div>
         </div>
+        {supportsKiltz && onIterationChange && (
+          <p className="font-sans text-xs text-ink-secondary">{caption}</p>
+        )}
       </div>
 
       {/* Engraved open-paper canvas frame (identical to EcdlpTutorial Plates I-IV) */}
@@ -379,7 +479,7 @@ export function SubexpStagePlate({
           className="font-sans text-xs text-ink-subtle shrink-0"
         >
           Frame{" "}
-          <span className="font-mono text-oxblood font-medium tabular">
+          <span className={cn("font-mono font-medium tabular", isKiltz ? "text-moss" : "text-oxblood")}>
             {Math.round(progress * 100)}%
           </span>
         </label>
@@ -399,6 +499,40 @@ export function SubexpStagePlate({
           }}
           className="archival-range flex-1 min-w-[140px]"
         />
+        {isKiltz && kind === "halve" && (
+          <div className="flex items-center gap-1.5 font-mono text-[11px] tabular shrink-0">
+            <span className="font-sans text-ink-muted">Wall:</span>
+            <button
+              type="button"
+              onClick={() => setFocusRow(null)}
+              aria-pressed={focusRow === null}
+              className={cn(
+                "border-b pb-0.5 cursor-pointer transition-colors",
+                focusRow === null
+                  ? "border-moss text-ink font-semibold"
+                  : "border-transparent text-ink-muted hover:text-ink"
+              )}
+            >
+              All 4
+            </button>
+            {[0, 1, 2, 3].map((rowIdx) => (
+              <button
+                key={rowIdx}
+                type="button"
+                onClick={() => setFocusRow(focusRow === rowIdx ? null : rowIdx)}
+                aria-pressed={focusRow === rowIdx}
+                className={cn(
+                  "border-b pb-0.5 cursor-pointer transition-colors",
+                  focusRow === rowIdx
+                    ? "border-moss text-ink font-semibold"
+                    : "border-transparent text-ink-muted hover:text-ink"
+                )}
+              >
+                m<Sub>{rowIdx + 1}</Sub>
+              </button>
+            ))}
+          </div>
+        )}
         {kind === "halve" && onSecretDChange && (
           <div className="flex items-center gap-1.5 font-sans text-xs text-ink-secondary shrink-0">
             <span>d:</span>
@@ -450,7 +584,7 @@ export function SubexpStagePlate({
             })}
           </div>
         )}
-        {kind === "collapse" && (
+        {kind === "collapse" && !isKiltz && (
           <button
             type="button"
             onClick={() => {

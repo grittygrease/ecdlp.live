@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { ArrowLeft, ExternalLink } from "@/components/icons";
-import { Plate1UpgradeSideBySide, Plate4UpgradeSideBySide } from "@/components/KiltzUpgradePlates";
+import { Plate4UpgradeSideBySide } from "@/components/KiltzUpgradePlates";
 import { Sub, Sup } from "@/components/MathText";
 import { SubexpMasterSequence } from "@/components/SubexpMasterSequence";
 import { SubexpStagePlate } from "@/components/SubexpStagePlate";
 import type { WalkthroughIteration } from "@/lib/kiltzStageRenderer";
+import { buildKiltzTraceForSecret, formatVec4 } from "@/lib/kiltzTrace";
 import { cn } from "@/lib/format";
 import { stageArrowsFrequencyAt, stagePinchStateAt } from "@/lib/subexpStageRenderer";
 import {
@@ -381,15 +382,8 @@ export function SubexponentialPage() {
   const [p3, setP3] = useState<number>(isOgShowcase ? 0.9 : 0);
   const [p4, setP4] = useState<number>(isOgShowcase ? 0.86 : 0);
   const [walkthroughIteration, setWalkthroughIteration] = useState<WalkthroughIteration>("zhang");
-  const [stageJumpRequest, setStageJumpRequest] = useState<{ stageIdx: number; nonce: number } | null>(null);
-
-  const inspectKiltzInWalkthrough = useCallback((stageIdx: number) => {
-    setWalkthroughIteration("kiltz");
-    setStageJumpRequest((prev) => ({ stageIdx, nonce: (prev?.nonce ?? 0) + 1 }));
-    if (typeof document !== "undefined") {
-      document.getElementById("sequence")?.scrollIntoView({ behavior: "smooth" });
-    }
-  }, []);
+  const [p1FocusRow, setP1FocusRow] = useState<number | null>(null);
+  const isKiltz = walkthroughIteration === "kiltz";
 
   const handleMasterRunOrReset = useCallback(() => {
     setPinnedH(null);
@@ -398,6 +392,7 @@ export function SubexponentialPage() {
 
   // Live telemetry readouts synchronized to each plate's Play progress (and pinnedH!)
   const p1Trace = useMemo(() => buildBinarySearchTraceForSecret(secretD), [secretD]);
+  const p1KiltzTrace = useMemo(() => buildKiltzTraceForSecret(secretD), [secretD]);
   const p1SearchP = Math.max(0, Math.min(1, (p1 - 0.3) / 0.6));
   const p1RoundIdx = Math.min(
     p1Trace.steps.length - 1,
@@ -500,7 +495,7 @@ export function SubexponentialPage() {
             Sequence
           </a>
           <a href="#plate-halve" className="hover:text-oxblood whitespace-nowrap shrink-0">
-            I. Halve
+            {isKiltz ? "I. 4D Walls" : "I. Halve"}
           </a>
           <a href="#plate-pinch" className="hover:text-oxblood whitespace-nowrap shrink-0">
             II. Pinch
@@ -509,7 +504,7 @@ export function SubexponentialPage() {
             III. Arrows
           </a>
           <a href="#plate-collapse" className="hover:text-oxblood whitespace-nowrap shrink-0">
-            IV. Collapse
+            {isKiltz ? "IV. Nest" : "IV. Collapse"}
           </a>
           <a href="#scaling" className="text-oxblood hover:underline whitespace-nowrap shrink-0">
             V. Scaling
@@ -528,11 +523,10 @@ export function SubexponentialPage() {
         onMasterRunOrReset={handleMasterRunOrReset}
         iteration={walkthroughIteration}
         onIterationChange={setWalkthroughIteration}
-        stageJumpRequest={stageJumpRequest}
       />
 
       {/* ========================================================================
-          PLATE I: BINARY SEARCH ("20 QUESTIONS") & ZERO TEST
+          PLATE I: BINARY SEARCH ("20 QUESTIONS") vs. 4D ZERO WALLS
          ======================================================================== */}
       <section
         id="plate-halve"
@@ -542,59 +536,185 @@ export function SubexponentialPage() {
           <SubexpStagePlate
             kind="halve"
             numeral="I"
-            caption="3D base-4 digit cube & balance on E/𝔽_17 (order N = 19)"
-            ariaLabel="Interactive 3D base-4 digit cube and brass balance halving the range 0 to 18 on a 19-point elliptic curve to pinpoint the secret multiplier"
+            caption={
+              isKiltz ? (
+                <>
+                  3D slice of 4D space (mod 7, z<Sub>4</Sub> = 2) &amp; 4-of-4 key lock on E/𝔽
+                  <Sub>17</Sub>
+                </>
+              ) : (
+                <>
+                  3D base-4 digit cube &amp; balance on E/𝔽<Sub>17</Sub> (order N = 19)
+                </>
+              )
+            }
+            ariaLabel={
+              isKiltz
+                ? "Interactive 3D slice of 4D space showing four perpendicular zero-walls and a one-shot 4-of-4 key lock on a 19-point elliptic curve"
+                : "Interactive 3D base-4 digit cube and brass balance halving the range 0 to 18 on a 19-point elliptic curve to pinpoint the secret multiplier"
+            }
             initialProgress={isOgShowcase ? 0.86 : 0}
             resetNonce={platesResetNonce}
             onProgressChange={setP1}
             secretD={secretD}
             onSecretDChange={setSecretD}
+            iteration={walkthroughIteration}
+            onIterationChange={setWalkthroughIteration}
+            focusRow={p1FocusRow}
+            onFocusRowChange={setP1FocusRow}
           />
         </div>
 
         <div className="lg:col-span-5 space-y-4 lg:pt-7">
-          <h2 className="font-editorial italic text-base font-medium tracking-[-0.01em] text-ink leading-snug">
-            Play 20 Questions instead of walking randomly
-          </h2>
-          <p className="text-sm leading-[1.68] text-ink-body">
-            Instead of testing keys one by one, suppose an oracle answers one question for any
-            range of numbers: does the hidden key sit in the left half or the right half? Cutting
-            the range in half at each round (binary search) pinpoints a key out of 19 candidates in
-            at most 5 questions, or out of a 256-bit group in 256 questions. The balance shows
-            precomputed toy interval answers; Plates II–IV illustrate how Zhang evaluates such sums
-            without scanning every key.
-          </p>
-          <p className="text-sm leading-[1.68] text-ink-body">
-            To test a whole half at once, Zhang writes the unknown key as{" "}
-            <code className="font-mono text-xs text-ink">s</code> base-
-            <code className="font-mono text-xs text-ink">B</code> digits (here 3 base-4 digits cover
-            0 to 18) and replaces point equality with a polynomial rule called an{" "}
-            <span className="text-ink font-medium">elliptic net</span>. Its spike function{" "}
-            <code className="font-mono text-xs text-ink">Ω</code> returns{" "}
-            <code className="font-mono text-xs text-ink">0</code> on every wrong key and a nonzero
-            value (<code className="font-mono text-xs text-ink">4 mod 17</code>) on the true key, so
-            summing <code className="font-mono text-xs text-ink">Ω</code> across a half-interval
-            tells you whether the key sits inside.
-          </p>
-          <div className="border-l-2 border-oxblood/45 pl-3.5 py-0.5 font-mono text-[11px] space-y-1 tabular">
-            <div className="text-ink">
-              Toy curve: y<Sup>2</Sup> = x<Sup>3</Sup> + 2x + 2 over 𝔽<Sub>17</Sub> · G = (5, 1), Q
-              = {formatToyPoint(p1Trace.targetPoint)}
-            </div>
-            <div className="text-ink-subtle">
-              {p1 < 0.05
-                ? `Start: [0, 19) · 19 candidates ready for 5 binary-search rounds`
-                : p1Done
-                  ? `Result: [${secretD}, ${secretD + 1}) -> d = ${secretD} verified ([${secretD}]G = Q)`
-                  : `Round ${p1RoundIdx + 1}/${p1Trace.steps.length}: test [${p1Row.testedHalf[0]}, ${p1Row.testedHalf[1]}) -> count ${p1Row.count}, keep [${p1Row.retained[0]}, ${p1Row.retained[1]})`}
-            </div>
-          </div>
+          {isKiltz ? (
+            <>
+              <h2 className="font-editorial italic text-base font-medium tracking-[-0.01em] text-ink leading-snug">
+                Replace 20 Questions with four perpendicular 4D walls
+              </h2>
+              <p className="text-sm leading-[1.68] text-ink-body">
+                Zhang’s binary search relies on an elliptic-net spike{" "}
+                <code className="font-mono text-xs text-ink">Ω</code> whose denominator expansion
+                doubles the digit depth to <code className="font-mono text-xs text-ink">2g</code>{" "}
+                and adds a{" "}
+                <code className="font-mono text-xs text-ink">
+                  Y<Sup>2</Sup>
+                </code>{" "}
+                curve-interpolation loop. Kiltz drops binary search altogether by embedding the
+                discrete logarithm in 4D space (four copies of the curve,{" "}
+                <code className="font-mono text-xs text-ink">
+                  E<Sup>4</Sup>
+                </code>
+                ), building two 4D vectors{" "}
+                <code className="font-mono text-xs text-ink">
+                  u({secretD}) = {formatVec4(p1KiltzTrace.u)}
+                </code>{" "}
+                and <code className="font-mono text-xs text-ink">v({secretD})</code> from{" "}
+                <code className="font-mono text-xs text-ink">P</code> and{" "}
+                <code className="font-mono text-xs text-ink">Q</code> without knowing{" "}
+                <code className="font-mono text-xs text-ink">d</code>.
+              </p>
+              <p className="text-sm leading-[1.68] text-ink-body">
+                Those vectors set four perpendicular integer walls{" "}
+                <code className="font-mono text-xs text-ink">M</code> (squared norm{" "}
+                <code className="font-mono text-xs text-ink">19</code>) where the secret vector
+                vanishes. Because 4D space cannot be drawn directly, the plate fixes the fourth
+                coordinate (
+                <code className="font-mono text-xs text-ink">
+                  z<Sub>4</Sub> = 2
+                </code>
+                ) to show a 3D <code className="font-mono text-xs text-ink">7×7×7</code> slice
+                modulo a toy helper prime <code className="font-mono text-xs text-ink">r = 7</code>:
+                each wall carves <code className="font-mono text-xs text-ink">49</code> zeros in the
+                cube (with a horizontal{" "}
+                <code className="font-mono text-xs text-ink">
+                  z<Sub>3</Sub> = 1
+                </code>{" "}
+                plane for orientation; click{" "}
+                <code className="font-mono text-xs text-ink">
+                  m<Sub>1</Sub>..m<Sub>4</Sub>
+                </code>{" "}
+                to isolate one wall’s parallel sheets). Combining helper primes yields a single
+                polynomial check{" "}
+                <code className="font-mono text-xs text-ink">
+                  F(W, u(X)) ≡ W<Sup>4</Sup> (mod 19)
+                </code>{" "}
+                that locks all four walls only at{" "}
+                <code className="font-mono text-xs text-moss font-semibold">
+                  X = {p1KiltzTrace.uniqueRoot}
+                </code>
+                .
+              </p>
+              <div className="border-l-2 border-moss/45 pl-3.5 py-0.5 font-mono text-[11px] space-y-1 tabular">
+                <div className="text-ink">
+                  u({secretD}) = {formatVec4(p1KiltzTrace.u)} · M norm<Sup>2</Sup> = 19 · 49 zeros/wall
+                </div>
+                <div className="text-ink-subtle">
+                  {p1FocusRow !== null ? (
+                    <>
+                      Isolated wall m<Sub>{p1FocusRow + 1}</Sub> ={" "}
+                      {formatVec4(p1KiltzTrace.M[p1FocusRow])} · 49 of 343 cube zeros
+                    </>
+                  ) : (
+                    <>
+                      One-shot lock: F(W, u(X)) ≡ W<Sup>4</Sup> (mod 19) → unique root X ={" "}
+                      {p1KiltzTrace.uniqueRoot}
+                    </>
+                  )}
+                </div>
+              </div>
+              <p className="border-l-2 border-oxblood/45 pl-3.5 py-0.5 text-xs leading-relaxed text-ink-body">
+                <span className="font-semibold text-oxblood">1st · Zhang (Dec 15):</span> Uses 5
+                binary-search rounds and an elliptic-net spike{" "}
+                <code className="font-mono text-[11px] text-ink">Ω</code> over{" "}
+                <code className="font-mono text-[11px] text-ink">[0, 19)</code>.{" "}
+                <button
+                  type="button"
+                  onClick={() => setWalkthroughIteration("zhang")}
+                  className="text-oxblood hover:underline underline-offset-2 cursor-pointer font-medium"
+                >
+                  Switch Plate I to 1st · Zhang →
+                </button>
+              </p>
+            </>
+          ) : (
+            <>
+              <h2 className="font-editorial italic text-base font-medium tracking-[-0.01em] text-ink leading-snug">
+                Play 20 Questions instead of walking randomly
+              </h2>
+              <p className="text-sm leading-[1.68] text-ink-body">
+                Instead of testing keys one by one, suppose an oracle answers one question for any
+                range of numbers: does the hidden key sit in the left half or the right half? Cutting
+                the range in half at each round (binary search) pinpoints a key out of 19 candidates
+                in at most 5 questions, or out of a 256-bit group in 256 questions. The balance shows
+                precomputed toy interval answers; Plates II–IV illustrate how Zhang evaluates such
+                sums without scanning every key.
+              </p>
+              <p className="text-sm leading-[1.68] text-ink-body">
+                To test a whole half at once, Zhang writes the unknown key as{" "}
+                <code className="font-mono text-xs text-ink">s</code> base-
+                <code className="font-mono text-xs text-ink">B</code> digits (here 3 base-4 digits
+                cover 0 to 18) and replaces point equality with a polynomial rule called an{" "}
+                <span className="text-ink font-medium">elliptic net</span>. Its spike function{" "}
+                <code className="font-mono text-xs text-ink">Ω</code> returns{" "}
+                <code className="font-mono text-xs text-ink">0</code> on every wrong key and a
+                nonzero value (<code className="font-mono text-xs text-ink">4 mod 17</code>) on the
+                true key, so summing <code className="font-mono text-xs text-ink">Ω</code> across a
+                half-interval tells you whether the key sits inside.
+              </p>
+              <div className="border-l-2 border-oxblood/45 pl-3.5 py-0.5 font-mono text-[11px] space-y-1 tabular">
+                <div className="text-ink">
+                  Toy curve: y<Sup>2</Sup> = x<Sup>3</Sup> + 2x + 2 over 𝔽<Sub>17</Sub> · G = (5,
+                  1), Q = {formatToyPoint(p1Trace.targetPoint)}
+                </div>
+                <div className="text-ink-subtle">
+                  {p1 < 0.05
+                    ? `Start: [0, 19) · 19 candidates ready for 5 binary-search rounds`
+                    : p1Done
+                      ? `Result: [${secretD}, ${secretD + 1}) → d = ${secretD} verified ([${secretD}]G = Q)`
+                      : `Round ${p1RoundIdx + 1}/${p1Trace.steps.length}: test [${p1Row.testedHalf[0]}, ${p1Row.testedHalf[1]}) → count ${p1Row.count}, keep [${p1Row.retained[0]}, ${p1Row.retained[1]})`}
+                </div>
+              </div>
+              <p className="border-l-2 border-moss/45 pl-3.5 py-0.5 text-xs leading-relaxed text-ink-body">
+                <span className="font-semibold text-moss">
+                  Kiltz upgrade (four 4D walls):
+                </span>{" "}
+                Replaces 20 Questions and the spike denominator with four perpendicular walls in 4D
+                space (viewed on a 3D{" "}
+                <code className="font-mono text-[11px] text-ink">
+                  z<Sub>4</Sub> = 2
+                </code>{" "}
+                slice) and a one-shot 4-of-4 key lock.{" "}
+                <button
+                  type="button"
+                  onClick={() => setWalkthroughIteration("kiltz")}
+                  className="text-moss hover:underline underline-offset-2 cursor-pointer font-medium"
+                >
+                  Switch Plate I to 2nd · Kiltz →
+                </button>
+              </p>
+            </>
+          )}
         </div>
-
-        <Plate1UpgradeSideBySide
-          secretD={secretD}
-          onInspectInWalkthrough={() => inspectKiltzInWalkthrough(0)}
-        />
       </section>
 
       {/* ========================================================================
@@ -608,7 +728,11 @@ export function SubexponentialPage() {
           <SubexpStagePlate
             kind="pinch"
             numeral="II"
-            caption="Pinching 3D torus E_1 (S = 1) to crossed node E_0 (S = 0)"
+            caption={
+              <>
+                Pinching 3D torus E<Sub>1</Sub> (S = 1) to crossed node E<Sub>0</Sub> (S = 0)
+              </>
+            }
             ariaLabel="Interactive 3D torus pinching into a self-crossing nodal curve where point addition turns into equal mod-17 clockwork arcs, then lifting back in k[[S]]"
             initialProgress={isOgShowcase ? 0.72 : 0}
             resetNonce={platesResetNonce}
@@ -745,7 +869,7 @@ export function SubexponentialPage() {
       </section>
 
       {/* ========================================================================
-          PLATE IV: COLLAPSING THE TREE (SINGLE-CHILD GRAM HALVING)
+          PLATE IV: COLLAPSING THE TREE vs. NESTED SUMS
          ======================================================================== */}
       <section
         id="plate-collapse"
@@ -755,59 +879,163 @@ export function SubexponentialPage() {
           <SubexpStagePlate
             kind="collapse"
             numeral="IV"
-            caption="8^k branching vs. Gram-column recovery (s = 3)"
-            ariaLabel="Side-by-side animation contrasting an 8-way branching tree against Gram-column recovery from one measured pivot branch"
+            caption={
+              isKiltz ? (
+                <>
+                  Nested u(x)P → v(x)P rings &amp; Y<Sup>6</Sup> → Y<Sup>2</Sup> work collapse
+                </>
+              ) : (
+                <>
+                  8<Sup>k</Sup> branching vs. Gram-column recovery (s = 3)
+                </>
+              )
+            }
+            ariaLabel={
+              isKiltz
+                ? "Interactive 3D nested u(x)P and v(x)P phase rings alongside exponent blocks and trade-off curve cutting the leading constant from sqrt(12) to 2"
+                : "Side-by-side animation contrasting an 8-way branching tree against Gram-column recovery from one measured pivot branch"
+            }
             initialProgress={isOgShowcase ? 0.86 : 0}
             resetNonce={platesResetNonce}
             onProgressChange={setP4}
+            secretD={secretD}
+            iteration={walkthroughIteration}
+            onIterationChange={setWalkthroughIteration}
           />
         </div>
 
         <div className="lg:col-span-5 space-y-4 lg:pt-7">
-          <h2 className="font-editorial italic text-base font-medium tracking-[-0.01em] text-ink leading-snug">
-            Shrink the bell curve down one line instead of a branching tree
-          </h2>
-          <p className="text-sm leading-[1.68] text-ink-body">
-            Adding every arrow directly would still take as long as checking every key. Splitting
-            each of the <code className="font-mono text-xs text-ink">s</code> digits into even and
-            odd values halves the bell width (
-            <code className="font-mono text-xs text-ink">σ → σ/2</code>) into{" "}
-            <code className="font-mono text-xs text-ink">
-              2<Sup>s</Sup>
-            </code>{" "}
-            smaller sums (8 pieces for our 3 digits), which naively explodes into an exponential
-            tree (left).
-          </p>
-          <p className="text-sm leading-[1.68] text-ink-body">
-            Zhang’s main step pairs every piece with the complex conjugate of another piece to form
-            a <span className="text-ink font-medium">Gram matrix</span>. Using transformed
-            variables, parity constraints, and Poisson summation, the paper evaluates those Gram
-            entries via linear-phase routines without recursing on all 8 children. It then follows
-            only one large pivot branch (
-            <code className="font-mono text-xs text-oxblood">
-              {LIVE_8CHILD_GRAM.dominantBits}
-            </code>
-            , with a fallback if all pivots are tiny) down to base width, and divides its Gram
-            column to recover the other 7 pieces. The plate demonstrates that recovery identity on 8
-            precomputed children.
-          </p>
-          <div className="border-l-2 border-oxblood/45 pl-3.5 py-0.5 font-mono text-[11px] space-y-1 tabular">
-            <div className="text-ink">
-              Pivot child ε* = {LIVE_8CHILD_GRAM.dominantBits} (1.096 ∠ +92.2°) · identity residual{" "}
-              {LIVE_8CHILD_GRAM.parentErr.toExponential(1)}
-            </div>
-            <div className={p4Recovered ? "text-ink-subtle" : "font-sans text-xs text-ink-subtle"}>
-              {p4Recovered
-                ? `Parent sum S = ${LIVE_8CHILD_GRAM.parentRe.toFixed(2)} + ${LIVE_8CHILD_GRAM.parentIm.toFixed(2)}i (|S| = ${LIVE_8CHILD_GRAM.parentMag.toFixed(2)})`
-                : "Balancing digit count against base yields leading constant √12 ≈ 3.464"}
-            </div>
-          </div>
+          {isKiltz ? (
+            <>
+              <h2 className="font-editorial italic text-base font-medium tracking-[-0.01em] text-ink leading-snug">
+                Nest two aligned sums to cut six powers of Y down to two
+              </h2>
+              <p className="text-sm leading-[1.68] text-ink-body">
+                Both iterations split an <code className="font-mono text-xs text-ink">n</code>-bit
+                secret into <code className="font-mono text-xs text-ink">d</code> blocks of size{" "}
+                <code className="font-mono text-xs text-ink">
+                  Y ≈ 2<Sup>n/d</Sup>
+                </code>{" "}
+                and pay <code className="font-mono text-xs text-ink">n<Sup>d/2</Sup></code> per
+                frequency via Gram halving. Zhang multiplies that by{" "}
+                <code className="font-mono text-xs text-oxblood">
+                  Y<Sup>6</Sup>
+                </code>{" "}
+                (<code className="font-mono text-xs text-ink">Y<Sup>2</Sup></code> for curve
+                interpolations plus{" "}
+                <code className="font-mono text-xs text-ink">Y<Sup>4</Sup></code> for{" "}
+                <code className="font-mono text-xs text-ink">2g</code> digit levels from the
+                denominator expansion). By removing both in Plates I–III, Kiltz shrinks the
+                multiplier to{" "}
+                <code className="font-mono text-xs text-moss font-semibold">
+                  Y<Sup>2</Sup>
+                </code>
+                .
+              </p>
+              <p className="text-sm leading-[1.68] text-ink-body">
+                To keep arrow cancellation alive without the denominator expansion, Kiltz runs an
+                inner Gram-halving sum along{" "}
+                <code className="font-mono text-xs text-ink">v(x)P</code> inside an outer sum along{" "}
+                <code className="font-mono text-xs text-ink">u(x)P</code> with matching scale
+                factors, requiring only{" "}
+                <code className="font-mono text-xs text-ink">
+                  2<Sup>O(√log ℓ)</Sup>
+                </code>{" "}
+                aligned inner runs. Optimizing the block trade-off{" "}
+                <code className="font-mono text-xs text-ink">κ/u + u/2</code> drops the minimum
+                leading constant from{" "}
+                <code className="font-mono text-xs text-oxblood">√12 ≈ 3.46</code> (
+                <code className="font-mono text-xs text-ink">κ = 6</code>) down to{" "}
+                <code className="font-mono text-xs text-moss font-semibold">2.00</code> (
+                <code className="font-mono text-xs text-ink">κ = 2</code>) across every elliptic
+                curve, with no special CM structure required.
+              </p>
+              <div className="border-l-2 border-moss/45 pl-3.5 py-0.5 font-mono text-[11px] space-y-1 tabular">
+                <div className="text-ink">
+                  Nested rings: outer u(x)P → inner v(x)P · powers of Y: 6 → 2
+                </div>
+                <div className="text-ink-subtle">
+                  Trade-off κ/u + u/2: √12 ≈ 3.46 (κ = 6) → 2.00 (κ = 2, all curves)
+                </div>
+              </div>
+              <p className="border-l-2 border-oxblood/45 pl-3.5 py-0.5 text-xs leading-relaxed text-ink-body">
+                <span className="font-semibold text-oxblood">1st · Zhang (Dec 15):</span> Collapses
+                the <code className="font-mono text-[11px] text-ink">8<Sup>k</Sup></code> digit
+                tree down a single Gram pivot branch, balancing at{" "}
+                <code className="font-mono text-[11px] text-oxblood">√12 ≈ 3.46</code>.{" "}
+                <button
+                  type="button"
+                  onClick={() => setWalkthroughIteration("zhang")}
+                  className="text-oxblood hover:underline underline-offset-2 cursor-pointer font-medium"
+                >
+                  Switch Plate IV to 1st · Zhang →
+                </button>
+              </p>
+            </>
+          ) : (
+            <>
+              <h2 className="font-editorial italic text-base font-medium tracking-[-0.01em] text-ink leading-snug">
+                Shrink the bell curve down one line instead of a branching tree
+              </h2>
+              <p className="text-sm leading-[1.68] text-ink-body">
+                Adding every arrow directly would still take as long as checking every key. Splitting
+                each of the <code className="font-mono text-xs text-ink">s</code> digits into even
+                and odd values halves the bell width (
+                <code className="font-mono text-xs text-ink">σ → σ/2</code>) into{" "}
+                <code className="font-mono text-xs text-ink">
+                  2<Sup>s</Sup>
+                </code>{" "}
+                smaller sums (8 pieces for our 3 digits), which naively explodes into an exponential
+                tree (left).
+              </p>
+              <p className="text-sm leading-[1.68] text-ink-body">
+                Zhang’s main step pairs every piece with the complex conjugate of another piece to
+                form a <span className="text-ink font-medium">Gram matrix</span>. Using transformed
+                variables, parity constraints, and Poisson summation, the paper evaluates those Gram
+                entries via linear-phase routines without recursing on all 8 children. It then
+                follows only one large pivot branch (
+                <code className="font-mono text-xs text-oxblood">
+                  {LIVE_8CHILD_GRAM.dominantBits}
+                </code>
+                , with a fallback if all pivots are tiny) down to base width, and divides its Gram
+                column to recover the other 7 pieces. The plate demonstrates that recovery identity
+                on 8 precomputed children.
+              </p>
+              <div className="border-l-2 border-oxblood/45 pl-3.5 py-0.5 font-mono text-[11px] space-y-1 tabular">
+                <div className="text-ink">
+                  Pivot child ε* = {LIVE_8CHILD_GRAM.dominantBits} (1.096 ∠ +92.2°) · identity
+                  residual {LIVE_8CHILD_GRAM.parentErr.toExponential(1)}
+                </div>
+                <div className={p4Recovered ? "text-ink-subtle" : "font-sans text-xs text-ink-subtle"}>
+                  {p4Recovered
+                    ? `Parent sum S = ${LIVE_8CHILD_GRAM.parentRe.toFixed(2)} + ${LIVE_8CHILD_GRAM.parentIm.toFixed(2)}i (|S| = ${LIVE_8CHILD_GRAM.parentMag.toFixed(2)})`
+                    : "Balancing digit count against base yields leading constant √12 ≈ 3.464"}
+                </div>
+              </div>
+              <p className="border-l-2 border-moss/45 pl-3.5 py-0.5 text-xs leading-relaxed text-ink-body">
+                <span className="font-semibold text-moss">
+                  Kiltz upgrade (Y<Sup>6</Sup> → Y<Sup>2</Sup>):
+                </span>{" "}
+                Nests an inner <code className="font-mono text-[11px] text-ink">v(x)P</code> sum
+                inside an outer <code className="font-mono text-[11px] text-ink">u(x)P</code> sum,
+                cutting the leading constant from{" "}
+                <code className="font-mono text-[11px] text-oxblood">√12</code> to{" "}
+                <code className="font-mono text-[11px] text-moss font-semibold">2</code> on every
+                curve.{" "}
+                <button
+                  type="button"
+                  onClick={() => setWalkthroughIteration("kiltz")}
+                  className="text-moss hover:underline underline-offset-2 cursor-pointer font-medium"
+                >
+                  Switch Plate IV to 2nd · Kiltz →
+                </button>
+              </p>
+            </>
+          )}
         </div>
       </section>
 
-      <Plate4UpgradeSideBySide
-        onInspectInWalkthrough={() => inspectKiltzInWalkthrough(3)}
-      />
+      <Plate4UpgradeSideBySide />
 
       {/* ========================================================================
           PLATE V: ASYMPTOTIC SCALING IN CONTEXT (STRICTLY PUBLIC FORMULAS ONLY)
