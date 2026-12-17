@@ -1,13 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Play, RotateCcw, Square, StepForward } from "@/components/icons";
+import { Sub, Sup } from "@/components/MathText";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/format";
+import {
+  renderKiltzStage1Hyperplanes,
+  renderKiltzStage4NestedSums,
+  type KiltzStageRenderResult,
+  type WalkthroughIteration,
+} from "@/lib/kiltzStageRenderer";
+import { buildKiltzTraceForSecret, formatVec4 } from "@/lib/kiltzTrace";
 import { getCanvasThemePalette, subscribeThemeChange } from "@/lib/solarTheme";
 import {
   renderSubexpStage,
   stageArrowsFrequencyAt,
   stagePinchStateAt,
-  type StageRenderResult,
   type SubexpStageKind,
 } from "@/lib/subexpStageRenderer";
 import {
@@ -27,18 +34,22 @@ interface MasterSequenceProps {
   onMasterRunOrReset?: () => void;
 }
 
-const STAGES: readonly {
+interface StageDescriptor {
   kind: SubexpStageKind;
   numeral: string;
   label: string;
   stopLabel: string;
-  summary: string;
-}[] = [
+  differs: boolean;
+  summary: ReactNode;
+}
+
+const ZHANG_STAGES: readonly StageDescriptor[] = [
   {
     kind: "halve",
     numeral: "I",
     label: "I. Halve",
     stopLabel: "Test interval",
+    differs: true,
     summary:
       "Binary search over the 19 admissible base-4 digit cells using precomputed toy Ω answers; Stages II–IV illustrate how Zhang evaluates such sums without scanning every key.",
   },
@@ -47,24 +58,94 @@ const STAGES: readonly {
     numeral: "II",
     label: "II. Pinch",
     stopLabel: "Pinch to node",
-    summary:
-      "Separate topological, real, and mod-17 views showing how pinching turns point addition into nonsingular multiplication, with a toy f(S) = 2 + 3S + S^2 lift back to S = 1.",
+    differs: false,
+    summary: (
+      <>
+        Separate topological, real, and mod-17 views showing how pinching turns point addition into
+        nonsingular multiplication, with a toy f(S) = 2 + 3S + S<Sup>2</Sup> lift back to S = 1.
+      </>
+    ),
   },
   {
     kind: "arrows",
     numeral: "III",
     label: "III. Arrows",
     stopLabel: "Align phases",
-    summary:
-      "Illustrative 1D Gaussian slice (x1 = 3, x2 = 0) modulo helper prime ℓ = 29: quadratic phases cancel at h = 1 and align on this slice at h = 7.",
+    differs: false,
+    summary: (
+      <>
+        Illustrative 1D Gaussian slice (x<Sub>1</Sub> = 3, x<Sub>2</Sub> = 0) modulo helper prime ℓ
+        = 29: quadratic phases cancel at h = 1 and align on this slice at h = 7.
+      </>
+    ),
   },
   {
     kind: "collapse",
     numeral: "IV",
     label: "IV. Collapse",
     stopLabel: "Recover column",
+    differs: true,
     summary:
       "Gram-column identity on 8 precomputed parity pieces (s = 3, h = 1): one measured pivot (011) fixes the shared rotation and scale for all 7 siblings.",
+  },
+];
+
+const KILTZ_STAGES: readonly StageDescriptor[] = [
+  {
+    kind: "halve",
+    numeral: "I",
+    label: "I. Hyperplanes",
+    stopLabel: "4D zero lines",
+    differs: true,
+    summary: (
+      <>
+        Replaces binary search and spike Ω: isotropic generators u(d)P, v(d)P on E<Sup>4</Sup>{" "}
+        define four orthogonal zero hyperplanes on small r-torsion slices whose CRT polynomial
+        uniquely recovers d.
+      </>
+    ),
+  },
+  {
+    kind: "pinch",
+    numeral: "II",
+    label: "II. Pinch",
+    stopLabel: "Shared core",
+    differs: false,
+    summary: (
+      <>
+        Shared nodal-lifting core: Kiltz absorbs place values into precomputed [c]([B<Sup>j</Sup>
+        ]P) and takes a fixed-degree E<Sup>4</Sup> projection trace, cutting interpolation points
+        from Y<Sup>2</Sup> to 1.
+      </>
+    ),
+  },
+  {
+    kind: "arrows",
+    numeral: "III",
+    label: "III. Arrows",
+    stopLabel: "Shared core",
+    differs: false,
+    summary: (
+      <>
+        Shared base-B Gaussian phase engine: dropping Zhang’s Ward denominator expansion halves
+        digit levels from 2g to g, cutting frequencies per point from Y<Sup>4</Sup> to Y<Sup>2</Sup>
+        .
+      </>
+    ),
+  },
+  {
+    kind: "collapse",
+    numeral: "IV",
+    label: "IV. Nested sums",
+    stopLabel: "u(x)P → v(x)P",
+    differs: true,
+    summary: (
+      <>
+        Composes two complete Gram-halving sums (outer u(x)P feeding 2<Sup>O(√log ℓ)</Sup> inner
+        v(x)P stars) with compatible normalization, collapsing work from Y<Sup>6</Sup> (√12) to Y
+        <Sup>2</Sup> (2) on all curves.
+      </>
+    ),
   },
 ];
 
@@ -91,6 +172,8 @@ export function SubexpMasterSequence({
   onPinnedHChange,
   onMasterRunOrReset,
 }: MasterSequenceProps) {
+  const [iteration, setIteration] = useState<WalkthroughIteration>("zhang");
+  const [kiltzFocusRow, setKiltzFocusRow] = useState<number | null>(null);
   const [globalProgress, setGlobalProgress] = useState<number>(0);
   const [playing, setPlaying] = useState<boolean>(false);
   const [themeRev, setThemeRev] = useState<number>(0);
@@ -108,7 +191,7 @@ export function SubexpMasterSequence({
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
-  const hitRef = useRef<StageRenderResult>({});
+  const hitRef = useRef<KiltzStageRenderResult>({});
   const dragRef = useRef<{
     active: boolean;
     mode: "orbit" | "astrolabe";
@@ -138,11 +221,13 @@ export function SubexpMasterSequence({
   }, []);
 
   // Derive active stage (0..3) and local 0..1 progress cleanly
+  const isKiltz = iteration === "kiltz";
+  const stages = isKiltz ? KILTZ_STAGES : ZHANG_STAGES;
   const clampedGlobal = Math.max(0, Math.min(1, globalProgress));
   const stageIdx = Math.max(0, Math.min(3, Math.floor(clampedGlobal * 4)));
   const localProgress =
     clampedGlobal >= 0.999 ? 1 : Math.max(0, Math.min(1, clampedGlobal * 4 - stageIdx));
-  const activeStage = STAGES[stageIdx];
+  const activeStage = stages[stageIdx];
 
   useEffect(() => {
     if (!playing) return;
@@ -204,22 +289,43 @@ export function SubexpMasterSequence({
     ctx.fillStyle = pal.paperBg;
     ctx.fillRect(0, 0, cssW, cssH);
 
-    hitRef.current = renderSubexpStage(ctx, {
-      kind: activeStage.kind,
-      progress: localProgress,
-      cssW,
-      cssH,
-      pal,
-      orbitYaw: orbit.yaw,
-      orbitPitch: orbit.pitch,
-      secretD,
-      pinnedH: activeStage.kind === "arrows" ? pinnedH : null,
-      astrolabeOffset,
-      unlockGramTest: activeStage.kind === "collapse" ? unlockGramTest : false,
-      panoramic: true,
-    });
+    if (isKiltz && activeStage.kind === "halve") {
+      hitRef.current = renderKiltzStage1Hyperplanes(ctx, {
+        progress: localProgress,
+        cssW,
+        cssH,
+        pal,
+        secretD,
+        focusRow: kiltzFocusRow,
+      });
+    } else if (isKiltz && activeStage.kind === "collapse") {
+      hitRef.current = renderKiltzStage4NestedSums(ctx, {
+        progress: localProgress,
+        cssW,
+        cssH,
+        pal,
+        secretD,
+      });
+    } else {
+      hitRef.current = renderSubexpStage(ctx, {
+        kind: activeStage.kind,
+        progress: localProgress,
+        cssW,
+        cssH,
+        pal,
+        orbitYaw: orbit.yaw,
+        orbitPitch: orbit.pitch,
+        secretD,
+        pinnedH: activeStage.kind === "arrows" ? pinnedH : null,
+        astrolabeOffset,
+        unlockGramTest: activeStage.kind === "collapse" ? unlockGramTest : false,
+        panoramic: true,
+      });
+    }
     ctx.restore();
   }, [
+    isKiltz,
+    kiltzFocusRow,
     activeStage.kind,
     localProgress,
     themeRev,
@@ -264,6 +370,7 @@ export function SubexpMasterSequence({
     setPlaying(false);
     setPinnedH(null);
     setUnlockGramTest(false);
+    setKiltzFocusRow(null);
     setOrbit({ yaw: 0, pitch: 0 });
     setAstrolabeOffset(0);
     globalProgRef.current = 0;
@@ -297,7 +404,7 @@ export function SubexpMasterSequence({
       }
     }
 
-    // Check direct Stage I secret-key ruler click
+    // Check direct Stage I secret-key ruler click (shared across Zhang & Kiltz)
     if (activeStage.kind === "halve" && hitRef.current.secretSlots && onSecretDChange) {
       for (const slot of hitRef.current.secretSlots) {
         if (x >= slot.x && x <= slot.x + slot.w && y >= slot.y && y <= slot.y + slot.h) {
@@ -305,6 +412,20 @@ export function SubexpMasterSequence({
           return;
         }
       }
+    }
+
+    // Check Kiltz Stage I hyperplane row click
+    if (isKiltz && activeStage.kind === "halve" && hitRef.current.hyperplaneRows) {
+      for (const rowBox of hitRef.current.hyperplaneRows) {
+        if (x >= rowBox.x && x <= rowBox.x + rowBox.w && y >= rowBox.y && y <= rowBox.y + rowBox.h) {
+          setKiltzFocusRow((prev) => (prev === rowBox.row ? null : rowBox.row));
+          return;
+        }
+      }
+    }
+
+    if (isKiltz && (activeStage.kind === "halve" || activeStage.kind === "collapse")) {
+      return;
     }
 
     // Check whether dragging Stage IV rigid astrolabe dial vs. 3D orbit
@@ -359,28 +480,37 @@ export function SubexpMasterSequence({
 
   // Live synced ledger readout
   const trace = buildBinarySearchTraceForSecret(secretD);
+  const kiltzTrace = buildKiltzTraceForSecret(secretD);
   const liveTelemetry = (() => {
     if (activeStage.kind === "halve") {
-      return `Part I/IV · secret d = ${secretD} · base-4 digits (${trace.digits.join(", ")}) · [${secretD}]G = ${formatToyPoint(trace.targetPoint)} (${trace.steps.length} rounds)`;
+      if (isKiltz) {
+        return `2nd · Part I/IV · d = ${secretD} · u(d) = ${formatVec4(kiltzTrace.u)} · ${kiltzTrace.zeroCellCount}/49 slice zeros · unique CRT root X = ${kiltzTrace.uniqueRoot}`;
+      }
+      return `1st · Part I/IV · secret d = ${secretD} · base-4 digits (${trace.digits.join(", ")}) · [${secretD}]G = ${formatToyPoint(trace.targetPoint)} (${trace.steps.length} rounds)`;
     }
     if (activeStage.kind === "pinch") {
       const st = stagePinchStateAt(localProgress);
+      const prefix = isKiltz ? "2nd (shared) · Part II/IV" : "1st · Part II/IV";
       return st.returnT > 0.1
-        ? `Part II/IV · toy polynomial lift f(S) = 2 + 3S + S^2 -> f(1) = 6 (mod 17)`
-        : `Part II/IV · torus model S = ${st.sCurve.toFixed(2)} · exact mod-17 turns: 8×8 ≡ 13, 8×13 ≡ 2`;
+        ? `${prefix} · toy lift f(S) = 2 + 3S + S^2 -> f(1) = 6 (mod 17)${isKiltz ? " · E^4 trace cuts Y^2 -> 1" : ""}`
+        : `${prefix} · torus S = ${st.sCurve.toFixed(2)} · mod-17 turns: 8×8 ≡ 13, 8×13 ≡ 2${isKiltz ? " · Y^2 -> 1" : ""}`;
     }
     if (activeStage.kind === "arrows") {
       const hNow = pinnedH ?? stageArrowsFrequencyAt(localProgress);
       const ph = computeContinuousNodalPhasor(3, 0, hNow, 2.4);
       const sign = ph.totalIm >= 0 ? "+" : "-";
-      return `Part III/IV · h = ${Math.abs(hNow - Math.round(hNow)) < 0.05 ? Math.round(hNow) : hNow.toFixed(2)} · S = ${ph.totalRe.toFixed(2)} ${sign} ${Math.abs(ph.totalIm).toFixed(2)}i (|S| = ${ph.totalMag.toFixed(2)}, ℓ = 29)`;
+      const prefix = isKiltz ? "2nd (shared) · Part III/IV" : "1st · Part III/IV";
+      return `${prefix} · h = ${Math.abs(hNow - Math.round(hNow)) < 0.05 ? Math.round(hNow) : hNow.toFixed(2)} · S = ${ph.totalRe.toFixed(2)} ${sign} ${Math.abs(ph.totalIm).toFixed(2)}i (|S| = ${ph.totalMag.toFixed(2)})${isKiltz ? " · 2g -> g levels" : ""}`;
+    }
+    if (isKiltz) {
+      return "2nd · Part IV/IV · nested u(x)P -> v(x)P Gram sums · Y^6 -> Y^2 cuts constant √12 ≈ 3.464 -> 2.000 (all curves)";
     }
     const pSign = LIVE_8CHILD_GRAM.parentIm >= 0 ? "+" : "-";
-    return `Part IV/IV · pivot ${LIVE_8CHILD_GRAM.dominantBits} (1.096 ∠ +92.2°) · parent S = ${LIVE_8CHILD_GRAM.parentRe.toFixed(2)} ${pSign} ${Math.abs(LIVE_8CHILD_GRAM.parentIm).toFixed(2)}i · identity residual ${LIVE_8CHILD_GRAM.parentErr.toExponential(1)}`;
+    return `1st · Part IV/IV · pivot ${LIVE_8CHILD_GRAM.dominantBits} (1.096 ∠ +92.2°) · parent S = ${LIVE_8CHILD_GRAM.parentRe.toFixed(2)} ${pSign} ${Math.abs(LIVE_8CHILD_GRAM.parentIm).toFixed(2)}i · residual ${LIVE_8CHILD_GRAM.parentErr.toExponential(1)}`;
   })();
 
   return (
-    <section id="sequence" className="space-y-3.5 pt-6 border-t border-t-ink/24 scroll-mt-20">
+    <section id="sequence" className="space-y-3 pt-6 border-t border-t-ink/24 scroll-mt-20">
       {/* Header row & full-sequence controls */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-0.5">
@@ -389,7 +519,7 @@ export function SubexpMasterSequence({
               Four-part conceptual walkthrough
             </h2>
             <span className="font-sans text-xs text-ink-secondary">
-              Toy examples on E/𝔽_17 (order N = 19, secret d ={" "}
+              Toy curve E/𝔽<Sub>17</Sub> (order N = 19, d ={" "}
               <span className="font-mono tabular text-ink">{secretD}</span>)
             </span>
           </div>
@@ -419,6 +549,46 @@ export function SubexpMasterSequence({
         </div>
       </div>
 
+      {/* Minimal iteration switcher: compare 1st (Zhang) vs. 2nd (Kiltz) across the 4 parts */}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5 border-b border-ink/12 pb-2">
+        <div
+          role="group"
+          aria-label="Select attack iteration"
+          className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs"
+        >
+          <span className="text-[11px] text-ink-muted">Iteration:</span>
+          <button
+            type="button"
+            aria-pressed={!isKiltz}
+            onClick={() => setIteration("zhang")}
+            className={cn(
+              "pb-0.5 border-b-2 transition-colors cursor-pointer whitespace-nowrap",
+              !isKiltz
+                ? "border-oxblood text-ink font-semibold"
+                : "border-transparent text-ink-secondary hover:text-ink"
+            )}
+          >
+            1st · Zhang <span className="font-mono text-[11px] text-oxblood">(√12)</span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={isKiltz}
+            onClick={() => setIteration("kiltz")}
+            className={cn(
+              "pb-0.5 border-b-2 transition-colors cursor-pointer whitespace-nowrap",
+              isKiltz
+                ? "border-moss text-ink font-semibold"
+                : "border-transparent text-ink-secondary hover:text-ink"
+            )}
+          >
+            2nd · Kiltz <span className="font-mono text-[11px] text-moss">(2)</span>
+          </button>
+        </div>
+        <span className="text-[11px] text-ink-muted">
+          Parts I &amp; IV differ · II &amp; III share core
+        </span>
+      </div>
+
       {/* Single-row hairline underline stage switcher + keyboard-accessible parameter controls */}
       <div className="flex flex-wrap items-center justify-between gap-y-2 gap-x-4 border-b border-ink/12">
         <div
@@ -426,7 +596,7 @@ export function SubexpMasterSequence({
           aria-label="Walkthrough parts"
           className="flex flex-nowrap items-center gap-5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          {STAGES.map((st, idx) => {
+          {stages.map((st, idx) => {
             const active = idx === stageIdx;
             return (
               <button
@@ -436,41 +606,90 @@ export function SubexpMasterSequence({
                 aria-selected={active}
                 onClick={() => jumpToStage(idx)}
                 className={cn(
-                  "relative pb-2 text-xs font-sans whitespace-nowrap shrink-0 transition-colors cursor-pointer",
+                  "relative inline-flex items-center gap-1.5 pb-2 text-xs font-sans whitespace-nowrap shrink-0 transition-colors cursor-pointer",
                   active
-                    ? "text-ink font-medium border-b-2 border-oxblood -mb-px"
+                    ? cn(
+                        "text-ink font-medium border-b-2 -mb-px",
+                        isKiltz ? "border-moss" : "border-oxblood"
+                      )
                     : "text-ink-secondary hover:text-ink"
                 )}
               >
-                {st.label}
+                {st.differs && (
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "h-1.5 w-1.5 rounded-full shrink-0",
+                      isKiltz ? "bg-moss" : "bg-oxblood/65"
+                    )}
+                  />
+                )}
+                <span>{st.label}</span>
               </button>
             );
           })}
         </div>
 
         {/* Keyboard-operable inline parameter control for the active part */}
-        {activeStage.kind === "halve" && onSecretDChange && (
-          <div className="flex items-center gap-2 pb-1.5 font-sans text-xs text-ink-secondary">
-            <span>Secret d:</span>
-            <button
-              type="button"
-              onClick={() => onSecretDChange((secretD + TOY_N - 1) % TOY_N)}
-              aria-label="Decrease secret key d"
-              className="px-1.5 py-0.5 border border-ink/18 hover:border-ink/35 font-mono text-[11px] text-ink cursor-pointer"
-            >
-              −
-            </button>
-            <span className="font-mono text-xs text-ink font-semibold tabular w-5 text-center">
-              {secretD}
-            </span>
-            <button
-              type="button"
-              onClick={() => onSecretDChange((secretD + 1) % TOY_N)}
-              aria-label="Increase secret key d"
-              className="px-1.5 py-0.5 border border-ink/18 hover:border-ink/35 font-mono text-[11px] text-ink cursor-pointer"
-            >
-              +
-            </button>
+        {activeStage.kind === "halve" && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-1.5 font-sans text-xs text-ink-secondary">
+            {isKiltz && (
+              <div className="flex items-center gap-2 font-mono text-[11px] tabular">
+                <button
+                  type="button"
+                  onClick={() => setKiltzFocusRow(null)}
+                  aria-pressed={kiltzFocusRow === null}
+                  className={cn(
+                    "border-b pb-0.5 cursor-pointer transition-colors",
+                    kiltzFocusRow === null
+                      ? "border-moss text-ink font-semibold"
+                      : "border-transparent text-ink-muted hover:text-ink"
+                  )}
+                >
+                  All 4
+                </button>
+                {[0, 1, 2, 3].map((rowIdx) => (
+                  <button
+                    key={rowIdx}
+                    type="button"
+                    onClick={() => setKiltzFocusRow(kiltzFocusRow === rowIdx ? null : rowIdx)}
+                    aria-pressed={kiltzFocusRow === rowIdx}
+                    className={cn(
+                      "border-b pb-0.5 cursor-pointer transition-colors",
+                      kiltzFocusRow === rowIdx
+                        ? "border-moss text-ink font-semibold"
+                        : "border-transparent text-ink-muted hover:text-ink"
+                    )}
+                  >
+                    m<Sub>{rowIdx + 1}</Sub>
+                  </button>
+                ))}
+              </div>
+            )}
+            {onSecretDChange && (
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] text-ink-muted">d:</span>
+                <button
+                  type="button"
+                  onClick={() => onSecretDChange((secretD + TOY_N - 1) % TOY_N)}
+                  aria-label="Decrease secret key d"
+                  className="min-w-[24px] min-h-[24px] inline-flex items-center justify-center font-mono text-xs text-ink-secondary hover:text-oxblood cursor-pointer"
+                >
+                  −
+                </button>
+                <span className="font-mono text-xs text-ink font-semibold tabular w-5 text-center">
+                  {secretD}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onSecretDChange((secretD + 1) % TOY_N)}
+                  aria-label="Increase secret key d"
+                  className="min-w-[24px] min-h-[24px] inline-flex items-center justify-center font-mono text-xs text-ink-secondary hover:text-oxblood cursor-pointer"
+                >
+                  +
+                </button>
+              </div>
+            )}
           </div>
         )}
         {activeStage.kind === "arrows" && (
@@ -488,10 +707,12 @@ export function SubexpMasterSequence({
                   }}
                   aria-label={`Select harmonic h = ${hv}`}
                   className={cn(
-                    "px-1.5 py-0.5 border font-mono text-[11px] cursor-pointer tabular",
+                    "px-1 py-0.5 border-b font-mono text-[11px] cursor-pointer tabular transition-colors",
                     activeH
-                      ? "border-oxblood text-oxblood font-semibold"
-                      : "border-ink/12 text-ink-secondary hover:text-ink"
+                      ? isKiltz
+                        ? "border-moss text-moss font-semibold"
+                        : "border-oxblood text-oxblood font-semibold"
+                      : "border-transparent text-ink-secondary hover:text-ink"
                   )}
                 >
                   {hv}
@@ -500,7 +721,7 @@ export function SubexpMasterSequence({
             })}
           </div>
         )}
-        {activeStage.kind === "collapse" && (
+        {activeStage.kind === "collapse" && !isKiltz && (
           <div className="flex items-center gap-2 pb-1.5 font-sans text-xs">
             <button
               type="button"
@@ -521,8 +742,15 @@ export function SubexpMasterSequence({
         <canvas
           ref={canvasRef}
           style={{ height: `${cssH}px` }}
-          className="block w-full cursor-grab active:cursor-grabbing touch-pan-y"
-          aria-label="Interactive four-part conceptual walkthrough illustrating key pieces of Zhang's Dec 2026 elliptic curve discrete log method on toy examples"
+          className={cn(
+            "block w-full touch-pan-y",
+            isKiltz && activeStage.kind === "halve"
+              ? "cursor-pointer"
+              : isKiltz && activeStage.kind === "collapse"
+                ? "cursor-default"
+                : "cursor-grab active:cursor-grabbing"
+          )}
+          aria-label="Interactive four-part conceptual walkthrough comparing the 1st (Zhang) and 2nd (Kiltz) Dec 2026 subexponential elliptic curve iterations on toy examples"
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -540,7 +768,9 @@ export function SubexpMasterSequence({
           htmlFor="subexp-master-timeline"
           className="font-sans text-xs text-ink-subtle shrink-0"
         >
-          <span className="font-mono text-oxblood font-medium">{activeStage.numeral}/IV</span>{" "}
+          <span className={cn("font-mono font-medium", isKiltz ? "text-moss" : "text-oxblood")}>
+            {activeStage.numeral}/IV
+          </span>{" "}
           <span className="hidden sm:inline">· {activeStage.stopLabel}</span>
         </label>
         <input
@@ -565,7 +795,12 @@ export function SubexpMasterSequence({
       </div>
 
       {/* Synced archival ledger caption */}
-      <div className="border-l-2 border-oxblood/45 pl-3.5 py-0.5 font-mono text-[11px] space-y-0.5 tabular">
+      <div
+        className={cn(
+          "border-l-2 pl-3.5 py-0.5 font-mono text-[11px] space-y-0.5 tabular",
+          isKiltz ? "border-moss/55" : "border-oxblood/45"
+        )}
+      >
         <div className="text-ink">{liveTelemetry}</div>
         <div className="text-ink-subtle font-sans text-xs">{activeStage.summary}</div>
       </div>

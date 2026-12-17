@@ -535,6 +535,7 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
       "web/src/components/SubexpStagePlate.tsx",
       "web/src/components/SubexpMasterSequence.tsx",
       "web/src/lib/subexpStageRenderer.ts",
+      "web/src/lib/kiltzStageRenderer.ts",
       "web/src/lib/subexpTrace.ts",
       "web/src/lib/kiltzTrace.ts",
       "web/src/components/CubeRootPairingPage.tsx",
@@ -570,6 +571,9 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
     expect(subexpHtml).toContain("How the Dec 2026 subexponential elliptic curve attack works");
     expect(subexpHtml).toContain("Four-part conceptual walkthrough");
     expect(subexpHtml).toContain("Play all 4 parts");
+    expect(subexpHtml).toContain("1st · Zhang");
+    expect(subexpHtml).toContain("2nd · Kiltz");
+    expect(subexpHtml).toContain("Parts I &amp; IV differ");
     expect(subexpHtml).toContain("Play 20 Questions instead of walking randomly");
     expect(subexpHtml).toContain("Pinch the smooth curve until adding turns into multiplying");
     expect(subexpHtml).toContain("Turn products into spinning arrows that cancel noise");
