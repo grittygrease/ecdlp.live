@@ -20,7 +20,7 @@ const CHAPTERS: readonly ChapterNote[] = [
     heading: "Field addition folds d exponents into one base-field fingerprint",
     body: "Pollard's rho treats a group as a black box. You can only multiply elements, so generic search stops at the square root of the group order r. Inside a pairing's target field, elements can also be added. Suppose r - 1 has a divisor d near r^(1/3) that is a multiple of the embedding degree k. Summing an element's powers over the order-d subgroup H yields a Gaussian period T(x). That sum depends only on the H-coset of the exponent and collapses into the base field F_p.",
     detail:
-      "On BLS12-381 (r ~ 2^255, k = 12), smooth factors in r - 1 give a subgroup H of size d ~ 2^77. That folds 2^255 exponents into roughly 2^178 cosets. Combining L = 56 random multipliers removes accidental collisions unconditionally, with zero heuristic assumptions.",
+      "On BLS12-381 (r ~ 2^255, k = 12), smooth factors in r - 1 give a balanced orbit near d ~ 2^85 (or d ~ 2^75 in the L = 56 unconditional configuration), folding exponents into ~2^170–2^180 cosets and removing accidental collisions unconditionally.",
   },
   {
     act: 1,
@@ -44,7 +44,7 @@ const CHAPTERS: readonly ChapterNote[] = [
     heading: "One binary search inside H unlocks the secret scalar",
     body: "A verified collision between stream step j and stream step k pins down the secret up to one shift h in H. Specifically, a * e_B == h * e_A (mod r). Raising the target z to e_B * e_A^-1 mod r isolates g^h directly. One binary search in the sorted size-d table takes O(log d) comparisons and reveals both h and the exact secret a.",
     detail:
-      "The catch is storage. Holding the subproduct tree, lookup table, and length-M collision lists takes Omega(r^(1/3)) memory, around 2^96 bytes on BLS12-381. The attack slashes total operation count rather than breaking deployed keys today.",
+      "The catch is storage: holding the subproduct tree, lookup table, and length-M collision lists requires Omega(r^(1/3)) RAM, slashing total arithmetic work while keeping deployed keys safe in practice.",
   },
 ];
 
@@ -87,27 +87,21 @@ export function CubeRootPairingPage() {
           How the Dec 2026 cube-root pairing attack works
         </h1>
 
-        <p className="text-sm text-ink-body leading-[1.7] max-w-[70ch]">
+        <p className="text-sm text-ink-body leading-[1.7] max-w-[66ch]">
           In December 2026, Gautam Botrel demonstrated an unconditional{" "}
           <span className="font-mono text-xs text-ink">
             O~(r<Sup>1/3</Sup>)
           </span>{" "}
-          discrete-logarithm attack on pairing target groups with smooth{" "}
-          <span className="font-mono text-xs text-ink">r - 1</span>. On BLS12-381, total arithmetic
-          work drops from Pollard&apos;s rho (<Pow2 exp={127} />) and heuristic STNFS (
-          <Pow2 exp={108} />) to roughly <Pow2 exp={92.5} />–<Pow2 exp={95.9} />. The attack needs
-          no auxiliary powers and no heuristic assumptions. Inside a pairing&apos;s target field{" "}
-          <FieldStar exp="k" />, elements can be added as well as multiplied, letting one rational
-          fraction stream millions of orbit sums at once. Press{" "}
-          <span className="font-medium text-ink">Play all</span> to run the exact algebra live on a
-          small supersingular pairing curve (
-          <span className="font-mono text-xs text-ink">p = 1163, r = 97, d = 8</span>).
+          attack on pairing target groups with smooth{" "}
+          <span className="font-mono text-xs text-ink">r - 1</span>. Addition inside{" "}
+          <FieldStar exp="k" /> folds orbits into one rational fraction, cutting total work while
+          hitting a steep RAM wall.
         </p>
 
         {/* Quiet 4-column specimen summary bar */}
         <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-5 gap-y-2.5 border-y border-ink/12 py-3 text-xs">
           <div>
-            <dt className="text-ink-muted">BLS12-381 total work</dt>
+            <dt className="text-ink-muted">BLS12-381 work</dt>
             <dd className="mt-0.5 font-mono font-semibold text-oxblood tabular">
               ~<Pow2 exp={92.5} />–<Pow2 exp={95.9} />
             </dd>
@@ -115,17 +109,17 @@ export function CubeRootPairingPage() {
           <div>
             <dt className="text-ink-muted">Required RAM</dt>
             <dd className="mt-0.5 font-mono font-semibold text-ochre tabular">
-              ~<Pow2 exp={96} /> B (unrealizable)
+              ~<Pow2 exp={96} /> B
             </dd>
           </div>
           <div>
-            <dt className="text-ink-muted">Extra assumptions</dt>
-            <dd className="mt-0.5 text-ink font-medium">None (zero heuristics)</dd>
+            <dt className="text-ink-muted">Assumptions</dt>
+            <dd className="mt-0.5 text-ink font-medium">None</dd>
           </div>
           <div>
             <dt className="text-ink-muted">Affected curves</dt>
             <dd className="mt-0.5 text-ink font-medium">
-              Pairing curves with smooth <span className="whitespace-nowrap">r - 1</span>
+              Smooth <span className="whitespace-nowrap">r - 1</span> pairings
             </dd>
           </div>
         </dl>
@@ -139,42 +133,40 @@ export function CubeRootPairingPage() {
         ogMode={ogMode}
       />
 
-      {/* Four concise plain-English chapters linked back to the theatre */}
-      <section aria-label="Step-by-step explanation" className="space-y-6">
-        <div className="space-y-1">
-          <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink">
-            Why the four steps fit together
-          </h2>
-          <p className="text-sm text-ink-secondary max-w-[66ch] leading-relaxed">
-            Each chapter below matches one act in the stage above. Click{" "}
-            <span className="font-medium text-ink">Watch act</span> to replay that step from 0%.
-          </p>
-        </div>
+      {/* Collapsible full algebraic notes so mobile goes straight from theatre to deployed curves */}
+      <section aria-label="Step-by-step algebraic notes">
+        <details className="group border-b border-ink/12 pb-3">
+          <summary className="cursor-pointer list-none flex items-center justify-between gap-2 py-2 text-sm font-medium text-ink hover:text-oxblood transition-colors select-none">
+            <span>Read full algebraic notes for all 4 acts</span>
+            <span className="text-xs text-ink-muted group-open:hidden">Expand +</span>
+            <span className="text-xs text-ink-muted hidden group-open:inline">Hide −</span>
+          </summary>
 
-        <div className="divide-y divide-ink/12 border-y border-ink/12">
-          {CHAPTERS.map((ch) => (
-            <article key={ch.act} className="py-5 grid sm:grid-cols-[120px_minmax(0,1fr)] gap-3 sm:gap-6">
-              <div className="flex sm:flex-col items-baseline sm:items-start justify-between gap-2">
-                <span className="font-editorial italic text-sm text-oxblood">{ch.number}</span>
-                <button
-                  type="button"
-                  onClick={() => handleWatchAct(ch.act)}
-                  className="inline-flex items-center gap-1 text-xs text-ink-secondary hover:text-oxblood transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <Play className="h-2.5 w-2.5 fill-current" />
-                  <span>Watch act ↑</span>
-                </button>
-              </div>
-              <div className="space-y-2 max-w-[66ch]">
-                <h3 className="text-base font-semibold tracking-[-0.01em] text-ink leading-snug">
-                  {ch.heading}
-                </h3>
-                <p className="text-sm text-ink-body leading-[1.7]">{ch.body}</p>
-                <p className="text-xs text-ink-muted leading-relaxed">{ch.detail}</p>
-              </div>
-            </article>
-          ))}
-        </div>
+          <div className="mt-3 divide-y divide-ink/12 border-t border-ink/12">
+            {CHAPTERS.map((ch) => (
+              <article key={ch.act} className="py-5 grid sm:grid-cols-[120px_minmax(0,1fr)] gap-3 sm:gap-6">
+                <div className="flex sm:flex-col items-baseline sm:items-start justify-between gap-2">
+                  <span className="font-editorial italic text-sm text-oxblood">{ch.number}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleWatchAct(ch.act)}
+                    className="inline-flex items-center gap-1 text-xs text-ink-secondary hover:text-oxblood transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Play className="h-2.5 w-2.5 fill-current" />
+                    <span>Watch act ↑</span>
+                  </button>
+                </div>
+                <div className="space-y-2 max-w-[66ch]">
+                  <h3 className="text-base font-semibold tracking-[-0.01em] text-ink leading-snug">
+                    {ch.heading}
+                  </h3>
+                  <p className="text-sm text-ink-body leading-[1.7]">{ch.body}</p>
+                  <p className="text-xs text-ink-muted leading-relaxed">{ch.detail}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </details>
       </section>
 
       {/* Isolated deployed-curves Work vs. Memory plate */}
@@ -204,12 +196,9 @@ export function CubeRootPairingPage() {
             embedding and remain untouched.
           </p>
           <p className="text-xs text-ink-muted leading-relaxed">
-            Primary attribution: Gautam Botrel (Dec 2026), unconditional weighted Gaussian-period
-            rational-series attack on smooth-(r - 1) pairing target groups (publicly demonstrated on
-            BLS12-381, preprint under independent review). Historical ancestor: Jung Hee Cheon,
-            &ldquo;Security Analysis of the Strong Diffie-Hellman Problem,&rdquo; EUROCRYPT 2006
-            (which required auxiliary powers{" "}
-            <code className="font-mono text-[11px]">g^(a^d)</code> from a trusted setup or oracle).
+            Sources: Gautam Botrel (Dec 2026), weighted Gaussian-period rational-series attack
+            (preprint under independent review); Jung Hee Cheon, &ldquo;Security Analysis of the
+            Strong Diffie-Hellman Problem,&rdquo; EUROCRYPT 2006.
           </p>
         </div>
 

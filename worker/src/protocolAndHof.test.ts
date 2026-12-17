@@ -594,11 +594,11 @@ describe("Algorithms unbroken frontier & open-problem matrix", () => {
     expect(cubeRootHtml).not.toMatch(/yukon|curvesmash|afe89331|b95c8492|verify_cap/i);
     expect(cubeRootHtml).toContain("How the Dec 2026 cube-root pairing attack works");
     expect(cubeRootHtml).toContain("Play all");
-    expect(cubeRootHtml).toContain("1. Fold orbits");
-    expect(cubeRootHtml).toContain("2. Rational fraction");
-    expect(cubeRootHtml).toContain("3. Stream &amp; collide");
-    expect(cubeRootHtml).toContain("4. Recover scalar");
-    expect(cubeRootHtml).toContain("Which deployed curves are exposed");
+    expect(cubeRootHtml).toContain("1. Fold");
+    expect(cubeRootHtml).toContain("2. Tree");
+    expect(cubeRootHtml).toContain("3. Collide");
+    expect(cubeRootHtml).toContain("4. Recover");
+    expect(cubeRootHtml).toContain("Exposed curves vs. the memory wall");
     expect(cubeRootHtml).toContain("BLS12-381");
     expect(cubeRootHtml).toContain("BLS24-509");
     expect(cubeRootHtml).toContain("P-256 / secp256k1");

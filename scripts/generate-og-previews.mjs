@@ -444,9 +444,7 @@ function buildCubeRootOgCaptureCss() {
     main > header > div:first-of-type,
     main > header > p,
     main > section:not(#theatre),
-    #theatre > div:first-of-type,
-    #theatre > div[role="tablist"],
-    #theatre > div:last-of-type,
+    #theatre [data-og-hide="1"],
     footer {
       display: none !important;
     }
@@ -462,16 +460,16 @@ function buildCubeRootOgCaptureCss() {
       padding-top: 6px !important;
       padding-bottom: 6px !important;
     }
-    #theatre > div:nth-of-type(3) h2 {
+    #theatre [data-og-heading="1"] h2 {
       font-size: 16px !important;
       line-height: 1.25 !important;
     }
-    #theatre > div:nth-of-type(3) p {
+    #theatre [data-og-heading="1"] p {
       display: none !important;
     }
-    #theatre svg {
+    #theatre [data-og-stage="1"] svg {
       max-height: 392px !important;
-      width: auto !important;
+      width: 100% !important;
       margin: 0 auto !important;
     }
   `;

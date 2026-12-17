@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, Play, RotateCcw, Square, StepForward } from "@/components/icons";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Play, RotateCcw, Square, StepForward } from "@/components/icons";
 import { Sub, Sup } from "@/components/MathText";
 import {
   centeredCoord,
@@ -15,44 +15,78 @@ export type CubeRootAct = 0 | 1 | 2 | 3;
 interface ActMeta {
   readonly id: CubeRootAct;
   readonly shortTab: string;
-  readonly title: string;
-  readonly goal: string;
-  readonly formula: string;
+  readonly title: ReactNode;
+  readonly goal: ReactNode;
 }
 
 const ACTS: readonly ActMeta[] = [
   {
     id: 0,
-    shortTab: "1. Fold orbits",
-    title: "Sum an 8-point orbit in F_p^2 to collapse 96 exponents into 12 base-field fingerprints",
-    goal: "Because k = 2 divides d = 8, conjugate pairs cancel imaginary coordinates to 0i.",
-    formula: "T(x) = sum_{h in H} x^h in F_p   (invariant on each coset e*H)",
+    shortTab: "1. Fold",
+    title: "Fold 8 conjugates into one real fingerprint",
+    goal: (
+      <>
+        Because <span className="font-mono text-xs text-ink">k = 2</span> divides{" "}
+        <span className="font-mono text-xs text-ink">d = 8</span>, mirror pairs in{" "}
+        <span className="font-mono text-xs text-ink">
+          𝔽<Sub>p<Sup>2</Sup></Sub>
+        </span>{" "}
+        cancel to <span className="font-mono text-xs text-ink">0i</span>.
+      </>
+    ),
   },
   {
     id: 1,
-    shortTab: "2. Rational fraction",
-    title: "Walk a geometric progression so all M fingerprints pack into one fraction N(X) / D(X)",
-    goal: "Pairing conjugates at the leaves drops the entire binary tree into the base field F_p[X].",
-    formula: "sum_{j>=0} T(u * v^j) X^j = sum_{h in H} u^h / (1 - v^h X) = N(X) / D(X)",
+    shortTab: "2. Tree",
+    title: (
+      <>
+        Pack the walk into one fraction{" "}
+        <span className="font-mono">N(X)/D(X)</span>
+      </>
+    ),
+    goal: (
+      <>
+        Pairing conjugates at the leaves drops the whole tree into{" "}
+        <span className="font-mono text-xs text-ink">
+          𝔽<Sub>p</Sub>[X]
+        </span>
+        .
+      </>
+    ),
   },
   {
     id: 2,
-    shortTab: "3. Stream & collide",
-    title: "Stream two length-M lists from N(X)/D(X) to hit a coset birthday match",
-    goal: "Two lists of size M ~ sqrt((r - 1)/d) ~ r^(1/3) collide on a shared base-field fingerprint.",
-    formula: "T(g^eA) = T(z^eB)  =>  a * eB == h * eA (mod r) for some h in H",
+    shortTab: "3. Collide",
+    title: "Stream two lists until fingerprints collide",
+    goal: (
+      <>
+        Two lists of length{" "}
+        <span className="font-mono text-xs text-ink">
+          M ≈ r<Sup>1/3</Sup>
+        </span>{" "}
+        collide on a shared base-field fingerprint.
+      </>
+    ),
   },
   {
     id: 3,
-    shortTab: "4. Recover scalar",
-    title: "Binary-search the sorted size-d table {g^h : h in H} to recover the exact secret a",
-    goal: "Computing w = z^(eB * eA^-1) isolates g^h; 3 comparisons in H unlock a.",
-    formula: "w = z^(eB * eA^-1 mod r) = g^h  =>  a = h * eA * eB^-1 mod r",
+    shortTab: "4. Recover",
+    title: "Binary-search 8 entries for secret a",
+    goal: (
+      <>
+        Computing{" "}
+        <span className="font-mono text-xs text-ink">
+          w = z<Sup>eB/eA</Sup>
+        </span>{" "}
+        isolates <span className="font-mono text-xs text-ink">g<Sup>h</Sup></span>; 3 lookups reveal{" "}
+        <span className="font-mono text-xs text-ink">a</span>.
+      </>
+    ),
   },
 ];
 
-const ACT_DURATION_MS = 4600;
-const PRESET_SECRETS = [7, 41, 73] as const;
+const ACT_DURATION_MS = 3800;
+const PRESET_SECRETS = [41, 7, 73] as const;
 
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
@@ -79,8 +113,8 @@ function formatPolyPreview(coeffs: readonly number[], maxTerms = 5): string {
   return parts.join(" + ");
 }
 
-/** Act 1 SVG: 96-exponent circle -> conjugate pairs in F_{1163^2} -> collapse onto F_{1163} real axis. */
-function ActFoldOrbitsSvg({
+/** Act 1 Mobile (390px, 1:1 CSS pixels): Full-width 350px complex plane + compact orbit context + tappable 12-coset chips. */
+function ActFoldOrbitsMobile({
   trace,
   progress,
   inspectedCoset,
@@ -94,26 +128,6 @@ function ActFoldOrbitsSvg({
   const { p, r } = trace.params;
   const activeCoset = trace.cosets[inspectedCoset] ?? trace.cosets[trace.secretCosetId];
   const activeSet = new Set(activeCoset.exponents);
-  const collapse = easeOutCubic((progress - 0.15) / 0.65);
-  const rulerReveal = easeOutCubic((progress - 0.55) / 0.4);
-
-  const cx = 148;
-  const cy = 166;
-  const ringR = 104;
-  const posForExp = (e: number) => {
-    const theta = ((e - 1) / (r - 1)) * Math.PI * 2 - Math.PI / 2;
-    return { x: cx + ringR * Math.cos(theta), y: cy + ringR * Math.sin(theta) };
-  };
-
-  // Right plane F_{1163^2}: x in [380..804], y in [42..226], real axis at y = 134
-  const px0 = 382;
-  const px1 = 804;
-  const pyMid = 134;
-  const pyHalf = 82;
-  const mapRe = (re: number) => px0 + (re / (p - 1)) * (px1 - px0);
-  const mapIm = (im: number) => pyMid - (centeredCoord(im) / ((p - 1) / 2)) * pyHalf;
-
-  // 4 conjugate pairs inside activeCoset (ordered as [0,1], [2,3], [4,5], [6,7])
   const pairs = [0, 2, 4, 6].map((idx) => ({
     e1: activeCoset.exponents[idx],
     e2: activeCoset.exponents[idx + 1],
@@ -121,69 +135,238 @@ function ActFoldOrbitsSvg({
     p2: activeCoset.points[idx + 1],
   }));
 
+  const collapse = easeOutCubic((progress - 0.1) / 0.7);
+  const px0 = 20;
+  const px1 = 330;
+  const pyMid = 102;
+  const pyHalf = 74;
+  const mapRe = (re: number) => px0 + (re / (p - 1)) * (px1 - px0);
+  const mapIm = (im: number) => pyMid - (centeredCoord(im) / ((p - 1) / 2)) * pyHalf;
+  const fpX = mapRe(activeCoset.fingerprint);
+
+  const mcx = 32;
+  const mcy = 32;
+  const mR = 25;
+  const miniPos = (e: number) => {
+    const theta = ((e - 1) / (r - 1)) * Math.PI * 2 - Math.PI / 2;
+    return { x: mcx + mR * Math.cos(theta), y: mcy + mR * Math.sin(theta) };
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-baseline justify-between gap-2 text-xs text-ink-secondary">
+        <span>
+          4 mirror pairs in 𝔽<Sub>1163<Sup>2</Sup></Sub>
+        </span>
+        <span className="font-mono text-oxblood font-semibold tabular">
+          {collapse > 0.65 ? `T = ${activeCoset.fingerprint} + 0i` : "Im sums to 0"}
+        </span>
+      </div>
+
+      <svg
+        viewBox="0 0 350 204"
+        role="img"
+        aria-label="Act 1: Four conjugate pairs collapsing onto the real axis Im = 0 to form one base-field fingerprint"
+        className="w-full h-auto block select-none"
+      >
+        <line
+          x1={px0}
+          y1={pyMid}
+          x2={px1}
+          y2={pyMid}
+          stroke="var(--ink-primary)"
+          strokeOpacity={0.28 + 0.25 * collapse}
+          strokeWidth={1.2 + 0.5 * collapse}
+        />
+        <line x1={px0} y1={pyMid - pyHalf} x2={px0} y2={pyMid + pyHalf} stroke="var(--ink-primary)" strokeOpacity="0.16" strokeWidth="1" />
+        <text x={px0 + 6} y={pyMid - pyHalf + 11} fill="var(--ink-muted)" fontSize="11" className="font-sans">
+          +Im
+        </text>
+        <text x={px0 + 6} y={pyMid + pyHalf - 2} fill="var(--ink-muted)" fontSize="11" className="font-sans">
+          -Im
+        </text>
+        <text x={px1} y={pyMid - pyHalf + 11} textAnchor="end" fill="var(--ink-muted)" fontSize="11" className="font-sans">
+          Real axis: Im = 0 (𝔽<tspan dy="2.5" fontSize="8.5">1163</tspan><tspan dy="-2.5">)</tspan>
+        </text>
+        <text x={px0} y={pyMid + pyHalf + 18} fill="var(--ink-muted)" fontSize="11" className="font-mono">
+          0
+        </text>
+        <text x={px1} y={pyMid + pyHalf + 18} textAnchor="end" fill="var(--ink-muted)" fontSize="11" className="font-mono">
+          1162
+        </text>
+
+        {trace.cosets.map((c) => (
+          <line
+            key={c.id}
+            x1={mapRe(c.fingerprint)}
+            y1={pyMid - 3}
+            x2={mapRe(c.fingerprint)}
+            y2={pyMid + 3}
+            stroke={c.id === activeCoset.id ? "var(--accent-oxblood)" : "var(--ink-muted)"}
+            strokeOpacity={c.id === activeCoset.id ? 0.9 : 0.35}
+            strokeWidth={c.id === activeCoset.id ? 2 : 1}
+          />
+        ))}
+
+        {pairs.map((pair, idx) => {
+          const x1 = mapRe(pair.p1.re);
+          const y1Start = mapIm(pair.p1.im);
+          const y2Start = mapIm(pair.p2.im);
+          const y1Cur = y1Start + (pyMid - y1Start) * collapse;
+          const y2Cur = y2Start + (pyMid - y2Start) * collapse;
+          return (
+            <g key={idx}>
+              <line x1={x1} y1={y1Start} x2={x1} y2={y2Start} stroke="var(--accent-oxblood)" strokeOpacity="0.28" strokeWidth="1.2" strokeDasharray="3 2.5" />
+              <circle cx={x1} cy={y1Start} r="2.5" fill="var(--ink-muted)" fillOpacity="0.25" />
+              <circle cx={x1} cy={y2Start} r="2.5" fill="var(--ink-muted)" fillOpacity="0.25" />
+              <circle cx={x1} cy={y1Cur} r="5.5" fill="var(--tone-teal-accent)" fillOpacity={0.92 - 0.35 * collapse} />
+              <circle cx={x1} cy={y2Cur} r="5.5" fill="var(--tone-ochre-accent)" fillOpacity={0.92 - 0.35 * collapse} />
+              {collapse > 0.35 && (
+                <path
+                  d={`M ${x1} ${pyMid} Q ${(x1 + fpX) / 2} ${pyMid - 28 - idx * 7} ${fpX} ${pyMid}`}
+                  fill="none"
+                  stroke="var(--accent-oxblood)"
+                  strokeOpacity={0.28 * ((collapse - 0.35) / 0.65)}
+                  strokeWidth="1.4"
+                />
+              )}
+            </g>
+          );
+        })}
+
+        <g opacity={0.25 + 0.75 * collapse}>
+          <circle cx={fpX} cy={pyMid} r={6 + 1.5 * collapse} fill="var(--accent-oxblood)" />
+          <circle cx={fpX} cy={pyMid} r={10.5 + 2 * collapse} fill="none" stroke="var(--accent-oxblood)" strokeWidth="1.4" strokeOpacity="0.48" />
+          <text
+            x={Math.max(px0 + 38, Math.min(px1 - 38, fpX))}
+            y={pyMid + 28}
+            textAnchor="middle"
+            fill="var(--accent-oxblood)"
+            fontSize="12"
+            fontWeight="600"
+            className="font-mono"
+          >
+            T = {activeCoset.fingerprint}
+          </text>
+        </g>
+      </svg>
+
+      <div className="flex items-center gap-3.5 border-t border-ink/12 pt-3">
+        <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" className="shrink-0">
+          <circle cx={mcx} cy={mcy} r={mR} fill="none" stroke="var(--ink-primary)" strokeOpacity="0.16" strokeWidth="1" />
+          {pairs.map((pair, idx) => {
+            const a = miniPos(pair.e1);
+            const b = miniPos(pair.e2);
+            return (
+              <line key={idx} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--accent-oxblood)" strokeOpacity="0.45" strokeWidth="1" strokeDasharray="2 2" />
+            );
+          })}
+          {Array.from(activeSet).map((e) => {
+            const pt = miniPos(e);
+            const isSec = e === trace.secret;
+            return (
+              <circle key={e} cx={pt.x} cy={pt.y} r={isSec ? 3.5 : 2.5} fill={isSec ? "var(--accent-crimson)" : "var(--accent-oxblood)"} />
+            );
+          })}
+        </svg>
+        <div className="min-w-0 space-y-0.5">
+          <div className="text-sm font-medium text-ink">
+            8 exponents → <span className="font-mono text-oxblood">T = {activeCoset.fingerprint}</span>
+          </div>
+          <div className="text-xs text-ink-secondary">
+            Coset {activeCoset.id + 1} of 12
+            {activeCoset.id === trace.secretCosetId ? " · holds secret a" : " (96 / 8)"}
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <div className="text-[11px] text-ink-muted">Tap any of the 12 coset fingerprints:</div>
+        <div className="grid grid-cols-6 gap-1.5">
+          {trace.cosets.map((c) => {
+            const isSel = c.id === activeCoset.id;
+            const isSec = c.id === trace.secretCosetId;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => onInspectCoset(c.id)}
+                className={cn(
+                  "min-h-[34px] font-mono text-xs border transition-colors cursor-pointer tabular",
+                  isSel
+                    ? "border-oxblood bg-oxblood/[0.09] text-oxblood font-semibold"
+                    : isSec
+                      ? "border-crimson/45 text-crimson hover:border-crimson"
+                      : "border-ink/18 text-ink-secondary hover:border-ink/35 hover:text-ink"
+                )}
+              >
+                {c.fingerprint}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Act 1 Desktop (840px): Clean 96-exponent orbit ring + complex plane + integrated clickable 12-coset rail. */
+function ActFoldOrbitsDesktopSvg({
+  trace,
+  progress,
+  inspectedCoset,
+  onInspectCoset,
+}: {
+  trace: CubeRootTrace;
+  progress: number;
+  inspectedCoset: number;
+  onInspectCoset: (cid: number) => void;
+}) {
+  const { p, r } = trace.params;
+  const activeCoset = trace.cosets[inspectedCoset] ?? trace.cosets[trace.secretCosetId];
+  const activeSet = new Set(activeCoset.exponents);
+  const collapse = easeOutCubic((progress - 0.12) / 0.68);
+
+  const cx = 148;
+  const cy = 140;
+  const ringR = 96;
+  const posForExp = (e: number) => {
+    const theta = ((e - 1) / (r - 1)) * Math.PI * 2 - Math.PI / 2;
+    return { x: cx + ringR * Math.cos(theta), y: cy + ringR * Math.sin(theta) };
+  };
+
+  const px0 = 336;
+  const px1 = 816;
+  const pyMid = 118;
+  const pyHalf = 74;
+  const mapRe = (re: number) => px0 + (re / (p - 1)) * (px1 - px0);
+  const mapIm = (im: number) => pyMid - (centeredCoord(im) / ((p - 1) / 2)) * pyHalf;
+  const pairs = [0, 2, 4, 6].map((idx) => ({
+    e1: activeCoset.exponents[idx],
+    e2: activeCoset.exponents[idx + 1],
+    p1: activeCoset.points[idx],
+    p2: activeCoset.points[idx + 1],
+  }));
   const fpX = mapRe(activeCoset.fingerprint);
 
   return (
     <svg
-      viewBox="0 0 840 356"
+      viewBox="0 0 840 278"
       role="img"
-      aria-label="Act 1: Folding an 8-element multiplicative orbit in F_1163^2 onto a single base-field fingerprint in F_1163"
+      aria-label="Act 1: Folding an 8-point orbit into a single base-field fingerprint T in F_1163"
       className="w-full h-auto block select-none"
     >
-      {/* Left panel title */}
-      <text
-        x="148"
-        y="24"
-        textAnchor="middle"
-        fill="var(--ink-primary)"
-        fontSize="12"
-        fontWeight="600"
-        className="font-sans"
-      >
-        96 exponents on Z_97*
+      <text x={cx} y="22" textAnchor="middle" fill="var(--ink-primary)" fontSize="12" fontWeight="600" className="font-sans">
+        8-point orbit on 96 exponents
       </text>
-      <text
-        x="148"
-        y="40"
-        textAnchor="middle"
-        fill="var(--ink-muted)"
-        fontSize="11"
-        className="font-sans"
-      >
-        Coset #{activeCoset.id + 1} of 12 ({activeCoset.exponents.length} orbit points)
-      </text>
-
-      {/* Engraved ring */}
-      <circle
-        cx={cx}
-        cy={cy}
-        r={ringR}
-        fill="none"
-        stroke="var(--ink-primary)"
-        strokeOpacity="0.14"
-        strokeWidth="1"
-      />
-
-      {/* Conjugate chords across the ring */}
+      <circle cx={cx} cy={cy} r={ringR} fill="none" stroke="var(--ink-primary)" strokeOpacity="0.14" strokeWidth="1" />
       {pairs.map((pair, idx) => {
         const a = posForExp(pair.e1);
         const b = posForExp(pair.e2);
         return (
-          <line
-            key={idx}
-            x1={a.x}
-            y1={a.y}
-            x2={b.x}
-            y2={b.y}
-            stroke="var(--accent-oxblood)"
-            strokeOpacity={0.28 + 0.35 * collapse}
-            strokeWidth="1.15"
-            strokeDasharray="3 2.5"
-          />
+          <line key={idx} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--accent-oxblood)" strokeOpacity={0.28 + 0.35 * collapse} strokeWidth="1.2" strokeDasharray="3 2.5" />
         );
       })}
-
-      {/* All 96 non-zero exponents */}
       {Array.from({ length: r - 1 }, (_, idx) => {
         const e = idx + 1;
         const pt = posForExp(e);
@@ -194,182 +377,39 @@ function ActFoldOrbitsSvg({
             <circle
               cx={pt.x}
               cy={pt.y}
-              r={isSecret ? 5.2 : inActive ? 3.8 : 1.7}
-              fill={
-                isSecret
-                  ? "var(--accent-crimson)"
-                  : inActive
-                    ? "var(--accent-oxblood)"
-                    : "var(--ink-muted)"
-              }
-              fillOpacity={inActive ? 0.95 : 0.32}
+              r={isSecret ? 5.2 : inActive ? 4 : 1.6}
+              fill={isSecret ? "var(--accent-crimson)" : inActive ? "var(--accent-oxblood)" : "var(--ink-muted)"}
+              fillOpacity={inActive ? 0.95 : 0.28}
             />
-            {isSecret && (
-              <circle
-                cx={pt.x}
-                cy={pt.y}
-                r="8.2"
-                fill="none"
-                stroke="var(--accent-crimson)"
-                strokeWidth="1.2"
-                strokeOpacity="0.55"
-              />
-            )}
+            {isSecret && <circle cx={pt.x} cy={pt.y} r="8.5" fill="none" stroke="var(--accent-crimson)" strokeWidth="1.2" strokeOpacity="0.55" />}
           </g>
         );
       })}
-
-      {/* Center summary inside the ring */}
-      <text
-        x={cx}
-        y={cy - 8}
-        textAnchor="middle"
-        fill="var(--accent-oxblood)"
-        fontSize="12"
-        fontWeight="600"
-        className="font-mono"
-      >
+      <text x={cx} y={cy - 4} textAnchor="middle" fill="var(--accent-oxblood)" fontSize="12" fontWeight="600" className="font-mono">
         d = 8
       </text>
-      <text
-        x={cx}
-        y={cy + 9}
-        textAnchor="middle"
-        fill="var(--ink-secondary)"
-        fontSize="11"
-        className="font-sans"
-      >
+      <text x={cx} y={cy + 14} textAnchor="middle" fill="var(--ink-secondary)" fontSize="11" className="font-sans">
         96 / 8 = 12 cosets
       </text>
-      <text
-        x={cx}
-        y={cy + 25}
-        textAnchor="middle"
-        fill="var(--ink-muted)"
-        fontSize="11"
-        className="font-mono"
-      >
-        a = {trace.secret}
-      </text>
 
-      {/* Left footnote: orbit exponents */}
-      <text
-        x="148"
-        y="300"
-        textAnchor="middle"
-        fill="var(--ink-muted)"
-        fontSize="11"
-        className="font-sans"
-      >
-        Exponents in this orbit (mod 97):
-      </text>
-      <text
-        x="148"
-        y="318"
-        textAnchor="middle"
-        fill="var(--ink-secondary)"
-        fontSize="11"
-        className="font-mono"
-      >
-        {`{${activeCoset.sortedExponents.join(", ")}}`}
-      </text>
+      <line x1="266" y1="118" x2="314" y2="118" stroke="var(--ink-primary)" strokeOpacity="0.22" strokeWidth="1.2" />
+      <polygon points="318,118 310,114 310,122" fill="var(--ink-primary)" fillOpacity="0.34" />
 
-      {/* Subtle transfer bridge */}
-      <line
-        x1="274"
-        y1="166"
-        x2="342"
-        y2="166"
-        stroke="var(--ink-primary)"
-        strokeOpacity="0.22"
-        strokeWidth="1.2"
-      />
-      <polygon points="346,166 338,162 338,170" fill="var(--ink-primary)" fillOpacity="0.34" />
-      <text
-        x="310"
-        y="154"
-        textAnchor="middle"
-        fill="var(--ink-muted)"
-        fontSize="11"
-        className="font-sans"
-      >
-        Add in F_p^2
+      <text x="576" y="22" textAnchor="middle" fill="var(--ink-primary)" fontSize="12" fontWeight="600" className="font-sans">
+        Conjugate cancellation onto the real axis (Im = 0)
       </text>
-
-      {/* Right panel title */}
-      <text
-        x="593"
-        y="24"
-        textAnchor="middle"
-        fill="var(--ink-primary)"
-        fontSize="12"
-        fontWeight="600"
-        className="font-sans"
-      >
-        Conjugate cancellation in F_1163^2
-      </text>
-      <text
-        x="593"
-        y="40"
-        textAnchor="middle"
-        fill="var(--ink-muted)"
-        fontSize="11"
-        className="font-sans"
-      >
-        {collapse > 0.65
-          ? `Imaginary sum = 0i -> base-field fingerprint T = ${activeCoset.fingerprint}`
-          : "Symmetric pairs (g^h, g^-h) share Re and opposite Im"}
-      </text>
-
-      {/* Coordinate axes for F_{1163^2} */}
-      <line
-        x1={px0}
-        y1={pyMid}
-        x2={px1}
-        y2={pyMid}
-        stroke="var(--ink-primary)"
-        strokeOpacity={0.28 + 0.25 * collapse}
-        strokeWidth={1 + 0.5 * collapse}
-      />
-      <line
-        x1={px0}
-        y1={pyMid - pyHalf}
-        x2={px0}
-        y2={pyMid + pyHalf}
-        stroke="var(--ink-primary)"
-        strokeOpacity="0.16"
-        strokeWidth="1"
-      />
-      <text
-        x={px1}
-        y={pyMid - 6}
-        textAnchor="end"
-        fill="var(--ink-muted)"
-        fontSize="11"
-        className="font-sans"
-      >
-        Real axis (Im = 0, base field F_1163)
-      </text>
-      <text
-        x={px0 + 6}
-        y={pyMid - pyHalf + 11}
-        fill="var(--ink-muted)"
-        fontSize="11"
-        className="font-sans"
-      >
+      <line x1={px0} y1={pyMid} x2={px1} y2={pyMid} stroke="var(--ink-primary)" strokeOpacity={0.28 + 0.25 * collapse} strokeWidth={1 + 0.5 * collapse} />
+      <line x1={px0} y1={pyMid - pyHalf} x2={px0} y2={pyMid + pyHalf} stroke="var(--ink-primary)" strokeOpacity="0.16" strokeWidth="1" />
+      <text x={px0 + 6} y={pyMid - pyHalf + 11} fill="var(--ink-muted)" fontSize="11" className="font-sans">
         +Im
       </text>
-      <text
-        x={px0 + 6}
-        y={pyMid + pyHalf - 4}
-        fill="var(--ink-muted)"
-        fontSize="11"
-        className="font-sans"
-      >
+      <text x={px0 + 6} y={pyMid + pyHalf - 4} fill="var(--ink-muted)" fontSize="11" className="font-sans">
         -Im
       </text>
+      <text x={px1} y={pyMid - pyHalf + 11} textAnchor="end" fill="var(--ink-muted)" fontSize="11" className="font-sans">
+        Real axis: Im = 0 (𝔽<tspan dy="2.5" fontSize="8.5">1163</tspan><tspan dy="-2.5">)</tspan>
+      </text>
 
-      {/* 4 conjugate pairs sweeping vertically onto the real axis */}
       {pairs.map((pair, idx) => {
         const x1 = mapRe(pair.p1.re);
         const y1Start = mapIm(pair.p1.im);
@@ -378,41 +418,17 @@ function ActFoldOrbitsSvg({
         const y2Cur = y2Start + (pyMid - y2Start) * collapse;
         return (
           <g key={idx}>
-            {/* Original ghost line showing vertical mirror symmetry */}
-            <line
-              x1={x1}
-              y1={y1Start}
-              x2={x1}
-              y2={y2Start}
-              stroke="var(--accent-oxblood)"
-              strokeOpacity="0.22"
-              strokeWidth="1"
-              strokeDasharray="2.5 2.5"
-            />
+            <line x1={x1} y1={y1Start} x2={x1} y2={y2Start} stroke="var(--accent-oxblood)" strokeOpacity="0.22" strokeWidth="1" strokeDasharray="2.5 2.5" />
             <circle cx={x1} cy={y1Start} r="2.2" fill="var(--ink-muted)" fillOpacity="0.22" />
             <circle cx={x1} cy={y2Start} r="2.2" fill="var(--ink-muted)" fillOpacity="0.22" />
-            {/* Moving conjugate dots */}
-            <circle
-              cx={x1}
-              cy={y1Cur}
-              r="4.2"
-              fill="var(--tone-teal-accent)"
-              fillOpacity={0.9 - 0.35 * collapse}
-            />
-            <circle
-              cx={x1}
-              cy={y2Cur}
-              r="4.2"
-              fill="var(--tone-ochre-accent)"
-              fillOpacity={0.9 - 0.35 * collapse}
-            />
-            {/* Convergence arc toward final base-field sum T */}
+            <circle cx={x1} cy={y1Cur} r="4.5" fill="var(--tone-teal-accent)" fillOpacity={0.9 - 0.35 * collapse} />
+            <circle cx={x1} cy={y2Cur} r="4.5" fill="var(--tone-ochre-accent)" fillOpacity={0.9 - 0.35 * collapse} />
             {collapse > 0.35 && (
               <path
                 d={`M ${x1} ${pyMid} Q ${(x1 + fpX) / 2} ${pyMid - 28 - idx * 8} ${fpX} ${pyMid}`}
                 fill="none"
                 stroke="var(--accent-oxblood)"
-                strokeOpacity={0.22 * ((collapse - 0.35) / 0.65)}
+                strokeOpacity={0.24 * ((collapse - 0.35) / 0.65)}
                 strokeWidth="1.2"
               />
             )}
@@ -420,29 +436,15 @@ function ActFoldOrbitsSvg({
         );
       })}
 
-      {/* Final base-field sum dot on Im = 0 */}
       <g opacity={0.25 + 0.75 * collapse}>
-        <circle
-          cx={fpX}
-          cy={pyMid}
-          r={5.5 + 1.5 * collapse}
-          fill="var(--accent-oxblood)"
-        />
-        <circle
-          cx={fpX}
-          cy={pyMid}
-          r={9 + 2 * collapse}
-          fill="none"
-          stroke="var(--accent-oxblood)"
-          strokeWidth="1.2"
-          strokeOpacity="0.45"
-        />
+        <circle cx={fpX} cy={pyMid} r={5.5 + 1.5 * collapse} fill="var(--accent-oxblood)" />
+        <circle cx={fpX} cy={pyMid} r={9.5 + 2 * collapse} fill="none" stroke="var(--accent-oxblood)" strokeWidth="1.2" strokeOpacity="0.45" />
         <text
           x={Math.max(px0 + 44, Math.min(px1 - 44, fpX))}
           y={pyMid + 26}
           textAnchor="middle"
           fill="var(--accent-oxblood)"
-          fontSize="11"
+          fontSize="12"
           fontWeight="600"
           className="font-mono"
         >
@@ -450,77 +452,42 @@ function ActFoldOrbitsSvg({
         </text>
       </g>
 
-      {/* Bottom 12-coset interactive base-field ruler */}
-      <g transform="translate(0, 266)">
-        <text
-          x={px0}
-          y="0"
-          fill="var(--ink-secondary)"
-          fontSize="11"
-          fontWeight="600"
-          className="font-sans"
-        >
-          All 12 distinct coset fingerprints in F_1163 (click any tick to inspect)
+      <g transform="translate(0, 224)">
+        <text x={px0} y="0" fill="var(--ink-muted)" fontSize="11" className="font-sans">
+          12 distinct fingerprints (click any tick)
         </text>
-        <line
-          x1={px0}
-          y1="26"
-          x2={px1}
-          y2="26"
-          stroke="var(--ink-primary)"
-          strokeOpacity="0.22"
-          strokeWidth="1"
-        />
-        <text x={px0} y="56" fill="var(--ink-muted)" fontSize="11" className="font-mono">
+        <line x1={px0} y1="22" x2={px1} y2="22" stroke="var(--ink-primary)" strokeOpacity="0.2" strokeWidth="1" />
+        <text x={px0} y="44" fill="var(--ink-muted)" fontSize="11" className="font-mono">
           0
         </text>
-        <text x={px1} y="56" textAnchor="end" fill="var(--ink-muted)" fontSize="11" className="font-mono">
+        <text x={px1} y="44" textAnchor="end" fill="var(--ink-muted)" fontSize="11" className="font-mono">
           1162
         </text>
-
         {trace.cosets.map((c) => {
           const tx = mapRe(c.fingerprint);
           const isSelected = c.id === activeCoset.id;
           const isSecretCoset = c.id === trace.secretCosetId;
-          const op = isSelected ? 1 : 0.35 + 0.65 * rulerReveal;
           return (
-            <g
-              key={c.id}
-              onClick={() => onInspectCoset(c.id)}
-              className="cursor-pointer"
-              opacity={op}
-            >
-              <rect x={tx - 8} y="10" width="16" height="32" fill="transparent" />
+            <g key={c.id} onClick={() => onInspectCoset(c.id)} className="cursor-pointer">
+              <rect x={tx - 12} y="6" width="24" height="32" fill="transparent" />
               <line
                 x1={tx}
-                y1={isSelected ? 14 : 19}
+                y1={isSelected ? 11 : 16}
                 x2={tx}
-                y2={isSelected ? 36 : 32}
-                stroke={
-                  isSelected
-                    ? "var(--accent-oxblood)"
-                    : isSecretCoset
-                      ? "var(--accent-crimson)"
-                      : "var(--tone-teal-accent)"
-                }
+                y2={isSelected ? 33 : 28}
+                stroke={isSelected ? "var(--accent-oxblood)" : isSecretCoset ? "var(--accent-crimson)" : "var(--tone-teal-accent)"}
                 strokeWidth={isSelected ? 2.6 : 1.6}
               />
               <circle
                 cx={tx}
-                cy="26"
-                r={isSelected ? 4.2 : 2.6}
-                fill={
-                  isSelected
-                    ? "var(--accent-oxblood)"
-                    : isSecretCoset
-                      ? "var(--accent-crimson)"
-                      : "var(--tone-teal-accent)"
-                }
+                cy="22"
+                r={isSelected ? 4.2 : 2.8}
+                fill={isSelected ? "var(--accent-oxblood)" : isSecretCoset ? "var(--accent-crimson)" : "var(--tone-teal-accent)"}
               />
               {isSelected && (
                 <text
                   x={Math.max(px0 + 26, Math.min(px1 - 26, tx))}
-                  y="56"
+                  y="44"
                   textAnchor="middle"
                   fill="var(--accent-oxblood)"
                   fontSize="11"
@@ -538,8 +505,8 @@ function ActFoldOrbitsSvg({
   );
 }
 
-/** Act 2 SVG: Conjugate-paired 4-level binary subproduct tree merging 8 fractions into N(X)/D(X) in F_1163[X]. */
-function ActRationalTreeSvg({
+/** Act 2 Mobile (390px): Left-to-right 4-column HTML bracket with clean SVG connector wires (all text native 11px-12px). */
+function ActRationalTreeMobile({
   trace,
   progress,
   selectedNode,
@@ -551,301 +518,429 @@ function ActRationalTreeSvg({
   onSelectNode: (node: { level: number; index: number }) => void;
 }) {
   const levels = trace.treeA;
-  const levelY = [82, 160, 232, 300];
-  const xMin = 128;
-  const xMax = 824;
+  const levelAlpha = (lvl: number) => (lvl === 0 ? 1 : clamp01((progress - ((lvl - 1) * 0.28 + 0.08)) / 0.26));
 
+  const y0 = [20, 58, 104, 142, 188, 226, 272, 310];
+  const y1 = [39, 123, 207, 291];
+  const y2 = [81, 249];
+  const y3 = [165];
+  const ys = [y0, y1, y2, y3];
+
+  const cols = [
+    { x0: 0, x1: 88 },
+    { x0: 108, x1: 184 },
+    { x0: 204, x1: 262 },
+    { x0: 280, x1: 350 },
+  ];
+  const inspected: SubproductTreeNode = levels[selectedNode.level]?.[selectedNode.index] ?? levels[3][0];
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-secondary">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-2.5 w-2.5 bg-ochre/70" />
+          <span>
+            Leaves in 𝔽<Sub>1163<Sup>2</Sup></Sub>
+          </span>
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-2.5 w-2.5 bg-oxblood" />
+          <span>
+            Merged nodes in 𝔽<Sub>1163</Sub>[X]
+          </span>
+        </span>
+      </div>
+
+      <div className="relative h-[332px] w-full">
+        <svg viewBox="0 0 350 332" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 h-full w-full pointer-events-none">
+          {[0, 1, 2].map((lvl) => {
+            const alpha = levelAlpha(lvl + 1);
+            const sx = cols[lvl].x1;
+            const ex = cols[lvl + 1].x0;
+            const mx = (sx + ex) / 2;
+            return ys[lvl + 1].map((py, pIdx) => {
+              const cy1 = ys[lvl][pIdx * 2];
+              const cy2 = ys[lvl][pIdx * 2 + 1];
+              const color = lvl === 0 ? "var(--tone-ochre-accent)" : "var(--accent-oxblood)";
+              return (
+                <g key={`w-${lvl}-${pIdx}`} opacity={0.22 + 0.72 * alpha}>
+                  <path d={`M ${sx} ${cy1} C ${mx} ${cy1}, ${mx} ${py}, ${ex} ${py}`} fill="none" stroke={color} strokeWidth="1.4" />
+                  <path d={`M ${sx} ${cy2} C ${mx} ${cy2}, ${mx} ${py}, ${ex} ${py}`} fill="none" stroke={color} strokeWidth="1.4" />
+                </g>
+              );
+            });
+          })}
+        </svg>
+
+        {levels.map((row, lvl) => {
+          const alpha = 0.32 + 0.68 * levelAlpha(lvl);
+          const col = cols[lvl];
+          const leftPct = (col.x0 / 350) * 100;
+          const widthPct = ((col.x1 - col.x0) / 350) * 100;
+          const hPx = lvl === 0 ? 34 : lvl === 3 ? 56 : 36;
+          return row.map((node, idx) => {
+            const cy = ys[lvl][idx];
+            const isSel = selectedNode.level === lvl && selectedNode.index === idx;
+            return (
+              <button
+                key={`n-${lvl}-${idx}`}
+                type="button"
+                onClick={() => onSelectNode({ level: lvl, index: idx })}
+                style={{
+                  left: `${leftPct}%`,
+                  width: `${widthPct}%`,
+                  top: `${cy - hPx / 2}px`,
+                  height: `${hPx}px`,
+                  opacity: alpha,
+                }}
+                className={cn(
+                  "absolute flex flex-col items-center justify-center px-1 text-center font-mono text-[11px] leading-tight transition-colors cursor-pointer border",
+                  node.inBaseField
+                    ? isSel
+                      ? "bg-paper-lift border-oxblood text-oxblood font-semibold"
+                      : "bg-paper-lift border-oxblood/45 text-ink hover:border-oxblood"
+                    : isSel
+                      ? "bg-ochre/[0.14] border-ochre text-ink font-semibold"
+                      : "bg-ochre/[0.08] border-ochre/45 text-ink hover:border-ochre"
+                )}
+              >
+                {lvl === 0 ? (
+                  <>
+                    <span>
+                      u<Sup>{trace.params.H[idx]}</Sup>
+                    </span>
+                    <span className="w-10 border-t border-ink/30 my-px" />
+                    <span className="text-ink-secondary">
+                      1-v<Sup>{trace.params.H[idx]}</Sup>X
+                    </span>
+                  </>
+                ) : lvl === 1 ? (
+                  <span>{node.label.replace("pair ", "")}</span>
+                ) : lvl === 2 ? (
+                  <span>{node.label.replace("quad ", "")}</span>
+                ) : (
+                  <>
+                    <span className="text-xs font-semibold">N(X)</span>
+                    <span className="w-9 border-t border-oxblood/50 my-0.5" />
+                    <span className="text-xs font-semibold">D(X)</span>
+                  </>
+                )}
+              </button>
+            );
+          });
+        })}
+      </div>
+
+      <div className="ledger-status border-oxblood/50 text-xs space-y-0.5">
+        <div className="font-medium text-ink">{inspected.label}</div>
+        <div className="font-mono text-[11px] text-ink-secondary break-words">
+          {inspected.inBaseField
+            ? `D(X) = ${formatPolyPreview(inspected.den.map((c) => c.re), 4)} (mod 1163)`
+            : "1 - v^h X"}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Act 2 Desktop (840px): Clean top-to-bottom 8->4->2->1 subproduct tree without ASCII banners or side clutter. */
+function ActRationalTreeDesktop({
+  trace,
+  progress,
+  selectedNode,
+  onSelectNode,
+}: {
+  trace: CubeRootTrace;
+  progress: number;
+  selectedNode: { level: number; index: number };
+  onSelectNode: (node: { level: number; index: number }) => void;
+}) {
+  const levels = trace.treeA;
+  const levelY = [34, 108, 174, 236];
+  const xMin = 24;
+  const xMax = 816;
   const nodeX = (lvl: number, idx: number) => {
     const count = levels[lvl].length;
     const step = (xMax - xMin) / count;
     return xMin + step * (idx + 0.5);
   };
-
-  // Progressive lighting across levels 0 -> 1 -> 2 -> 3
-  const levelAlpha = (lvl: number) => {
-    if (lvl === 0) return 1;
-    const start = (lvl - 1) * 0.28 + 0.08;
-    return clamp01((progress - start) / 0.26);
-  };
+  const levelAlpha = (lvl: number) => (lvl === 0 ? 1 : clamp01((progress - ((lvl - 1) * 0.28 + 0.08)) / 0.26));
+  const inspected: SubproductTreeNode = levels[selectedNode.level]?.[selectedNode.index] ?? levels[3][0];
 
   return (
-    <svg
-      viewBox="0 0 840 356"
-      role="img"
-      aria-label="Act 2: Conjugate-paired binary subproduct tree merging 8 fractions into a single base-field rational function N(X)/D(X)"
-      className="w-full h-auto block select-none"
-    >
-      {/* Top identity banner */}
-      <text
-        x="420"
-        y="22"
-        textAnchor="middle"
-        fill="var(--ink-primary)"
-        fontSize="12"
-        fontWeight="600"
-        className="font-sans"
+    <div className="space-y-2.5">
+      <svg
+        viewBox="0 0 840 264"
+        role="img"
+        aria-label="Act 2: Conjugate-paired binary subproduct tree merging 8 fractions into a single base-field rational function N(X)/D(X)"
+        className="w-full h-auto block select-none"
       >
-        Stream A geometric walk (x_j = g^(1 + 2j) = u * v^j): one binary tree builds N(X) / D(X)
-      </text>
-      <text
-        x="420"
-        y="40"
-        textAnchor="middle"
-        fill="var(--ink-muted)"
-        fontSize="11"
-        className="font-sans"
-      >
-        Leaves start in F_1163^2 (ochre); every merge from Level 1 down lives strictly in base field F_1163[X] (oxblood)
-      </text>
+        {[0, 1, 2].map((lvl) => {
+          const alpha = levelAlpha(lvl + 1);
+          return levels[lvl + 1].map((_, parentIdx) => {
+            const px = nodeX(lvl + 1, parentIdx);
+            const py = levelY[lvl + 1];
+            const lx = nodeX(lvl, parentIdx * 2);
+            const rx = nodeX(lvl, parentIdx * 2 + 1);
+            const cy = levelY[lvl];
+            return (
+              <g key={`${lvl}-${parentIdx}`} opacity={0.18 + 0.72 * alpha}>
+                <path
+                  d={`M ${lx} ${cy + 19} C ${lx} ${(cy + py) / 2}, ${px} ${(cy + py) / 2}, ${px} ${py - 16}`}
+                  fill="none"
+                  stroke={lvl === 0 ? "var(--tone-ochre-accent)" : "var(--accent-oxblood)"}
+                  strokeWidth={1.3 + 0.5 * alpha}
+                />
+                <path
+                  d={`M ${rx} ${cy + 19} C ${rx} ${(cy + py) / 2}, ${px} ${(cy + py) / 2}, ${px} ${py - 16}`}
+                  fill="none"
+                  stroke={lvl === 0 ? "var(--tone-ochre-accent)" : "var(--accent-oxblood)"}
+                  strokeWidth={1.3 + 0.5 * alpha}
+                />
+              </g>
+            );
+          });
+        })}
 
-      {/* Left level annotations */}
-      {[
-        { lvl: 0, label: "8 leaves", deg: "deg 1 in F_p^2" },
-        { lvl: 1, label: "4 pairs", deg: "deg 2 in F_p" },
-        { lvl: 2, label: "2 quads", deg: "deg 4 in F_p" },
-        { lvl: 3, label: "1 fraction", deg: "deg 8 in F_p" },
-      ].map((row) => (
-        <g key={row.lvl} opacity={0.35 + 0.65 * levelAlpha(row.lvl)}>
-          <text
-            x="16"
-            y={levelY[row.lvl] - 2}
-            fill="var(--ink-secondary)"
-            fontSize="11"
-            fontWeight="600"
-            className="font-sans"
-          >
-            {row.label}
-          </text>
-          <text
-            x="16"
-            y={levelY[row.lvl] + 12}
-            fill="var(--ink-muted)"
-            fontSize="11"
-            className="font-mono"
-          >
-            {row.deg}
-          </text>
-        </g>
-      ))}
-
-      {/* Connecting edges between levels */}
-      {[0, 1, 2].map((lvl) => {
-        const alpha = levelAlpha(lvl + 1);
-        return levels[lvl + 1].map((_, parentIdx) => {
-          const px = nodeX(lvl + 1, parentIdx);
-          const py = levelY[lvl + 1];
-          const lx = nodeX(lvl, parentIdx * 2);
-          const rx = nodeX(lvl, parentIdx * 2 + 1);
-          const cy = levelY[lvl];
-          return (
-            <g key={`${lvl}-${parentIdx}`} opacity={0.18 + 0.72 * alpha}>
-              <path
-                d={`M ${lx} ${cy + 16} C ${lx} ${(cy + py) / 2}, ${px} ${(cy + py) / 2}, ${px} ${py - 18}`}
-                fill="none"
-                stroke={lvl === 0 ? "var(--tone-ochre-accent)" : "var(--accent-oxblood)"}
-                strokeWidth={1.2 + 0.5 * alpha}
-              />
-              <path
-                d={`M ${rx} ${cy + 16} C ${rx} ${(cy + py) / 2}, ${px} ${(cy + py) / 2}, ${px} ${py - 18}`}
-                fill="none"
-                stroke={lvl === 0 ? "var(--tone-ochre-accent)" : "var(--accent-oxblood)"}
-                strokeWidth={1.2 + 0.5 * alpha}
-              />
-            </g>
-          );
-        });
-      })}
-
-      {/* Tree nodes */}
-      {levels.map((row, lvl) => {
-        const alpha = levelAlpha(lvl);
-        return row.map((node, idx) => {
-          const x = nodeX(lvl, idx);
-          const y = levelY[lvl];
-          const isSelected = selectedNode.level === lvl && selectedNode.index === idx;
-          const isRoot = lvl === 3;
-          const w = lvl === 0 ? 78 : lvl === 1 ? 148 : lvl === 2 ? 196 : 340;
-          const h = lvl === 0 || isRoot ? 38 : 30;
-          const strokeColor = node.inBaseField ? "var(--accent-oxblood)" : "var(--tone-ochre-accent)";
-          const fillTint = node.inBaseField ? "var(--bg-paper-lift)" : "var(--tone-ochre-bg)";
-
-          return (
-            <g
-              key={`${lvl}-${idx}`}
-              transform={`translate(${x}, ${y})`}
-              onClick={() => onSelectNode({ level: lvl, index: idx })}
-              className="cursor-pointer"
-              opacity={0.28 + 0.72 * alpha}
-            >
-              <rect
-                x={-w / 2}
-                y={-h / 2}
-                width={w}
-                height={h}
-                fill={fillTint}
-                stroke={strokeColor}
-                strokeOpacity={isSelected ? 0.95 : 0.45}
-                strokeWidth={isSelected ? 2 : 1.1}
-              />
-              {lvl === 0 ? (
-                <>
-                  <text
-                    x="0"
-                    y="-4"
-                    textAnchor="middle"
-                    fill="var(--ink-primary)"
-                    fontSize="11"
-                    className="font-mono"
-                  >
-                    u^{trace.params.H[idx]}
+        {levels.map((row, lvl) => {
+          const alpha = levelAlpha(lvl);
+          return row.map((node, idx) => {
+            const x = nodeX(lvl, idx);
+            const y = levelY[lvl];
+            const isSelected = selectedNode.level === lvl && selectedNode.index === idx;
+            const isRoot = lvl === 3;
+            const w = lvl === 0 ? 86 : lvl === 1 ? 156 : lvl === 2 ? 210 : 300;
+            const h = lvl === 0 || isRoot ? 40 : 32;
+            const strokeColor = node.inBaseField ? "var(--accent-oxblood)" : "var(--tone-ochre-accent)";
+            const fillTint = node.inBaseField ? "var(--bg-paper-lift)" : "var(--tone-ochre-bg)";
+            return (
+              <g
+                key={`${lvl}-${idx}`}
+                transform={`translate(${x}, ${y})`}
+                onClick={() => onSelectNode({ level: lvl, index: idx })}
+                className="cursor-pointer"
+                opacity={0.28 + 0.72 * alpha}
+              >
+                <rect
+                  x={-w / 2}
+                  y={-h / 2}
+                  width={w}
+                  height={h}
+                  fill={fillTint}
+                  stroke={strokeColor}
+                  strokeOpacity={isSelected ? 0.95 : 0.45}
+                  strokeWidth={isSelected ? 2 : 1.1}
+                />
+                {lvl === 0 ? (
+                  <>
+                    <text x="0" y="-4" textAnchor="middle" fill="var(--ink-primary)" fontSize="11" className="font-mono">
+                      u^{trace.params.H[idx]}
+                    </text>
+                    <line x1="-28" y1="0" x2="28" y2="0" stroke="var(--ink-primary)" strokeOpacity="0.4" strokeWidth="0.9" />
+                    <text x="0" y="13" textAnchor="middle" fill="var(--ink-secondary)" fontSize="11" className="font-mono">
+                      1-v^{trace.params.H[idx]}X
+                    </text>
+                  </>
+                ) : isRoot ? (
+                  <text x="0" y="5" textAnchor="middle" fill="var(--accent-oxblood)" fontSize="12" fontWeight="600" className="font-mono">
+                    N(X) / D(X) in 𝔽<tspan dy="2.5" fontSize="8.5">1163</tspan><tspan dy="-2.5">[X]</tspan>
                   </text>
-                  <line
-                    x1="-28"
-                    y1="0"
-                    x2="28"
-                    y2="0"
-                    stroke="var(--ink-primary)"
-                    strokeOpacity="0.4"
-                    strokeWidth="0.9"
-                  />
-                  <text
-                    x="0"
-                    y="13"
-                    textAnchor="middle"
-                    fill="var(--ink-secondary)"
-                    fontSize="11"
-                    className="font-mono"
-                  >
-                    1-v^{trace.params.H[idx]}X
+                ) : (
+                  <text x="0" y="4" textAnchor="middle" fill="var(--ink-primary)" fontSize="12" className="font-mono">
+                    {node.label}
                   </text>
-                </>
-              ) : isRoot ? (
-                <>
-                  <text
-                    x="0"
-                    y="-3"
-                    textAnchor="middle"
-                    fill="var(--accent-oxblood)"
-                    fontSize="11"
-                    fontWeight="600"
-                    className="font-mono"
-                  >
-                    N_A(X) / D_A(X) in F_1163[X]
-                  </text>
-                  <text
-                    x="0"
-                    y="12"
-                    textAnchor="middle"
-                    fill="var(--ink-secondary)"
-                    fontSize="11"
-                    className="font-sans"
-                  >
-                    deg 7 / deg 8 palindromic (Im = 0)
-                  </text>
-                </>
-              ) : (
-                <text
-                  x="0"
-                  y="4"
-                  textAnchor="middle"
-                  fill="var(--ink-primary)"
-                  fontSize="11"
-                  className="font-mono"
-                >
-                  {lvl === 1 ? node.label : `${node.label} · F_1163[X]`}
-                </text>
-              )}
-            </g>
-          );
-        });
-      })}
+                )}
+              </g>
+            );
+          });
+        })}
+      </svg>
 
-      {/* Bottom complexity takeaway bar */}
-      <text
-        x="420"
-        y="342"
-        textAnchor="middle"
-        fill="var(--ink-secondary)"
-        fontSize="11"
-        className="font-sans"
-      >
-        Tree assembly costs O~(d) instead of d * M: click any node above to inspect its exact polynomial below
-      </text>
-    </svg>
+      <div className="flex flex-wrap items-baseline justify-between gap-3 border-t border-ink/12 pt-2.5 text-xs">
+        <div className="flex items-center gap-4 text-ink-secondary">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 bg-ochre/70" />
+            <span>
+              Leaves: 𝔽<Sub>1163<Sup>2</Sup></Sub>
+            </span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 bg-oxblood" />
+            <span>
+              Merged: 𝔽<Sub>1163</Sub>[X]
+            </span>
+          </span>
+        </div>
+        <div className="font-mono text-[11px] text-ink-muted">
+          {inspected.label}:{" "}
+          {inspected.inBaseField
+            ? `D(X) = ${formatPolyPreview(inspected.den.map((c) => c.re), 4)} (mod 1163)`
+            : "1 - v^h X"}
+        </div>
+      </div>
+    </div>
   );
 }
 
-/** Act 3 SVG: Stream A (known base g) and Stream B (target z = g^a) race into the 12-slot coset ledger until collision. */
-function ActStreamCollideSvg({
+/** Act 3 Mobile (390px): Dual-column HTML stream race with a single crimson collision bridge across the center gutter. */
+function ActStreamCollideMobile({
   trace,
   progress,
 }: {
   trace: CubeRootTrace;
   progress: number;
 }) {
-  const { streamA, streamB, collision, cosets } = trace;
+  const { streamA, streamB, collision } = trace;
   const visibleCount = Math.max(1, Math.min(streamA.length, Math.ceil(progress * streamA.length + 0.05)));
   const showCollision = progress >= 0.72;
 
-  const slotX = (cid: number) => 112 + (cid / 11) * 688;
-  const tileX = (idx: number) => 128 + idx * 128;
+  const rowCenter = (idx: number) => 21 + idx * 48;
+  const totalH = 6 * 42 + 5 * 6;
+  const ay = rowCenter(collision.j);
+  const by = rowCenter(collision.k);
+
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_36px_minmax(0,1fr)] items-end text-xs">
+        <div className="font-medium text-[var(--tone-teal-accent)]">Stream A · Known g</div>
+        <div />
+        <div className="font-medium text-oxblood text-right">Stream B · Target z</div>
+      </div>
+
+      <div className="grid grid-cols-[minmax(0,1fr)_36px_minmax(0,1fr)] items-stretch">
+        <div className="space-y-1.5">
+          {streamA.map((entry, idx) => {
+            const revealed = idx < visibleCount;
+            const isHit = showCollision && idx === collision.j;
+            return (
+              <div
+                key={`ma-${idx}`}
+                className={cn(
+                  "h-[42px] px-2.5 flex items-center justify-between border font-mono tabular transition-opacity",
+                  !revealed && "opacity-30",
+                  isHit
+                    ? "bg-paper-lift border-crimson border-2 text-crimson font-semibold"
+                    : "bg-[var(--tone-teal-bg)] border-[var(--tone-teal-border)] text-ink"
+                )}
+              >
+                <span className="text-xs text-ink-secondary">
+                  g<Sup>{entry.multiplier}</Sup>
+                </span>
+                <span className="text-sm font-semibold">{entry.fingerprint}</span>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="relative">
+          <svg viewBox={`0 0 36 ${totalH}`} preserveAspectRatio="none" aria-hidden="true" className="h-full w-full block">
+            {showCollision && (
+              <>
+                <path d={`M 0 ${ay} C 18 ${ay}, 18 ${by}, 36 ${by}`} fill="none" stroke="var(--accent-crimson)" strokeWidth="2.4" />
+                <circle cx="18" cy={(ay + by) / 2} r="4" fill="var(--accent-crimson)" />
+              </>
+            )}
+          </svg>
+        </div>
+
+        <div className="space-y-1.5">
+          {streamB.map((entry, idx) => {
+            const revealed = idx < visibleCount;
+            const isHit = showCollision && idx === collision.k;
+            return (
+              <div
+                key={`mb-${idx}`}
+                className={cn(
+                  "h-[42px] px-2.5 flex items-center justify-between border font-mono tabular transition-opacity",
+                  !revealed && "opacity-30",
+                  isHit
+                    ? "bg-paper-lift border-crimson border-2 text-crimson font-semibold"
+                    : "bg-paper-lift border-oxblood/40 text-ink"
+                )}
+              >
+                <span className="text-sm font-semibold">{entry.fingerprint}</span>
+                <span className="text-xs text-ink-secondary">
+                  z<Sup>{entry.multiplier}</Sup>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className={cn("ledger-status text-xs", showCollision ? "border-crimson text-ink" : "border-ink/24 text-ink-secondary")}>
+        {showCollision ? (
+          <>
+            <span className="font-semibold text-crimson">Match at T = {collision.fingerprint}:</span>{" "}
+            <span className="font-mono">
+              g<Sup>{collision.eA}</Sup>
+            </span>{" "}
+            and{" "}
+            <span className="font-mono">
+              z<Sup>{collision.eB}</Sup>
+            </span>{" "}
+            share an H-coset →{" "}
+            <span className="font-mono text-ink">
+              a·{collision.eB} ≡ h·{collision.eA} (mod 97)
+            </span>
+          </>
+        ) : (
+          "Streaming both power series until two base-field fingerprints match…"
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Act 3 Desktop (840px, also captured for og-cube-root.png): Clean dual rows + ONE bold crimson collision bridge (zero 12-box spaghetti). */
+function ActStreamCollideDesktopSvg({
+  trace,
+  progress,
+}: {
+  trace: CubeRootTrace;
+  progress: number;
+}) {
+  const { streamA, streamB, collision } = trace;
+  const visibleCount = Math.max(1, Math.min(streamA.length, Math.ceil(progress * streamA.length + 0.05)));
+  const showCollision = progress >= 0.72;
+
+  const tileX = (idx: number) => 90 + idx * 132;
+  const hitAx = tileX(collision.j);
+  const hitBx = tileX(collision.k);
 
   return (
     <svg
-      viewBox="0 0 840 360"
+      viewBox="0 0 840 256"
       role="img"
-      aria-label="Act 3: Two rational power-series streams colliding on a shared base-field coset fingerprint"
+      aria-label="Act 3: Two rational power-series streams colliding directly on a shared base-field fingerprint"
       className="w-full h-auto block select-none"
     >
-      {/* Stream A header (above tiles, clear of curves) */}
-      <text x="20" y="22" fill="var(--tone-teal-accent)" fontSize="12" fontWeight="600" className="font-sans">
-        Stream A (known base g): N_A(X) / D_A(X) mod X^6
+      <text x="32" y="22" fill="var(--tone-teal-accent)" fontSize="12" fontWeight="600" className="font-sans">
+        Stream A · Known base g
       </text>
-      <text x="816" y="22" textAnchor="end" fill="var(--ink-muted)" fontSize="11" className="font-mono">
-        e_A(j) = 1 + 2j
-      </text>
-
-      {/* Stream A tiles */}
       {streamA.map((entry, idx) => {
         const revealed = idx < visibleCount;
         const isHit = showCollision && idx === collision.j;
         const x = tileX(idx);
         const y = 58;
-        const sx = slotX(entry.cosetId);
         return (
-          <g key={`a-${idx}`} opacity={revealed ? 1 : 0.22}>
-            {revealed && (
-              <path
-                d={`M ${x} ${y + 22} C ${x} 114, ${sx} 114, ${sx} 146`}
-                fill="none"
-                stroke={isHit ? "var(--accent-crimson)" : "var(--tone-teal-accent)"}
-                strokeOpacity={isHit ? 0.95 : 0.36}
-                strokeWidth={isHit ? 2.2 : 1.1}
-              />
-            )}
+          <g key={`da-${idx}`} opacity={revealed ? 1 : 0.24}>
             <rect
-              x={x - 48}
-              y={y - 22}
-              width="96"
-              height="44"
+              x={x - 58}
+              y={y - 24}
+              width="116"
+              height="48"
               fill={isHit ? "var(--bg-paper-lift)" : "var(--tone-teal-bg)"}
               stroke={isHit ? "var(--accent-crimson)" : "var(--tone-teal-accent)"}
               strokeOpacity={isHit ? 0.95 : 0.5}
-              strokeWidth={isHit ? 2 : 1}
+              strokeWidth={isHit ? 2.2 : 1}
             />
-            <text
-              x={x}
-              y={y - 5}
-              textAnchor="middle"
-              fill="var(--ink-muted)"
-              fontSize="11"
-              className="font-mono"
-            >
-              j={entry.step} · g^{entry.multiplier}
+            <text x={x} y={y - 6} textAnchor="middle" fill="var(--ink-muted)" fontSize="11" className="font-mono">
+              g^{entry.multiplier}
             </text>
             <text
               x={x}
-              y={y + 13}
+              y={y + 14}
               textAnchor="middle"
               fill={isHit ? "var(--accent-crimson)" : "var(--ink-primary)"}
               fontSize="12"
@@ -858,102 +953,45 @@ function ActStreamCollideSvg({
         );
       })}
 
-      {/* Middle 12-slot coset fingerprint ledger (label sits strictly in left gutter x < 86, zero curve overlap) */}
-      <text x="16" y="164" fill="var(--ink-secondary)" fontSize="11" fontWeight="600" className="font-sans">
-        12 cosets
-      </text>
-      <text x="16" y="179" fill="var(--ink-muted)" fontSize="11" className="font-mono">
-        in F_1163
-      </text>
-      <line
-        x1="89"
-        y1="168"
-        x2="823"
-        y2="168"
-        stroke="var(--ink-primary)"
-        strokeOpacity="0.18"
-        strokeWidth="1"
-      />
+      {showCollision ? (
+        <g>
+          <path d={`M ${hitAx} 82 C ${hitAx} 130, ${hitBx} 126, ${hitBx} 174`} fill="none" stroke="var(--accent-crimson)" strokeWidth="2.6" />
+          <circle cx={hitAx} cy="82" r="3.5" fill="var(--accent-crimson)" />
+          <circle cx={hitBx} cy="174" r="3.5" fill="var(--accent-crimson)" />
+          <rect x="242" y="112" width="356" height="32" fill="var(--bg-paper-lift)" stroke="var(--accent-crimson)" strokeWidth="1.4" />
+          <text x="420" y="132" textAnchor="middle" fill="var(--accent-crimson)" fontSize="12" fontWeight="600" className="font-sans">
+            Match at T = {collision.fingerprint}: a · {collision.eB} ≡ h · {collision.eA} (mod 97)
+          </text>
+        </g>
+      ) : (
+        <text x="420" y="132" textAnchor="middle" fill="var(--ink-muted)" fontSize="12" className="font-sans">
+          Streaming both rational power series until two base-field fingerprints match…
+        </text>
+      )}
 
-      {cosets.map((c) => {
-        const sx = slotX(c.id);
-        const hitA = streamA.slice(0, visibleCount).some((e) => e.cosetId === c.id);
-        const hitB = streamB.slice(0, visibleCount).some((e) => e.cosetId === c.id);
-        const isCollisionBin = showCollision && c.id === collision.cosetId;
-        return (
-          <g key={`bin-${c.id}`}>
-            <rect
-              x={sx - 23}
-              y="146"
-              width="46"
-              height="44"
-              fill={isCollisionBin ? "var(--bg-paper-lift)" : "transparent"}
-              stroke={isCollisionBin ? "var(--accent-crimson)" : "var(--ink-primary)"}
-              strokeOpacity={isCollisionBin ? 0.95 : hitA || hitB ? 0.35 : 0.12}
-              strokeWidth={isCollisionBin ? 2 : 1}
-            />
-            <text
-              x={sx}
-              y="172"
-              textAnchor="middle"
-              fill={isCollisionBin ? "var(--accent-crimson)" : "var(--ink-secondary)"}
-              fontSize="11"
-              fontWeight={isCollisionBin ? "700" : "500"}
-              className="font-mono"
-            >
-              {c.fingerprint}
-            </text>
-            {hitA && (
-              <circle cx={sx - 10} cy="152" r="3" fill="var(--tone-teal-accent)" />
-            )}
-            {hitB && (
-              <circle cx={sx + 10} cy="184" r="3" fill="var(--accent-oxblood)" />
-            )}
-          </g>
-        );
-      })}
-
-      {/* Stream B tiles (curves occupy y = 190..246 with zero text in the corridor) */}
       {streamB.map((entry, idx) => {
         const revealed = idx < visibleCount;
         const isHit = showCollision && idx === collision.k;
         const x = tileX(idx);
-        const y = 268;
-        const sx = slotX(entry.cosetId);
+        const y = 198;
         return (
-          <g key={`b-${idx}`} opacity={revealed ? 1 : 0.22}>
-            {revealed && (
-              <path
-                d={`M ${x} ${y - 22} C ${x} 218, ${sx} 218, ${sx} 190`}
-                fill="none"
-                stroke={isHit ? "var(--accent-crimson)" : "var(--accent-oxblood)"}
-                strokeOpacity={isHit ? 0.95 : 0.36}
-                strokeWidth={isHit ? 2.2 : 1.1}
-              />
-            )}
+          <g key={`db-${idx}`} opacity={revealed ? 1 : 0.24}>
             <rect
-              x={x - 48}
-              y={y - 22}
-              width="96"
-              height="44"
+              x={x - 58}
+              y={y - 24}
+              width="116"
+              height="48"
               fill="var(--bg-paper-lift)"
               stroke={isHit ? "var(--accent-crimson)" : "var(--accent-oxblood)"}
               strokeOpacity={isHit ? 0.95 : 0.45}
-              strokeWidth={isHit ? 2 : 1}
+              strokeWidth={isHit ? 2.2 : 1}
             />
-            <text
-              x={x}
-              y={y - 5}
-              textAnchor="middle"
-              fill="var(--ink-muted)"
-              fontSize="11"
-              className="font-mono"
-            >
-              k={entry.step} · z^{entry.multiplier}
+            <text x={x} y={y - 6} textAnchor="middle" fill="var(--ink-muted)" fontSize="11" className="font-mono">
+              z^{entry.multiplier}
             </text>
             <text
               x={x}
-              y={y + 13}
+              y={y + 14}
               textAnchor="middle"
               fill={isHit ? "var(--accent-crimson)" : "var(--ink-primary)"}
               fontSize="12"
@@ -965,254 +1003,106 @@ function ActStreamCollideSvg({
           </g>
         );
       })}
-
-      {/* Stream B header placed cleanly below Stream B tiles */}
-      <text x="20" y="314" fill="var(--accent-oxblood)" fontSize="12" fontWeight="600" className="font-sans">
-        Stream B (target z = g^a): N_B(X) / D_B(X) mod X^6
-      </text>
-      <text x="816" y="314" textAnchor="end" fill="var(--ink-muted)" fontSize="11" className="font-mono">
-        e_B(k) = 1 + k
-      </text>
-
-      {/* Collision verdict line */}
-      <text
-        x="420"
-        y="344"
-        textAnchor="middle"
-        fill={showCollision ? "var(--accent-crimson)" : "var(--ink-muted)"}
-        fontSize="12"
-        fontWeight={showCollision ? "600" : "400"}
-        className="font-sans"
-      >
-        {showCollision
-          ? `Collision at T = ${collision.fingerprint}: g^${collision.eA} and z^${collision.eB} share one H-coset  =>  a * ${collision.eB} == h * ${collision.eA} (mod 97)`
-          : "Advancing both power series mod X^6 until two fingerprints match in the same coset bin…"}
+      <text x="32" y="244" fill="var(--accent-oxblood)" fontSize="12" fontWeight="600" className="font-sans">
+        Stream B · Target z = g^a
       </text>
     </svg>
   );
 }
 
-/** Act 4 SVG: Compute probe w = g^h, binary-search sorted size-8 table, and verify exact recovered secret a. */
-function ActRecoverScalarSvg({
+/** Act 4 (Mobile + Desktop): 100% native HTML/CSS so every table row and formula is crisp 12px-34px typography. */
+function ActRecoverScalarHtml({
   trace,
   progress,
 }: {
   trace: CubeRootTrace;
   progress: number;
 }) {
-  const { collision, lookupTable, probeExponent, probeElement, searchProbes, foundH, recoveredSecret, targetZ } =
-    trace;
-  const probeIdx = Math.min(
-    searchProbes.length - 1,
-    Math.floor(progress * (searchProbes.length + 0.6))
-  );
+  const { collision, lookupTable, probeExponent, probeElement, searchProbes, foundH, recoveredSecret } = trace;
+  const probeIdx = Math.min(searchProbes.length - 1, Math.floor(progress * (searchProbes.length + 0.6)));
   const currentProbe = searchProbes[probeIdx] ?? searchProbes[0];
   const foundNow = progress >= 0.76 || (currentProbe && currentProbe.cmp === 0 && progress >= 0.55);
 
   return (
-    <svg
-      viewBox="0 0 840 356"
-      role="img"
-      aria-label="Act 4: Binary searching the sorted size-8 table of g^h to isolate h and recover the exact secret scalar"
-      className="w-full h-auto block select-none"
-    >
-      {/* Left panel: algebraic reduction */}
-      <text x="24" y="28" fill="var(--ink-primary)" fontSize="12" fontWeight="600" className="font-sans">
-        1. Isolate the orbit shift h
-      </text>
-      <rect
-        x="24"
-        y="42"
-        width="256"
-        height="278"
-        fill="var(--bg-paper-lift)"
-        stroke="var(--ink-primary)"
-        strokeOpacity="0.16"
-        strokeWidth="1"
-      />
+    <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.35fr_0.9fr] gap-5 py-1.5">
+      <div className="space-y-2.5">
+        <div className="text-xs font-semibold text-ink">1. Isolate shift h</div>
+        <div className="ledger-status border-oxblood space-y-2">
+          <div className="font-mono text-sm font-semibold text-oxblood">
+            w = z<Sup>{probeExponent}</Sup> = g<Sup>h</Sup>
+          </div>
+          <div className="font-mono text-xs text-ink-secondary tabular">{formatFp2(probeElement)}</div>
+          <div className="border-t border-ink/12 pt-2 text-xs text-ink-secondary space-y-0.5">
+            <div className="font-mono text-[11px] text-ink-muted tabular">
+              Probe {currentProbe.step + 1}/{searchProbes.length} · [{currentProbe.lo}..{currentProbe.hi}], mid = {currentProbe.mid}
+            </div>
+            <div>
+              {currentProbe.cmp === 0
+                ? `Exact match at row [${currentProbe.mid}]`
+                : currentProbe.cmp < 0
+                  ? "w < mid → search lower indices"
+                  : "w > mid → search higher indices"}
+            </div>
+          </div>
+        </div>
+      </div>
 
-      <text x="40" y="68" fill="var(--ink-muted)" fontSize="11" className="font-sans">
-        Matched coset relation (mod 97):
-      </text>
-      <text x="40" y="88" fill="var(--ink-primary)" fontSize="12" fontWeight="600" className="font-mono">
-        a * {collision.eB} == h * {collision.eA}
-      </text>
+      <div className="space-y-2">
+        <div className="text-xs font-semibold text-ink">
+          2. Sorted table {"{"}g<Sup>h</Sup> : h ∈ H{"}"}
+        </div>
+        <div className="border-t border-t-ink/24 border-b border-b-ink/12 divide-y divide-ink/10 font-mono text-xs tabular">
+          {lookupTable.map((row) => {
+            const inRange = row.index >= currentProbe.lo && row.index <= currentProbe.hi;
+            const isMid = row.index === currentProbe.mid;
+            const isFound = foundNow && row.h === foundH;
+            return (
+              <div
+                key={row.index}
+                className={cn(
+                  "min-h-[32px] px-2.5 flex items-center justify-between gap-2 transition-colors border-l-2",
+                  isFound
+                    ? "bg-moss/[0.12] border-l-moss text-ink font-semibold"
+                    : isMid
+                      ? "bg-ochre/[0.12] border-l-ochre text-ink font-semibold"
+                      : inRange
+                        ? "border-l-transparent text-ink-secondary"
+                        : "border-l-transparent text-ink-muted"
+                )}
+              >
+                <span className="flex items-center gap-2.5">
+                  <span className="text-ink-muted">[{row.index}]</span>
+                  <span>{formatFp2(row.gh)}</span>
+                </span>
+                <span className={cn("font-semibold", isFound ? "text-moss" : "text-oxblood")}>h = {row.h}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
 
-      <line x1="40" y1="106" x2="264" y2="106" stroke="var(--ink-primary)" strokeOpacity="0.12" />
-
-      <text x="40" y="130" fill="var(--ink-muted)" fontSize="11" className="font-sans">
-        Raise target z to e_B * e_A^-1 mod 97:
-      </text>
-      <text x="40" y="150" fill="var(--accent-oxblood)" fontSize="12" fontWeight="600" className="font-mono">
-        w = z^{probeExponent} = g^h
-      </text>
-      <text x="40" y="172" fill="var(--ink-secondary)" fontSize="12" className="font-mono">
-        w = {formatFp2(probeElement)}
-      </text>
-
-      <line x1="40" y1="194" x2="264" y2="194" stroke="var(--ink-primary)" strokeOpacity="0.12" />
-
-      <text x="40" y="218" fill="var(--ink-muted)" fontSize="11" className="font-sans">
-        Search step {currentProbe.step + 1} of {searchProbes.length}:
-      </text>
-      <text x="40" y="238" fill="var(--ink-secondary)" fontSize="11" className="font-mono">
-        range [{currentProbe.lo}..{currentProbe.hi}], mid = {currentProbe.mid}
-      </text>
-      <text x="40" y="258" fill="var(--ink-secondary)" fontSize="11" className="font-sans">
-        {currentProbe.cmp === 0
-          ? `Exact hit: table[${currentProbe.mid}] equals w`
-          : currentProbe.cmp < 0
-            ? "w < table[mid] -> search lower indices"
-            : "w > table[mid] -> search higher indices"}
-      </text>
-
-      <text x="40" y="300" fill="var(--ink-muted)" fontSize="11" className="font-sans">
-        Cost: O(log d) comparisons
-      </text>
-
-      {/* Center panel: sorted size-8 table */}
-      <text x="312" y="28" fill="var(--ink-primary)" fontSize="12" fontWeight="600" className="font-sans">
-        2. Sorted lookup table {`{g^h : h in H}`} (d = 8)
-      </text>
-
-      {lookupTable.map((row) => {
-        const ry = 44 + row.index * 34;
-        const inRange = row.index >= currentProbe.lo && row.index <= currentProbe.hi;
-        const isMid = row.index === currentProbe.mid;
-        const isFound = foundNow && row.h === foundH;
-        return (
-          <g key={row.index} opacity={isFound || inRange ? 1 : 0.28}>
-            <rect
-              x="312"
-              y={ry}
-              width="284"
-              height="28"
-              fill={
-                isFound
-                  ? "var(--tone-forest-bg)"
-                  : isMid
-                    ? "var(--tone-ochre-bg)"
-                    : "var(--bg-paper-lift)"
-              }
-              stroke={
-                isFound
-                  ? "var(--accent-moss)"
-                  : isMid
-                    ? "var(--accent-ochre)"
-                    : "var(--ink-primary)"
-              }
-              strokeOpacity={isFound || isMid ? 0.9 : 0.16}
-              strokeWidth={isFound || isMid ? 1.8 : 1}
-            />
-            <text
-              x="324"
-              y={ry + 18}
-              fill="var(--ink-muted)"
-              fontSize="11"
-              className="font-mono"
-            >
-              [{row.index}]
-            </text>
-            <text
-              x="362"
-              y={ry + 18}
-              fill="var(--ink-primary)"
-              fontSize="11"
-              fontWeight={isFound || isMid ? "600" : "400"}
-              className="font-mono"
-            >
-              {formatFp2(row.gh)}
-            </text>
-            <text
-              x="584"
-              y={ry + 18}
-              textAnchor="end"
-              fill={isFound ? "var(--accent-moss)" : "var(--accent-oxblood)"}
-              fontSize="11"
-              fontWeight="600"
-              className="font-mono"
-            >
-              h = {row.h}
-            </text>
-          </g>
-        );
-      })}
-
-      {/* Right panel: exact recovered secret */}
-      <text x="626" y="28" fill="var(--ink-primary)" fontSize="12" fontWeight="600" className="font-sans">
-        3. Solve for secret a
-      </text>
-      <rect
-        x="626"
-        y="42"
-        width="190"
-        height="278"
-        fill={foundNow ? "var(--tone-forest-bg)" : "var(--bg-paper-lift)"}
-        stroke={foundNow ? "var(--accent-moss)" : "var(--ink-primary)"}
-        strokeOpacity={foundNow ? 0.7 : 0.16}
-        strokeWidth={foundNow ? 1.6 : 1}
-      />
-
-      <g opacity={foundNow ? 1 : 0.32}>
-        <text x="721" y="84" textAnchor="middle" fill="var(--ink-muted)" fontSize="11" className="font-sans">
-          Recovered shift h
-        </text>
-        <text
-          x="721"
-          y="112"
-          textAnchor="middle"
-          fill="var(--accent-oxblood)"
-          fontSize="22"
-          fontWeight="600"
-          className="font-mono"
+      <div className="space-y-2">
+        <div className="text-xs font-semibold text-ink">3. Solve for secret a</div>
+        <div
+          className={cn(
+            "border-t pt-3.5 space-y-2 transition-opacity",
+            foundNow ? "border-moss opacity-100" : "border-ink/18 opacity-45"
+          )}
         >
-          h = {foundH}
-        </text>
-
-        <line x1="646" y1="134" x2="796" y2="134" stroke="var(--ink-primary)" strokeOpacity="0.14" />
-
-        <text x="721" y="160" textAnchor="middle" fill="var(--ink-muted)" fontSize="11" className="font-mono">
-          a = h * {collision.eA} * {collision.eB}^-1
-        </text>
-        <text x="721" y="176" textAnchor="middle" fill="var(--ink-muted)" fontSize="11" className="font-mono">
-          (mod 97)
-        </text>
-
-        <text
-          x="721"
-          y="222"
-          textAnchor="middle"
-          fill="var(--accent-moss)"
-          fontSize="34"
-          fontWeight="600"
-          className="font-editorial"
-        >
-          a = {recoveredSecret}
-        </text>
-
-        <text
-          x="721"
-          y="258"
-          textAnchor="middle"
-          fill="var(--accent-moss)"
-          fontSize="11"
-          fontWeight="600"
-          className="font-sans"
-        >
-          Verified: g^{recoveredSecret} == z
-        </text>
-        <text
-          x="721"
-          y="278"
-          textAnchor="middle"
-          fill="var(--ink-secondary)"
-          fontSize="11"
-          className="font-mono"
-        >
-          {formatFp2(targetZ)}
-        </text>
-      </g>
-    </svg>
+          <div className="font-mono text-sm font-semibold text-oxblood tabular">h = {foundH}</div>
+          <div className="font-mono text-xs text-ink-secondary tabular">
+            a = {foundH} · {collision.eA} · {collision.eB}
+            <Sup>-1</Sup> (mod 97)
+          </div>
+          <div className="font-editorial text-[28px] sm:text-[34px] font-medium text-moss leading-none pt-1 tabular">
+            a = {recoveredSecret}
+          </div>
+          <div className="font-mono text-xs text-moss">
+            Verified: g<Sup>{recoveredSecret}</Sup> = z
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -1352,19 +1242,28 @@ export function CubeRootTheatre({
     setProgress(0);
   }, []);
 
+  const handleCycleSecret = useCallback(() => {
+    setSecret((prev) => {
+      const idx = PRESET_SECRETS.indexOf(prev as (typeof PRESET_SECRETS)[number]);
+      return PRESET_SECRETS[(idx + 1) % PRESET_SECRETS.length];
+    });
+  }, []);
+
   const actMeta = ACTS[activeAct];
-  const inspectedTreeNode: SubproductTreeNode =
-    trace.treeA[selectedTreeNode.level]?.[selectedTreeNode.index] ?? trace.treeA[3][0];
 
   return (
     <section
       id="theatre"
       aria-label="Interactive 4-act walkthrough of the cube-root pairing attack"
-      className="space-y-4 scroll-mt-20"
+      data-progress={Math.round(progress * 100)}
+      className="space-y-4 scroll-mt-16"
     >
-      {/* Top control spine: Secret scalar picker + Play / Step / Reset */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-t-ink/24 pt-3.5">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Calm single-row control bar */}
+      <div
+        data-og-hide="1"
+        className="flex flex-wrap items-center justify-between gap-2 border-t border-t-ink/24 pt-3.5"
+      >
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={handlePlayAll}
@@ -1403,56 +1302,25 @@ export function CubeRootTheatre({
             <RotateCcw className="h-3 w-3" />
             <span>Reset</span>
           </button>
-
-          <span className="ml-1 font-mono text-[11px] text-ink-muted tabular">
-            {Math.round(progress * 100)}%
-          </span>
         </div>
 
-        {/* Live toy-curve secret selector */}
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-ink-muted">Toy secret</span>
-          <span className="font-mono font-semibold text-ink tabular">a = {secret}</span>
-          <span className="text-ink-muted">(mod 97):</span>
-          {PRESET_SECRETS.map((val) => (
-            <button
-              key={val}
-              type="button"
-              onClick={() => setSecret(val)}
-              className={cn(
-                "px-2 py-0.5 font-mono text-[11px] border transition-colors cursor-pointer tabular",
-                secret === val
-                  ? "border-oxblood text-oxblood font-semibold"
-                  : "border-ink/18 text-ink-secondary hover:border-ink/35 hover:text-ink"
-              )}
-            >
-              {val}
-            </button>
-          ))}
-          <button
-            type="button"
-            aria-label="Decrease secret scalar"
-            onClick={() => setSecret((s) => (s > 1 ? s - 1 : 96))}
-            className="px-1.5 py-0.5 font-mono text-[11px] border border-ink/18 hover:border-ink/35 text-ink-secondary hover:text-ink cursor-pointer"
-          >
-            -
-          </button>
-          <button
-            type="button"
-            aria-label="Increase secret scalar"
-            onClick={() => setSecret((s) => (s < 96 ? s + 1 : 1))}
-            className="px-1.5 py-0.5 font-mono text-[11px] border border-ink/18 hover:border-ink/35 text-ink-secondary hover:text-ink cursor-pointer"
-          >
-            +
-          </button>
-        </div>
+        {/* Quiet single-button secret switcher */}
+        <button
+          type="button"
+          onClick={handleCycleSecret}
+          className="text-xs text-ink-secondary hover:text-oxblood transition-colors cursor-pointer whitespace-nowrap"
+        >
+          <span className="font-mono font-medium text-ink tabular">a = {secret}</span>{" "}
+          <span className="underline underline-offset-2">change</span>
+        </button>
       </div>
 
-      {/* Single-row hairline act tabs */}
+      {/* Compact 4-act hairline tablist: all 4 fit visibly on 390px with zero clipping */}
       <div
         role="tablist"
         aria-label="Algorithm stages"
-        className="flex flex-nowrap overflow-x-auto gap-5 border-b border-ink/12"
+        data-og-hide="1"
+        className="flex flex-nowrap items-center justify-between sm:justify-start sm:gap-6 border-b border-ink/12"
       >
         {ACTS.map((act) => {
           const selected = act.id === activeAct;
@@ -1465,7 +1333,7 @@ export function CubeRootTheatre({
               data-testid={`cuberoot-tab-${act.id}`}
               onClick={() => handleSelectTab(act.id)}
               className={cn(
-                "pb-2 -mb-px text-sm border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0",
+                "pb-2 -mb-px text-sm border-b-2 transition-colors cursor-pointer whitespace-nowrap",
                 selected
                   ? "border-oxblood text-ink font-semibold"
                   : "border-transparent text-ink-secondary hover:text-ink"
@@ -1477,71 +1345,79 @@ export function CubeRootTheatre({
         })}
       </div>
 
-      {/* Active stage headline + exact derivation ribbon */}
-      <div className="space-y-1.5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-snug">
-            {actMeta.title}
-          </h2>
-          <span className="inline-flex items-center gap-1 text-[11px] text-moss font-medium whitespace-nowrap">
-            <CheckCircle2 className="h-3 w-3" />
-            <span>
-              Live E / F<Sub>1163</Sub> trace (r = 97, d = 8)
-            </span>
-          </span>
-        </div>
-        <p className="text-sm text-ink-secondary leading-relaxed max-w-[74ch]">{actMeta.goal}</p>
+      {/* Concise stage headline */}
+      <div data-og-heading="1" className="space-y-1">
+        <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-snug">
+          {actMeta.title}
+        </h2>
+        <p className="text-sm text-ink-secondary leading-relaxed max-w-[66ch]">{actMeta.goal}</p>
       </div>
 
-      {/* Full-spine crisp vector plate */}
-      <div className="border-y border-ink/18 bg-paper-lift/65 py-3 px-2 sm:px-3">
-        {activeAct === 0 && (
-          <ActFoldOrbitsSvg
-            trace={trace}
-            progress={progress}
-            inspectedCoset={effectiveCoset}
-            onInspectCoset={setInspectedCoset}
-          />
-        )}
-        {activeAct === 1 && (
-          <ActRationalTreeSvg
-            trace={trace}
-            progress={progress}
-            selectedNode={selectedTreeNode}
-            onSelectNode={setSelectedTreeNode}
-          />
-        )}
-        {activeAct === 2 && <ActStreamCollideSvg trace={trace} progress={progress} />}
-        {activeAct === 3 && <ActRecoverScalarSvg trace={trace} progress={progress} />}
-      </div>
-
-      {/* Concise live equation + interactive node readout below the SVG */}
+      {/* Responsive full-spine stage + silent 2px oxblood progress hairline */}
       <div
-        className={cn(
-          "flex flex-col gap-1.5 text-xs border-b border-ink/12 pb-3",
-          activeAct !== 1 && "sm:flex-row sm:items-baseline sm:justify-between"
-        )}
+        data-og-stage="1"
+        className="relative border-y border-ink/18 bg-paper-lift/65 py-3.5 px-3 sm:px-4"
       >
-        <div className="font-mono text-ink-secondary overflow-x-auto whitespace-nowrap">
-          {actMeta.formula}
-        </div>
+        {activeAct === 0 && (
+          <>
+            <div className="block sm:hidden">
+              <ActFoldOrbitsMobile
+                trace={trace}
+                progress={progress}
+                inspectedCoset={effectiveCoset}
+                onInspectCoset={setInspectedCoset}
+              />
+            </div>
+            <div className="hidden sm:block">
+              <ActFoldOrbitsDesktopSvg
+                trace={trace}
+                progress={progress}
+                inspectedCoset={effectiveCoset}
+                onInspectCoset={setInspectedCoset}
+              />
+            </div>
+          </>
+        )}
+
         {activeAct === 1 && (
-          <div className="font-mono text-[11px] text-ink-muted overflow-x-auto whitespace-nowrap">
-            Selected node ({inspectedTreeNode.label}):{" "}
-            {inspectedTreeNode.inBaseField
-              ? `D(X) = ${formatPolyPreview(
-                  inspectedTreeNode.den.map((c) => c.re),
-                  4
-                )} (mod 1163, all Im = 0)`
-              : `leaf in F_1163^2[X]`}
-          </div>
+          <>
+            <div className="block sm:hidden">
+              <ActRationalTreeMobile
+                trace={trace}
+                progress={progress}
+                selectedNode={selectedTreeNode}
+                onSelectNode={setSelectedTreeNode}
+              />
+            </div>
+            <div className="hidden sm:block">
+              <ActRationalTreeDesktop
+                trace={trace}
+                progress={progress}
+                selectedNode={selectedTreeNode}
+                onSelectNode={setSelectedTreeNode}
+              />
+            </div>
+          </>
         )}
-        {activeAct !== 1 && (
-          <div className="font-mono text-[11px] text-ink-muted whitespace-nowrap tabular">
-            g = {formatFp2(trace.params.g)} · z = g<Sup>{trace.secret}</Sup> ={" "}
-            {formatFp2(trace.targetZ)}
-          </div>
+
+        {activeAct === 2 && (
+          <>
+            <div className="block sm:hidden">
+              <ActStreamCollideMobile trace={trace} progress={progress} />
+            </div>
+            <div className="hidden sm:block">
+              <ActStreamCollideDesktopSvg trace={trace} progress={progress} />
+            </div>
+          </>
         )}
+
+        {activeAct === 3 && <ActRecoverScalarHtml trace={trace} progress={progress} />}
+
+        <div
+          aria-hidden="true"
+          className="absolute bottom-0 left-0 h-[2px] bg-oxblood transition-[width] duration-75"
+          style={{ width: `${Math.round(progress * 100)}%` }}
+        />
       </div>
     </section>
   );

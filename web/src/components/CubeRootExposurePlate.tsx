@@ -7,10 +7,21 @@ import { cn } from "@/lib/format";
 
 type CostModel = "unconditional" | "ideal";
 
-const WORK_MIN = 60;
+const WORK_MIN = 36;
 const WORK_MAX = 220;
 const RAM_MIN = 40;
 const RAM_MAX = 176;
+const EARTH_RAM_BITS = 75;
+
+function workPct(bits: number): number {
+  const clamped = Math.max(WORK_MIN, Math.min(WORK_MAX, bits));
+  return ((clamped - WORK_MIN) / (WORK_MAX - WORK_MIN)) * 100;
+}
+
+function ramPct(bits: number): number {
+  const clamped = Math.max(RAM_MIN, Math.min(RAM_MAX, bits));
+  return ((clamped - RAM_MIN) / (RAM_MAX - RAM_MIN)) * 100;
+}
 
 function mapWorkX(bits: number): number {
   const clamped = Math.max(WORK_MIN, Math.min(WORK_MAX, bits));
@@ -23,9 +34,10 @@ function mapRamX(bits: number): number {
 }
 
 /**
- * Isolated zero-jank 2-panel SVG explorer comparing deployed curves across:
- *   Panel A: Total classical work (Pollard's rho vs. cold STNFS/NFS vs. cube-root orbit attack)
- *   Panel B: Physical memory wall (required Omega(r^(1/3)) RAM vs. 1 TiB and global storage)
+ * Responsive Deployed Curves Exposure plate:
+ *   - Mobile (< sm): Native-typography .ledger-specimen-row small multiples with aligned Work/RAM tracks
+ *     and inline tap-to-expand breakdown (zero miniature SVG).
+ *   - Desktop (>= sm): Clean 2-panel 840px SVG (Total Work vs. Required RAM) + fixed-height specimen dossier.
  */
 export const CubeRootExposurePlate = memo(function CubeRootExposurePlate() {
   const [model, setModel] = useState<CostModel>("unconditional");
@@ -37,451 +49,504 @@ export const CubeRootExposurePlate = memo(function CubeRootExposurePlate() {
   const orbitCostFor = (c: DeployedCurveExposure): number | null =>
     model === "unconditional" ? c.unconditionalWorkLog2 : c.orbitBalanceLog2;
 
-  const rowY = (idx: number) => 62 + idx * 30;
-  const earthRamX = mapRamX(75);
-  const tibRamX = mapRamX(40);
+  const rowY = (idx: number) => 56 + idx * 30;
+  const chartBottom = 56 + (DEPLOYED_CURVE_EXPOSURE.length - 1) * 30 + 18;
+  const svgHeight = chartBottom + 24;
+  const earthRamX = mapRamX(EARTH_RAM_BITS);
+  const earthRamPct = ramPct(EARTH_RAM_BITS);
 
   return (
-    <section id="exposure" className="border-t border-ink/12 pt-8 space-y-5 scroll-mt-20">
+    <section id="exposure" className="border-t border-ink/12 pt-8 space-y-5 scroll-mt-16">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1.5 max-w-[64ch]">
+        <div className="space-y-1.5 max-w-[60ch]">
           <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
-            Which deployed curves are exposed (and why BLS12-381 is not broken today)
+            Exposed curves vs. the memory wall
           </h2>
           <p className="text-sm text-ink-secondary leading-relaxed">
-            Click any curve to inspect its exact{" "}
-            <code className="font-mono text-xs text-ink">r - 1</code> smooth divisor. Smooth SNARK
-            curves drop sharply in total arithmetic operations, yet every exposed curve hits an
-            unrealizable RAM wall far past global storage.
+            Production SNARK curves hit the RAM wall; smaller pairing benchmarks reach
+            single-server memory.
           </p>
         </div>
 
-        {/* Smooth two-option model toggle */}
+        {/* Standard site hairline underline switcher */}
         <div
-          role="group"
+          role="tablist"
           aria-label="Work accounting mode"
-          className="inline-flex border border-ink/18 text-xs shrink-0"
+          className="flex items-center gap-5 border-b border-ink/12 text-xs shrink-0"
         >
           <button
             type="button"
+            role="tab"
+            aria-selected={model === "unconditional"}
             onClick={() => setModel("unconditional")}
             className={cn(
-              "px-2.5 py-1 transition-colors cursor-pointer whitespace-nowrap",
+              "pb-1.5 -mb-px border-b-2 transition-colors cursor-pointer whitespace-nowrap",
               model === "unconditional"
-                ? "bg-ink text-paper font-medium"
-                : "text-ink-secondary hover:text-ink"
+                ? "border-oxblood text-ink font-semibold"
+                : "border-transparent text-ink-secondary hover:text-ink"
             )}
           >
-            Unconditional ledger
+            Unconditional work
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={model === "ideal"}
             onClick={() => setModel("ideal")}
             className={cn(
-              "px-2.5 py-1 border-l border-ink/18 transition-colors cursor-pointer whitespace-nowrap",
+              "pb-1.5 -mb-px border-b-2 transition-colors cursor-pointer whitespace-nowrap",
               model === "ideal"
-                ? "bg-ink text-paper font-medium"
-                : "text-ink-secondary hover:text-ink"
+                ? "border-oxblood text-ink font-semibold"
+                : "border-transparent text-ink-secondary hover:text-ink"
             )}
           >
-            Ideal r<Sup>1/3</Sup> balance
+            Ideal r<Sup>1/3</Sup>
           </button>
         </div>
       </div>
 
-      {/* 2-panel SVG monograph plate */}
-      <div className="border-y border-ink/18 bg-paper-lift/65 py-3 px-2 sm:px-3">
-        <svg
-          viewBox="0 0 840 318"
-          role="img"
-          aria-label="Comparison of Pollard rho, cold NFS/STNFS, cube-root orbit work, and physical RAM wall across 8 deployed curves"
-          className="w-full h-auto block select-none"
-        >
-          {/* Panel A title */}
-          <text x="148" y="20" fill="var(--ink-primary)" fontSize="12" fontWeight="600" className="font-sans">
-            Total work (log2 operations)
-          </text>
-          <text x="514" y="20" textAnchor="end" fill="var(--ink-muted)" fontSize="11" className="font-sans">
-            Lower is easier to attack
-          </text>
+      {/* MOBILE (< sm): Native-typography .ledger-specimen-row small multiples (zero miniature SVG) */}
+      <div className="block sm:hidden space-y-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-secondary">
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block h-2 w-2 rounded-full bg-oxblood" />
+            <span>Orbit work</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block h-2 w-2 rotate-45 bg-[var(--tone-teal-accent)]" />
+            <span>STNFS</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block h-2.5 w-[2px] bg-ink-muted" />
+            <span>Rho</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block h-1 w-3 bg-ochre" />
+            <span>
+              RAM vs. 2<Sup>75</Sup> B
+            </span>
+          </span>
+        </div>
 
-          {/* Panel B title */}
-          <text x="568" y="20" fill="var(--ink-primary)" fontSize="12" fontWeight="600" className="font-sans">
-            Required RAM (log2 bytes)
-          </text>
-
-          {/* Subtle unrealizable RAM shading past ~2^75 B */}
-          <rect
-            x={earthRamX}
-            y="36"
-            width={814 - earthRamX}
-            height="244"
-            fill="var(--accent-ochre)"
-            fillOpacity="0.07"
-          />
-
-          {/* Vertical grid ticks Panel A */}
-          {[80, 100, 128, 160, 192].map((b) => {
-            const gx = mapWorkX(b);
-            return (
-              <g key={`wg-${b}`}>
-                <line
-                  x1={gx}
-                  y1="36"
-                  x2={gx}
-                  y2="280"
-                  stroke="var(--ink-primary)"
-                  strokeOpacity={b === 128 ? "0.22" : "0.09"}
-                  strokeDasharray={b === 128 ? "3 3" : undefined}
-                />
-                <text
-                  x={gx}
-                  y="296"
-                  textAnchor="middle"
-                  fill="var(--ink-muted)"
-                  fontSize="11"
-                  className="font-mono"
-                >
-                  2^{b}
-                </text>
-              </g>
-            );
-          })}
-
-          {/* Vertical grid ticks Panel B */}
-          {[40, 75, 100, 128, 160].map((b) => {
-            const gx = mapRamX(b);
-            return (
-              <g key={`rg-${b}`}>
-                <line
-                  x1={gx}
-                  y1="36"
-                  x2={gx}
-                  y2="280"
-                  stroke={b === 75 ? "var(--accent-ochre)" : "var(--ink-primary)"}
-                  strokeOpacity={b === 75 ? "0.55" : "0.09"}
-                  strokeDasharray={b === 75 ? "3 2.5" : undefined}
-                />
-                <text
-                  x={gx}
-                  y="296"
-                  textAnchor="middle"
-                  fill={b === 75 ? "var(--accent-ochre)" : "var(--ink-muted)"}
-                  fontSize="11"
-                  className="font-mono"
-                >
-                  2^{b}
-                </text>
-              </g>
-            );
-          })}
-          <text
-            x={tibRamX + 3}
-            y="47"
-            fill="var(--ink-muted)"
-            fontSize="11"
-            className="font-sans"
-          >
-            1 TiB
-          </text>
-          <text
-            x={earthRamX + 4}
-            y="47"
-            fill="var(--accent-ochre)"
-            fontSize="11"
-            fontWeight="600"
-            className="font-sans"
-          >
-            Global storage (~2^75 B)
-          </text>
-
-          {/* Curve rows */}
-          {DEPLOYED_CURVE_EXPOSURE.map((c, idx) => {
-            const y = rowY(idx);
+        <div className="space-y-[2px]">
+          {DEPLOYED_CURVE_EXPOSURE.map((c) => {
             const isSelected = c.id === selected.id;
             const orbitBits = orbitCostFor(c);
             const isImmune = orbitBits === null;
             const isOffScaleWork = orbitBits !== null && orbitBits > WORK_MAX;
-            const rhoX = mapWorkX(c.rhoLog2);
-            const nfsX = c.nfsColdLog2 !== null ? mapWorkX(c.nfsColdLog2) : null;
-            const orbitX = orbitBits !== null ? mapWorkX(orbitBits) : null;
-            const ramX = c.ramLog2Bytes !== null ? mapRamX(c.ramLog2Bytes) : null;
-            const orbitBeatsNfs = orbitBits !== null && c.nfsColdLog2 !== null && orbitBits < c.nfsColdLog2;
+            const baselineBits =
+              c.nfsColdLog2 !== null ? Math.min(c.rhoLog2, c.nfsColdLog2) : c.rhoLog2;
+            const orbitBeatsBest = orbitBits !== null && orbitBits < baselineBits;
 
             return (
-              <g
+              <div
                 key={c.id}
-                onClick={() => setSelectedId(c.id)}
-                className="cursor-pointer"
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setSelectedId(c.id);
-                  }
-                }}
+                className={cn(
+                  "ledger-specimen-row transition-colors border-l-2",
+                  isSelected ? "bg-oxblood/[0.07] border-l-oxblood" : "bg-paper-lift/65 border-l-transparent"
+                )}
               >
-                {/* Row wash on selection */}
-                <rect
-                  x="10"
-                  y={y - 13}
-                  width="814"
-                  height="26"
-                  fill={isSelected ? "var(--accent-oxblood)" : "transparent"}
-                  fillOpacity={isSelected ? "0.08" : "0"}
-                />
-                {isSelected && (
-                  <line
-                    x1="10"
-                    y1={y - 13}
-                    x2="10"
-                    y2={y + 13}
-                    stroke="var(--accent-oxblood)"
-                    strokeWidth="2.5"
-                  />
-                )}
-
-                {/* Curve name */}
-                <text
-                  x="20"
-                  y={y + 4}
-                  fill={isSelected ? "var(--accent-oxblood)" : "var(--ink-primary)"}
-                  fontSize="12"
-                  fontWeight={isSelected ? "600" : "500"}
-                  className="font-sans"
+                <button
+                  type="button"
+                  onClick={() => setSelectedId(c.id)}
+                  className="w-full text-left px-3 py-3 space-y-2.5 cursor-pointer"
                 >
-                  {c.name}
-                </text>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <div className="flex items-baseline gap-1.5 min-w-0">
+                      <span className={cn("text-sm font-semibold truncate", isSelected ? "text-oxblood" : "text-ink")}>
+                        {c.name}
+                      </span>
+                      {c.k !== null && (
+                        <span className="font-mono text-[11px] text-ink-muted shrink-0">k={c.k}</span>
+                      )}
+                    </div>
+                    <div className="font-mono text-xs tabular shrink-0">
+                      {isImmune ? (
+                        <span className="text-moss font-medium">Immune</span>
+                      ) : isOffScaleWork ? (
+                        <span className="text-ink-muted">
+                          &gt;<Pow2 exp={Math.round(orbitBits)} />
+                        </span>
+                      ) : (
+                        <span>
+                          <span className={cn("font-semibold", orbitBeatsBest ? "text-oxblood" : "text-ink")}>
+                            <Pow2 exp={Number(orbitBits.toFixed(1))} />
+                          </span>
+                          {c.ramLog2Bytes !== null && (
+                            <span className="text-ochre ml-2">
+                              <Pow2 exp={Math.round(c.ramLog2Bytes)} /> B
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </div>
+                  </div>
 
-                {/* Horizontal baseline */}
-                <line
-                  x1="148"
-                  y1={y}
-                  x2="514"
-                  y2={y}
-                  stroke="var(--ink-primary)"
-                  strokeOpacity="0.1"
-                />
+                  {!isImmune && (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <span className="w-9 text-[11px] text-ink-muted shrink-0">Work</span>
+                        <div className="relative flex-1 h-3 flex items-center">
+                          <div className="w-full h-px bg-ink/15" />
+                          {orbitBeatsBest && orbitBits !== null && (
+                            <div
+                              className="absolute h-[3px] bg-oxblood/75"
+                              style={{
+                                left: `${workPct(orbitBits)}%`,
+                                width: `${Math.max(1, workPct(baselineBits) - workPct(orbitBits))}%`,
+                              }}
+                            />
+                          )}
+                          {c.rhoLog2 <= WORK_MAX && (
+                            <div
+                              className="absolute h-2.5 w-[2px] bg-ink-muted/75 -translate-x-1/2"
+                              style={{ left: `${workPct(c.rhoLog2)}%` }}
+                            />
+                          )}
+                          {c.nfsColdLog2 !== null && (
+                            <div
+                              className="absolute h-2 w-2 rotate-45 bg-[var(--tone-teal-accent)] -translate-x-1/2"
+                              style={{ left: `${workPct(c.nfsColdLog2)}%` }}
+                            />
+                          )}
+                          {!isOffScaleWork && orbitBits !== null && (
+                            <div
+                              className={cn(
+                                "absolute h-2.5 w-2.5 rounded-full -translate-x-1/2",
+                                orbitBeatsBest ? "bg-oxblood" : "bg-ink-muted"
+                              )}
+                              style={{ left: `${workPct(orbitBits)}%` }}
+                            />
+                          )}
+                        </div>
+                      </div>
 
-                {/* Drop arrow from NFS to Cube-Root when Cube-Root beats NFS */}
-                {orbitBeatsNfs && nfsX !== null && orbitX !== null && (
-                  <line
-                    x1={nfsX}
-                    y1={y}
-                    x2={orbitX}
-                    y2={y}
-                    stroke="var(--accent-oxblood)"
-                    strokeWidth="2.4"
-                    strokeOpacity="0.72"
-                  />
-                )}
+                      {c.ramLog2Bytes !== null && (
+                        <div className="flex items-center gap-2">
+                          <span className="w-9 text-[11px] text-ink-muted shrink-0">RAM</span>
+                          <div className="relative flex-1 h-3 flex items-center">
+                            <div className="w-full h-px bg-ink/15" />
+                            <div
+                              className="absolute top-0 bottom-0 border-l border-dashed border-ochre/80"
+                              style={{ left: `${earthRamPct}%` }}
+                            />
+                            <div
+                              className="absolute left-0 h-[3px] bg-ochre/70"
+                              style={{ width: `${ramPct(c.ramLog2Bytes)}%` }}
+                            />
+                            <div
+                              className="absolute h-2 w-2 rounded-full bg-ochre -translate-x-1/2"
+                              style={{ left: `${ramPct(c.ramLog2Bytes)}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </button>
 
-                {/* Pollard's rho vertical tick (omitted when off-scale > WORK_MAX) */}
-                {c.rhoLog2 <= WORK_MAX && (
-                  <line
-                    x1={rhoX}
-                    y1={y - 5}
-                    x2={rhoX}
-                    y2={y + 5}
-                    stroke="var(--ink-muted)"
-                    strokeWidth="1.8"
-                    strokeOpacity="0.65"
-                  />
-                )}
-
-                {/* Cold STNFS / NFS diamond */}
-                {nfsX !== null && (
-                  <polygon
-                    points={`${nfsX},${y - 4.5} ${nfsX + 4.5},${y} ${nfsX},${y + 4.5} ${nfsX - 4.5},${y}`}
-                    fill="var(--tone-teal-accent)"
-                    fillOpacity="0.9"
-                  />
-                )}
-
-                {/* Cube-root orbit dot or Immune label */}
-                {isImmune ? (
-                  <text
-                    x="398"
-                    y={y + 4}
-                    fill="var(--accent-moss)"
-                    fontSize="11"
-                    fontWeight="600"
-                    className="font-sans"
-                  >
-                    Immune (no field ring)
-                  </text>
-                ) : isOffScaleWork ? (
-                  <text
-                    x="512"
-                    y={y + 4}
-                    textAnchor="end"
-                    fill="var(--ink-muted)"
-                    fontSize="11"
-                    className="font-mono"
-                  >
-                    &gt; 2^{Math.round(orbitBits)} →
-                  </text>
-                ) : (
-                  orbitX !== null && (
-                    <circle
-                      cx={orbitX}
-                      cy={y}
-                      r={orbitBeatsNfs ? 4.8 : 3.6}
-                      fill={orbitBeatsNfs ? "var(--accent-oxblood)" : "var(--ink-muted)"}
-                    />
-                  )
-                )}
-
-                {/* Panel B: RAM bar & dot */}
-                <line
-                  x1="568"
-                  y1={y}
-                  x2="814"
-                  y2={y}
-                  stroke="var(--ink-primary)"
-                  strokeOpacity="0.1"
-                />
-                {c.ramLog2Bytes === null ? (
-                  <text x="574" y={y + 4} fill="var(--ink-muted)" fontSize="11" className="font-sans">
-                    N/A
-                  </text>
-                ) : c.ramLog2Bytes > RAM_MAX ? (
-                  <text
-                    x="812"
-                    y={y + 4}
-                    textAnchor="end"
-                    fill="var(--ink-muted)"
-                    fontSize="11"
-                    className="font-mono"
-                  >
-                    2^{Math.round(c.ramLog2Bytes)} B →
-                  </text>
-                ) : (
-                  ramX !== null && (
-                    <>
-                      <line
-                        x1="568"
-                        y1={y}
-                        x2={ramX}
-                        y2={y}
-                        stroke="var(--accent-ochre)"
-                        strokeOpacity="0.55"
-                        strokeWidth="2.2"
-                      />
-                      <circle cx={ramX} cy={y} r="3.8" fill="var(--accent-ochre)" />
-                      <text
-                        x={Math.min(808, ramX + 7)}
-                        y={y + 4}
-                        fill="var(--ink-secondary)"
-                        fontSize="11"
-                        className="font-mono"
+                {isSelected && (
+                  <div className="px-3 pb-3 pt-1.5 border-t border-ink/10 text-xs space-y-1.5">
+                    <div className="text-ink-muted">{c.whereUsed}</div>
+                    <p className="text-ink-body leading-relaxed">{c.verdict}</p>
+                    {c.ecdlpSlug && (
+                      <Link
+                        to={`/curve/${c.ecdlpSlug}`}
+                        className="inline-flex items-center gap-1 text-oxblood font-medium hover:underline underline-offset-2 pt-0.5"
                       >
-                        2^{Math.round(c.ramLog2Bytes)}
-                      </text>
-                    </>
-                  )
+                        <span>Inspect live canary</span>
+                        <ArrowRight className="h-3 w-3" />
+                      </Link>
+                    )}
+                  </div>
                 )}
-              </g>
+              </div>
             );
           })}
-
-          {/* Legend */}
-          <g transform="translate(20, 313)">
-            <circle cx="4" cy="-4" r="4" fill="var(--accent-oxblood)" />
-            <text x="13" y="0" fill="var(--ink-secondary)" fontSize="11" className="font-sans">
-              Cube-root orbit attack
-            </text>
-            <polygon points="154,-8 158,-4 154,0 150,-4" fill="var(--tone-teal-accent)" />
-            <text x="165" y="0" fill="var(--ink-secondary)" fontSize="11" className="font-sans">
-              Cold STNFS / NFS
-            </text>
-            <line x1="286" y1="-9" x2="286" y2="1" stroke="var(--ink-muted)" strokeWidth="1.8" />
-            <text x="294" y="0" fill="var(--ink-secondary)" fontSize="11" className="font-sans">
-              Pollard&apos;s rho
-            </text>
-            <circle cx="394" cy="-4" r="3.6" fill="var(--accent-ochre)" />
-            <text x="403" y="0" fill="var(--ink-secondary)" fontSize="11" className="font-sans">
-              Required RAM (bytes)
-            </text>
-          </g>
-        </svg>
+        </div>
       </div>
 
-      {/* Fixed-height 2-row specimen readout for the selected curve (zero vertical layout bounce) */}
-      <div className="border-b border-ink/12 pb-4 min-h-[112px] space-y-2.5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-            <span className="font-editorial text-[22px] font-medium text-ink">{selected.name}</span>
-            <span className="text-xs text-ink-muted">{selected.whereUsed}</span>
-          </div>
-          {selected.ecdlpSlug && (
-            <Link
-              to={`/curve/${selected.ecdlpSlug}`}
-              className="inline-flex items-center gap-1 text-xs text-oxblood hover:underline underline-offset-2 whitespace-nowrap"
-            >
-              <span>Inspect live canary</span>
-              <ArrowRight className="h-3 w-3" />
-            </Link>
-          )}
+      {/* DESKTOP (>= sm): Clean 2-panel SVG + native legend + fixed-height specimen readout */}
+      <div className="hidden sm:block space-y-4">
+        <div className="border-y border-ink/18 bg-paper-lift/65 py-3 px-3">
+          <svg
+            viewBox={`0 0 840 ${svgHeight}`}
+            role="img"
+            aria-label={`Comparison of Pollard rho, cold NFS/STNFS, cube-root orbit work, and physical RAM wall across ${DEPLOYED_CURVE_EXPOSURE.length} deployed and benchmark curves`}
+            className="w-full h-auto block select-none"
+          >
+            <text x="148" y="20" fill="var(--ink-primary)" fontSize="12" fontWeight="600" className="font-sans">
+              Total work (log2 operations)
+            </text>
+            <text x="568" y="20" fill="var(--ink-primary)" fontSize="12" fontWeight="600" className="font-sans">
+              Required RAM (log2 bytes)
+            </text>
+
+            <rect
+              x={earthRamX}
+              y="32"
+              width={814 - earthRamX}
+              height={chartBottom - 32}
+              fill="var(--accent-ochre)"
+              fillOpacity="0.07"
+            />
+
+            {[40, 80, 128, 160, 192].map((b) => {
+              const gx = mapWorkX(b);
+              return (
+                <g key={`wg-${b}`}>
+                  <line
+                    x1={gx}
+                    y1="32"
+                    x2={gx}
+                    y2={chartBottom}
+                    stroke="var(--ink-primary)"
+                    strokeOpacity={b === 128 ? "0.22" : "0.09"}
+                    strokeDasharray={b === 128 ? "3 3" : undefined}
+                  />
+                  <text x={gx} y={chartBottom + 16} textAnchor="middle" fill="var(--ink-muted)" fontSize="11" className="font-mono">
+                    2^{b}
+                  </text>
+                </g>
+              );
+            })}
+
+            {[40, 75, 100, 128, 160].map((b) => {
+              const gx = mapRamX(b);
+              return (
+                <g key={`rg-${b}`}>
+                  <line
+                    x1={gx}
+                    y1="32"
+                    x2={gx}
+                    y2={chartBottom}
+                    stroke={b === 75 ? "var(--accent-ochre)" : "var(--ink-primary)"}
+                    strokeOpacity={b === 75 ? "0.55" : "0.09"}
+                    strokeDasharray={b === 75 ? "3 2.5" : undefined}
+                  />
+                  <text
+                    x={gx}
+                    y={chartBottom + 16}
+                    textAnchor="middle"
+                    fill={b === 75 ? "var(--accent-ochre)" : "var(--ink-muted)"}
+                    fontSize="11"
+                    className="font-mono"
+                  >
+                    2^{b}
+                  </text>
+                </g>
+              );
+            })}
+            <text x={earthRamX + 5} y="43" fill="var(--accent-ochre)" fontSize="11" fontWeight="600" className="font-sans">
+              Global storage (~2^75 B)
+            </text>
+
+            {DEPLOYED_CURVE_EXPOSURE.map((c, idx) => {
+              const y = rowY(idx);
+              const isSelected = c.id === selected.id;
+              const orbitBits = orbitCostFor(c);
+              const isImmune = orbitBits === null;
+              const isOffScaleWork = orbitBits !== null && orbitBits > WORK_MAX;
+              const rhoX = mapWorkX(c.rhoLog2);
+              const nfsX = c.nfsColdLog2 !== null ? mapWorkX(c.nfsColdLog2) : null;
+              const orbitX = orbitBits !== null ? mapWorkX(orbitBits) : null;
+              const ramX = c.ramLog2Bytes !== null ? mapRamX(c.ramLog2Bytes) : null;
+              const baselineBits =
+                c.nfsColdLog2 !== null ? Math.min(c.rhoLog2, c.nfsColdLog2) : c.rhoLog2;
+              const baselineX = mapWorkX(baselineBits);
+              const orbitBeatsBest = orbitBits !== null && orbitBits < baselineBits;
+
+              return (
+                <g
+                  key={c.id}
+                  onClick={() => setSelectedId(c.id)}
+                  className="cursor-pointer"
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedId(c.id);
+                    }
+                  }}
+                >
+                  <rect
+                    x="10"
+                    y={y - 13}
+                    width="814"
+                    height="26"
+                    fill={isSelected ? "var(--accent-oxblood)" : "transparent"}
+                    fillOpacity={isSelected ? "0.08" : "0"}
+                  />
+                  {isSelected && (
+                    <line x1="10" y1={y - 13} x2="10" y2={y + 13} stroke="var(--accent-oxblood)" strokeWidth="2.5" />
+                  )}
+
+                  <text
+                    x="20"
+                    y={y + 4}
+                    fill={isSelected ? "var(--accent-oxblood)" : "var(--ink-primary)"}
+                    fontSize="12"
+                    fontWeight={isSelected ? "600" : "500"}
+                    className="font-sans"
+                  >
+                    {c.name}
+                  </text>
+
+                  <line x1="148" y1={y} x2="514" y2={y} stroke="var(--ink-primary)" strokeOpacity="0.1" />
+
+                  {orbitBeatsBest && orbitX !== null && (
+                    <line x1={baselineX} y1={y} x2={orbitX} y2={y} stroke="var(--accent-oxblood)" strokeWidth="2.4" strokeOpacity="0.72" />
+                  )}
+
+                  {c.rhoLog2 <= WORK_MAX && (
+                    <line x1={rhoX} y1={y - 5} x2={rhoX} y2={y + 5} stroke="var(--ink-muted)" strokeWidth="1.8" strokeOpacity="0.65" />
+                  )}
+
+                  {nfsX !== null && (
+                    <polygon
+                      points={`${nfsX},${y - 4.5} ${nfsX + 4.5},${y} ${nfsX},${y + 4.5} ${nfsX - 4.5},${y}`}
+                      fill="var(--tone-teal-accent)"
+                      fillOpacity="0.9"
+                    />
+                  )}
+
+                  {isImmune ? (
+                    <text x="398" y={y + 4} fill="var(--accent-moss)" fontSize="11" fontWeight="600" className="font-sans">
+                      Immune (no field ring)
+                    </text>
+                  ) : isOffScaleWork ? (
+                    <text x="512" y={y + 4} textAnchor="end" fill="var(--ink-muted)" fontSize="11" className="font-mono">
+                      &gt; 2^{Math.round(orbitBits)} →
+                    </text>
+                  ) : (
+                    orbitX !== null && (
+                      <circle cx={orbitX} cy={y} r={orbitBeatsBest ? 4.8 : 3.6} fill={orbitBeatsBest ? "var(--accent-oxblood)" : "var(--ink-muted)"} />
+                    )
+                  )}
+
+                  <line x1="568" y1={y} x2="814" y2={y} stroke="var(--ink-primary)" strokeOpacity="0.1" />
+                  {c.ramLog2Bytes === null ? (
+                    <text x="574" y={y + 4} fill="var(--ink-muted)" fontSize="11" className="font-sans">
+                      N/A
+                    </text>
+                  ) : c.ramLog2Bytes > RAM_MAX ? (
+                    <text x="812" y={y + 4} textAnchor="end" fill="var(--ink-muted)" fontSize="11" className="font-mono">
+                      2^{Math.round(c.ramLog2Bytes)} B →
+                    </text>
+                  ) : (
+                    ramX !== null && (
+                      <>
+                        <line x1="568" y1={y} x2={ramX} y2={y} stroke="var(--accent-ochre)" strokeOpacity="0.55" strokeWidth="2.2" />
+                        <circle cx={ramX} cy={y} r="3.8" fill="var(--accent-ochre)" />
+                        <text x={Math.min(808, ramX + 7)} y={y + 4} fill="var(--ink-secondary)" fontSize="11" className="font-mono">
+                          2^{Math.round(c.ramLog2Bytes)}
+                        </text>
+                      </>
+                    )
+                  )}
+                </g>
+              );
+            })}
+          </svg>
         </div>
 
-        <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-5 gap-y-2 text-xs">
-          <div className="min-w-0">
-            <dt className="text-ink-muted">Smoothness of r - 1</dt>
-            <dd className="mt-0.5 font-mono text-ink truncate" title={selected.smoothSummary}>
-              {selected.k !== null ? `${selected.smoothBits.toFixed(1)}b / ${selected.rBits.toFixed(1)}b` : "N/A"}
-            </dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-ink-muted">Best k | d orbit size</dt>
-            <dd className="mt-0.5 font-mono text-ink tabular">
-              {selected.bestDLog2 !== null ? (
-                <>
-                  <Pow2 exp={Math.round(selected.bestDLog2)} /> (k={selected.k})
-                </>
-              ) : (
-                "No pairing ring"
-              )}
-            </dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-ink-muted">
-              {model === "unconditional" ? "Cube-root vs. STNFS" : "Ideal orbit balance"}
-            </dt>
-            <dd className="mt-0.5 font-mono text-oxblood font-semibold tabular">
-              {orbitCostFor(selected) !== null ? (
-                <>
-                  <Pow2 exp={Number(orbitCostFor(selected)!.toFixed(1))} />
-                  {selected.nfsColdLog2 !== null && (
-                    <span className="font-normal text-ink-muted"> vs. 2<Sup>{selected.nfsColdLog2}</Sup></span>
-                  )}
-                </>
-              ) : (
-                <span className="text-moss font-sans">Immune (rho 2<Sup>{selected.rhoLog2}</Sup>)</span>
-              )}
-            </dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-ink-muted">Required RAM</dt>
-            <dd className="mt-0.5 font-mono text-ochre font-semibold tabular">
-              {selected.ramLog2Bytes !== null ? (
-                <>
-                  <Pow2 exp={Number(selected.ramLog2Bytes.toFixed(1))} /> B
-                </>
-              ) : (
-                <span className="text-ink-muted font-normal">N/A</span>
-              )}
-            </dd>
-          </div>
-        </dl>
-
-        <p className="text-xs text-ink-body leading-relaxed">
-          <span className="font-mono text-[11px] text-ink-muted mr-2">
-            r - 1: {selected.smoothSummary}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-ink-secondary">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-full bg-oxblood" />
+            <span>Cube-root orbit attack</span>
           </span>
-          {selected.verdict}
-        </p>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2 w-2 rotate-45 bg-[var(--tone-teal-accent)]" />
+            <span>Cold STNFS / NFS</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-3 w-[2px] bg-ink-muted" />
+            <span>Pollard&apos;s rho</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-2 w-2 rounded-full bg-ochre" />
+            <span>Required RAM (bytes)</span>
+          </span>
+        </div>
+
+        <div className="border-b border-ink/12 pb-4 min-h-[104px] space-y-2.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+              <span className="font-editorial text-[22px] font-medium text-ink">{selected.name}</span>
+              <span className="text-xs text-ink-muted">{selected.whereUsed}</span>
+            </div>
+            {selected.ecdlpSlug && (
+              <Link
+                to={`/curve/${selected.ecdlpSlug}`}
+                className="inline-flex items-center gap-1 text-xs text-oxblood hover:underline underline-offset-2 whitespace-nowrap"
+              >
+                <span>Inspect live canary</span>
+                <ArrowRight className="h-3 w-3" />
+              </Link>
+            )}
+          </div>
+
+          <dl className="grid grid-cols-4 gap-x-5 gap-y-2 text-xs">
+            <div className="min-w-0">
+              <dt className="text-ink-muted">Smoothness of r - 1</dt>
+              <dd className="mt-0.5 font-mono text-ink truncate">
+                {selected.k !== null ? `${selected.smoothBits.toFixed(1)}b / ${selected.rBits.toFixed(1)}b` : "N/A"}
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-ink-muted">Best k | d orbit size</dt>
+              <dd className="mt-0.5 font-mono text-ink tabular">
+                {selected.bestDLog2 !== null ? (
+                  <>
+                    <Pow2 exp={Math.round(selected.bestDLog2)} /> (k={selected.k})
+                  </>
+                ) : (
+                  "No pairing ring"
+                )}
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-ink-muted">
+                {model === "unconditional" ? "Cube-root vs. prior best" : "Ideal orbit balance"}
+              </dt>
+              <dd className="mt-0.5 font-mono text-oxblood font-semibold tabular">
+                {orbitCostFor(selected) !== null ? (
+                  <>
+                    <Pow2 exp={Number(orbitCostFor(selected)!.toFixed(1))} />
+                    {model === "unconditional" && selected.nfsColdLog2 !== null && (
+                      <span className="font-normal text-ink-muted">
+                        {" "}
+                        vs. 2<Sup>{Math.min(selected.rhoLog2, selected.nfsColdLog2)}</Sup>
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <span className="text-moss font-sans">
+                    Immune (rho 2<Sup>{selected.rhoLog2}</Sup>)
+                  </span>
+                )}
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-ink-muted">Required RAM</dt>
+              <dd className="mt-0.5 font-mono text-ochre font-semibold tabular">
+                {selected.ramLog2Bytes !== null ? (
+                  <>
+                    <Pow2 exp={Number(selected.ramLog2Bytes.toFixed(1))} /> B
+                  </>
+                ) : (
+                  <span className="text-ink-muted font-normal">N/A</span>
+                )}
+              </dd>
+            </div>
+          </dl>
+
+          <p className="text-xs text-ink-body leading-relaxed">
+            <span className="font-mono text-[11px] text-ink-muted mr-2">r - 1: {selected.smoothSummary}</span>
+            {selected.verdict}
+          </p>
+        </div>
       </div>
     </section>
   );
