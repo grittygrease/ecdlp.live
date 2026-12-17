@@ -806,7 +806,7 @@ function renderStagePinch(
   const padX = compact ? 12 : 16;
 
   const { pinchT, sCurve, pinched, clockT, returnT } = stagePinchStateAt(progress);
-  const railH = 56;
+  const railH = 60;
   const bodyTop = 32;
   const bodyBottom = cssH - railH - 8;
   const bodyH = bodyBottom - bodyTop;
@@ -818,12 +818,12 @@ function renderStagePinch(
   const hdr =
     returnT > 0.1
       ? compact
-        ? `k[[S]] lift -> S = ${returnT.toFixed(2)}`
+        ? `k[[S]] lift → S = ${returnT.toFixed(2)}`
         : `k[[S]] lift back to S = ${returnT.toFixed(2)} (smooth curve recovered)`
       : pinched
         ? compact
-          ? "S = 0.00 · pinched torus -> mod 17"
-          : "S = 0.00 · torus pinched to node -> mod 17 gear turns"
+          ? "S = 0.00 · pinched torus → mod 17"
+          : "S = 0.00 · torus pinched to node → mod 17 gear turns"
         : compact
           ? `S = ${sCurve.toFixed(2)} · pinching 3D torus`
           : `S = ${sCurve.toFixed(2)} · pinching 3D elliptic torus`;
@@ -1326,13 +1326,14 @@ function renderStagePinch(
   // ---------------------------------------------------------------------------
   // BOTTOM FULL-WIDTH RAIL: ANIMATED INTERPOLATING PARABOLA f(S) = 2 + 3S + S^2
   // ---------------------------------------------------------------------------
-  const railY = bodyBottom + 36;
-  const rLeft = padX + 44;
-  const rRight = cssW - padX - 44;
-  const rSpan = Math.max(80, rRight - rLeft);
+  const railY = bodyBottom + 39;
+  const maxSpan = Math.max(80, cssW - padX * 2 - 88);
+  const rSpan = compact ? maxSpan : Math.min(420, maxSpan);
+  const rLeft = Math.round((cssW - rSpan) / 2);
+  const rRight = rLeft + rSpan;
   const sX = (sVal: number) => rLeft + (sVal / 3) * rSpan;
   const fPoly = (sVal: number) => 2 + 3 * sVal + sVal * sVal; // 2, 6, 12, 20 (= 3 mod 17)
-  const curveH = 24;
+  const curveH = 28;
   const sY = (fVal: number) => railY - 3 - ((fVal - 2) / 18) * curveH;
 
   ctx.save();
@@ -1446,7 +1447,7 @@ function renderStagePinch(
   ctx.textAlign = "center";
   ctx.fillText(
     compact
-      ? "Fit parabola f(S)=2+3S+S^2 -> S=1 gives 6"
+      ? "Fit parabola f(S)=2+3S+S^2 → S=1 gives 6"
       : "Interpolating parabola through S = 0, 2, 3 recovers hidden target f(1) = 6 (mod 17)",
     rLeft + rSpan * 0.5,
     railY + 15
@@ -1905,16 +1906,29 @@ function renderStageCollapse(
         : `8 recovered pieces sum to S = ${parentStr} (|S| = ${LIVE_8CHILD_GRAM.parentMag.toFixed(2)})`
       : lockT > 0.25
         ? compact
-          ? `Pivot ${dom.bits}: +92° & ÷1.10 -> 7 recovered`
-          : `Pivot ${dom.bits} sets +92.2° & ÷${domMag.toFixed(2)} -> 7 siblings recovered`
+          ? `Pivot ${dom.bits}: +92° & ÷1.10 → 7 recovered`
+          : `Pivot ${dom.bits} sets +92.2° & ÷${domMag.toFixed(2)} → 7 siblings recovered`
         : diveT > 0.1
           ? compact
-            ? `Single-branch halving (σ -> base) for ${dom.bits}`
-            : `Single-branch Gaussian halving (σ -> base) for pivot ${dom.bits}`
-          : compact
-            ? "8^k branching vs. Gram-column identity"
-            : "Naive 8^k branching vs. Gram-column recovery (s = 3)";
-  ctx.fillText(hdr, padX, 20);
+            ? `Single-branch halving (σ → base) for ${dom.bits}`
+            : `Single-branch Gaussian halving (σ → base) for pivot ${dom.bits}`
+          : null;
+  if (hdr !== null) {
+    ctx.fillText(hdr, padX, 20);
+  } else {
+    // Draw native superscript k in "8^k branching" (zero ASCII caret)
+    const pre = compact ? "8" : "Naive 8";
+    const post = compact
+      ? " branching vs. Gram-column identity"
+      : " branching vs. Gram-column recovery (s = 3)";
+    ctx.fillText(pre, padX, 20);
+    const wPre = ctx.measureText(pre).width;
+    ctx.font = sans(9, "600");
+    ctx.fillText("k", padX + wPre + 0.5, 15.5);
+    const wSup = ctx.measureText("k").width + 1;
+    ctx.font = sans(12, "600");
+    ctx.fillText(post, padX + wPre + wSup, 20);
+  }
 
   // Layout
   const treeRect = compact
@@ -2064,7 +2078,7 @@ function renderStageCollapse(
   ctx.fillStyle = diveT > 0.2 ? pal.moss : pal.oxblood;
   ctx.textAlign = "center";
   ctx.fillText(
-    diveT > 0.2 ? "512 naive leaves vs. 1 pivot path" : "Naive: 1 -> 8 -> 64 -> 512",
+    diveT > 0.2 ? "512 naive leaves vs. 1 pivot path" : "Naive: 1 → 8 → 64 → 512",
     tRootX,
     treeRect.y + treeRect.h - 2
   );

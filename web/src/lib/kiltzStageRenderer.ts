@@ -310,11 +310,12 @@ export function renderKiltzStage1Hyperplanes(
       drawWallSheets(r0, cx, cy, scale, 0.05, 0.2);
       drawWallSheets(r1, cx, cy, scale, 0.11, 0.42);
     } else if (interStage === 3) {
-      drawWallSheets(r0, cx, cy, scale, 0.04, 0.16);
-      drawWallSheets(r2, cx, cy, scale, 0.1, 0.38);
+      drawWallSheets(r0, cx, cy, scale, 0.035, 0.14);
+      drawWallSheets(r2, cx, cy, scale, 0.055, 0.26);
     } else {
-      // Stage 4 / rest: faint first-wall context so the 7-point line & 1 pinned point pop cleanly
-      drawWallSheets(r0, cx, cy, scale, 0.045, 0.18);
+      // Stage 4 / rest: light ghost context of walls r0 & r2 so the 7-point line & 1 pinned point pop cleanly
+      drawWallSheets(r0, cx, cy, scale, 0.035, 0.14);
+      drawWallSheets(r2, cx, cy, scale, 0.03, 0.12);
     }
 
     // In cumulative stages 2+, draw subtle dashed connectors along the 7-point modular line
@@ -453,11 +454,16 @@ export function renderKiltzStage1Hyperplanes(
 
     if (uniqueProj && focusRow === null && interStage >= 3) {
       const label = `(${inter.uniquePt.z1},${inter.uniquePt.z2},${inter.uniquePt.z3})`;
-      const lx = uniqueProj.x + (uniqueProj.x > cx ? -8 : 10);
+      const rightSide = uniqueProj.x <= cx;
+      const lx = uniqueProj.x + (rightSide ? 10 : -10);
       const ly = uniqueProj.y - 8;
       ctx.font = "600 11px 'IBM Plex Mono', monospace";
+      const tw = ctx.measureText(label).width;
+      const bgX = rightSide ? lx - 3 : lx - tw - 3;
+      ctx.fillStyle = withAlpha(pal.paperBg, 0.88);
+      ctx.fillRect(bgX, ly - 10, tw + 6, 13);
       ctx.fillStyle = pal.moss;
-      ctx.textAlign = uniqueProj.x > cx ? "right" : "left";
+      ctx.textAlign = rightSide ? "left" : "right";
       ctx.fillText(label, lx, ly);
     }
 
@@ -595,7 +601,7 @@ export function renderKiltzStage1Hyperplanes(
     ctx.font = "400 11px Archivo, sans-serif";
     ctx.textAlign = "left";
     ctx.fillText(
-      `Each wall divides surviving candidates by 7 · click a wall to isolate`,
+      `Independent walls cut the mod-7 slice 7× each · click a wall to isolate`,
       rx,
       44
     );
@@ -667,7 +673,7 @@ export function renderKiltzStage1Hyperplanes(
     ctx.fillStyle = pal.inkPrimary;
     drawMathRuns(
       ctx,
-      ["Combine small primes r (CRT) → F(W, u(X)) ≡ W", { sup: "4" }, " (mod 19)"],
+      ["CRT across primes r reconstructs M → F(W, u(X)) ≡ W", { sup: "4" }, " (mod 19)"],
       rx,
       202,
       "600 12px Archivo, sans-serif",
@@ -678,8 +684,8 @@ export function renderKiltzStage1Hyperplanes(
     ctx.textAlign = "left";
     ctx.fillText(
       lockSnapped
-        ? "Reconstructed check snaps shut at one key · click 0..18 to move d"
-        : "Narrowing mod-7 cube first (343 → 49 → 7 → 1) before CRT key check...",
+        ? "Wall normals mod r recover M, locking one key · click 0..18 to move d"
+        : "Detecting independent wall normals mod 7 (343 → 49 → 7 → 1) before CRT...",
       rx,
       220
     );
@@ -737,7 +743,7 @@ export function renderKiltzStage1Hyperplanes(
     ctx.fillText(
       lockSnapped
         ? `One-shot CRT match at X = ${trace.uniqueRoot} · no 20 Questions`
-        : `Pinning mod-7 intersection (${interStage === 1 ? "49 left" : interStage === 2 ? "7 left" : "1 point"}) before CRT...`,
+        : `Checking wall independence mod 7 (${interStage === 1 ? "49 sheet" : interStage === 2 ? "7 line" : "1 pt"}) → CRT...`,
       rx,
       cssH - 18
     );
@@ -884,7 +890,7 @@ export function renderKiltzStage1Hyperplanes(
     ctx.fillText(
       lockSnapped
         ? `One-shot CRT match at X = ${trace.uniqueRoot} · no 20 Questions`
-        : `Narrowing cube (${interStage === 1 ? "49" : interStage === 2 ? "7" : "1"} left) → CRT check...`,
+        : `Verifying mod-7 wall normals (${interStage === 1 ? "49" : interStage === 2 ? "7" : "1"}) → CRT...`,
       12,
       cssH - 16
     );
@@ -894,10 +900,10 @@ export function renderKiltzStage1Hyperplanes(
 }
 
 /**
- * Part IV (2nd iteration: Kiltz, Dec 16):
- *   Left:  Direct Plate-III visual continuation: 4 outer u(x)P steps each spawning an inner
- *          v(x)P tip-to-tail arrow sum, contrasting Mismatched scale (cancels to noise)
- *          against Matched scale (aligns constructively without denominator expansion).
+ * Part IV (2nd iteration: Kiltz, Dec 16, Sec. 1.1 & Thm. 19.1):
+ *   Left:  Direct Plate-III visual continuation: 4 outer v(x)P steps (k = 0..3) each wrapping
+ *          an inner u(x)P tip-to-tail arrow sum, contrasting Mismatched scale (loses phase coherence)
+ *          against Matched scale (preserves coherent phase structure without denominator expansion).
  *   Right: Tufte 6-vs-2 Exponent Unit Blocks (Y^6 -> Y^2) + Labeled Trade-off Curve
  *          (c(u) = kappa/u + u/2 dropping from sqrt(12) ~ 3.46 to 2.00 across all curves).
  */
@@ -970,11 +976,11 @@ export function renderKiltzStage4NestedSums(
     ctx.fillText(
       aligned
         ? compactView
-          ? "Matched scale (u → v): arrows add up"
-          : "Matched scale (u(x)P → v(x)P): inner sums stay aligned"
+          ? "Matched scale (outer v → inner u): phase coherent"
+          : "Matched scale (outer v(x)P → inner u(x)P): phases stay coherent"
         : compactView
-          ? "Unmatched scale: inner sums cancel out"
-          : "Unmatched scale (naive split): inner sums point at random",
+          ? "Unmatched scale: inner phases scramble"
+          : "Unmatched scale (naive split): inner u(x)P phases scramble",
       bx + 8,
       by + 15
     );
@@ -1015,7 +1021,7 @@ export function renderKiltzStage4NestedSums(
       ctx.fillStyle = pal.inkFaint;
       ctx.font = "400 10px 'IBM Plex Mono', monospace";
       ctx.textAlign = "center";
-      ctx.fillText(`x=${k}`, midX, cellTop + cellH - 3);
+      ctx.fillText(`k=${k}`, midX, cellTop + cellH - 3);
     }
 
     // Small connector arrow between the 4 inner boxes and the tip-to-tail total
@@ -1078,7 +1084,7 @@ export function renderKiltzStage4NestedSums(
     ctx.textAlign = "right";
     ctx.fillText(
       doneSteps
-        ? `|S| = ${liveMag.toFixed(1)} · ${aligned ? "kept" : "lost"}`
+        ? `|S| = ${liveMag.toFixed(1)} · ${aligned ? "coherent" : "scrambled"}`
         : `|S| = ${liveMag.toFixed(1)}`,
       bx + bw - 8,
       by + bh - 5
@@ -1165,15 +1171,15 @@ export function renderKiltzStage4NestedSums(
     ctx.fillText("4 powers saved (no lift, no denom.)", bx + 4 * unitW + 3.5 * unitGap, y2 + blockH + 13);
 
     // Labeled U-curve trade-off plot
-    const spTitleY = y2 + blockH + (compactView ? 30 : 35);
+    const spTitleY = y2 + blockH + (compactView ? 28 : 35);
     const spTop = spTitleY + 9;
-    const spH = compactView ? 48 : 68;
+    const spH = compactView ? 52 : 68;
     const spL = bx + 2;
     const spR = bx + bw - 2;
     const spW = spR - spL;
     const uMin = 1.1;
     const uMax = 6.2;
-    const cMin = 1.0;
+    const cMin = 0.65;
     const cMax = 5.2;
 
     const mapX = (u: number) => spL + ((u - uMin) / (uMax - uMin)) * spW;
@@ -1243,7 +1249,7 @@ export function renderKiltzStage4NestedSums(
     ctx.font = "700 11px 'IBM Plex Mono', monospace";
     ctx.fillStyle = pal.moss;
     ctx.textAlign = "center";
-    ctx.fillText(morph > 0.85 ? "2.00" : kMinC.toFixed(2), kMinX + 4, kMinY + 12);
+    ctx.fillText(morph > 0.85 ? "2.00" : kMinC.toFixed(2), kMinX + 4, kMinY + 11);
 
     // Plain-English X-axis labels below baseline
     ctx.fillStyle = pal.inkFaint;
@@ -1267,11 +1273,11 @@ export function renderKiltzStage4NestedSums(
     ctx.fillStyle = pal.inkPrimary;
     ctx.font = "600 12px Archivo, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText("Nested phase sums (outer u → inner v)", 18, 26);
+    ctx.fillText("Nested phase sums (outer v → inner u)", 18, 26);
 
     ctx.fillStyle = pal.inkFaint;
     ctx.font = "400 11px Archivo, sans-serif";
-    ctx.fillText("Each outer step runs an inner Plate-III arrow sum; scale must match", 18, 44);
+    ctx.fillText("Each outer v(x)P step k runs an inner u(x)P arrow sum; scale must match", 18, 44);
 
     const lw = splitX - 34;
     drawNestedBand(18, 62, lw, 126, false, false);
@@ -1280,7 +1286,7 @@ export function renderKiltzStage4NestedSums(
     ctx.fillStyle = pal.moss;
     drawMathRuns(
       ctx,
-      ["Aligned inner sums preserve signal without the Y", { sup: "4" }, " denominator"],
+      ["Matching scale preserves phase structure without the Y", { sup: "4" }, " denominator"],
       18,
       cssH - 18,
       "600 11px Archivo, sans-serif",
@@ -1308,7 +1314,7 @@ export function renderKiltzStage4NestedSums(
     ctx.fillStyle = pal.inkPrimary;
     ctx.font = "600 11px Archivo, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText("Nested phase sums: outer u(x)P → inner v(x)P", 12, 20);
+    ctx.fillText("Nested phase sums: outer v(x)P → inner u(x)P", 12, 20);
 
     drawNestedBand(12, 30, cssW - 24, 70, false, true);
     drawNestedBand(12, 106, cssW - 24, 72, true, true);
