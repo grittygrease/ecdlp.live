@@ -806,7 +806,7 @@ function renderStagePinch(
   const padX = compact ? 12 : 16;
 
   const { pinchT, sCurve, pinched, clockT, returnT } = stagePinchStateAt(progress);
-  const railH = 44;
+  const railH = 60;
   const bodyTop = 32;
   const bodyBottom = cssH - railH - 8;
   const bodyH = bodyBottom - bodyTop;
@@ -818,12 +818,12 @@ function renderStagePinch(
   const hdr =
     returnT > 0.1
       ? compact
-        ? `k[[S]] lift -> S = ${returnT.toFixed(2)}`
+        ? `k[[S]] lift → S = ${returnT.toFixed(2)}`
         : `k[[S]] lift back to S = ${returnT.toFixed(2)} (smooth curve recovered)`
       : pinched
         ? compact
-          ? "S = 0.00 · pinched torus -> mod 17"
-          : "S = 0.00 · torus pinched to node -> mod 17 gear turns"
+          ? "S = 0.00 · pinched torus → mod 17"
+          : "S = 0.00 · torus pinched to node → mod 17 gear turns"
         : compact
           ? `S = ${sCurve.toFixed(2)} · pinching 3D torus`
           : `S = ${sCurve.toFixed(2)} · pinching 3D elliptic torus`;
@@ -1324,53 +1324,111 @@ function renderStagePinch(
   ctx.restore();
 
   // ---------------------------------------------------------------------------
-  // BOTTOM FULL-WIDTH RAIL: REAL POLYNOMIAL LIFT (INTERP_TEACHING f(S)=2+3S+S^2)
+  // BOTTOM FULL-WIDTH RAIL: ANIMATED INTERPOLATING PARABOLA f(S) = 2 + 3S + S^2
   // ---------------------------------------------------------------------------
-  const railY = bodyBottom + 24;
-  const rLeft = padX + 44;
-  const rRight = cssW - padX - 44;
-  const rSpan = Math.max(80, rRight - rLeft);
+  const railY = bodyBottom + 39;
+  const maxSpan = Math.max(80, cssW - padX * 2 - 88);
+  const rSpan = compact ? maxSpan : Math.min(420, maxSpan);
+  const rLeft = Math.round((cssW - rSpan) / 2);
+  const rRight = rLeft + rSpan;
   const sX = (sVal: number) => rLeft + (sVal / 3) * rSpan;
+  const fPoly = (sVal: number) => 2 + 3 * sVal + sVal * sVal; // 2, 6, 12, 20 (= 3 mod 17)
+  const curveH = 28;
+  const sY = (fVal: number) => railY - 3 - ((fVal - 2) / 18) * curveH;
 
   ctx.save();
+  // Horizontal S-axis baseline
   ctx.strokeStyle = pal.axisHairline;
-  ctx.lineWidth = 1.1;
+  ctx.lineWidth = 1.0;
   ctx.beginPath();
   ctx.moveTo(rLeft, railY);
   ctx.lineTo(rRight, railY);
   ctx.stroke();
 
-  // Plot real polynomial f(S) = 2 + 3S + S^2 (mod 17) sample nodes (S = 0, 2, 3) & evaluated target S = 1 -> 6
+  // Faint ghost parabola showing the smooth polynomial curve connecting all samples
+  ctx.strokeStyle = pal.gridHairline;
+  ctx.lineWidth = 1.1;
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  for (let i = 0; i <= 36; i++) {
+    const sv = (i / 36) * 3;
+    const px = sX(sv);
+    const py = sY(fPoly(sv));
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Animated moss interpolating parabola sweeping through S = 0, 1, 2, 3 as returnT rises
+  if (returnT > 0.04) {
+    const maxS = Math.min(3, returnT * 3.15);
+    ctx.strokeStyle = pal.moss;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    const steps = 36;
+    for (let i = 0; i <= steps; i++) {
+      const sv = (i / steps) * maxS;
+      const px = sX(sv);
+      const py = sY(fPoly(sv));
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+
+  // Vertical dotted stems & measured sample points (S = 0, 2, 3) on the real parabola
   const sampleNodes = INTERP_TEACHING.samples;
   for (const sn of sampleNodes) {
     const sx = sX(sn.s);
+    const sy = sY(fPoly(sn.s));
     const isNode = sn.s === 0;
+
+    ctx.strokeStyle = pal.gridHairline;
+    ctx.lineWidth = 0.9;
+    ctx.setLineDash([2, 2]);
     ctx.beginPath();
-    ctx.arc(sx, railY, isNode ? 4.4 : 3.4, 0, Math.PI * 2);
+    ctx.moveTo(sx, railY);
+    ctx.lineTo(sx, sy);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.beginPath();
+    ctx.arc(sx, sy, isNode ? 4.2 : 3.4, 0, Math.PI * 2);
     ctx.fillStyle = isNode ? pal.paperBg : pal.ochre;
     ctx.fill();
     ctx.strokeStyle = isNode ? pal.oxblood : pal.ochre;
     ctx.lineWidth = 1.7;
     ctx.stroke();
+
     ctx.font = mono(11, isNode ? "600" : "400");
     ctx.fillStyle = isNode ? pal.oxblood : pal.inkFaint;
-    ctx.textAlign = "center";
-    ctx.fillText(`S=${sn.s}:${sn.val}`, sx, railY - 8);
+    if (sn.s === 3) {
+      ctx.textAlign = "right";
+      ctx.fillText(compact ? "S=3:3" : "S=3:20≡3", sx - 8, sy + 4);
+    } else {
+      ctx.textAlign = sn.s === 0 ? "left" : "center";
+      ctx.fillText(`S=${sn.s}:${sn.val}`, sn.s === 0 ? sx - 4 : sx, sy - 7);
+    }
   }
 
-  // Highlight evaluated target S = 1 -> f(1) = 6 (mod 17) once returnT advances
+  // Hidden target S = 1 -> f(1) = 6 (mod 17) crossed & filled as parabola sweeps past S = 1
   const tX = sX(INTERP_TEACHING.targetS);
-  if (returnT > 0.05) {
-    ctx.strokeStyle = pal.moss;
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-    ctx.moveTo(rLeft, railY);
-    ctx.lineTo(rLeft + (tX - rLeft) * returnT, railY);
-    ctx.stroke();
-  }
+  const tY = sY(fPoly(INTERP_TEACHING.targetS));
+  const crossedTarget = returnT > 0.34;
+
+  ctx.strokeStyle = crossedTarget ? pal.moss : pal.gridHairline;
+  ctx.lineWidth = 1.0;
+  ctx.setLineDash([2, 2]);
   ctx.beginPath();
-  ctx.arc(tX, railY, 4.6, 0, Math.PI * 2);
-  ctx.fillStyle = returnT > 0.7 ? pal.moss : pal.paperBg;
+  ctx.moveTo(tX, railY);
+  ctx.lineTo(tX, tY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.beginPath();
+  ctx.arc(tX, tY, 4.6, 0, Math.PI * 2);
+  ctx.fillStyle = crossedTarget ? pal.moss : pal.paperBg;
   ctx.fill();
   ctx.strokeStyle = pal.moss;
   ctx.lineWidth = 1.8;
@@ -1379,9 +1437,9 @@ function renderStagePinch(
   ctx.fillStyle = pal.moss;
   ctx.textAlign = "center";
   ctx.fillText(
-    returnT > 0.5 ? `S=1:${INTERP_TEACHING.targetVal}` : "S=1",
+    crossedTarget ? `S=1:${INTERP_TEACHING.targetVal}` : "S=1?",
     tX,
-    railY - 8
+    tY - 8
   );
 
   ctx.font = sans(11);
@@ -1389,8 +1447,8 @@ function renderStagePinch(
   ctx.textAlign = "center";
   ctx.fillText(
     compact
-      ? "f(S)=2+3S+S^2 -> f(1)=6 (mod 17)"
-      : "Toy lift: f(S) = 2 + 3S + S^2 -> f(1) = 6 (mod 17)",
+      ? "Fit parabola f(S)=2+3S+S^2 → S=1 gives 6"
+      : "Interpolating parabola through S = 0, 2, 3 recovers hidden target f(1) = 6 (mod 17)",
     rLeft + rSpan * 0.5,
     railY + 15
   );
@@ -1848,16 +1906,29 @@ function renderStageCollapse(
         : `8 recovered pieces sum to S = ${parentStr} (|S| = ${LIVE_8CHILD_GRAM.parentMag.toFixed(2)})`
       : lockT > 0.25
         ? compact
-          ? `Pivot ${dom.bits}: +92° & ÷1.10 -> 7 recovered`
-          : `Pivot ${dom.bits} sets +92.2° & ÷${domMag.toFixed(2)} -> 7 siblings recovered`
+          ? `Pivot ${dom.bits}: +92° & ÷1.10 → 7 recovered`
+          : `Pivot ${dom.bits} sets +92.2° & ÷${domMag.toFixed(2)} → 7 siblings recovered`
         : diveT > 0.1
           ? compact
-            ? `Single-branch halving (σ -> base) for ${dom.bits}`
-            : `Single-branch Gaussian halving (σ -> base) for pivot ${dom.bits}`
-          : compact
-            ? "8^k branching vs. Gram-column identity"
-            : "Naive 8^k branching vs. Gram-column recovery (s = 3)";
-  ctx.fillText(hdr, padX, 20);
+            ? `Single-branch halving (σ → base) for ${dom.bits}`
+            : `Single-branch Gaussian halving (σ → base) for pivot ${dom.bits}`
+          : null;
+  if (hdr !== null) {
+    ctx.fillText(hdr, padX, 20);
+  } else {
+    // Draw native superscript k in "8^k branching" (zero ASCII caret)
+    const pre = compact ? "8" : "Naive 8";
+    const post = compact
+      ? " branching vs. Gram-column identity"
+      : " branching vs. Gram-column recovery (s = 3)";
+    ctx.fillText(pre, padX, 20);
+    const wPre = ctx.measureText(pre).width;
+    ctx.font = sans(9, "600");
+    ctx.fillText("k", padX + wPre + 0.5, 15.5);
+    const wSup = ctx.measureText("k").width + 1;
+    ctx.font = sans(12, "600");
+    ctx.fillText(post, padX + wPre + wSup, 20);
+  }
 
   // Layout
   const treeRect = compact
@@ -2007,7 +2078,7 @@ function renderStageCollapse(
   ctx.fillStyle = diveT > 0.2 ? pal.moss : pal.oxblood;
   ctx.textAlign = "center";
   ctx.fillText(
-    diveT > 0.2 ? "512 naive leaves vs. 1 pivot path" : "Naive: 1 -> 8 -> 64 -> 512",
+    diveT > 0.2 ? "512 naive leaves vs. 1 pivot path" : "Naive: 1 → 8 → 64 → 512",
     tRootX,
     treeRect.y + treeRect.h - 2
   );
@@ -2066,6 +2137,56 @@ function renderStageCollapse(
     return { ch, rx, ry };
   });
 
+  // Rigid Gram constellation web linking all 8 spoke tips (proving relative angles/ratios are welded!)
+  if (closeT < 0.45 && (gramWeldT > 0.12 || lockT > 0.05)) {
+    const webAlpha = (1 - closeT / 0.45) * Math.max(gramWeldT, lockT);
+    const orderedTips = starVecs
+      .map(({ rx, ry }) => ({
+        x: dialCx + rx * vecScale,
+        y: dialCy - ry * vecScale,
+        ang: Math.atan2(ry, rx),
+      }))
+      .sort((a, b) => a.ang - b.ang);
+
+    ctx.save();
+    ctx.beginPath();
+    orderedTips.forEach((pt, idx) => {
+      if (idx === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = lockT > 0.55 ? pal.moss : pal.ochre;
+    ctx.globalAlpha = 0.07 * webAlpha;
+    ctx.fill();
+    ctx.strokeStyle = lockT > 0.55 ? pal.moss : pal.ochre;
+    ctx.lineWidth = 1.0;
+    ctx.globalAlpha = 0.42 * webAlpha;
+    if (lockT < 0.65) ctx.setLineDash([3, 3]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Rotation arc showing the single rigid swing from Gram orientation (0°) to locked pivot (+92.2°)
+    if (lockT > 0.08 && lockT < 0.96) {
+      const arcR = dialR * 0.52;
+      ctx.strokeStyle = pal.moss;
+      ctx.lineWidth = 1.4;
+      ctx.globalAlpha = 0.72;
+      ctx.beginPath();
+      ctx.arc(dialCx, dialCy, arcR, -rockAngle, -(rockAngle + lockT * domAngle), true);
+      ctx.stroke();
+    }
+
+    // Brief floating caption while unlocked so viewer immediately reads the rigid constellation
+    if (lockT < 0.45 && !compact) {
+      ctx.globalAlpha = 0.85 * webAlpha;
+      ctx.font = sans(11);
+      ctx.fillStyle = pal.ochre;
+      ctx.textAlign = "right";
+      ctx.fillText("rigid Gram shape", dialCx - dialR - 10, dialCy + 4);
+    }
+    ctx.restore();
+  }
+
   // In finale (closeT: 0 -> 1), slide the 8 locked moss vectors smoothly into tip-to-tail chain closing S!
   let accX = 0;
   let accY = 0;
@@ -2105,6 +2226,22 @@ function renderStageCollapse(
       ctx.lineWidth = 1.1;
       ctx.globalAlpha = 0.65;
       ctx.stroke();
+      // Snap-lock anchor crosshairs once the single pivot pins the whole rigid constellation
+      if (lockT > 0.65 && closeT < 0.5) {
+        ctx.beginPath();
+        ctx.moveTo(endX - 10, endY);
+        ctx.lineTo(endX - 5.5, endY);
+        ctx.moveTo(endX + 5.5, endY);
+        ctx.lineTo(endX + 10, endY);
+        ctx.moveTo(endX, endY - 10);
+        ctx.lineTo(endX, endY - 5.5);
+        ctx.moveTo(endX, endY + 5.5);
+        ctx.lineTo(endX, endY + 10);
+        ctx.strokeStyle = pal.moss;
+        ctx.lineWidth = 1.25;
+        ctx.globalAlpha = 0.85;
+        ctx.stroke();
+      }
       ctx.globalAlpha = 1;
     }
 

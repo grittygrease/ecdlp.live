@@ -469,9 +469,13 @@ export function SubexponentialPage() {
               <span>2612.03048v1</span>
               <ExternalLink className="h-2.5 w-2.5 shrink-0" />
             </a>
-            , also unverified, with an explicit AI-assisted proof disclosure). It keeps the middle
-            pinching and phase-sum core, replaces binary search and the denominator expansion, and
-            cuts the constant on all curves to{" "}
+            , also unverified, with an explicit AI-assisted proof disclosure). It keeps the
+            phase-sum engine, replaces binary search and the denominator expansion with four 4D
+            zero-walls and a torus-limit trace on{" "}
+            <code className="font-mono text-xs text-ink">
+              E<Sup>4</Sup>
+            </code>
+            , and cuts the constant on all curves to{" "}
             <code className="font-mono text-xs text-moss">
               L<Sub>ℓ</Sub>[1/2, 2]
             </code>
@@ -604,17 +608,15 @@ export function SubexponentialPage() {
                 </code>
                 ) to show a 3D <code className="font-mono text-xs text-ink">7×7×7</code> slice
                 modulo a toy helper prime <code className="font-mono text-xs text-ink">r = 7</code>:
-                each wall carves <code className="font-mono text-xs text-ink">49</code> zeros in the
-                cube (with a horizontal{" "}
-                <code className="font-mono text-xs text-ink">
-                  z<Sub>3</Sub> = 1
-                </code>{" "}
-                plane for orientation; click{" "}
+                each independent wall cuts the slice by 7× (343 → 49 on Wall 1 → a 7-point line with
+                Wall 2 → 1 unique slice point with Wall 3; click{" "}
                 <code className="font-mono text-xs text-ink">
                   m<Sub>1</Sub>..m<Sub>4</Sub>
                 </code>{" "}
-                to isolate one wall’s parallel sheets). Combining helper primes yields a single
-                polynomial check{" "}
+                to isolate any single wall). Reading those four wall normals modulo small helper
+                primes and combining them via the Chinese Remainder Theorem reconstructs{" "}
+                <code className="font-mono text-xs text-ink">M</code>, yielding one polynomial
+                check{" "}
                 <code className="font-mono text-xs text-ink">
                   F(W, u(X)) ≡ W<Sup>4</Sup> (mod 19)
                 </code>{" "}
@@ -775,11 +777,17 @@ export function SubexponentialPage() {
           </div>
           <p className="border-l-2 border-moss/45 pl-3.5 py-0.5 text-xs leading-relaxed text-ink-body">
             <span className="font-semibold text-moss">Kiltz upgrade (Y<Sup>2</Sup> → 1):</span>{" "}
-            Uses the same curve-pinching step, but precomputes the digit weights{" "}
+            Instead of pinching a single Weierstrass curve over{" "}
+            <code className="font-mono text-[11px] text-ink">k[[S]]</code>, Kiltz degenerates the
+            4D period matrix of{" "}
+            <code className="font-mono text-[11px] text-ink">
+              E<Sup>4</Sup>
+            </code>{" "}
+            to a torus limit, precomputes the digit weights{" "}
             <code className="font-mono text-[11px] text-ink">
               [c]([B<Sup>j</Sup>]P)
-            </code>{" "}
-            up front and replaces polynomial recovery with a single trace on{" "}
+            </code>
+            , and reads a single level-4 trace on{" "}
             <code className="font-mono text-[11px] text-ink">
               E<Sup>4</Sup>
             </code>
@@ -882,7 +890,8 @@ export function SubexponentialPage() {
             caption={
               isKiltz ? (
                 <>
-                  Nested u(x)P → v(x)P rings &amp; Y<Sup>6</Sup> → Y<Sup>2</Sup> work collapse
+                  Nested outer v(x)P → inner u(x)P arrow sums &amp; Y<Sup>6</Sup> → Y<Sup>2</Sup>{" "}
+                  work collapse
                 </>
               ) : (
                 <>
@@ -892,7 +901,7 @@ export function SubexponentialPage() {
             }
             ariaLabel={
               isKiltz
-                ? "Interactive 3D nested u(x)P and v(x)P phase rings alongside exponent blocks and trade-off curve cutting the leading constant from sqrt(12) to 2"
+                ? "Interactive nested outer v(x)P and inner u(x)P tip-to-tail arrow sums contrasting mismatched vs. matched scale alongside exponent blocks and trade-off curve cutting the leading constant from sqrt(12) to 2"
                 : "Side-by-side animation contrasting an 8-way branching tree against Gram-column recovery from one measured pivot branch"
             }
             initialProgress={isOgShowcase ? 0.86 : 0}
@@ -933,10 +942,10 @@ export function SubexponentialPage() {
                 .
               </p>
               <p className="text-sm leading-[1.68] text-ink-body">
-                To keep arrow cancellation alive without the denominator expansion, Kiltz runs an
-                inner Gram-halving sum along{" "}
-                <code className="font-mono text-xs text-ink">v(x)P</code> inside an outer sum along{" "}
-                <code className="font-mono text-xs text-ink">u(x)P</code> with matching scale
+                To keep phase structure coherent (so cancellation still separates the zero walls
+                without the denominator expansion), Kiltz runs an inner Gram-halving sum along{" "}
+                <code className="font-mono text-xs text-ink">u(x)P</code> inside an outer sum along{" "}
+                <code className="font-mono text-xs text-ink">v(x)P</code> with matching scale
                 factors, requiring only{" "}
                 <code className="font-mono text-xs text-ink">
                   2<Sup>O(√log ℓ)</Sup>
@@ -952,7 +961,7 @@ export function SubexponentialPage() {
               </p>
               <div className="border-l-2 border-moss/45 pl-3.5 py-0.5 font-mono text-[11px] space-y-1 tabular">
                 <div className="text-ink">
-                  Nested rings: outer u(x)P → inner v(x)P · powers of Y: 6 → 2
+                  Nested sums: outer v(x)P → inner u(x)P · powers of Y: 6 → 2
                 </div>
                 <div className="text-ink-subtle">
                   Trade-off κ/u + u/2: √12 ≈ 3.46 (κ = 6) → 2.00 (κ = 2, all curves)
@@ -1016,8 +1025,8 @@ export function SubexponentialPage() {
                 <span className="font-semibold text-moss">
                   Kiltz upgrade (Y<Sup>6</Sup> → Y<Sup>2</Sup>):
                 </span>{" "}
-                Nests an inner <code className="font-mono text-[11px] text-ink">v(x)P</code> sum
-                inside an outer <code className="font-mono text-[11px] text-ink">u(x)P</code> sum,
+                Nests an inner <code className="font-mono text-[11px] text-ink">u(x)P</code> sum
+                inside an outer <code className="font-mono text-[11px] text-ink">v(x)P</code> sum,
                 cutting the leading constant from{" "}
                 <code className="font-mono text-[11px] text-oxblood">√12</code> to{" "}
                 <code className="font-mono text-[11px] text-moss font-semibold">2</code> on every

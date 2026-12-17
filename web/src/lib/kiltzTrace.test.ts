@@ -3,6 +3,7 @@ import {
   buildKiltz3DCubePoints,
   buildKiltzTraceForSecret,
   clipWallPlanesToCube,
+  computeKiltzCubeIntersection,
   dot4,
   KILTZ_SLICE_Z4,
   KILTZ_TOY_ELL,
@@ -40,6 +41,14 @@ describe("Kiltz Dec 2026 E^4 isotropic-plane zero-locus trace (kiltzTrace)", () 
       expect(matches).toEqual([d]);
       expect(trace.uniqueRoot).toBe(d);
       expect(trace.candidates[d].matchedRows).toEqual([0, 1, 2, 3]);
+
+      // Exact cumulative 343 -> 49 -> 7 -> 1 mod-7 wall intersection on the z4 = 2 slice
+      const inter = computeKiltzCubeIntersection(trace.M, KILTZ_TOY_R, KILTZ_SLICE_Z4);
+      expect(inter.wall1Pts).toHaveLength(KILTZ_TOY_R * KILTZ_TOY_R);
+      expect(inter.linePts).toHaveLength(KILTZ_TOY_R);
+      expect(inter.uniquePt.hitRows).toContain(inter.order[0]);
+      expect(inter.uniquePt.hitRows).toContain(inter.order[1]);
+      expect(inter.uniquePt.hitRows).toContain(inter.order[2]);
     }
   });
 

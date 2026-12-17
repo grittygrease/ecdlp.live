@@ -58,7 +58,8 @@ export function Plate4UpgradeSideBySide() {
               </td>
               <td className="py-2 px-3 text-moss font-semibold">1</td>
               <td className="py-2 pl-3 font-sans text-ink-body">
-                Precompute [c]([B<Sup>j</Sup>]P); read a single trace on E<Sup>4</Sup>
+                4D torus limit on E<Sup>4</Sup>; precompute [c]([B<Sup>j</Sup>]P) &amp; single
+                level-4 trace
               </td>
             </tr>
             <tr>
@@ -98,7 +99,7 @@ export function Plate4UpgradeSideBySide() {
                 Y<Sup>2</Sup>n<Sup>d/2</Sup> → 2
               </td>
               <td className="py-2 pl-3 font-sans text-ink-body">
-                Nested u(x)P → v(x)P sums keep cancellation alive on all curves
+                Nested outer v(x)P → inner u(x)P sums preserve phase coherence on all curves
               </td>
             </tr>
           </tbody>
