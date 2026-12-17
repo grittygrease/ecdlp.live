@@ -59,7 +59,7 @@ export const CubeRootExposurePlate = memo(function CubeRootExposurePlate() {
     <section id="exposure" className="border-t border-ink/12 pt-8 space-y-5 scroll-mt-16">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1.5 max-w-[60ch]">
-          <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
+          <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight text-balance">
             Exposed curves vs. the memory wall
           </h2>
           <p className="text-sm text-ink-secondary leading-relaxed">
@@ -80,7 +80,7 @@ export const CubeRootExposurePlate = memo(function CubeRootExposurePlate() {
             aria-selected={model === "unconditional"}
             onClick={() => setModel("unconditional")}
             className={cn(
-              "pb-1.5 -mb-px border-b-2 transition-colors cursor-pointer whitespace-nowrap",
+              "min-h-[38px] sm:min-h-0 inline-flex items-center pb-1.5 -mb-px border-b-2 transition-colors cursor-pointer whitespace-nowrap touch-manipulation",
               model === "unconditional"
                 ? "border-oxblood text-ink font-semibold"
                 : "border-transparent text-ink-secondary hover:text-ink"
@@ -94,7 +94,7 @@ export const CubeRootExposurePlate = memo(function CubeRootExposurePlate() {
             aria-selected={model === "ideal"}
             onClick={() => setModel("ideal")}
             className={cn(
-              "pb-1.5 -mb-px border-b-2 transition-colors cursor-pointer whitespace-nowrap",
+              "min-h-[38px] sm:min-h-0 inline-flex items-center pb-1.5 -mb-px border-b-2 transition-colors cursor-pointer whitespace-nowrap touch-manipulation",
               model === "ideal"
                 ? "border-oxblood text-ink font-semibold"
                 : "border-transparent text-ink-secondary hover:text-ink"
@@ -105,8 +105,8 @@ export const CubeRootExposurePlate = memo(function CubeRootExposurePlate() {
         </div>
       </div>
 
-      {/* MOBILE (< sm): Native-typography .ledger-specimen-row small multiples (zero miniature SVG) */}
-      <div className="block sm:hidden space-y-3">
+      {/* MOBILE / NARROW (< md): Native-typography .ledger-specimen-row small multiples (zero miniature SVG) */}
+      <div className="block md:hidden space-y-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-secondary">
           <span className="inline-flex items-center gap-1">
             <span className="inline-block h-2 w-2 rounded-full bg-oxblood" />
@@ -149,7 +149,7 @@ export const CubeRootExposurePlate = memo(function CubeRootExposurePlate() {
                 <button
                   type="button"
                   onClick={() => setSelectedId(c.id)}
-                  className="w-full text-left px-3 py-3 space-y-2.5 cursor-pointer"
+                  className="w-full text-left px-3 py-3 space-y-2.5 cursor-pointer touch-manipulation"
                 >
                   <div className="flex items-baseline justify-between gap-2">
                     <div className="flex items-baseline gap-1.5 min-w-0">
@@ -266,8 +266,8 @@ export const CubeRootExposurePlate = memo(function CubeRootExposurePlate() {
         </div>
       </div>
 
-      {/* DESKTOP (>= sm): Clean 2-panel SVG + native legend + fixed-height specimen readout */}
-      <div className="hidden sm:block space-y-4">
+      {/* DESKTOP (>= md): Clean 2-panel SVG + native legend + fixed-height specimen readout */}
+      <div className="hidden md:block space-y-4">
         <div className="border-y border-ink/18 bg-paper-lift/65 py-3 px-3">
           <svg
             viewBox={`0 0 840 ${svgHeight}`}

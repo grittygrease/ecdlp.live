@@ -83,7 +83,7 @@ export function CubeRootPairingPage() {
           </div>
         </div>
 
-        <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-[1.08]">
+        <h1 className="font-editorial text-[28px] sm:text-[34px] font-medium tracking-[-0.02em] text-ink leading-[1.08] text-balance">
           How the Dec 2026 cube-root pairing attack works
         </h1>
 
@@ -136,7 +136,7 @@ export function CubeRootPairingPage() {
       {/* Collapsible full algebraic notes so mobile goes straight from theatre to deployed curves */}
       <section aria-label="Step-by-step algebraic notes">
         <details className="group border-b border-ink/12 pb-3">
-          <summary className="cursor-pointer list-none flex items-center justify-between gap-2 py-2 text-sm font-medium text-ink hover:text-oxblood transition-colors select-none">
+          <summary className="cursor-pointer list-none flex items-center justify-between gap-2 py-2.5 min-h-[44px] sm:min-h-0 text-sm font-medium text-ink hover:text-oxblood transition-colors select-none touch-manipulation">
             <span>Read full algebraic notes for all 4 acts</span>
             <span className="text-xs text-ink-muted group-open:hidden">Expand +</span>
             <span className="text-xs text-ink-muted hidden group-open:inline">Hide −</span>

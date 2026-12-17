@@ -292,7 +292,7 @@ function ActFoldOrbitsMobile({
                 type="button"
                 onClick={() => onInspectCoset(c.id)}
                 className={cn(
-                  "min-h-[34px] font-mono text-xs border transition-colors cursor-pointer tabular",
+                  "min-h-[38px] font-mono text-xs border transition-colors cursor-pointer tabular touch-manipulation",
                   isSel
                     ? "border-oxblood bg-oxblood/[0.09] text-oxblood font-semibold"
                     : isSec
@@ -594,7 +594,7 @@ function ActRationalTreeMobile({
                   opacity: alpha,
                 }}
                 className={cn(
-                  "absolute flex flex-col items-center justify-center px-1 text-center font-mono text-[11px] leading-tight transition-colors cursor-pointer border",
+                  "absolute flex flex-col items-center justify-center px-1 text-center font-mono text-[11px] leading-tight transition-colors cursor-pointer border touch-manipulation",
                   node.inBaseField
                     ? isSel
                       ? "bg-paper-lift border-oxblood text-oxblood font-semibold"
@@ -1024,7 +1024,7 @@ function ActRecoverScalarHtml({
   const foundNow = progress >= 0.76 || (currentProbe && currentProbe.cmp === 0 && progress >= 0.55);
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.35fr_0.9fr] gap-5 py-1.5">
+    <div className="grid grid-cols-1 md:grid-cols-[1fr_1.35fr_0.9fr] gap-5 py-1.5">
       <div className="space-y-2.5">
         <div className="text-xs font-semibold text-ink">1. Isolate shift h</div>
         <div className="ledger-status border-oxblood space-y-2">
@@ -1268,7 +1268,7 @@ export function CubeRootTheatre({
             type="button"
             onClick={handlePlayAll}
             data-testid="cuberoot-play-btn"
-            className="inline-flex items-center gap-1.5 bg-oxblood-btn hover:bg-oxblood-btn-hover text-oxblood-btn-text px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 bg-oxblood-btn hover:bg-oxblood-btn-hover text-oxblood-btn-text px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer touch-manipulation"
           >
             {isPlaying ? (
               <>
@@ -1287,7 +1287,7 @@ export function CubeRootTheatre({
             type="button"
             onClick={handleStep}
             data-testid="cuberoot-step-btn"
-            className="inline-flex items-center gap-1.5 border border-ink/24 hover:border-ink/35 px-2.5 py-1.5 text-xs text-ink transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 border border-ink/24 hover:border-ink/35 px-2.5 py-1.5 text-xs text-ink transition-colors cursor-pointer touch-manipulation"
           >
             <StepForward className="h-3.5 w-3.5" />
             <span>Step</span>
@@ -1297,7 +1297,7 @@ export function CubeRootTheatre({
             type="button"
             onClick={handleReset}
             data-testid="cuberoot-reset-btn"
-            className="inline-flex items-center gap-1.5 border border-ink/18 hover:border-ink/35 px-2.5 py-1.5 text-xs text-ink-secondary hover:text-ink transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 border border-ink/18 hover:border-ink/35 px-2.5 py-1.5 text-xs text-ink-secondary hover:text-ink transition-colors cursor-pointer touch-manipulation"
           >
             <RotateCcw className="h-3 w-3" />
             <span>Reset</span>
@@ -1308,7 +1308,7 @@ export function CubeRootTheatre({
         <button
           type="button"
           onClick={handleCycleSecret}
-          className="text-xs text-ink-secondary hover:text-oxblood transition-colors cursor-pointer whitespace-nowrap"
+          className="min-h-[38px] sm:min-h-0 inline-flex items-center gap-1 text-xs text-ink-secondary hover:text-oxblood transition-colors cursor-pointer whitespace-nowrap touch-manipulation"
         >
           <span className="font-mono font-medium text-ink tabular">a = {secret}</span>{" "}
           <span className="underline underline-offset-2">change</span>
@@ -1320,7 +1320,7 @@ export function CubeRootTheatre({
         role="tablist"
         aria-label="Algorithm stages"
         data-og-hide="1"
-        className="flex flex-nowrap items-center justify-between sm:justify-start sm:gap-6 border-b border-ink/12"
+        className="flex flex-nowrap items-center justify-between md:justify-start md:gap-6 border-b border-ink/12"
       >
         {ACTS.map((act) => {
           const selected = act.id === activeAct;
@@ -1333,7 +1333,7 @@ export function CubeRootTheatre({
               data-testid={`cuberoot-tab-${act.id}`}
               onClick={() => handleSelectTab(act.id)}
               className={cn(
-                "pb-2 -mb-px text-sm border-b-2 transition-colors cursor-pointer whitespace-nowrap",
+                "min-h-[38px] sm:min-h-0 inline-flex items-center pb-2 -mb-px text-sm border-b-2 transition-colors cursor-pointer whitespace-nowrap touch-manipulation",
                 selected
                   ? "border-oxblood text-ink font-semibold"
                   : "border-transparent text-ink-secondary hover:text-ink"
@@ -1347,7 +1347,7 @@ export function CubeRootTheatre({
 
       {/* Concise stage headline */}
       <div data-og-heading="1" className="space-y-1">
-        <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-snug">
+        <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-snug text-balance">
           {actMeta.title}
         </h2>
         <p className="text-sm text-ink-secondary leading-relaxed max-w-[66ch]">{actMeta.goal}</p>
@@ -1360,7 +1360,7 @@ export function CubeRootTheatre({
       >
         {activeAct === 0 && (
           <>
-            <div className="block sm:hidden">
+            <div className="block md:hidden">
               <ActFoldOrbitsMobile
                 trace={trace}
                 progress={progress}
@@ -1368,7 +1368,7 @@ export function CubeRootTheatre({
                 onInspectCoset={setInspectedCoset}
               />
             </div>
-            <div className="hidden sm:block">
+            <div className="hidden md:block">
               <ActFoldOrbitsDesktopSvg
                 trace={trace}
                 progress={progress}
@@ -1381,7 +1381,7 @@ export function CubeRootTheatre({
 
         {activeAct === 1 && (
           <>
-            <div className="block sm:hidden">
+            <div className="block md:hidden">
               <ActRationalTreeMobile
                 trace={trace}
                 progress={progress}
@@ -1389,7 +1389,7 @@ export function CubeRootTheatre({
                 onSelectNode={setSelectedTreeNode}
               />
             </div>
-            <div className="hidden sm:block">
+            <div className="hidden md:block">
               <ActRationalTreeDesktop
                 trace={trace}
                 progress={progress}
@@ -1402,10 +1402,10 @@ export function CubeRootTheatre({
 
         {activeAct === 2 && (
           <>
-            <div className="block sm:hidden">
+            <div className="block md:hidden">
               <ActStreamCollideMobile trace={trace} progress={progress} />
             </div>
-            <div className="hidden sm:block">
+            <div className="hidden md:block">
               <ActStreamCollideDesktopSvg trace={trace} progress={progress} />
             </div>
           </>
