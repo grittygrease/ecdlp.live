@@ -384,7 +384,7 @@ describe("History page & scaling chart hook stability", () => {
       )
     );
     expect(historyHtml).toContain("drand History");
-    expect(historyHtml).toContain("Jump to scaling chart");
+    expect(historyHtml).toContain('href="#scaling"');
 
     const emptyChartHtml = renderToStaticMarkup(
       React.createElement(HallOfFameScalingChart, {
