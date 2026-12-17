@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Download } from "@/components/icons";
-import { Sub, Sup } from "@/components/MathText";
+import { Sup } from "@/components/MathText";
 import { isStagingEnvironment } from "@/components/StagingBanner";
 import { formatCompactDurationMs, formatDurationMs, formatExactDurationMs } from "@/lib/format";
 import { CURVE_PRESENTATION } from "@/lib/humanCopy";
@@ -1228,13 +1228,14 @@ export function HallOfFameScalingChart({
               <button
                 type="button"
                 onClick={() => setBasis("compute")}
+                title="Self-reported compute time"
                 className={`pb-0.5 border-b transition-colors cursor-pointer ${
                   effectiveBasis === "compute"
                     ? "border-oxblood text-ink font-semibold"
                     : "border-transparent text-ink-muted hover:text-ink"
                 }`}
               >
-                Compute (self-reported)
+                Compute
               </button>
             </div>
           )}
@@ -1245,14 +1246,15 @@ export function HallOfFameScalingChart({
             type="button"
             onClick={() => setExportOpen((open) => !open)}
             aria-expanded={exportOpen}
-            className={`inline-flex items-center gap-1.5 pb-0.5 border-b transition-colors cursor-pointer ${
+            aria-label={exportOpen ? "Close export" : "Export plate"}
+            className={`inline-flex items-center gap-1 pb-0.5 border-b transition-colors cursor-pointer ${
               exportOpen
                 ? "border-oxblood text-oxblood font-semibold"
-                : "border-ink/24 text-ink-secondary hover:border-oxblood hover:text-oxblood"
+                : "border-transparent text-ink-secondary hover:border-oxblood hover:text-oxblood"
             }`}
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{exportOpen ? "Close export" : "Export plate"}</span>
+            <span>{exportOpen ? "Close" : "Export"}</span>
           </button>
         </div>
       </div>
@@ -1360,7 +1362,7 @@ export function HallOfFameScalingChart({
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-2 w-2 rounded-full bg-oxblood/25 ring-1 ring-oxblood/40" />
-              <span>Slower top 5</span>
+              <span>Top 5</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-2 w-2 rounded-full border-[1.5px] border-oxblood bg-paper" />
@@ -1368,12 +1370,12 @@ export function HallOfFameScalingChart({
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-2 w-3 bg-ochre/15 border-b border-dotted border-ochre/65" />
-              <span>Precomputation</span>
+              <span>Precomp</span>
             </span>
             {mnt4Shortcut && (
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block h-2 w-2 rotate-45 bg-crimson" />
-                <span>Pairing shortcut (MNT4-126)</span>
+                <span>Shortcut</span>
               </span>
             )}
           </div>
@@ -2337,15 +2339,12 @@ export function HallOfFameScalingChart({
         <p className="text-[11px] text-ink-muted leading-relaxed">
           {isPairing ? (
             <>
-              Light ochre band marks an asymptotic ~2/3-bit precomputation frontier covering
-              per-family NFS/FFS individual-log shortcuts and G<Sub>1</Sub> preprocessing across the
-              horizon.
+              Ochre band: ~2/3-bit asymptotic precomputation frontier across pairing families.
             </>
           ) : (
             <>
-              Light ochre band marks the balanced generic precomputation bound (T = S = N
-              <Sup>1/3</Sup>, ~2/3-bit online work); practical offline preprocessing walls off
-              before P-160 (P ≈ 2<Sup>107</Sup>), indicated by the fading dotted rail.
+              Ochre band: generic T = S = N<Sup>1/3</Sup> precomputation bound; dotted rail marks
+              offline wall before P-160.
             </>
           )}
         </p>
