@@ -47,7 +47,7 @@ export const TOY_PAIRING: ToyPairingParams = {
   alpha: 1,
   beta: 2,
   gamma: 1,
-  delta: 1,
+  delta: 2,
   streamLen: 6,
 };
 
@@ -552,7 +552,7 @@ export const DEPLOYED_CURVE_EXPOSURE: readonly DeployedCurveExposure[] = [
     nfsColdLog2: 100,
     whereUsed: "Ethereum ecPairing (EIP-196/197), Groth16 zk-SNARKs",
     verdict:
-      "Smooth factors hit the ideal r^(1/3) balance below cold STNFS, still blocked by unrealizable RAM.",
+      "Smooth factors hit the ideal cube-root balance below cold STNFS, still blocked by unrealizable RAM.",
   },
   {
     id: "bls12-377",
@@ -571,7 +571,7 @@ export const DEPLOYED_CURVE_EXPOSURE: readonly DeployedCurveExposure[] = [
     nfsColdLog2: 121,
     whereUsed: "Aleo, Celo Plumo, recursive zk-SNARK cycles (with BW6-761)",
     verdict:
-      "Smoothness stalls short of r^(1/3), widening the collision streams while staying below STNFS.",
+      "Smoothness stalls short of the cube-root balance, widening the collision streams while staying below STNFS.",
   },
   {
     id: "bls24-509",
@@ -685,7 +685,7 @@ export const DEPLOYED_CURVE_EXPOSURE: readonly DeployedCurveExposure[] = [
     nfsColdLog2: 73,
     whereUsed: "ecdlp.live stepping-stone mini-BN benchmark (127b p, 127b r)",
     verdict:
-      "60.9-bit smooth part hits r^(1/3) below G1 GLV-6 rho inside single-server memory.",
+      "60.9-bit smooth part hits the cube-root balance below G1 GLV-6 rho inside single-server memory.",
   },
   {
     id: "prime-curves",
@@ -704,6 +704,6 @@ export const DEPLOYED_CURVE_EXPOSURE: readonly DeployedCurveExposure[] = [
     nfsColdLog2: null,
     whereUsed: "TLS, WebAuthn, Bitcoin, Ethereum signing, SSH (Ed25519)",
     verdict:
-      "Structurally immune: without a small target field F_{p^k}, points cannot be summed into Gaussian periods.",
+      "Structurally immune: without a small target field, points cannot be summed into Gaussian periods.",
   },
 ];

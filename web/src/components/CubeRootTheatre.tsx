@@ -39,8 +39,8 @@ const ACTS: readonly ActMeta[] = [
     ),
     beats: [
       { label: "1. 96 isolated", progress: 0 },
-      { label: "2. 12 buckets", progress: 0.35 },
-      { label: "3. Same 8 pts", progress: 0.65 },
+      { label: "2. 12 buckets", progress: 0.38 },
+      { label: "3. Same 8 pts", progress: 0.64 },
       { label: "4. Im → 0i", progress: 1 },
     ],
   },
@@ -66,7 +66,7 @@ const ACTS: readonly ActMeta[] = [
     ),
     beats: [
       { label: "1. Naive 6×8", progress: 0.2 },
-      { label: "2. Col series", progress: 0.45 },
+      { label: "2. Col series", progress: 0.44 },
       { label: "3. Build N/D", progress: 0.68 },
       { label: "4. Unroll M", progress: 1 },
     ],
@@ -89,8 +89,8 @@ const ACTS: readonly ActMeta[] = [
       </>
     ),
     beats: [
-      { label: "1. Start", progress: 0.12 },
-      { label: "2. Stream", progress: 0.48 },
+      { label: "1. Start", progress: 0.14 },
+      { label: "2. Stream", progress: 0.56 },
       { label: "3. Collide", progress: 0.78 },
       { label: "4. 8 suspects", progress: 1 },
     ],
@@ -114,15 +114,15 @@ const ACTS: readonly ActMeta[] = [
     ),
     beats: [
       { label: "1. 8 alive", progress: 0 },
-      { label: "2. First cut", progress: 0.35 },
-      { label: "3. Narrow", progress: 0.7 },
+      { label: "2. Cut 1", progress: 0.32 },
+      { label: "3. Cut 2", progress: 0.62 },
       { label: "4. Secret a", progress: 1 },
     ],
   },
 ];
 
-const ACT_DURATION_MS = 4200;
-const PRESET_SECRETS = [41, 7, 73] as const;
+const ACT_DURATION_MS = 4600;
+const PRESET_SECRETS = [36, 55, 41] as const;
 
 interface CubeRootTheatreProps {
   activeAct: CubeRootAct;
@@ -137,7 +137,7 @@ export function CubeRootTheatre({
   playTrigger,
   ogMode = false,
 }: CubeRootTheatreProps) {
-  const [secret, setSecret] = useState<number>(41);
+  const [secret, setSecret] = useState<number>(36);
   // Default resting state is complete (progress = 1) so first-paint & static readers see the full proof immediately
   const [progress, setProgress] = useState<number>(1);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -209,15 +209,23 @@ export function CubeRootTheatre({
     };
   }, [isPlaying, onChangeAct]);
 
-  // Tab switch lands directly on the complete, full-contrast diagram
+  // Tab switch plays the selected act smoothly from 0% unless reduced motion or OG capture is active
   const handleSelectTab = useCallback(
     (act: CubeRootAct) => {
-      setIsPlaying(false);
       setPlayAll(false);
-      setProgress(1);
       onChangeAct(act);
+      const reducedMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (ogMode || reducedMotion) {
+        setIsPlaying(false);
+        setProgress(1);
+        return;
+      }
+      setProgress(0);
+      setIsPlaying(true);
     },
-    [onChangeAct]
+    [onChangeAct, ogMode]
   );
 
   // Play all always starts cleanly from 0%
@@ -394,33 +402,54 @@ export function CubeRootTheatre({
         />
       </div>
 
-      {/* 4 Interactive Narrative Beat Pills for direct scrubbing */}
-      <div
-        data-og-hide="1"
-        className="grid grid-cols-4 gap-1.5 text-[11px]"
-        role="group"
-        aria-label="Stage narrative beats"
-      >
-        {actMeta.beats.map((beat, idx) => {
-          const nextBeat = actMeta.beats[idx + 1];
-          const isCurrent =
-            progress >= beat.progress - 0.02 && (!nextBeat || progress < nextBeat.progress - 0.02);
-          return (
-            <button
-              key={beat.label}
-              type="button"
-              onClick={() => handleSelectBeat(beat.progress)}
-              className={cn(
-                "min-h-[34px] sm:min-h-0 py-1.5 px-1.5 text-center border transition-colors cursor-pointer touch-manipulation truncate",
-                isCurrent
-                  ? "border-oxblood bg-oxblood/[0.08] text-oxblood font-semibold"
-                  : "border-ink/14 text-ink-secondary hover:border-ink/30 hover:text-ink"
-              )}
-            >
-              {beat.label}
-            </button>
-          );
-        })}
+      {/* Smooth scrubbable hairline slider + 4 Interactive Narrative Beat Pills */}
+      <div data-og-hide="1" className="space-y-2">
+        <div className="flex items-center gap-3">
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={Math.round(progress * 100)}
+            onChange={(e) => {
+              setIsPlaying(false);
+              setPlayAll(false);
+              setProgress(Number(e.target.value) / 100);
+            }}
+            aria-label={`Scrub timeline for ${actMeta.shortTab}`}
+            className="w-full h-1.5 accent-[var(--accent-oxblood)] cursor-pointer"
+          />
+          <span className="font-mono text-[11px] text-ink-muted tabular w-9 text-right shrink-0">
+            {Math.round(progress * 100)}%
+          </span>
+        </div>
+
+        <div
+          className="grid grid-cols-4 gap-1.5 text-[11px]"
+          role="group"
+          aria-label="Stage narrative beats"
+        >
+          {actMeta.beats.map((beat, idx) => {
+            const nextBeat = actMeta.beats[idx + 1];
+            const isCurrent =
+              progress >= beat.progress - 0.02 && (!nextBeat || progress < nextBeat.progress - 0.02);
+            return (
+              <button
+                key={beat.label}
+                type="button"
+                onClick={() => handleSelectBeat(beat.progress)}
+                className={cn(
+                  "min-h-[34px] sm:min-h-0 py-1.5 px-1.5 text-center border transition-colors cursor-pointer touch-manipulation truncate",
+                  isCurrent
+                    ? "border-oxblood bg-oxblood/[0.08] text-oxblood font-semibold"
+                    : "border-ink/14 text-ink-secondary hover:border-ink/30 hover:text-ink"
+                )}
+              >
+                {beat.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </section>
   );

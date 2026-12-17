@@ -1,31 +1,31 @@
 {
   "majorMinor": "5.0",
   "version": "5.0.0",
-  "generatedAtUtc": "2026-12-17T14:27:49.476Z",
+  "generatedAtUtc": "2026-12-17T19:39:27.389Z",
   "images": {
     "og-image.png": {
       "width": 1200,
       "height": 630,
-      "bytes": 847953,
-      "sha256": "4d9f257b7c7bbdfb95d64b79eca63d1a1f14a2dfc6a4284372e8fd96dd9bb5b8"
+      "bytes": 847960,
+      "sha256": "20ee94e907650db15adcbd27830187d4722e242f2748fc96e73fbc6cb705e14a"
     },
     "og-pairings.png": {
       "width": 1200,
       "height": 630,
-      "bytes": 827924,
-      "sha256": "0387642b7e7f4c50e6b5ee3a5c8439d2ee4a58f3e498ce68ea14f029bb7a74aa"
+      "bytes": 827926,
+      "sha256": "88ba68baf3a3c88b18cf7eb4415f58e2988854f06150cb425101f0399abc21dc"
     },
     "og-subexponential.png": {
       "width": 1200,
       "height": 630,
-      "bytes": 621146,
-      "sha256": "3bdf18a1ffbe2ec1ca2278d2e2b236557585d6ae2f9cfa310fe06c72bbb31862"
+      "bytes": 635362,
+      "sha256": "e558d10b7eba6dedf1d2c4cf4146fd9e350183c07ec98df25eaeac6353776a7b"
     },
     "og-cube-root.png": {
       "width": 1200,
       "height": 630,
-      "bytes": 589383,
-      "sha256": "50052b1f799bfdde494a4616bc28f6b2fd2d7269bf860861aff35b534fe6420c"
+      "bytes": 597060,
+      "sha256": "1dbe6da389a41932481cd55498e51371d7f944ca25e7309e3c22f4151567b3b9"
     }
   }
 }

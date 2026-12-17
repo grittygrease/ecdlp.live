@@ -1,50 +1,235 @@
-import { useCallback, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ArrowLeft, ArrowRight, Play } from "@/components/icons";
 import { CubeRootExposurePlate } from "@/components/CubeRootExposurePlate";
 import { CubeRootTheatre, type CubeRootAct } from "@/components/CubeRootTheatre";
 import { FieldStar, Pow2, Sub, Sup } from "@/components/MathText";
 
-interface ChapterNote {
+interface ChapterDeepDive {
   readonly act: CubeRootAct;
   readonly number: string;
+  readonly shortLabel: string;
   readonly heading: string;
-  readonly body: string;
-  readonly detail: string;
+  readonly intuition: ReactNode;
+  readonly formulaLabel: string;
+  readonly formula: ReactNode;
+  readonly scaleNote: ReactNode;
 }
 
-const CHAPTERS: readonly ChapterNote[] = [
+const CHAPTERS: readonly ChapterDeepDive[] = [
   {
     act: 0,
     number: "Act 1",
-    heading: "Field addition folds d exponents into one base-field fingerprint",
-    body: "Pollard's rho treats a group as a black box. You can only multiply elements, so generic search stops at the square root of the group order r. Inside a pairing's target field, elements can also be added. Suppose r - 1 has a divisor d near r^(1/3) that is a multiple of the embedding degree k. Summing an element's powers over the order-d subgroup H yields a Gaussian period T(x). That sum depends only on the H-coset of the exponent and collapses into the base field F_p.",
-    detail:
-      "On BLS12-381 (r ~ 2^255, k = 12), smooth factors in r - 1 give a balanced orbit near d ~ 2^85 (or d ~ 2^75 in the L = 56 unconditional configuration), folding exponents into ~2^170–2^180 cosets and removing accidental collisions unconditionally.",
+    shortLabel: "Fold",
+    heading: "Field addition folds d separate keys into one base-field fingerprint",
+    intuition: (
+      <>
+        Pollard&apos;s rho treats a group as a black box where you can only multiply elements, so generic
+        search hits a wall at{" "}
+        <span className="font-mono text-xs text-ink">
+          r<Sup>1/2</Sup>
+        </span>{" "}
+        steps. A pairing moves the problem into a finite field{" "}
+        <FieldStar exp="k" /> where elements can also be added. Whenever{" "}
+        <span className="font-mono text-xs text-ink">r - 1</span> has a smooth divisor{" "}
+        <span className="font-mono text-xs text-ink">d</span> near{" "}
+        <span className="font-mono text-xs text-ink">
+          r<Sup>1/3</Sup>
+        </span>{" "}
+        that is a multiple of the embedding degree <span className="font-mono text-xs text-ink">k</span>,
+        the order-<span className="font-mono text-xs text-ink">d</span> subgroup{" "}
+        <span className="font-mono text-xs text-ink">H</span> partitions the exponents into{" "}
+        <span className="font-mono text-xs text-ink">(r - 1)/d</span> buckets. Summing the{" "}
+        <span className="font-mono text-xs text-ink">d</span> powers{" "}
+        <span className="font-mono text-xs text-ink">
+          x<Sup>h</Sup>
+        </span>{" "}
+        for <span className="font-mono text-xs text-ink">h ∈ H</span> gives the same number for every key
+        in the bucket, and Frobenius conjugates cancel all extension coordinates down into the base
+        field{" "}
+        <span className="font-mono text-xs text-ink">
+          𝔽<Sub>p</Sub>
+        </span>
+        .
+      </>
+    ),
+    formulaLabel: "Gaussian period",
+    formula: (
+      <>
+        T(x) = Σ<Sub>h ∈ H</Sub> x<Sup>h</Sup> ∈ 𝔽<Sub>p</Sub> · invariant on every H-coset
+      </>
+    ),
+    scaleNote: (
+      <>
+        On BLS12-381 (<span className="font-mono">r ≈ <Pow2 exp={255} /></span>,{" "}
+        <span className="font-mono">k = 12</span>), smooth factors of{" "}
+        <span className="font-mono">r - 1</span> yield a balanced subgroup near{" "}
+        <span className="font-mono">d ≈ <Pow2 exp={85} /></span> (or{" "}
+        <span className="font-mono">d ≈ <Pow2 exp={75} /></span> in the{" "}
+        <span className="font-mono">L = 56</span> unconditional configuration), collapsing exponents into{" "}
+        <span className="font-mono">~<Pow2 exp={170} />–<Pow2 exp={180} /></span> coset buckets.
+      </>
+    ),
   },
   {
     act: 1,
     number: "Act 2",
-    heading: "A geometric walk packs M fingerprints into one rational fraction",
-    body: "Evaluating one Gaussian period directly costs d additions. Computing M ~ r^(1/3) fingerprints one by one would cost d * M ~ r^(2/3), slower than Pollard's rho. The speed comes from walking along a geometric progression u * v^j instead of independent points. Each orbit term becomes a geometric series u^h / (1 - v^h X). Adding all d fractions inside a binary subproduct tree yields one rational function N(X) / D(X) in O~(d) operations.",
-    detail:
-      "Pairing Frobenius conjugates at the leaves forces every higher node into the base field F_p[X] instead of F_{p^k}[X]. That cuts both memory and FFT work by a factor of k.",
+    shortLabel: "Tree",
+    heading: "A geometric walk turns a d × M grid of sums into d + M work",
+    intuition: (
+      <>
+        Computing one bucket fingerprint directly takes{" "}
+        <span className="font-mono text-xs text-ink">d</span> additions, so computing{" "}
+        <span className="font-mono text-xs text-ink">
+          M ≈ r<Sup>1/3</Sup>
+        </span>{" "}
+        fingerprints one by one would cost{" "}
+        <span className="font-mono text-xs text-ink">
+          d × M ≈ r<Sup>2/3</Sup>
+        </span>
+        , slower than Pollard&apos;s rho. Instead, walk along a geometric progression{" "}
+        <span className="font-mono text-xs text-ink">
+          u · v<Sup>j</Sup>
+        </span>
+        . Looking down each orbit column <span className="font-mono text-xs text-ink">h</span>, every row
+        multiplies by the same constant{" "}
+        <span className="font-mono text-xs text-ink">
+          v<Sup>h</Sup>
+        </span>
+        , turning the entire column into one geometric series{" "}
+        <span className="font-mono text-xs text-ink">
+          u<Sup>h</Sup> / (1 - v<Sup>h</Sup>X)
+        </span>
+        . Adding all <span className="font-mono text-xs text-ink">d</span> fractions inside a binary
+        subproduct tree produces a single rational function{" "}
+        <span className="font-mono text-xs text-ink">N(X)/D(X)</span> in{" "}
+        <span className="font-mono text-xs text-ink">Õ(d)</span> operations, skipping all{" "}
+        <span className="font-mono text-xs text-ink">d × M</span> interior cells.
+      </>
+    ),
+    formulaLabel: "Generating function",
+    formula: (
+      <>
+        Σ<Sub>j ≥ 0</Sub> T(u·v<Sup>j</Sup>) X<Sup>j</Sup> = Σ<Sub>h ∈ H</Sub> u<Sup>h</Sup> / (1 - v
+        <Sup>h</Sup>X) = N(X) / D(X) ∈ 𝔽<Sub>p</Sub>[X]
+      </>
+    ),
+    scaleNote: (
+      <>
+        Pairing Frobenius conjugates at the leaves forces every node from Level 1 onward into the base
+        polynomial ring{" "}
+        <span className="font-mono">
+          𝔽<Sub>p</Sub>[X]
+        </span>{" "}
+        instead of{" "}
+        <span className="font-mono">
+          𝔽<Sub>p<Sup>k</Sup></Sub>[X]
+        </span>
+        , cutting both RAM and FFT arithmetic by a factor of <span className="font-mono">k</span>.
+      </>
+    ),
   },
   {
     act: 2,
     number: "Act 3",
+    shortLabel: "Collide",
     heading: "Power-series expansion streams two birthday lists in cube-root time",
-    body: "Once N(X) and D(X) are built, the rest is fast polynomial algebra. Inverting D(X) by Newton's method and multiplying by N(X) streams M fingerprints at once in O~(d + M) operations. One stream starts from the known base g, and a second starts from the target z = g^a. Because only (r - 1) / d ~ r^(2/3) cosets exist, two lists of length M ~ r^(1/3) collide with constant probability.",
-    detail:
-      "Cheon's 2006 attack required a protocol or trusted setup to supply auxiliary powers g^(a^d). Field addition inside F_{p^k} removes that requirement: the attacker builds every coset sum from a single plain target z.",
+    intuition: (
+      <>
+        Once <span className="font-mono text-xs text-ink">N(X)</span> and{" "}
+        <span className="font-mono text-xs text-ink">D(X)</span> are built, inverting{" "}
+        <span className="font-mono text-xs text-ink">D(X)</span> by Newton&apos;s method and multiplying by{" "}
+        <span className="font-mono text-xs text-ink">N(X)</span> unrolls{" "}
+        <span className="font-mono text-xs text-ink">M</span> fingerprints in{" "}
+        <span className="font-mono text-xs text-ink">Õ(M)</span> time. Run that engine twice: Stream A
+        walks from the known generator <span className="font-mono text-xs text-ink">g</span>, and Stream
+        B walks from the secret target{" "}
+        <span className="font-mono text-xs text-ink">
+          z = g<Sup>a</Sup>
+        </span>
+        . Because only{" "}
+        <span className="font-mono text-xs text-ink">
+          r/d ≈ r<Sup>2/3</Sup>
+        </span>{" "}
+        coset buckets exist, the birthday bound guarantees a match once both streams reach length{" "}
+        <span className="font-mono text-xs text-ink">
+          M ≈ √(r<Sup>2/3</Sup>) = r<Sup>1/3</Sup>
+        </span>
+        .
+      </>
+    ),
+    formulaLabel: "Coset collision",
+    formula: (
+      <>
+        T(g<Sup>eA</Sup>) = T(z<Sup>eB</Sup>) ⇒ a·e<Sub>B</Sub> ≡ e<Sub>A</Sub>·h (mod r) for one h ∈ H
+      </>
+    ),
+    scaleNote: (
+      <>
+        Cheon&apos;s 2006 attack needed a protocol or trusted setup to supply auxiliary powers{" "}
+        <span className="font-mono">
+          g<Sup>a<Sup>d</Sup></Sup>
+        </span>
+        . Field addition inside{" "}
+        <span className="font-mono">
+          𝔽<Sub>p<Sup>k</Sup></Sub>
+        </span>{" "}
+        removes that requirement: the attacker builds both streams from a single plain target{" "}
+        <span className="font-mono">z</span>.
+      </>
+    ),
   },
   {
     act: 3,
     number: "Act 4",
-    heading: "One binary search inside H unlocks the secret scalar",
-    body: "A verified collision between stream step j and stream step k pins down the secret up to one shift h in H. Specifically, a * e_B == h * e_A (mod r). Raising the target z to e_B * e_A^-1 mod r isolates g^h directly. One binary search in the sorted size-d table takes O(log d) comparisons and reveals both h and the exact secret a.",
-    detail:
-      "The catch is storage: holding the subproduct tree, lookup table, and length-M collision lists requires Omega(r^(1/3)) RAM, slashing total arithmetic work while keeping deployed keys safe in practice.",
+    shortLabel: "Recover",
+    heading: "One binary search inside H unlocks the exact secret scalar",
+    intuition: (
+      <>
+        A verified bucket collision leaves <span className="font-mono text-xs text-ink">d</span>{" "}
+        surviving suspects for <span className="font-mono text-xs text-ink">a</span>, one for each shift{" "}
+        <span className="font-mono text-xs text-ink">h ∈ H</span>. Raising the target{" "}
+        <span className="font-mono text-xs text-ink">z</span> to{" "}
+        <span className="font-mono text-xs text-ink">
+          e<Sub>B</Sub> · e<Sub>A</Sub>
+          <Sup>-1</Sup> mod r
+        </span>{" "}
+        isolates the exact unknown group element{" "}
+        <span className="font-mono text-xs text-ink">
+          w = g<Sup>h</Sup>
+        </span>
+        . Checking <span className="font-mono text-xs text-ink">w</span> against a pre-sorted table of{" "}
+        <span className="font-mono text-xs text-ink">
+          {"{"}(g<Sup>h</Sup>, h){"}"}
+        </span>{" "}
+        takes only{" "}
+        <span className="font-mono text-xs text-ink">
+          log<Sub>2</Sub>(d)
+        </span>{" "}
+        comparisons (3 cuts on our toy curve, and just 85 cuts on BLS12-381) to recover{" "}
+        <span className="font-mono text-xs text-ink">h</span> and the exact secret{" "}
+        <span className="font-mono text-xs text-ink">a</span>.
+      </>
+    ),
+    formulaLabel: "Exact recovery",
+    formula: (
+      <>
+        w = z<Sup>eB/eA</Sup> = g<Sup>h</Sup> ⇒ binary search in O(log d) ⇒ a ≡ h·e<Sub>A</Sub>·e
+        <Sub>B</Sub>
+        <Sup>-1</Sup> (mod r)
+      </>
+    ),
+    scaleNote: (
+      <>
+        The catch is storage: holding the subproduct tree, sorted lookup table, and length-
+        <span className="font-mono">M</span> birthday lists requires{" "}
+        <span className="font-mono">
+          Ω(r<Sup>1/3</Sup>)
+        </span>{" "}
+        RAM (~<Pow2 exp={96} /> B on BLS12-381), cutting total arithmetic while keeping deployed keys safe
+        in practice.
+      </>
+    ),
   },
 ];
 
@@ -74,6 +259,9 @@ export function CubeRootPairingPage() {
             <span>Back to algorithms</span>
           </Link>
           <div className="flex flex-wrap items-center gap-4">
+            <a href="#deep-dives" className="hover:text-oxblood transition-colors">
+              4-act breakdown ↓
+            </a>
             <a href="#exposure" className="hover:text-oxblood transition-colors">
               Deployed curves ↓
             </a>
@@ -90,7 +278,7 @@ export function CubeRootPairingPage() {
         <p className="text-sm text-ink-body leading-[1.7] max-w-[66ch]">
           In December 2026, Gautam Botrel demonstrated an unconditional{" "}
           <span className="font-mono text-xs text-ink">
-            O~(r<Sup>1/3</Sup>)
+            Õ(r<Sup>1/3</Sup>)
           </span>{" "}
           attack on pairing target groups with smooth{" "}
           <span className="font-mono text-xs text-ink">r - 1</span>. Addition inside{" "}
@@ -133,40 +321,48 @@ export function CubeRootPairingPage() {
         ogMode={ogMode}
       />
 
-      {/* Collapsible full algebraic notes so mobile goes straight from theatre to deployed curves */}
-      <section aria-label="Step-by-step algebraic notes">
-        <details className="group border-b border-ink/12 pb-3">
-          <summary className="cursor-pointer list-none flex items-center justify-between gap-2 py-2.5 min-h-[44px] sm:min-h-0 text-sm font-medium text-ink hover:text-oxblood transition-colors select-none touch-manipulation">
-            <span>Read full algebraic notes for all 4 acts</span>
-            <span className="text-xs text-ink-muted group-open:hidden">Expand +</span>
-            <span className="text-xs text-ink-muted hidden group-open:inline">Hide −</span>
-          </summary>
+      {/* Visible 4-act plain-English deep dives synced to the interactive theatre above */}
+      <section id="deep-dives" aria-label="Step-by-step algebraic breakdown" className="border-t border-ink/12 pt-8 space-y-6 scroll-mt-16">
+        <div className="space-y-1.5 max-w-[64ch]">
+          <h2 className="font-editorial text-[22px] font-medium tracking-[-0.015em] text-ink leading-tight">
+            Why each act works
+          </h2>
+          <p className="text-sm text-ink-secondary leading-relaxed">
+            Plain-English mechanics and exact formulas behind each step in the animation above.
+          </p>
+        </div>
 
-          <div className="mt-3 divide-y divide-ink/12 border-t border-ink/12">
-            {CHAPTERS.map((ch) => (
-              <article key={ch.act} className="py-5 grid sm:grid-cols-[120px_minmax(0,1fr)] gap-3 sm:gap-6">
-                <div className="flex sm:flex-col items-baseline sm:items-start justify-between gap-2">
-                  <span className="font-editorial italic text-sm text-oxblood">{ch.number}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleWatchAct(ch.act)}
-                    className="inline-flex items-center gap-1 text-xs text-ink-secondary hover:text-oxblood transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <Play className="h-2.5 w-2.5 fill-current" />
-                    <span>Watch act ↑</span>
-                  </button>
+        <div className="divide-y divide-ink/12 border-t border-ink/12">
+          {CHAPTERS.map((ch) => (
+            <article key={ch.act} className="py-6 grid sm:grid-cols-[136px_minmax(0,1fr)] gap-3 sm:gap-6">
+              <div className="flex sm:flex-col items-baseline sm:items-start justify-between gap-2">
+                <div className="space-y-0.5">
+                  <div className="font-editorial italic text-sm text-oxblood">{ch.number}</div>
+                  <div className="text-xs text-ink-muted">{ch.shortLabel}</div>
                 </div>
-                <div className="space-y-2 max-w-[66ch]">
-                  <h3 className="text-base font-semibold tracking-[-0.01em] text-ink leading-snug">
-                    {ch.heading}
-                  </h3>
-                  <p className="text-sm text-ink-body leading-[1.7]">{ch.body}</p>
-                  <p className="text-xs text-ink-muted leading-relaxed">{ch.detail}</p>
+                <button
+                  type="button"
+                  onClick={() => handleWatchAct(ch.act)}
+                  className="inline-flex items-center gap-1.5 text-xs text-ink-secondary hover:text-oxblood transition-colors cursor-pointer whitespace-nowrap min-h-[34px] sm:min-h-0 touch-manipulation"
+                >
+                  <Play className="h-2.5 w-2.5 fill-current" />
+                  <span>Replay act ↑</span>
+                </button>
+              </div>
+              <div className="space-y-3 max-w-[66ch]">
+                <h3 className="text-base font-semibold tracking-[-0.01em] text-ink leading-snug">
+                  {ch.heading}
+                </h3>
+                <p className="text-sm text-ink-body leading-[1.7]">{ch.intuition}</p>
+                <div className="border-l-2 border-oxblood/45 bg-paper-lift/65 pl-3 pr-3 py-2 space-y-0.5">
+                  <div className="text-[11px] font-medium text-ink-muted">{ch.formulaLabel}</div>
+                  <div className="font-mono text-xs text-ink break-words leading-relaxed">{ch.formula}</div>
                 </div>
-              </article>
-            ))}
-          </div>
-        </details>
+                <p className="text-xs text-ink-muted leading-relaxed">{ch.scaleNote}</p>
+              </div>
+            </article>
+          ))}
+        </div>
       </section>
 
       {/* Isolated deployed-curves Work vs. Memory plate */}
@@ -183,7 +379,7 @@ export function CubeRootPairingPage() {
             <code className="font-mono text-xs text-ink">r - 1</code>. That choice lets fast radix-2
             FFTs run natively over{" "}
             <code className="font-mono text-xs text-ink">
-              F<Sub>r</Sub>
+              𝔽<Sub>r</Sub>
             </code>
             . Cyclotomic pairing families such as BLS12 and BLS24 also split{" "}
             <code className="font-mono text-xs text-ink">r - 1</code> algebraically in the curve
