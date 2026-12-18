@@ -46,6 +46,7 @@ import {
   X_MANUAL_REVIEW_MIN_SECURITY_BITS,
   X_MAX_WEIGHTED_CHARS,
   X_OAUTH2_TOKEN_ENDPOINT,
+  X_RESULT_MIN_SOLVE_MS,
   X_TWEET_ENDPOINT,
   xWeightedLength,
   type XCredentials,
@@ -792,6 +793,7 @@ describe("X (Twitter) OAuth 1.0a signing, composition & posting pipeline", () =>
     const app = createApp({
       derivePublicKeyFn: (cid, round, rand) =>
         cid === "ecdlp-64" && round === todayAnchor.round ? kp64.pk : derivePublicKey(cid, round, rand),
+      nowFn: () => todayAnchor.beaconTimeSec * 1000 + 15_000,
       xFetchFn: orderedMockFetch,
     });
 
@@ -1537,5 +1539,124 @@ describe("X (Twitter) OAuth 1.0a signing, composition & posting pipeline", () =>
     expect(trapdoorPost).toContain("NUMS SS-512");
     expect(trapdoorPost).toContain("https://staging.ecdlp.live/proof/5120");
     expect(xWeightedLength(trapdoorPost)).toBeLessThanOrEqual(X_MAX_WEIGHTED_CHARS);
+  });
+
+  it("mutes non-canary result tweets under 10s while preserving >=10s results and sub-10s production canary alerts", async () => {
+    expect(X_RESULT_MIN_SOLVE_MS).toBe(10_000);
+
+    // Sub-10s first-ever, all-time record, and daily first solves are all muted
+    for (const solveMs of [0, 412, 4_999, 9_999]) {
+      for (const flags of [
+        { isFirstEver: true, isAllTimeRecord: true, isFirstBlood: true, previousRecordSolveMs: null },
+        { isFirstEver: false, isAllTimeRecord: true, isFirstBlood: true, previousRecordSolveMs: 12_500 },
+        { isFirstEver: false, isAllTimeRecord: false, isFirstBlood: true, previousRecordSolveMs: 900_000 },
+      ]) {
+        expect(
+          classifySubmissionForX({
+            submissionId: 900,
+            curveId: "ecdlp-64",
+            round: 34887412,
+            utcDate: "2026-12-17",
+            handle: "fast_bot",
+            solveMs,
+            computeMs: solveMs,
+            dailyRank: 1,
+            isProductionBreach: false,
+            ...flags,
+          })
+        ).toBeNull();
+      }
+    }
+
+    // Exact 10.0s boundary (>= 10_000 ms) still posts records and first-ever breaks
+    expect(
+      classifySubmissionForX({
+        submissionId: 901,
+        curveId: "ecdlp-64",
+        round: 34887412,
+        utcDate: "2026-12-17",
+        handle: "boundary_solver",
+        solveMs: 10_000,
+        computeMs: 8_500,
+        dailyRank: 1,
+        isFirstBlood: true,
+        isFirstEver: false,
+        isAllTimeRecord: true,
+        previousRecordSolveMs: 14_000,
+        isProductionBreach: false,
+      })
+    ).toEqual({
+      kind: "all_time_record",
+      dedupeKey: "all_time_record:ecdlp-64:sub:901",
+    });
+
+    // Production canary breaches NEVER mute even under 10s
+    expect(
+      classifySubmissionForX({
+        submissionId: 902,
+        curveId: "p256",
+        round: 34887412,
+        utcDate: "2026-12-17",
+        handle: "canary_breaker",
+        solveMs: 2_500,
+        computeMs: 1_200,
+        dailyRank: 1,
+        isFirstBlood: true,
+        isFirstEver: true,
+        isAllTimeRecord: true,
+        previousRecordSolveMs: null,
+        isProductionBreach: true,
+      })
+    ).toEqual({
+      kind: "canary_breach",
+      dedupeKey: "canary_breach:p256:sub:902",
+    });
+
+    // End-to-end: a sub-10s non-canary solve via POST /api/submissions writes zero x_posts rows and makes zero X API calls
+    const { d1, rawDb } = createSqliteTestD1();
+    const anchor = seedBeacon(rawDb, "2026-12-06");
+    const kp64 = makeTestKeypair("ecdlp-64", 0x1122334455667788n, anchor.round);
+    const calls: string[] = [];
+    const mockFetch: typeof fetch = async (_input, init) => {
+      calls.push(String(init?.body ?? ""));
+      return new Response(JSON.stringify({ data: { id: "9999" } }), { status: 201 });
+    };
+    const app = createApp({
+      derivePublicKeyFn: (cid, round, rand) =>
+        cid === "ecdlp-64" && round === anchor.round ? kp64.pk : derivePublicKey(cid, round, rand),
+      nowFn: () => anchor.beaconTimeSec * 1000 + 4_200,
+      xFetchFn: mockFetch,
+    });
+    const res = await app.fetch(
+      new Request("https://ecdlp.live/api/submissions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          curve_id: "ecdlp-64",
+          round: anchor.round,
+          handle: "sub10s_runner",
+          signature_hex: kp64.sign(anchor.round, "sub10s_runner"),
+        }),
+      }),
+      {
+        DB: d1,
+        ENVIRONMENT: "production",
+        PUBLIC_ORIGIN: "https://ecdlp.live",
+        X_POSTING_ENABLED: "true",
+        X_ACCOUNT_HANDLE: "ecdlplive",
+        X_API_KEY: TEST_X_CREDS.apiKey,
+        X_API_SECRET: TEST_X_CREDS.apiSecret,
+        X_ACCESS_TOKEN: TEST_X_CREDS.accessToken,
+        X_ACCESS_SECRET: TEST_X_CREDS.accessSecret,
+      }
+    );
+    expect(res.status).toBe(201);
+    await new Promise((r) => setTimeout(r, 40));
+    // Daily drop still fires when the 00:00 UTC announcement hasn't posted yet,
+    // while the sub-10s solve result itself produces zero result tweets.
+    expect(calls.some((body) => body.includes("sub10s_runner") || body.includes("/proof/"))).toBe(false);
+    expect(
+      rawDb.prepare("SELECT COUNT(*) AS cnt FROM x_posts WHERE kind != 'daily_drop'").get()?.cnt
+    ).toBe(0);
   });
 });

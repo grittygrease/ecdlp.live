@@ -121,6 +121,11 @@ export const X_FREE_TIER_MONTHLY_LIMIT = 500;
  */
 export const X_DAILY_FIRST_SOLVE_MIN_RECORD_MS = 10 * 60 * 1000;
 /**
+ * Non-canary submission results solved in under 10 seconds are muted for X posts
+ * to avoid noisy sub-10s sprint and record churn.
+ */
+export const X_RESULT_MIN_SOLVE_MS = 10_000;
+/**
  * Anomaly & canary safety gate: curves at or above 60 bits of effective classical security
  * (SS-384, Curve125, BN-128, ECCp-131, secp144k1, P-160, P-192, and all production canaries)
  * NEVER auto-publish to X. They queue in `x_posts` as `skipped` (held for independent offline
@@ -320,9 +325,10 @@ export async function buildOAuth1AuthorizationHeader(opts: {
  *
  * Policy:
  * - In-browser curves (`ecdlp-36`, `ecdlp-52`, `ss-36`, `ss-52`) are muted.
- * - Production canary breaches ALWAYS post.
- * - Historic first-ever breaks on any previously unsolved curve ALWAYS post.
- * - All-time speed records on any non-browser curve ALWAYS post.
+ * - Production canary breaches ALWAYS post (held for manual review).
+ * - Non-canary results solved in under 10 seconds (`X_RESULT_MIN_SOLVE_MS`) are muted.
+ * - Historic first-ever breaks on any previously unsolved curve (>=10s) post.
+ * - All-time speed records on any non-browser curve (>=10s) post.
  * - Daily first solves post once per `(curve_id, round)` ONLY for curves whose current
  *   all-time fastest verified solve is at least 10 minutes (`X_DAILY_FIRST_SOLVE_MIN_RECORD_MS`).
  */
@@ -338,6 +344,7 @@ export function classifySubmissionForX(
       dedupeKey: `canary_breach:${input.curveId}:sub:${input.submissionId}`,
     };
   }
+  if (input.solveMs < X_RESULT_MIN_SOLVE_MS) return null;
   if (input.isFirstEver) {
     return {
       kind: "first_ever",
