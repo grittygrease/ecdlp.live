@@ -62,6 +62,7 @@ import {
   queueSpecialKeyBreachXDraft,
   resolveNextUtcDate,
   resolveXAuthStatus,
+  resolveXHandleForTweet,
   retryXPostById,
   X_FREE_TIER_MONTHLY_LIMIT,
   X_MAX_WEIGHTED_CHARS,
@@ -3989,6 +3990,21 @@ export function createApp(options: AppOptions = {}) {
     });
   });
 
+  app.get("/api/admin/x/check-handle", async (c) => {
+    const denied = await authorizeAdmin(c);
+    if (denied) return denied;
+
+    const handle = (c.req.query("handle") ?? "").trim();
+    if (!handle) {
+      return c.json({ error: "handle query parameter is required" }, 400);
+    }
+    const resolved = await resolveXHandleForTweet(handle, {
+      lookupFetch: fetch,
+      allowShortHandles: true,
+    });
+    return c.json({ ok: true, ...resolved });
+  });
+
   app.post("/api/admin/x/post", async (c) => {
     const denied = await authorizeAdmin(c);
     if (denied) return denied;
@@ -4013,7 +4029,8 @@ export function createApp(options: AppOptions = {}) {
       if (!Number.isInteger(postId) || postId < 1) {
         return c.json({ error: "Invalid retryPostId" }, 400);
       }
-      const retried = await retryXPostById(c.env.DB, xConfig, postId, xFetchFn);
+      const overrideText = typeof body.text === "string" ? body.text : undefined;
+      const retried = await retryXPostById(c.env.DB, xConfig, postId, xFetchFn, overrideText);
       if (!retried.ok) {
         return c.json({ error: retried.error }, retried.status);
       }

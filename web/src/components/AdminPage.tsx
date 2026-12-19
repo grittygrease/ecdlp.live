@@ -81,6 +81,7 @@ export function AdminPage() {
   const [xBusy, setXBusy] = useState<boolean>(false);
   const [xNotice, setXNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [retryingXId, setRetryingXId] = useState<number | null>(null);
+  const [editedXTexts, setEditedXTexts] = useState<Record<number, string>>({});
   const [curveFilter, setCurveFilter] = useState<CurveId | "all">("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [appliedQuery, setAppliedQuery] = useState<string>("");
@@ -182,15 +183,23 @@ export function AdminPage() {
     }
   }
 
-  async function handleRetryX(postId: number) {
+  async function handleRetryX(postId: number, currentText: string) {
     if (!activeToken) return;
     setRetryingXId(postId);
     setXNotice(null);
     try {
-      const res = await retryAdminXPost(activeToken, postId);
+      const override = editedXTexts[postId];
+      const textToSend = override !== undefined && override.trim() !== currentText.trim() ? override.trim() : undefined;
+      const res = await retryAdminXPost(activeToken, postId, textToSend);
       setXNotice({
         kind: "ok",
         text: `Published post #${postId} to X (tweet #${res.post.tweetId ?? "ok"}).`,
+      });
+      setEditedXTexts((prev) => {
+        if (!(postId in prev)) return prev;
+        const next = { ...prev };
+        delete next[postId];
+        return next;
       });
       const refreshed = await fetchAdminXPosts(activeToken, 40);
       setXData(refreshed);
@@ -705,7 +714,7 @@ export function AdminPage() {
                 </span>
               </div>
               <p className="text-xs text-ink-subtle">
-                Auto-posts daily 00:00 UTC drops (always ahead of solve alerts), first-ever breaks (&ge;10s), daily first solves for curves with &ge;10m records, and all-time records (&ge;10s) below 60-bit effective security. In-browser curves and non-canary results under 10s are muted; &ge;60-bit curves (SS-384, Curve125, BN-128, P-160+) and production canaries queue here for independent verification before posting.
+                Auto-posts plain-English daily 00:00 UTC drops, first-ever cracks (&ge;10s), daily first solves for curves with &ge;10m records, and all-time records (&ge;10s) below 60-bit effective security, tagging verified solver X handles (from <code className="font-mono">solverLinks.json</code> or live X lookup). In-browser curves and non-canary results under 10s are muted; &ge;60-bit curves (BLS12-184, SS-384, Curve125, BN-128, P-160+) and production canaries queue here for offline verification and optional inline copy edits before posting.
               </p>
             </div>
 
@@ -844,7 +853,33 @@ export function AdminPage() {
                             )}
                           </td>
                           <td className="py-2.5 px-3 text-xs text-ink whitespace-pre-wrap max-w-[460px]">
-                            {post.text}
+                            {tweetUrl ? (
+                              post.text
+                            ) : (
+                              <div className="space-y-1">
+                                <textarea
+                                  rows={4}
+                                  aria-label={`Edit held X post #${post.id}`}
+                                  value={editedXTexts[post.id] ?? post.text}
+                                  onChange={(e) =>
+                                    setEditedXTexts((prev) => ({ ...prev, [post.id]: e.target.value }))
+                                  }
+                                  className="w-full min-w-[260px] rounded-[3px] border border-ink/18 bg-paper/70 p-2 font-mono text-xs text-ink focus:border-oxblood outline-none"
+                                />
+                                <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular">
+                                  <span className="text-ink-faint">Editable before posting</span>
+                                  <span
+                                    className={cn(
+                                      estimateXWeightedLength(editedXTexts[post.id] ?? post.text) > 280
+                                        ? "text-crimson font-semibold"
+                                        : "text-ink-faint"
+                                    )}
+                                  >
+                                    {estimateXWeightedLength(editedXTexts[post.id] ?? post.text)} / 280
+                                  </span>
+                                </div>
+                              </div>
+                            )}
                           </td>
                           <td className="py-2.5 pl-3 text-right whitespace-nowrap">
                             {tweetUrl ? (
@@ -865,9 +900,11 @@ export function AdminPage() {
                                 disabled={
                                   retryingXId === post.id ||
                                   !xData.config.enabled ||
-                                  !xData.config.credentialsConfigured
+                                  !xData.config.credentialsConfigured ||
+                                  (editedXTexts[post.id] ?? post.text).trim().length === 0 ||
+                                  estimateXWeightedLength(editedXTexts[post.id] ?? post.text) > 280
                                 }
-                                onClick={() => void handleRetryX(post.id)}
+                                onClick={() => void handleRetryX(post.id, post.text)}
                               >
                                 {retryingXId === post.id ? "Posting…" : "Post now"}
                               </Button>

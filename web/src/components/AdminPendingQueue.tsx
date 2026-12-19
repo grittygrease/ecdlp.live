@@ -18,10 +18,12 @@ import { CurveGlyph } from "@/components/CurveGlyph";
 import { Button } from "@/components/ui/button";
 import {
   approveAdminPending,
+  checkAdminXHandle,
   downloadAdminPendingBundle,
   rejectAdminPending,
   type AdminPendingItem,
   type AdminPendingListResponse,
+  type AdminXHandleCheckResponse,
 } from "@/lib/api";
 import { cn, formatExactDurationMs, middleTruncate } from "@/lib/format";
 import { CURVE_PRESENTATION } from "@/lib/humanCopy";
@@ -64,6 +66,7 @@ export function AdminPendingQueue({
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [xChecks, setXChecks] = useState<Record<string, AdminXHandleCheckResponse | "loading" | "error">>({});
   const [notice, setNotice] = useState<{
     kind: "ok" | "err";
     text: string;
@@ -94,6 +97,16 @@ export function AdminPendingQueue({
 
   const origin =
     typeof window !== "undefined" ? window.location.origin : "https://ecdlp.live";
+
+  async function handleCheckXHandle(key: string, handle: string) {
+    setXChecks((prev) => ({ ...prev, [key]: "loading" }));
+    try {
+      const res = await checkAdminXHandle(token, handle);
+      setXChecks((prev) => ({ ...prev, [key]: res }));
+    } catch {
+      setXChecks((prev) => ({ ...prev, [key]: "error" }));
+    }
+  }
 
   async function handleDownload(item: AdminPendingItem) {
     const key = pendingKey(item);
@@ -296,7 +309,45 @@ export function AdminPendingQueue({
                     <dl className="space-y-1.5">
                       <div className="flex items-baseline justify-between gap-2">
                         <dt className="text-ink-muted">Handle</dt>
-                        <dd className="font-mono font-medium text-ink">{item.handle}</dd>
+                        <dd className="inline-flex flex-wrap items-center justify-end gap-2 font-mono font-medium text-ink">
+                          <span>{item.handle}</span>
+                          {xChecks[key] === "loading" ? (
+                            <span className="text-[11px] text-ink-muted">Checking X…</span>
+                          ) : xChecks[key] === "error" ? (
+                            <button
+                              type="button"
+                              onClick={() => void handleCheckXHandle(key, item.handle)}
+                              className="editorial-link text-[11px] text-crimson cursor-pointer"
+                            >
+                              X check failed (retry)
+                            </button>
+                          ) : xChecks[key] && typeof xChecks[key] === "object" ? (
+                            xChecks[key].xUsername && xChecks[key].profileUrl ? (
+                              <a
+                                href={xChecks[key].profileUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-0.5 text-[11px] text-moss hover:underline"
+                              >
+                                <span>
+                                  {xChecks[key].mention}{" "}
+                                  ({xChecks[key].source === "registry" ? "verified" : "live on X"})
+                                </span>
+                                <ArrowUpRight className="h-3 w-3" />
+                              </a>
+                            ) : (
+                              <span className="text-[11px] text-ink-muted">No X account found</span>
+                            )
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => void handleCheckXHandle(key, item.handle)}
+                              className="editorial-link text-[11px] text-oxblood cursor-pointer"
+                            >
+                              Check X handle
+                            </button>
+                          )}
+                        </dd>
                       </div>
                       {item.binding && (
                         <div className="flex items-baseline justify-between gap-2">

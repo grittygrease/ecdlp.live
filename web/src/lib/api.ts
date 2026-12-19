@@ -908,7 +908,8 @@ export async function postAdminXAnnouncement(
 
 export async function retryAdminXPost(
   token: string,
-  retryPostId: number
+  retryPostId: number,
+  text?: string
 ): Promise<{ ok: true; post: AdminXPostItem }> {
   const resp = await fetch("/api/admin/x/post", {
     method: "POST",
@@ -916,9 +917,36 @@ export async function retryAdminXPost(
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ retryPostId }),
+    body: JSON.stringify({
+      retryPostId,
+      ...(typeof text === "string" && text.trim().length > 0 ? { text: text.trim() } : {}),
+    }),
   });
   const data = (await resp.json()) as { ok: true; post: AdminXPostItem; error?: string };
+  if (!resp.ok) {
+    throw new Error(data.error || `HTTP ${resp.status}`);
+  }
+  return data;
+}
+
+export interface AdminXHandleCheckResponse {
+  ok: true;
+  cleanHandle: string;
+  mention: string;
+  xUsername: string | null;
+  source: "registry" | "live_lookup" | "none";
+  profileUrl: string | null;
+}
+
+export async function checkAdminXHandle(
+  token: string,
+  handle: string
+): Promise<AdminXHandleCheckResponse> {
+  const qs = new URLSearchParams({ handle });
+  const resp = await fetch(`/api/admin/x/check-handle?${qs.toString()}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = (await resp.json()) as AdminXHandleCheckResponse & { error?: string };
   if (!resp.ok) {
     throw new Error(data.error || `HTTP ${resp.status}`);
   }
