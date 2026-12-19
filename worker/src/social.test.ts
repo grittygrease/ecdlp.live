@@ -27,6 +27,7 @@ import { derivePublicKey, type DerivedPublicKey } from "./crypto";
 import {
   buildOAuth1AuthorizationHeader,
   challengeNumberForDate,
+  checkXAccountExists,
   classifySubmissionForX,
   composeDailyDropTweet,
   composeSpecialKeyBreachTweet,
@@ -38,14 +39,17 @@ import {
   maybePostSubmissionToX,
   percentEncode,
   postTweetWithOAuth2,
+  queueSpecialKeyBreachXDraft,
   readXOAuth2Token,
   requiresManualXReview,
+  resolveXHandleForTweet,
   retryXPostById,
   saveXOAuth2Token,
   X_DAILY_FIRST_SOLVE_MIN_RECORD_MS,
   X_MANUAL_REVIEW_MIN_SECURITY_BITS,
   X_MAX_WEIGHTED_CHARS,
   X_OAUTH2_TOKEN_ENDPOINT,
+  X_RESULT_MIN_SOLVE_MS,
   X_TWEET_ENDPOINT,
   xWeightedLength,
   type XCredentials,
@@ -54,6 +58,7 @@ import {
   buildSubmissionTemplateVars,
   CANARY_BREACH_TEMPLATES,
   countSocialTemplates,
+  CURVE_HISTORICAL_BENCHMARKS,
   DAILY_DROP_MILESTONE_TEMPLATES,
   DAILY_DROP_STANDARD_TEMPLATES,
   DAILY_FIRST_MARATHON_TEMPLATES,
@@ -282,7 +287,7 @@ describe("X (Twitter) OAuth 1.0a signing, composition & posting pipeline", () =>
       "https://ecdlp.live"
     );
     expect(tweet).toContain("MNT4-126");
-    expect(tweet).toContain("self-reported compute:");
+    expect(tweet).not.toContain("self-reported compute:");
     expect(tweet).toContain("https://ecdlp.live/proof/2100");
     expect(xWeightedLength(tweet)).toBeLessThanOrEqual(X_MAX_WEIGHTED_CHARS);
 
@@ -469,7 +474,7 @@ describe("X (Twitter) OAuth 1.0a signing, composition & posting pipeline", () =>
     expect(skippedRow?.text).toContain("ECDLP-64");
     expect(skippedRow?.text).toContain("2026-12-06");
     expect(skippedRow?.text).not.toMatch(/[—–]/);
-    expect(skippedRow?.text).toContain("self-reported compute: 4.200s");
+    expect(skippedRow?.text).not.toContain("self-reported compute:");
 
     // 3. Second solve on day 1 (not first blood, not record) creates no X post
     const rSecondSameDay = await app.fetch(
@@ -511,7 +516,7 @@ describe("X (Twitter) OAuth 1.0a signing, composition & posting pipeline", () =>
     expect(postedPayloads[0].auth).toMatch(/^OAuth /);
     expect(postedPayloads[0].text).toContain("ECDLP-64");
     expect(postedPayloads[0].text).toContain("day2_champ");
-    expect(postedPayloads[0].text).toContain("self-reported compute: 1.500s");
+    expect(postedPayloads[0].text).not.toContain("self-reported compute:");
 
     // 5. Daily drop is strictly idempotent per UTC date
     const xCfg = extractXConfig(liveXEnv, "https://ecdlp.live");
@@ -792,6 +797,7 @@ describe("X (Twitter) OAuth 1.0a signing, composition & posting pipeline", () =>
     const app = createApp({
       derivePublicKeyFn: (cid, round, rand) =>
         cid === "ecdlp-64" && round === todayAnchor.round ? kp64.pk : derivePublicKey(cid, round, rand),
+      nowFn: () => todayAnchor.beaconTimeSec * 1000 + 15_000,
       xFetchFn: orderedMockFetch,
     });
 
@@ -840,6 +846,9 @@ describe("X (Twitter) OAuth 1.0a signing, composition & posting pipeline", () =>
   it("validates all 125 situational templates for <=280 weighted chars, zero em-dashes, historical comparisons, and speedup awareness", () => {
     expect(countSocialTemplates()).toBeGreaterThanOrEqual(110);
 
+    const jargonGuard =
+      /F_\{p|GLV|exTNFS|CADO-NFS|Crandall|RFC 9380|hash_to_curve|\bNUMS\b|Z\/nZ|Phi_|CM D=|self-reported compute:|~2\^|delve|breakthrough|groundbreaking|unprecedented|game-changing/i;
+
     const checkCandidates = (candidates: string[]) => {
       const fitted = candidates.find((c) => xWeightedLength(c) <= X_MAX_WEIGHTED_CHARS);
       expect(fitted, `Expected at least one <=280 candidate in: ${JSON.stringify(candidates)}`).toBeTruthy();
@@ -847,8 +856,17 @@ describe("X (Twitter) OAuth 1.0a signing, composition & posting pipeline", () =>
         expect(c).not.toMatch(/[—–]/);
         expect(c).not.toMatch(/blood/i);
         expect(c).not.toContain("🩸");
+        expect(c, `Jargon leaked into tweet template: ${c}`).not.toMatch(jargonGuard);
       }
     };
+
+    for (const [cid, ctx] of Object.entries(CURVE_HISTORICAL_BENCHMARKS)) {
+      if (!ctx) continue;
+      expect(ctx.benchmarkNote, `${cid}.benchmarkNote`).not.toMatch(jargonGuard);
+      expect(ctx.shortBenchmark, `${cid}.shortBenchmark`).not.toMatch(jargonGuard);
+      expect(ctx.benchmarkNote, `${cid}.benchmarkNote`).not.toMatch(/[—–]/);
+      expect(ctx.shortBenchmark, `${cid}.shortBenchmark`).not.toMatch(/[—–]/);
+    }
 
     const dailyVars = {
       label: "Challenge #50",
@@ -1061,12 +1079,13 @@ describe("X (Twitter) OAuth 1.0a signing, composition & posting pipeline", () =>
     expect(milestone50).toContain("Challenge #50");
     expect(milestone50).not.toMatch(/[—–]/);
 
-    // Upcoming frontier milestone curves include accurate historical anchors and stay <=280 chars
+    // Upcoming frontier milestone curves include plain-English context and stay <=280 chars
     for (const [cid, expectedPattern] of [
-      ["mnt4-126", /ordinary|k=4|503-bit/i],
-      ["ss-320", /640-bit|595-bit/i],
-      ["ss-384", /768-bit|384-bit/i],
-      ["bn-128", /114-bit|2\^64/i],
+      ["mnt4-126", /zero-knowledge|recursive-ZK|pairing/i],
+      ["ss-320", /Bitcoin|320-bit|pairing shortcuts/i],
+      ["ss-384", /384-bit|web encryption|shortcuts/i],
+      ["bls12-184", /BLS12-381|Ethereum|Zcash/i],
+      ["bn-128", /BN254|2017/i],
     ] as const) {
       const msg = composeSubmissionTweet(
         "first_ever",
@@ -1532,10 +1551,243 @@ describe("X (Twitter) OAuth 1.0a signing, composition & posting pipeline", () =>
       "https://staging.ecdlp.live",
       { currentUtcDate: "2026-12-14" }
     );
-    expect(trapdoorPost).toContain("Non-NUMS trapdoor demo");
+    expect(trapdoorPost).toContain("Backdoor demo solved");
     expect(trapdoorPost).toContain("SS-512-Trapdoor");
-    expect(trapdoorPost).toContain("NUMS SS-512");
+    expect(trapdoorPost).toContain("verifiable SS-512");
     expect(trapdoorPost).toContain("https://staging.ecdlp.live/proof/5120");
     expect(xWeightedLength(trapdoorPost)).toBeLessThanOrEqual(X_MAX_WEIGHTED_CHARS);
+  });
+
+  it("mutes non-canary result tweets under 10s while preserving >=10s results and sub-10s production canary alerts", async () => {
+    expect(X_RESULT_MIN_SOLVE_MS).toBe(10_000);
+
+    // Sub-10s first-ever, all-time record, and daily first solves are all muted
+    for (const solveMs of [0, 412, 4_999, 9_999]) {
+      for (const flags of [
+        { isFirstEver: true, isAllTimeRecord: true, isFirstBlood: true, previousRecordSolveMs: null },
+        { isFirstEver: false, isAllTimeRecord: true, isFirstBlood: true, previousRecordSolveMs: 12_500 },
+        { isFirstEver: false, isAllTimeRecord: false, isFirstBlood: true, previousRecordSolveMs: 900_000 },
+      ]) {
+        expect(
+          classifySubmissionForX({
+            submissionId: 900,
+            curveId: "ecdlp-64",
+            round: 34887412,
+            utcDate: "2026-12-17",
+            handle: "fast_bot",
+            solveMs,
+            computeMs: solveMs,
+            dailyRank: 1,
+            isProductionBreach: false,
+            ...flags,
+          })
+        ).toBeNull();
+      }
+    }
+
+    // Exact 10.0s boundary (>= 10_000 ms) still posts records and first-ever breaks
+    expect(
+      classifySubmissionForX({
+        submissionId: 901,
+        curveId: "ecdlp-64",
+        round: 34887412,
+        utcDate: "2026-12-17",
+        handle: "boundary_solver",
+        solveMs: 10_000,
+        computeMs: 8_500,
+        dailyRank: 1,
+        isFirstBlood: true,
+        isFirstEver: false,
+        isAllTimeRecord: true,
+        previousRecordSolveMs: 14_000,
+        isProductionBreach: false,
+      })
+    ).toEqual({
+      kind: "all_time_record",
+      dedupeKey: "all_time_record:ecdlp-64:sub:901",
+    });
+
+    // Production canary breaches NEVER mute even under 10s
+    expect(
+      classifySubmissionForX({
+        submissionId: 902,
+        curveId: "p256",
+        round: 34887412,
+        utcDate: "2026-12-17",
+        handle: "canary_breaker",
+        solveMs: 2_500,
+        computeMs: 1_200,
+        dailyRank: 1,
+        isFirstBlood: true,
+        isFirstEver: true,
+        isAllTimeRecord: true,
+        previousRecordSolveMs: null,
+        isProductionBreach: true,
+      })
+    ).toEqual({
+      kind: "canary_breach",
+      dedupeKey: "canary_breach:p256:sub:902",
+    });
+
+    // End-to-end: a sub-10s non-canary solve via POST /api/submissions writes zero x_posts rows and makes zero X API calls
+    const { d1, rawDb } = createSqliteTestD1();
+    const anchor = seedBeacon(rawDb, "2026-12-06");
+    const kp64 = makeTestKeypair("ecdlp-64", 0x1122334455667788n, anchor.round);
+    const calls: string[] = [];
+    const mockFetch: typeof fetch = async (_input, init) => {
+      calls.push(String(init?.body ?? ""));
+      return new Response(JSON.stringify({ data: { id: "9999" } }), { status: 201 });
+    };
+    const app = createApp({
+      derivePublicKeyFn: (cid, round, rand) =>
+        cid === "ecdlp-64" && round === anchor.round ? kp64.pk : derivePublicKey(cid, round, rand),
+      nowFn: () => anchor.beaconTimeSec * 1000 + 4_200,
+      xFetchFn: mockFetch,
+    });
+    const res = await app.fetch(
+      new Request("https://ecdlp.live/api/submissions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          curve_id: "ecdlp-64",
+          round: anchor.round,
+          handle: "sub10s_runner",
+          signature_hex: kp64.sign(anchor.round, "sub10s_runner"),
+        }),
+      }),
+      {
+        DB: d1,
+        ENVIRONMENT: "production",
+        PUBLIC_ORIGIN: "https://ecdlp.live",
+        X_POSTING_ENABLED: "true",
+        X_ACCOUNT_HANDLE: "ecdlplive",
+        X_API_KEY: TEST_X_CREDS.apiKey,
+        X_API_SECRET: TEST_X_CREDS.apiSecret,
+        X_ACCESS_TOKEN: TEST_X_CREDS.accessToken,
+        X_ACCESS_SECRET: TEST_X_CREDS.accessSecret,
+      }
+    );
+    expect(res.status).toBe(201);
+    await new Promise((r) => setTimeout(r, 40));
+    // Daily drop still fires when the 00:00 UTC announcement hasn't posted yet,
+    // while the sub-10s solve result itself produces zero result tweets.
+    expect(calls.some((body) => body.includes("sub10s_runner") || body.includes("/proof/"))).toBe(false);
+    expect(
+      rawDb.prepare("SELECT COUNT(*) AS cnt FROM x_posts WHERE kind != 'daily_drop'").get()?.cnt
+    ).toBe(0);
+  });
+
+  it("checks live X existence for new/held solver handles, honors solverLinks overrides, and allows inline edits on held drafts", async () => {
+    const existingHandles = new Set(["fresh_solver", "new_vault_hero", "xy"]);
+    const lookupCalls: string[] = [];
+    const mockLookupFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      lookupCalls.push(url);
+      const match = /x\.com%2F([A-Za-z0-9_]+)/i.exec(url);
+      const handle = match?.[1] ?? "";
+      if (existingHandles.has(handle)) {
+        return new Response(JSON.stringify({ url: `https://x.com/${handle}`, html: "<a/>" }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response("Not Found", { status: 404 });
+    };
+
+    // 1. Registry entry always wins without calling live lookup (e.g. mjos -> @mjos_crypto, hellkama_eu -> @hellkama_eu)
+    const mjosRes = await resolveXHandleForTweet("mjos", { lookupFetch: mockLookupFetch });
+    expect(mjosRes).toMatchObject({ mention: "@mjos_crypto", xUsername: "mjos_crypto", source: "registry" });
+    const hellkamaRes = await resolveXHandleForTweet("hellkama_eu", { lookupFetch: mockLookupFetch });
+    expect(hellkamaRes).toMatchObject({ mention: "@hellkama_eu", xUsername: "hellkama_eu", source: "registry" });
+    expect(lookupCalls).toHaveLength(0);
+
+    // 2. New handle that exists on X gets tagged via live_lookup; nonexistent stays plain text
+    const freshRes = await resolveXHandleForTweet("fresh_solver", { lookupFetch: mockLookupFetch });
+    expect(freshRes).toMatchObject({ mention: "@fresh_solver", xUsername: "fresh_solver", source: "live_lookup" });
+    const missingRes = await resolveXHandleForTweet("no_such_solver", { lookupFetch: mockLookupFetch });
+    expect(missingRes).toMatchObject({ mention: "no_such_solver", xUsername: null, source: "none" });
+
+    // 3. Generic anonymous handles and short (<4 char) auto-post handles skip live lookup unless held
+    const anonRes = await resolveXHandleForTweet("anon_08ad0df3", { lookupFetch: mockLookupFetch, allowShortHandles: true });
+    expect(anonRes.source).toBe("none");
+    const shortAutoRes = await resolveXHandleForTweet("xy", { lookupFetch: mockLookupFetch, allowShortHandles: false });
+    expect(shortAutoRes.source).toBe("none");
+    const shortHeldRes = await resolveXHandleForTweet("xy", { lookupFetch: mockLookupFetch, allowShortHandles: true });
+    expect(shortHeldRes).toMatchObject({ mention: "@xy", source: "live_lookup" });
+
+    const directExists = await checkXAccountExists("fresh_solver", mockLookupFetch);
+    expect(directExists.exists).toBe(true);
+
+    // 4. Held >=60-bit milestone & Vault breach tag live-verified new handles and support inline text edits on retry
+    const { d1 } = createSqliteTestD1();
+    const cfg = extractXConfig(
+      {
+        ENVIRONMENT: "production",
+        PUBLIC_ORIGIN: "https://ecdlp.live",
+        X_POSTING_ENABLED: "true",
+        X_ACCOUNT_HANDLE: "ecdlplive",
+        X_API_KEY: TEST_X_CREDS.apiKey,
+        X_API_SECRET: TEST_X_CREDS.apiSecret,
+        X_ACCESS_TOKEN: TEST_X_CREDS.accessToken,
+        X_ACCESS_SECRET: TEST_X_CREDS.accessSecret,
+      },
+      "https://ecdlp.live"
+    );
+    const postedTexts: string[] = [];
+    const mockPostFetch: typeof fetch = async (_u, init) => {
+      const body = JSON.parse(String(init?.body ?? "{}")) as { text?: string };
+      postedTexts.push(body.text ?? "");
+      return new Response(JSON.stringify({ data: { id: `tweet_${postedTexts.length}` } }), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      });
+    };
+
+    const heldCurve = await maybePostSubmissionToX(
+      d1,
+      cfg,
+      {
+        submissionId: 6001,
+        curveId: "bls12-184",
+        round: 34945012,
+        utcDate: "2026-12-19",
+        handle: "fresh_solver",
+        solveMs: 23_439_011,
+        computeMs: 23_240_759,
+        dailyRank: 1,
+        isFirstBlood: true,
+        isFirstEver: true,
+        isAllTimeRecord: true,
+        previousRecordSolveMs: null,
+        isProductionBreach: false,
+      },
+      mockPostFetch,
+      { lookupFetch: mockLookupFetch }
+    );
+    expect(heldCurve?.outcome).toBe("skipped");
+    expect(heldCurve?.text).toContain("@fresh_solver");
+    expect(heldCurve?.error).toContain("found live at https://x.com/fresh_solver");
+    expect(postedTexts).toHaveLength(0);
+
+    // Inline edited release updates stored text and publishes the edited copy
+    const customCopy = "Plain-English update: @fresh_solver cracked BLS12-184 in 6h 30m 39s! Details: https://ecdlp.live/proof/6001";
+    const edited = await retryXPostById(d1, cfg, heldCurve!.postId!, mockPostFetch, customCopy);
+    expect(edited.ok).toBe(true);
+    if (edited.ok) {
+      expect(edited.post.text).toBe(customCopy);
+    }
+    expect(postedTexts).toEqual([customCopy]);
+
+    // Vault breach draft also resolves new X handles live
+    const heldVault = await queueSpecialKeyBreachXDraft(
+      d1,
+      cfg,
+      { slug: "satoshi-genesis", handle: "new_vault_hero", proofId: 99 },
+      mockPostFetch,
+      { lookupFetch: mockLookupFetch }
+    );
+    expect(heldVault.outcome).toBe("skipped");
+    expect(heldVault.text).toContain("@new_vault_hero");
+    expect(heldVault.error).toContain("found live at https://x.com/new_vault_hero");
   });
 });

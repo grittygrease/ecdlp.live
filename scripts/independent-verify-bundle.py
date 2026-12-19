@@ -870,6 +870,342 @@ def verify_special_bundle(bundle: dict[str, Any]) -> int:
     return 0
 
 
+CHAR3_CURVES: dict[str, dict[str, Any]] = {
+    "char3-97": {
+        "m": 97,
+        "k": 12,
+        "c1": 1,
+        "c0": 2,
+        "b": 1,
+        "n": 0x7A46E0901F72546F8D3EBA717E08644135DE41,
+        "h": 7,
+        "coord_bytes": 20,
+        "scalar_bytes": 19,
+        "L": 36,
+        "dst": b"ECDLP.LIVE-V1-with-CHAR3_97_XMD:SHA-256_TI_RO_",
+        "gx": 0x00F3902A066C25186E135AE614A70238BE4C89CC,
+        "gy": 0x001A0291011561A66DBC44C4BDE01E70173B29DC,
+    },
+    "char3-163": {
+        "m": 163,
+        "k": 59,
+        "c1": 2,
+        "c0": 1,
+        "b": 2,
+        "n": 0x51824E66E76A1E71D84F88487F6C97632FF0FDD30A54ED1DF8D81266F6ADAEBE5,
+        "h": 1,
+        "coord_bytes": 33,
+        "scalar_bytes": 33,
+        "L": 49,
+        "dst": b"ECDLP.LIVE-V1-with-CHAR3_163_XMD:SHA-256_TI_RO_",
+        "gx": 0x00B6A3D9791B9D7F2EE23E0DE066DAB4918CF00D4F56862F3979CAA1BCEB076F4B,
+        "gy": 0x041190BA85E1E8B886157B2C447EF74A9F682CE8228B435C8BACB6C4A13CAC9D85,
+    },
+}
+
+
+def verify_char3_pure(
+    cid: str,
+    pub_hex: str,
+    msg_bytes: bytes,
+    sig_hex: str,
+    h2c_msg: Optional[bytes] = None,
+    h2c_dst: Optional[bytes] = None,
+) -> Tuple[bool, str]:
+    c = CHAR3_CURVES[cid]
+    m, tk, c1, c0 = c["m"], c["k"], c["c1"], c["c0"]
+    n, h, coord_bytes, scalar_bytes = c["n"], c["h"], c["coord_bytes"], c["scalar_bytes"]
+    q_size = 3**m
+    b_poly = (1, 0) if c["b"] == 1 else (0, 1)
+    mask = (1 << m) - 1
+
+    def add3(a: Tuple[int, int], b: Tuple[int, int]) -> Tuple[int, int]:
+        a0, a1 = a
+        b0, b1 = b
+        az = ~(a0 | a1)
+        bz = ~(b0 | b1)
+        return (
+            (a0 & bz) | (az & b0) | (a1 & b1),
+            (a1 & bz) | (az & b1) | (a0 & b0),
+        )
+
+    def neg3(a: Tuple[int, int]) -> Tuple[int, int]:
+        return (a[1], a[0])
+
+    def sub3(a: Tuple[int, int], b: Tuple[int, int]) -> Tuple[int, int]:
+        return add3(a, (b[1], b[0]))
+
+    def coeff3(a: Tuple[int, int], i: int) -> int:
+        return ((a[0] >> i) & 1) + 2 * ((a[1] >> i) & 1)
+
+    def deg3(a: Tuple[int, int]) -> int:
+        return (a[0] | a[1]).bit_length() - 1
+
+    def red3(a: Tuple[int, int]) -> Tuple[int, int]:
+        a0, a1 = a
+        while (a0 | a1) >> m:
+            h0 = a0 >> m
+            h1 = a1 >> m
+            lo = (a0 & mask, a1 & mask)
+            t_k = (h1 << tk, h0 << tk) if c1 == 1 else (h0 << tk, h1 << tk)
+            t_0 = (h1, h0) if c0 == 1 else (h0, h1)
+            a0, a1 = add3(add3(lo, t_k), t_0)
+        return (a0, a1)
+
+    def mul3(a: Tuple[int, int], b: Tuple[int, int]) -> Tuple[int, int]:
+        a0, a1 = a
+        b0, b1 = b
+        r0 = r1 = 0
+        v = b0 | b1
+        while v:
+            lsb = v & -v
+            sh = lsb.bit_length() - 1
+            if b0 & lsb:
+                t0, t1 = a0 << sh, a1 << sh
+            else:
+                t0, t1 = a1 << sh, a0 << sh
+            rz = ~(r0 | r1)
+            tz = ~(t0 | t1)
+            r0, r1 = (
+                (r0 & tz) | (rz & t0) | (r1 & t1),
+                (r1 & tz) | (rz & t1) | (r0 & t0),
+            )
+            v ^= lsb
+        return red3((r0, r1))
+
+    def spread3(val: int) -> int:
+        res = 0
+        v = val
+        while v:
+            lsb = v & -v
+            res |= 1 << (3 * (lsb.bit_length() - 1))
+            v ^= lsb
+        return res
+
+    def cube3(a: Tuple[int, int]) -> Tuple[int, int]:
+        return red3((spread3(a[0]), spread3(a[1])))
+
+    def frob_pow(a: Tuple[int, int], cnt: int) -> Tuple[int, int]:
+        cur = a
+        for _ in range(cnt):
+            cur = cube3(cur)
+        return cur
+
+    def inv3(a: Tuple[int, int]) -> Tuple[int, int]:
+        f_poly = (
+            (1 << m) | ((1 << tk) if c1 == 1 else 0) | (1 if c0 == 1 else 0),
+            ((1 << tk) if c1 == 2 else 0) | (1 if c0 == 2 else 0),
+        )
+        r0, r1 = f_poly, a
+        t0, t1 = (0, 0), (1, 0)
+        while (r1[0] | r1[1]) != 0:
+            d1 = deg3(r1)
+            inv_lc = coeff3(r1, d1)
+            rem = r0
+            q_poly = (0, 0)
+            while True:
+                dr = deg3(rem)
+                if dr < d1:
+                    break
+                coef = (coeff3(rem, dr) * inv_lc) % 3
+                sh = dr - d1
+                if coef == 1:
+                    q_poly = add3(q_poly, (1 << sh, 0))
+                    rem = sub3(rem, (r1[0] << sh, r1[1] << sh))
+                else:
+                    q_poly = add3(q_poly, (0, 1 << sh))
+                    rem = add3(rem, (r1[0] << sh, r1[1] << sh))
+            r0, r1 = r1, rem
+            t0, t1 = t1, sub3(t0, mul3(q_poly, t1))
+        assert deg3(r0) == 0, "F3 inversion failed"
+        if r0 == (0, 1):
+            t0 = neg3(t0)
+        return red3(t0)
+
+    def sqrt3(z: Tuple[int, int]) -> Optional[Tuple[int, int]]:
+        if z == (0, 0):
+            return (0, 0)
+        half_m = (m - 1) // 2
+        w = cube3(mul3(z, z))
+
+        def prod9(cnt: int) -> Tuple[int, int]:
+            if cnt == 1:
+                return w
+            hh = cnt // 2
+            p = prod9(hh)
+            res = mul3(p, frob_pow(p, 2 * hh))
+            if cnt & 1:
+                res = mul3(w, frob_pow(res, 2))
+            return res
+
+        y = mul3(z, prod9(half_m))
+        return y if mul3(y, y) == z else None
+
+    def int_to_f3(v: int) -> Tuple[int, int]:
+        a0 = a1 = 0
+        for i in range(m):
+            v, r = divmod(v, 3)
+            if r == 1:
+                a0 |= 1 << i
+            elif r == 2:
+                a1 |= 1 << i
+        return (a0, a1)
+
+    def f3_to_int(a: Tuple[int, int]) -> int:
+        v = 0
+        for i in range(m - 1, -1, -1):
+            v = v * 3 + coeff3(a, i)
+        return v
+
+    def sgn0_f3(a: Tuple[int, int]) -> int:
+        for i in range(m):
+            tr = coeff3(a, i)
+            if tr != 0:
+                return tr & 1
+        return 0
+
+    def jac_dbl(P):
+        if P is None:
+            return None
+        X, Y, Z = P
+        if Y == (0, 0):
+            return None
+        Z2 = mul3(Z, Z)
+        Z4 = mul3(Z2, Z2)
+        Y2 = mul3(Y, Y)
+        Y4 = mul3(Y2, Y2)
+        S = mul3(X, Y2)
+        X3 = add3(mul3(Z4, Z4), S)
+        Y3 = add3(mul3(neg3(Z4), sub3(S, X3)), Y4)
+        Z3 = neg3(mul3(Y, Z))
+        return (X3, Y3, Z3)
+
+    def jac_add(P, Q):
+        if P is None:
+            return Q
+        if Q is None:
+            return P
+        X1, Y1, Z1 = P
+        X2, Y2, Z2 = Q
+        Z11 = mul3(Z1, Z1)
+        Z22 = mul3(Z2, Z2)
+        U1 = mul3(X1, Z22)
+        U2 = mul3(X2, Z11)
+        S1 = mul3(Y1, mul3(Z2, Z22))
+        S2 = mul3(Y2, mul3(Z1, Z11))
+        H = sub3(U2, U1)
+        R = sub3(S2, S1)
+        if H == (0, 0):
+            return jac_dbl(P) if R == (0, 0) else None
+        H2 = mul3(H, H)
+        H3 = mul3(H, H2)
+        U1H2 = mul3(U1, H2)
+        X3 = add3(sub3(mul3(R, R), H3), U1H2)
+        Y3 = sub3(mul3(R, sub3(U1H2, X3)), mul3(S1, H3))
+        Z3 = mul3(H, mul3(Z1, Z2))
+        return (X3, Y3, Z3)
+
+    def jac_to_aff(P):
+        if P is None or P[2] == (0, 0):
+            return None
+        zi = inv3(P[2])
+        zi2 = mul3(zi, zi)
+        zi3 = mul3(zi2, zi)
+        return (mul3(P[0], zi2), mul3(P[1], zi3))
+
+    def c3_mul(k_scalar: int, P):
+        R = None
+        A = (P[0], P[1], (1, 0))
+        while k_scalar > 0:
+            if k_scalar & 1:
+                R = jac_add(R, A)
+            A = jac_dbl(A)
+            k_scalar >>= 1
+        return jac_to_aff(R)
+
+    def on_curve(P) -> bool:
+        return mul3(P[1], P[1]) == add3(sub3(cube3(P[0]), P[0]), b_poly)
+
+    assert is_probable_prime(n), f"{cid}: n is not prime"
+    G = (int_to_f3(c["gx"]), int_to_f3(c["gy"]))
+    assert on_curve(G), f"{cid}: generator G not on curve"
+    assert c3_mul(n, G) is None, f"{cid}: [n]G != O"
+
+    pub_bytes = bytes.fromhex(pub_hex)
+    if len(pub_bytes) == 1 + coord_bytes and pub_bytes[0] in (2, 3):
+        x_int = int.from_bytes(pub_bytes[1:], "big")
+        if x_int >= q_size:
+            return False, "x >= 3^m"
+        x_poly = int_to_f3(x_int)
+        rhs = add3(sub3(cube3(x_poly), x_poly), b_poly)
+        y_poly = sqrt3(rhs)
+        if y_poly is None:
+            return False, "x not on curve"
+        want_sgn = 1 if pub_bytes[0] == 3 else 0
+        if sgn0_f3(y_poly) != want_sgn:
+            y_poly = neg3(y_poly)
+        Q = (x_poly, y_poly)
+    elif len(pub_bytes) == 1 + 2 * coord_bytes and pub_bytes[0] == 4:
+        x_int = int.from_bytes(pub_bytes[1 : 1 + coord_bytes], "big")
+        y_int = int.from_bytes(pub_bytes[1 + coord_bytes :], "big")
+        if x_int >= q_size or y_int >= q_size:
+            return False, "coord >= 3^m"
+        Q = (int_to_f3(x_int), int_to_f3(y_int))
+    else:
+        return False, f"unexpected public key length {len(pub_bytes)}B"
+
+    if not on_curve(Q):
+        return False, "Q not on curve"
+    if c3_mul(n, Q) is not None:
+        return False, "[n]Q != O"
+
+    if h2c_msg is not None and h2c_dst is not None:
+        assert h2c_dst == c["dst"], f"{cid}: unexpected DST"
+        derived = None
+        for ctr in range(256):
+            uniform = expand_message_xmd(h2c_msg + ctr.to_bytes(4, "big"), h2c_dst, c["L"], "SHA-256")
+            xi = int.from_bytes(uniform, "big") % q_size
+            xp = int_to_f3(xi)
+            rhs = add3(sub3(cube3(xp), xp), b_poly)
+            if rhs == (0, 0):
+                continue
+            yp = sqrt3(rhs)
+            if yp is None:
+                continue
+            if sgn0_f3(yp) == 1:
+                yp = neg3(yp)
+            pt = c3_mul(h, (xp, yp)) if h > 1 else (xp, yp)
+            if pt is not None:
+                derived = pt
+                break
+        if derived != Q:
+            return False, "derived H2C point != bundle Q"
+
+    sig_bytes = bytes.fromhex(sig_hex)
+    if len(sig_bytes) != 2 * scalar_bytes:
+        return False, f"expected {2 * scalar_bytes}B signature, got {len(sig_bytes)}B"
+    r_sig = int.from_bytes(sig_bytes[:scalar_bytes], "big")
+    s_sig = int.from_bytes(sig_bytes[scalar_bytes:], "big")
+    if not (1 <= r_sig < n and 1 <= s_sig <= n // 2):
+        return False, "signature (r, s) out of canonical low-s range"
+
+    digest = hashlib.sha256(msg_bytes).digest()
+    qlen = n.bit_length()
+    v_int = int.from_bytes(digest, "big")
+    z = (v_int >> (256 - qlen) if 256 > qlen else v_int) % n
+    w = pow(s_sig, -1, n)
+    u1 = (z * w) % n
+    u2 = (r_sig * w) % n
+    P1 = c3_mul(u1, G) if u1 else None
+    P2 = c3_mul(u2, Q) if u2 else None
+    J1 = (P1[0], P1[1], (1, 0)) if P1 else None
+    J2 = (P2[0], P2[1], (1, 0)) if P2 else None
+    R = jac_to_aff(jac_add(J1, J2))
+    if R is None or (f3_to_int(R[0]) % n) != r_sig:
+        return False, "ECDSA-SHA256 verification failed"
+    return True, f"GF(3^{m}) n={qlen}b prime, h={h}, H2C + low-s ECDSA-SHA256 verified"
+
+
 def main() -> int:
     args = [a for a in sys.argv[1:] if a != "--no-drand"]
     check_drand = "--no-drand" not in sys.argv[1:]
@@ -957,6 +1293,15 @@ def main() -> int:
         ok, note = verify_fourq_pure(pub_hex, expected_msg.encode("utf-8"), sig_hex, h2c_msg, h2c_dst)
         assert ok, f"FourQ verification FAILED: {note}"
         print(f"  [PASS] Pure-Python FourQ RFC 9380 H2C + SchnorrQ verification ({note})")
+        print("\nVERDICT: INDEPENDENT AUDIT PASSED.")
+        return 0
+    if cid in CHAR3_CURVES:
+        pub_hex = curve["derivedPublicKey"]["compressedHex"]
+        h2c_msg = f"ecdlp.live:v1:round:{rnd}:".encode("utf-8") + bytes.fromhex(drand["randomnessHex"])
+        h2c_dst = deriv["dst"].encode("utf-8")
+        ok, note = verify_char3_pure(cid, pub_hex, expected_msg.encode("utf-8"), sig_hex, h2c_msg, h2c_dst)
+        assert ok, f"{cid} verification FAILED: {note}"
+        print(f"  [PASS] Pure-Python {cid} H2C + ECDSA-SHA256 verification ({note})")
         print("\nVERDICT: INDEPENDENT AUDIT PASSED.")
         return 0
 

@@ -764,8 +764,8 @@ describe("Migration 0016 & Famous Public Keys end-to-end API, canary flip, banne
       .prepare("SELECT text, status FROM x_posts WHERE dedupe_key LIKE 'special_breach:robinson-1:%'")
       .get() as { text: string; status: string };
     expect(xDraft.status).toBe("skipped");
-    expect(xDraft.text).toContain("Non-NUMS Vault trapdoor demo");
-    expect(xDraft.text).not.toContain("Canary alert");
+    expect(xDraft.text).toContain("Backdoor demo solved");
+    expect(xDraft.text).not.toMatch(/canary alert/i);
 
     // 5. Offline proof bundle sets isProductionCanaryBreach=false and verifies cleanly via independent Python verifier
     const bundleRes = await app.fetch(

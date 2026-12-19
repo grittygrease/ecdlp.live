@@ -75,7 +75,7 @@ describe("ecdlp.live-v1 self-contained protocol specification & golden vectors",
     }
   });
 
-  it("exposes complete domain parameters including generator G for all 44 curves in JSON and Markdown", () => {
+  it("exposes complete domain parameters including generator G for all 46 curves in JSON and Markdown", () => {
     const jsonRaw = buildActiveCurveRegistryJson("2026-12-10", true);
     const parsed = JSON.parse(jsonRaw) as {
       spec: string;

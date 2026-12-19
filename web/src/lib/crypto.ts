@@ -189,7 +189,9 @@ export async function checkSignatureInBrowser(
               ? "Noble Ed448"
               : res.verifiedBy === "bigint-fourq"
                 ? "TypeScript BigInt (FourQ)"
-                : "TypeScript BigInt";
+                : res.verifiedBy === "bigint-char3"
+                  ? "TypeScript BigInt (GF(3^m))"
+                  : "TypeScript BigInt";
   return {
     ...res,
     engineLabel,
@@ -234,7 +236,9 @@ export async function checkSpecialSignatureInBrowser(
               ? "Noble Ed448"
               : res.verifiedBy === "bigint-fourq"
                 ? "TypeScript BigInt (FourQ)"
-                : "TypeScript BigInt";
+                : res.verifiedBy === "bigint-char3"
+                  ? "TypeScript BigInt (GF(3^m))"
+                  : "TypeScript BigInt";
   return {
     ...res,
     engineLabel,

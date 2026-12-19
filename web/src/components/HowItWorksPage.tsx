@@ -178,6 +178,9 @@ export function HowItWorksPage({ initialTab }: HowItWorksPageProps) {
   const hasSs512 = isCurveActiveOnDate("ss-512", today, includeScheduled);
   const hasSs512Trapdoor = isCurveActiveOnDate("ss-512-trapdoor", today, includeScheduled);
   const hasRfc6509 = isCurveActiveOnDate("rfc6509", today, includeScheduled);
+  const hasChar3 =
+    isCurveActiveOnDate("char3-97", today, includeScheduled) ||
+    isCurveActiveOnDate("char3-163", today, includeScheduled);
   const sha512EcdsaList = [
     ...(hasP521 ? ["P-521"] : []),
     ...(hasBls24509 ? ["BLS24-509"] : []),
@@ -201,7 +204,7 @@ export function HowItWorksPage({ initialTab }: HowItWorksPageProps) {
   const wireFormatRows: ReadonlyArray<{ label: string; spec: string }> = [
     {
       label: `Weierstrass public keys (${weierstrassCount} curves)`,
-      spec: `SEC 1 v2.0 compressed 02/03 || I2OSP(x, coordBytes) (length 1 + coordBytes, BE); uncompressed 04 || X || Y accepted on input. bls12-381 additionally accepts 48B IETF/Zcash compressed G1 points on input and normalizes to 49B SEC 1.${hasCurve125 ? " Curve125 also publishes Montgomery u = X - 163634/3 mod p (16B BE)." : ""}`,
+      spec: `SEC 1 v2.0 compressed 02/03 || I2OSP(x, coordBytes) (length 1 + coordBytes, BE); uncompressed 04 || X || Y accepted on input. bls12-381 additionally accepts 48B IETF/Zcash compressed G1 points on input and normalizes to 49B SEC 1.${hasCurve125 ? " Curve125 also publishes Montgomery u = X - 163634/3 mod p (16B BE)." : ""}${hasChar3 ? " Characteristic-3 GF(3^m) curves (char3-97, char3-163) pack polynomial trits as base-3 integers sum c_i * 3^i in [0, 3^m - 1] and encode RFC 9380 §4.1 sgn0(y) in 02/03." : ""}`,
     },
     {
       label: hasFourQ
@@ -215,7 +218,7 @@ export function HowItWorksPage({ initialTab }: HowItWorksPageProps) {
     },
     {
       label: `ECDSA signatures (${weierstrassCount} curves)`,
-      spec: `Fixed-width IEEE P1363 I2OSP(r, scalarBytes) || I2OSP(s, scalarBytes) (2 * scalarBytes, BE). Note scalarBytes != coordBytes on p160 (21 vs 20), cp3-240 (15 vs 30), bls12-184 (16 vs 23), bls12-256 (22 vs 32), bls12-381 (32 vs 48), bls24-509 (52 vs 64)${hasSs512Trapdoor ? ", and ss-512-trapdoor (62 vs 64)" : ""}. ASN.1 DER MUST be rejected. Low-s 1 <= s <= floor(n / 2). Random or RFC 6979 nonces accepted.`,
+      spec: `Fixed-width IEEE P1363 I2OSP(r, scalarBytes) || I2OSP(s, scalarBytes) (2 * scalarBytes, BE). Note scalarBytes != coordBytes on p160 (21 vs 20), cp3-240 (15 vs 30), bls12-184 (16 vs 23), bls12-256 (22 vs 32), bls12-381 (32 vs 48), bls24-509 (52 vs 64)${hasSs512Trapdoor ? ", ss-512-trapdoor (62 vs 64)" : ""}${hasChar3 ? ", and char3-97 (19 vs 20)" : ""}. ASN.1 DER MUST be rejected. Low-s 1 <= s <= floor(n / 2). Random or RFC 6979 nonces accepted.`,
     },
     {
       label: hasFourQ ? "EdDSA & SchnorrQ signatures" : "EdDSA signatures",

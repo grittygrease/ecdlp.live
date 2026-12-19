@@ -6,6 +6,7 @@ import {
   getActivePairingCurves,
   getActivePrimeCurves,
   getCurveMeta,
+  isBlockedHandle,
   isCurveActiveOnDate,
   OFFLINE_VALIDATION_MIN_SECURITY_BITS,
   todayUtcDate,
@@ -24,7 +25,12 @@ import {
   UPCOMING_DROP_TEMPLATES,
 } from "./socialTemplates";
 import type { DbClient } from "./db/types";
-import type { SolverLinkRegistry } from "./solverLinks";
+import {
+  SOLVER_LINKS,
+  X_USERNAME_REGEX,
+  lookupSolverLinks,
+  type SolverLinkRegistry,
+} from "./solverLinks";
 
 export type XPostKind =
   | "daily_drop"
@@ -112,14 +118,139 @@ export interface XDispatchResult {
 
 export const X_TWEET_ENDPOINT = "https://api.x.com/2/tweets";
 export const X_OAUTH2_TOKEN_ENDPOINT = "https://api.x.com/2/oauth2/token";
+export const X_OEMBED_ENDPOINT = "https://publish.twitter.com/oembed";
 export const X_MAX_WEIGHTED_CHARS = 280;
 export const X_URL_WEIGHTED_LENGTH = 23;
 export const X_FREE_TIER_MONTHLY_LIMIT = 500;
+const X_HANDLE_LOOKUP_TIMEOUT_MS = 2500;
+const GENERIC_NON_X_HANDLE_RE = /^(?:anon(?:_[a-f0-9]+)?|your_handle|\d+)$/i;
+
+export interface XHandleResolution {
+  cleanHandle: string;
+  mention: string;
+  xUsername: string | null;
+  source: "registry" | "live_lookup" | "none";
+  profileUrl: string | null;
+}
+
+/**
+ * Checks whether an X profile exists for `username` using Twitter's public oEmbed endpoint
+ * (zero X API quota, fast 2.5s timeout, fail-closed to `exists: false` on any error).
+ */
+export async function checkXAccountExists(
+  username: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<{ exists: boolean; username: string; profileUrl: string }> {
+  const clean = username.trim().replace(/^@+/, "");
+  const profileUrl = `https://x.com/${clean}`;
+  if (
+    !clean ||
+    !X_USERNAME_REGEX.test(clean) ||
+    GENERIC_NON_X_HANDLE_RE.test(clean) ||
+    isBlockedHandle(clean)
+  ) {
+    return { exists: false, username: clean, profileUrl };
+  }
+  try {
+    const url = `${X_OEMBED_ENDPOINT}?url=${encodeURIComponent(profileUrl)}`;
+    const init: RequestInit = {
+      method: "GET",
+      headers: { Accept: "application/json", "User-Agent": "ecdlp.live/1.0" },
+    };
+    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+      init.signal = AbortSignal.timeout(X_HANDLE_LOOKUP_TIMEOUT_MS);
+    }
+    const res = await fetchImpl(url, init);
+    if (!res.ok) {
+      return { exists: false, username: clean, profileUrl };
+    }
+    const body = (await res.json().catch(() => null)) as { url?: unknown } | null;
+    const exists = Boolean(body && typeof body.url === "string" && body.url.length > 0);
+    return { exists, username: clean, profileUrl };
+  } catch {
+    return { exists: false, username: clean, profileUrl };
+  }
+}
+
+/**
+ * Resolves how a solver handle should be tagged in an X post:
+ * 1. Reviewed mappings in `solverLinks.json` always take priority (e.g. `mjos` -> `@mjos_crypto`).
+ * 2. For new unmapped handles, optionally checks whether `https://x.com/<handle>` exists live
+ *    and tags `@<handle>` when found; nonexistent or generic handles remain plain text.
+ */
+export async function resolveXHandleForTweet(
+  handle: string,
+  opts?: {
+    registry?: SolverLinkRegistry;
+    lookupFetch?: typeof fetch | null;
+    allowShortHandles?: boolean;
+  }
+): Promise<XHandleResolution> {
+  const clean = handle.trim().replace(/^@+/, "");
+  if (!clean) {
+    return { cleanHandle: "", mention: "", xUsername: null, source: "none", profileUrl: null };
+  }
+  const registry = opts?.registry ?? SOLVER_LINKS;
+  const mapped = lookupSolverLinks(registry, clean);
+  if (mapped?.x) {
+    return {
+      cleanHandle: clean,
+      mention: `@${mapped.x}`,
+      xUsername: mapped.x,
+      source: "registry",
+      profileUrl: `https://x.com/${mapped.x}`,
+    };
+  }
+
+  const minLen = opts?.allowShortHandles ? 1 : 4;
+  const lookupFetch = opts?.lookupFetch;
+  if (
+    lookupFetch &&
+    clean.length >= minLen &&
+    X_USERNAME_REGEX.test(clean) &&
+    !GENERIC_NON_X_HANDLE_RE.test(clean) &&
+    !isBlockedHandle(clean)
+  ) {
+    const check = await checkXAccountExists(clean, lookupFetch);
+    if (check.exists) {
+      return {
+        cleanHandle: clean,
+        mention: `@${clean}`,
+        xUsername: clean,
+        source: "live_lookup",
+        profileUrl: check.profileUrl,
+      };
+    }
+  }
+
+  return {
+    cleanHandle: clean,
+    mention: clean,
+    xUsername: null,
+    source: "none",
+    profileUrl: null,
+  };
+}
+
+function formatXHandleHoldNote(res: XHandleResolution): string {
+  if (res.source === "registry" && res.xUsername) {
+    return `X tag: @${res.xUsername} (reviewed in solverLinks.json).`;
+  }
+  if (res.source === "live_lookup" && res.xUsername) {
+    return `X tag: @${res.xUsername} (found live at ${res.profileUrl}; confirm owner or edit draft before posting).`;
+  }
+  return `X tag: none (no matching X account found for ${res.cleanHandle}; edit draft if they use another handle).`;
+}
 /**
  * Curves whose current all-time fastest verified solve is under 10 minutes
  * are muted for routine daily first-solve tweets to prevent noisy 00:00 UTC bursts.
  */
 export const X_DAILY_FIRST_SOLVE_MIN_RECORD_MS = 10 * 60 * 1000;
+/**
+ * Non-canary submission results solved in under 10 seconds are muted for X posts
+ * to avoid noisy sub-10s sprint and record churn.
+ */
+export const X_RESULT_MIN_SOLVE_MS = 10_000;
 /**
  * Anomaly & canary safety gate: curves at or above 60 bits of effective classical security
  * (SS-384, Curve125, BN-128, ECCp-131, secp144k1, P-160, P-192, and all production canaries)
@@ -320,9 +451,10 @@ export async function buildOAuth1AuthorizationHeader(opts: {
  *
  * Policy:
  * - In-browser curves (`ecdlp-36`, `ecdlp-52`, `ss-36`, `ss-52`) are muted.
- * - Production canary breaches ALWAYS post.
- * - Historic first-ever breaks on any previously unsolved curve ALWAYS post.
- * - All-time speed records on any non-browser curve ALWAYS post.
+ * - Production canary breaches ALWAYS post (held for manual review).
+ * - Non-canary results solved in under 10 seconds (`X_RESULT_MIN_SOLVE_MS`) are muted.
+ * - Historic first-ever breaks on any previously unsolved curve (>=10s) post.
+ * - All-time speed records on any non-browser curve (>=10s) post.
  * - Daily first solves post once per `(curve_id, round)` ONLY for curves whose current
  *   all-time fastest verified solve is at least 10 minutes (`X_DAILY_FIRST_SOLVE_MIN_RECORD_MS`).
  */
@@ -338,6 +470,7 @@ export function classifySubmissionForX(
       dedupeKey: `canary_breach:${input.curveId}:sub:${input.submissionId}`,
     };
   }
+  if (input.solveMs < X_RESULT_MIN_SOLVE_MS) return null;
   if (input.isFirstEver) {
     return {
       kind: "first_ever",
@@ -1147,7 +1280,8 @@ export async function maybePostSubmissionToX(
   db: DbClient,
   cfg: XPostEnvConfig,
   input: XSubmissionNotificationInput,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  opts?: { lookupFetch?: typeof fetch | null; solverLinks?: SolverLinkRegistry }
 ): Promise<XDispatchResult | null> {
   const classified = classifySubmissionForX(input);
   if (!classified) return null;
@@ -1160,14 +1294,33 @@ export async function maybePostSubmissionToX(
   } catch {
     // Non-fatal: fall back to deterministic base variant
   }
+
+  const isHeld = requiresManualXReview(input.curveId);
+  const lookupFetch =
+    opts?.lookupFetch !== undefined
+      ? opts.lookupFetch
+      : cfg.enabled && fetchImpl === fetch
+        ? fetch
+        : null;
+  const baseRegistry = opts?.solverLinks ?? SOLVER_LINKS;
+  const resolvedHandle = await resolveXHandleForTweet(input.handle, {
+    registry: baseRegistry,
+    lookupFetch,
+    allowShortHandles: isHeld,
+  });
+  const effectiveRegistry: SolverLinkRegistry =
+    resolvedHandle.xUsername && resolvedHandle.cleanHandle
+      ? { ...baseRegistry, [resolvedHandle.cleanHandle]: { x: resolvedHandle.xUsername } }
+      : baseRegistry;
+
   const text = composeSubmissionTweet(
     classified.kind as Exclude<XPostKind, "daily_drop" | "upcoming">,
     input,
     cfg.publicOrigin,
-    { recentTexts }
+    { recentTexts, solverLinks: effectiveRegistry }
   );
-  const holdReason = requiresManualXReview(input.curveId)
-    ? `Held for independent offline verification (${input.curveId}, >=${X_MANUAL_REVIEW_MIN_SECURITY_BITS}b effective security). Audit /api/proof/${input.submissionId}/bundle with scripts/independent-verify-bundle.py before clicking Post now.`
+  const holdReason = isHeld
+    ? `Held for independent offline verification (${input.curveId}, >=${X_MANUAL_REVIEW_MIN_SECURITY_BITS}b effective security). ${formatXHandleHoldNote(resolvedHandle)} Audit /api/proof/${input.submissionId}/bundle with scripts/independent-verify-bundle.py before clicking Post now.`
     : null;
   return dispatchXPost(
     db,
@@ -1201,14 +1354,14 @@ export function composeSpecialKeyBreachTweet(
   const mention = formatXHandleMention(input.handle, solverLinks);
   const candidates = spec.nonNumsTrapdoor
     ? [
-        `Non-NUMS Vault trapdoor demo solved: ${mention} submitted a validated ${meta.displayName} signature for ${spec.name} on ecdlp.live. ${spec.breachInterpretation} Verify offline: ${keyUrl}`,
-        `Non-NUMS Vault trapdoor demo: ${mention} solved ${spec.name} (${meta.displayName}) on ecdlp.live. Proof #${input.proofId}: ${keyUrl}`,
-        `Non-NUMS Vault trapdoor demo: validated ${meta.displayName} signature recorded for ${spec.name} (${mention}). ${keyUrl}`,
+        `Backdoor demo solved: ${mention} cracked ${spec.name} (${meta.displayName}) on ecdlp.live. ${spec.breachInterpretation} Details: ${keyUrl}`,
+        `Backdoor demo solved: ${mention} cracked ${spec.name} (${meta.displayName}) on ecdlp.live. Details: ${keyUrl}`,
+        `Backdoor demo solved for ${spec.name} (${mention}). ${keyUrl}`,
       ]
     : [
-        `Canary alert: ${mention} submitted a validated ${meta.displayName} signature for ${spec.name} on ecdlp.live. ${spec.breachInterpretation} Verify offline: ${keyUrl}`,
-        `Canary alert: ${mention} submitted a validated ${meta.displayName} signature for ${spec.name} on ecdlp.live. Proof #${input.proofId}: ${keyUrl}`,
-        `Canary alert: validated ${meta.displayName} signature recorded for ${spec.name} (${mention}). ${keyUrl}`,
+        `CANARY ALERT: ${mention} submitted a verified ${meta.displayName} signature for ${spec.name} on ecdlp.live. ${spec.breachInterpretation} Verify offline: ${keyUrl}`,
+        `CANARY ALERT: ${mention} submitted a verified ${meta.displayName} signature for ${spec.name} on ecdlp.live. Proof #${input.proofId}: ${keyUrl}`,
+        `CANARY ALERT: verified ${meta.displayName} signature recorded for ${spec.name} (${mention}). ${keyUrl}`,
       ];
   return fitTweetCandidates(candidates);
 }
@@ -1225,13 +1378,32 @@ export async function queueSpecialKeyBreachXDraft(
     handle: string;
     proofId: number;
   },
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  opts?: { lookupFetch?: typeof fetch | null; solverLinks?: SolverLinkRegistry }
 ): Promise<XDispatchResult> {
   const spec = getSpecialKeySpec(input.slug);
-  const text = composeSpecialKeyBreachTweet(input, cfg.publicOrigin);
+  const lookupFetch =
+    opts?.lookupFetch !== undefined
+      ? opts.lookupFetch
+      : cfg.enabled && fetchImpl === fetch
+        ? fetch
+        : null;
+  const baseRegistry = opts?.solverLinks ?? SOLVER_LINKS;
+  const resolvedHandle = await resolveXHandleForTweet(input.handle, {
+    registry: baseRegistry,
+    lookupFetch,
+    allowShortHandles: true,
+  });
+  const effectiveRegistry: SolverLinkRegistry =
+    resolvedHandle.xUsername && resolvedHandle.cleanHandle
+      ? { ...baseRegistry, [resolvedHandle.cleanHandle]: { x: resolvedHandle.xUsername } }
+      : baseRegistry;
+
+  const text = composeSpecialKeyBreachTweet(input, cfg.publicOrigin, effectiveRegistry);
+  const holdNote = formatXHandleHoldNote(resolvedHandle);
   const holdReason = spec.nonNumsTrapdoor
-    ? `Held for manual review (non-NUMS Vault trapdoor demo ${spec.slug} on ${spec.curveId}). Audit /api/special/proof/${input.proofId}/bundle before clicking Post now.`
-    : `Held for independent offline verification (famous public key ${spec.slug} on ${spec.curveId}). Audit /api/special/proof/${input.proofId}/bundle before clicking Post now.`;
+    ? `Held for manual review (backdoor demo ${spec.slug} on ${spec.curveId}). ${holdNote} Audit /api/special/proof/${input.proofId}/bundle before clicking Post now.`
+    : `Held for independent offline verification (famous public key ${spec.slug} on ${spec.curveId}). ${holdNote} Audit /api/special/proof/${input.proofId}/bundle before clicking Post now.`;
   return dispatchXPost(
     db,
     cfg,
@@ -1414,13 +1586,15 @@ export async function countPostedXPostsLast30Days(db: DbClient, nowMs = Date.now
 }
 
 /**
- * Retries a previously `skipped` or `failed` row in `x_posts` (used by `/admin`).
+ * Retries a previously `skipped` or `failed` row in `x_posts` (used by `/admin`),
+ * optionally replacing its draft `text` with operator-edited copy before posting.
  */
 export async function retryXPostById(
   db: DbClient,
   cfg: XPostEnvConfig,
   postId: number,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  overrideText?: string
 ): Promise<
   | { ok: true; post: XPostRecord }
   | { ok: false; status: 400 | 404 | 409 | 502; error: string }
@@ -1471,19 +1645,31 @@ export async function retryXPostById(
     return { ok: false, status: 409, error: `X post #${postId} was already posted (${existing.tweet_id}).` };
   }
 
-  const res = await postTweetWithConfiguredAuth(db, cfg, existing.text, fetchImpl);
+  const trimmedOverride = typeof overrideText === "string" ? overrideText.trim() : "";
+  const finalText = trimmedOverride.length > 0 ? trimmedOverride : existing.text;
+  const weighted = xWeightedLength(finalText);
+  if (weighted === 0 || weighted > X_MAX_WEIGHTED_CHARS) {
+    return {
+      ok: false,
+      status: 400,
+      error: `Post exceeds X character limit (${weighted}/${X_MAX_WEIGHTED_CHARS} weighted chars)`,
+    };
+  }
+
+  const res = await postTweetWithConfiguredAuth(db, cfg, finalText, fetchImpl);
   if (res.ok) {
     const postedAtMs = Date.now();
     await db
       .prepare(
-        "UPDATE x_posts SET status = 'posted', tweet_id = ?, posted_at_ms = ?, error_message = NULL WHERE id = ?"
+        "UPDATE x_posts SET status = 'posted', text = ?, tweet_id = ?, posted_at_ms = ?, error_message = NULL WHERE id = ?"
       )
-      .bind(res.tweetId, postedAtMs, postId)
+      .bind(finalText, res.tweetId, postedAtMs, postId)
       .run();
     return {
       ok: true,
       post: mapXPostRow({
         ...existing,
+        text: finalText,
         status: "posted",
         tweet_id: res.tweetId,
         posted_at_ms: postedAtMs,
@@ -1493,8 +1679,8 @@ export async function retryXPostById(
   }
 
   await db
-    .prepare("UPDATE x_posts SET status = 'failed', error_message = ? WHERE id = ?")
-    .bind(res.error.slice(0, 500), postId)
+    .prepare("UPDATE x_posts SET status = 'failed', text = ?, error_message = ? WHERE id = ?")
+    .bind(finalText, res.error.slice(0, 500), postId)
     .run();
   return { ok: false, status: 502, error: res.error };
 }

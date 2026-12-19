@@ -14,13 +14,14 @@ import {
   type CurveId,
 } from "@worker/curves";
 import { FOURQ_COFACTOR, FOURQ_D, FOURQ_G, FOURQ_N, FOURQ_P } from "@worker/fourq";
+import { getChar3Params, isChar3CurveId } from "@worker/char3";
 import { getActiveSpecialKeys } from "@worker/specialKeys";
 
 export interface CurveDomainParamSpec {
   id: CurveId;
   displayName: string;
   track: "prime" | "pairing";
-  form: "short-weierstrass" | "twisted-edwards" | "edwards" | "fourq-fp2";
+  form: "short-weierstrass" | "twisted-edwards" | "edwards" | "fourq-fp2" | "char3-f3m";
   equation: string;
   coordBytes: number;
   scalarBytes: number;
@@ -158,6 +159,29 @@ export const STANDARD_CURVE_PARAMS: Record<
  */
 export function getFullCurveDomainSpec(curveId: CurveId): CurveDomainParamSpec {
   const meta = getCurveMeta(curveId);
+  if (isChar3CurveId(curveId)) {
+    const c = getChar3Params(curveId);
+    return {
+      id: curveId,
+      displayName: meta.displayName,
+      track: meta.track,
+      form: "char3-f3m",
+      equation: `${c.equationLabel} (${c.modulusPolyLabel})`,
+      coordBytes: c.coordBytes,
+      scalarBytes: c.scalarBytes,
+      sigBytes: c.scalarBytes * 2,
+      pubKeyCompressedBytes: 1 + c.coordBytes,
+      sigScheme: meta.sigScheme,
+      p: "0x" + c.q.toString(16),
+      a: "-1",
+      b: c.b === 1 ? "+1" : "-1",
+      n: "0x" + c.n.toString(16),
+      h: "0x" + c.h.toString(16),
+      gx: "0x" + c.gxInt.toString(16).padStart(c.coordBytes * 2, "0"),
+      gy: "0x" + c.gyInt.toString(16).padStart(c.coordBytes * 2, "0"),
+      extraNotes: `Field size q = 3^${c.m}; GF(3^${c.m}) elements pack as sum c_i * 3^i in [0, 3^${c.m} - 1] (${c.coordBytes}B BE); 02/03 encodes RFC 9380 §4.1 sgn0(y).`,
+    };
+  }
   if (curveId === "fourq") {
     return {
       id: curveId,
@@ -796,6 +820,9 @@ export function buildPlainTextProtocolSpec(
   const hasSs512 = isCurveActiveOnDate("ss-512", utcDate, includeScheduled);
   const hasSs512Trapdoor = isCurveActiveOnDate("ss-512-trapdoor", utcDate, includeScheduled);
   const hasRfc6509 = isCurveActiveOnDate("rfc6509", utcDate, includeScheduled);
+  const hasChar3 =
+    isCurveActiveOnDate("char3-97", utcDate, includeScheduled) ||
+    isCurveActiveOnDate("char3-163", utcDate, includeScheduled);
   const sha512EcdsaCurves = [
     ...(hasP521 ? ["P-521"] : []),
     ...(hasBls24509 ? ["BLS24-509"] : []),
@@ -928,7 +955,12 @@ export function buildPlainTextProtocolSpec(
     "",
     "- Short-Weierstrass public keys: canonical SEC 1 v2.0 compressed `02 || I2OSP(x, coordBytes)` (even `y`) or `03 || I2OSP(x, coordBytes)` (odd `y`), length `1 + coordBytes`. Uncompressed `04 || X || Y` (`1 + 2*coordBytes`) is accepted on input. `bls12-381` additionally accepts 48-byte IETF/Zcash compressed G1 points on input and normalizes canonically to 49-byte SEC 1.",
     `- Edwards & Q-curve public keys: Ed25519 32B RFC 8032 §5.1.2 (also displays birational X25519 \`u\` 32B LE)${hasEd448 ? "; Ed448 57B RFC 8032 §5.2.2 (also displays 4-isogenous X448 `u` 56B LE)" : ""}${hasFourQ ? "; FourQ 32B canonical FourQlib `LE16(y0) || LE16(y1)` (`y0, y1 < 2^127 - 1`, bit 127 = 0, bit 255 = bit 126 of `x0` else `x1`)" : ""}.`,
-    "- ECDSA signatures: fixed-width IEEE P1363 `I2OSP(r, scalarBytes) || I2OSP(s, scalarBytes)` (`2 * scalarBytes`). Note that `scalarBytes` differs from `coordBytes` on `p160` (21 vs 20), `cp3-240` (15 vs 30), `bls12-184` (16 vs 23), `bls12-256` (22 vs 32), `bls12-381` (32 vs 48), and `bls24-509` (52 vs 64). ASN.1 DER MUST be rejected.",
+    ...(hasChar3
+      ? [
+          `- Characteristic-3 supersingular public keys (\`char3-97\`, \`char3-163\`): \`GF(3^m)\` elements pack big-endian as \`sum c_i * 3^i in [0, 3^m - 1]\` (\`coordBytes\`), with SEC 1 \`02/03\` encoding RFC 9380 §4.1 \`sgn0(y)\` (lowest non-zero trit mod 2). Daily points derive via \`expand_message_xmd(msg || uint32_be(counter), DST, L, SHA-256)\` mod \`3^m\`, canonical \`sgn0(y) = 0\` square root, and cofactor clearing \`[h]P\`.`,
+        ]
+      : []),
+    "- ECDSA signatures: fixed-width IEEE P1363 `I2OSP(r, scalarBytes) || I2OSP(s, scalarBytes)` (`2 * scalarBytes`). Note that `scalarBytes` differs from `coordBytes` on `p160` (21 vs 20), `char3-97` (19 vs 20), `cp3-240` (15 vs 30), `bls12-184` (16 vs 23), `bls12-256` (22 vs 32), `bls12-381` (32 vs 48), and `bls24-509` (52 vs 64). ASN.1 DER MUST be rejected.",
     `- EdDSA${hasFourQ ? " & SchnorrQ" : ""} signatures: 64B Ed25519${hasEd448 ? ", 114B PureEd448" : ""}${hasFourQ ? ", 64B FourQ SchnorrQ (`R_32B || LE32(S)`)" : ""}.`,
     "",
     "## 6. Verification, Anti-Malleability, and Nonce-Reuse Rules",

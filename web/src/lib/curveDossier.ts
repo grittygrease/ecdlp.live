@@ -157,6 +157,11 @@ export const CURVE_DOSSIER: Record<CurveId, CurveDossier> = {
     origin: "Constructed auxiliary benchmark; not used in production. Matches the 512-bit GF(p^2) scale studied in early pairing literature.",
     weaknesses: "MOV transfer drops 127-bit G_1 rho to 2^49 cold NFS work in 512-bit GF(p^2)*; once fixed-p relation collection completes, online descent drops to 2^32.",
   },
+  "char3-97": {
+    category: "Pairing-friendly · Characteristic-3 supersingular (y^2 = x^3 - x + 1, k = 6, h = 7)",
+    origin: "Historic small-characteristic pairing benchmark over GF(3^97) (t^97 + t^12 + 2); not used in production.",
+    weaknesses: "MOV transfer maps the 151-bit prime subgroup into 922-bit GF(3^582)*, where Function Field Sieve (Hayashi et al. 2012) and quasi-polynomial small-characteristic algorithms bypass 75-bit curve rho.",
+  },
   "mnt4-126": {
     category: "Pairing-friendly · Ordinary MNT4 (k = 4, h = 1)",
     origin: "Constructed benchmark; not used in production. Smallest ordinary k = 4 stepping stone ahead of retired libsnark's MNT4-298.",
@@ -196,6 +201,11 @@ export const CURVE_DOSSIER: Record<CurveId, CurveDossier> = {
     category: "Pairing-friendly · Barreto-Naehrig (k = 12, h = 1)",
     origin: "Constructed benchmark; not used in production. Half-size Barreto-Naehrig stepping stone on the path to BN254.",
     weaknesses: "60.9-bit smooth part of r - 1 exposes cold G_T cube-root orbits (~2^48 unconditional, 2^42 ideal balance) below 62.5-bit G_1 GLV rho and 72.7-bit (6,2) SexTNFS, making G_T the limiting classical front.",
+  },
+  "char3-163": {
+    category: "Pairing-friendly · Characteristic-3 supersingular (y^2 = x^3 - x - 1, k = 6, h = 1)",
+    origin: "Small-characteristic pairing benchmark over GF(3^163) (t^163 + 2*t^59 + 1); not used in production.",
+    weaknesses: "Prime order (259 bits) exceeds secp256k1 on the curve, yet MOV transfer into 1,550-bit GF(3^978)* exposes small-characteristic quasi-polynomial and FFS attacks far below 129-bit curve rho.",
   },
   "ss-512": {
     category: "Pairing-friendly · Supersingular (y^2 = x^3 + x, k = 2, h = 4)",
