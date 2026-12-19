@@ -38,6 +38,17 @@ import {
   signSchnorrQWithScalar,
 } from "./fourq";
 import {
+  CHAR3_CURVE_PARAMS,
+  char3Generator,
+  char3ScalarMul,
+  encodeChar3Coord,
+  encodeChar3PointCompressed,
+  encodeChar3PointUncompressed,
+  getChar3Params,
+  isChar3CurveId,
+  signChar3EcdsaWithScalar,
+} from "./char3";
+import {
   bigIntToBytes,
   derivePublicKey,
   verifySignatureWithPublicKey,
@@ -100,6 +111,7 @@ const TEST_SCALARS: Record<CurveId, string> = {
   "ss-224": "1a2b3c4d5e6f70811a2b3c4d5e6f70811a2b3c4d5e6f70811a2b3c41",
   "bn-96": "2468ace013579bdf2468ace1",
   "ss-256": "2468ace013579bdf2468ace013579bdf2468ace013579bdf2468ace013579bd1",
+  "char3-97": "0123456789abcdef0123456789abcdef012345",
   "mnt4-126": "112233445566778899aabbccddeeff01",
   "mnt6-124": "0123456789abcdef0123456789abcd01",
   "ss-320": "112233445566778899aabbccddeeff00112233445566778899aabbccddeeff001122334455667781",
@@ -108,6 +120,7 @@ const TEST_SCALARS: Record<CurveId, string> = {
   "ss-384": "123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef1",
   "bls12-184": "0123456789abcdef0123456789abcde1",
   "bn-128": "2468ace013579bdf2468ace013579bdf",
+  "char3-163": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef01",
   "ss-512": "112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff01",
   "ss-512-trapdoor": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899aabbccdd",
   "mnt4-298": "0112233445566778899aabbccddeeff00112233445566778899aabbccddeeff0011223344551",
@@ -156,6 +169,7 @@ const CURVE_ORDERS: Record<Exclude<CurveId, "ed25519" | "ed448" | "fourq">, { n:
   "ss-224": { n: SMALL_AND_112_PARAMS["ss-224"].n, scalarBytes: 28 },
   "bn-96": { n: SMALL_AND_112_PARAMS["bn-96"].n, scalarBytes: 12 },
   "ss-256": { n: SMALL_AND_112_PARAMS["ss-256"].n, scalarBytes: 32 },
+  "char3-97": { n: CHAR3_CURVE_PARAMS["char3-97"].n, scalarBytes: 19 },
   "mnt4-126": { n: SMALL_AND_112_PARAMS["mnt4-126"].n, scalarBytes: 16 },
   "mnt6-124": { n: SMALL_AND_112_PARAMS["mnt6-124"].n, scalarBytes: 16 },
   "ss-320": { n: SMALL_AND_112_PARAMS["ss-320"].n, scalarBytes: 40 },
@@ -164,6 +178,7 @@ const CURVE_ORDERS: Record<Exclude<CurveId, "ed25519" | "ed448" | "fourq">, { n:
   "ss-384": { n: SMALL_AND_112_PARAMS["ss-384"].n, scalarBytes: 48 },
   "bls12-184": { n: SMALL_AND_112_PARAMS["bls12-184"].n, scalarBytes: 16 },
   "bn-128": { n: SMALL_AND_112_PARAMS["bn-128"].n, scalarBytes: 16 },
+  "char3-163": { n: CHAR3_CURVE_PARAMS["char3-163"].n, scalarBytes: 33 },
   "ss-512": { n: SMALL_AND_112_PARAMS["ss-512"].n, scalarBytes: 64 },
   "ss-512-trapdoor": { n: SMALL_AND_112_PARAMS["ss-512-trapdoor"].n, scalarBytes: 62 },
   "mnt4-298": { n: SMALL_AND_112_PARAMS["mnt4-298"].n, scalarBytes: 38 },
@@ -285,6 +300,11 @@ function signTestScalar(
   }
   if (curveId === "p521") {
     return p521.sign(sha512(msgBytes), skBytes, { lowS: true }).toCompactHex();
+  }
+  if (isChar3CurveId(curveId)) {
+    const c = getChar3Params(curveId);
+    const d = mod(BigInt("0x" + scalarHex), c.n);
+    return bytesToHex(signChar3EcdsaWithScalar(c, d, msgBytes));
   }
   if (curveId === "fourq") {
     const a = mod(BigInt("0x" + scalarHex), FOURQ_N);
@@ -463,6 +483,22 @@ function testPublicKeyForScalar(
     };
   }
 
+  if (isChar3CurveId(curveId)) {
+    const c = getChar3Params(curveId);
+    const d = mod(BigInt("0x" + scalarHex), c.n);
+    const pt = char3ScalarMul(d, char3Generator(c), c)!;
+    return {
+      curveId,
+      round,
+      counter: 0,
+      compressedHex: bytesToHex(encodeChar3PointCompressed(pt, c)),
+      uncompressedHex: bytesToHex(encodeChar3PointUncompressed(pt, c)),
+      xHex: bytesToHex(encodeChar3Coord(pt.x, c)),
+      yHex: bytesToHex(encodeChar3Coord(pt.y, c)),
+      x25519UHex: null,
+    };
+  }
+
   if (curveId === "fourq") {
     const a = mod(BigInt("0x" + scalarHex), FOURQ_N);
     const pt = fourQScalarMulRaw(FOURQ_G, a);
@@ -540,8 +576,8 @@ function createTestD1(): D1Database {
 }
 
 describe("Difficulty sorting & Production Use Line invariants", () => {
-  it("orders 20 prime-track curves (18 main + 2 aux) and 24 pairing-friendly curves (17 main + 7 aux) strictly by ascending effective security on NUMS ladders", () => {
-    expect(ALL_CURVES).toHaveLength(44);
+  it("orders 20 prime-track curves (18 main + 2 aux) and 26 pairing-friendly curves (17 main + 9 aux) strictly by ascending effective security on NUMS ladders", () => {
+    expect(ALL_CURVES).toHaveLength(46);
     expect(PRIME_CURVES.map((c) => c.id)).toEqual([
       "ecdlp-36",
       "ecdlp-52",
@@ -593,6 +629,7 @@ describe("Difficulty sorting & Production Use Line invariants", () => {
       "ss-224",
       "bn-96",
       "ss-256",
+      "char3-97",
       "mnt4-126",
       "mnt6-124",
       "ss-320",
@@ -601,6 +638,7 @@ describe("Difficulty sorting & Production Use Line invariants", () => {
       "ss-384",
       "bls12-184",
       "bn-128",
+      "char3-163",
       "ss-512",
       "ss-512-trapdoor",
       "mnt4-298",
@@ -633,8 +671,10 @@ describe("Difficulty sorting & Production Use Line invariants", () => {
       "ss-68",
       "ss-224",
       "ss-256",
+      "char3-97",
       "ss-320",
       "ss-384",
+      "char3-163",
       "ss-512",
       "ss-512-trapdoor",
       "fourq",
@@ -678,6 +718,7 @@ describe("Difficulty sorting & Production Use Line invariants", () => {
       "ss-224",
       "bn-96",
       "ss-256",
+      "char3-97",
       "mnt4-126",
       "mnt6-124",
       "ss-320",
@@ -686,6 +727,7 @@ describe("Difficulty sorting & Production Use Line invariants", () => {
       "ss-384",
       "bls12-184",
       "bn-128",
+      "char3-163",
       "ss-512",
       "ss-512-trapdoor",
       "mnt4-298",
@@ -1040,12 +1082,12 @@ describe("Production Use Line banner trigger — full Worker + SQLite D1 end-to-
     return { app, DB, env, postSubmission, approvePending, getJson };
   }
 
-  it("keeps banner OFF when validated signatures are submitted for ALL 32 curves above the production line", async () => {
+  it("keeps banner OFF when validated signatures are submitted for ALL 34 curves above the production line", async () => {
     const { postSubmission, approvePending, getJson } = createWiredTestHarness();
     const aboveLineCurves: CurveId[] = ALL_CURVES.filter((c) => !c.belowProductionLine).map(
       (c) => c.id
     );
-    expect(aboveLineCurves).toHaveLength(32);
+    expect(aboveLineCurves).toHaveLength(34);
 
     for (const curveId of aboveLineCurves) {
       const sig = signTestScalar(curveId, LIVE_BEACON.round, "speed_runner", TEST_SCALARS[curveId]);
@@ -1081,7 +1123,7 @@ describe("Production Use Line banner trigger — full Worker + SQLite D1 end-to-
       breachedCanaries: unknown[];
     }>(`/api/overview?date=${LIVE_BEACON.utcDate}`);
     expect(overview.status).toBe(200);
-    expect(overview.body.totalVerifiedBreaks).toBe(32);
+    expect(overview.body.totalVerifiedBreaks).toBe(34);
     expect(overview.body.breachedCanaries).toEqual([]);
 
     const history = await getJson<{ breachedCanaries: unknown[] }>(

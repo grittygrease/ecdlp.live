@@ -39,6 +39,7 @@ import {
   FOURQ_N,
   FOURQ_P,
 } from "./fourq";
+import { formatChar3ParametersHex, getChar3Params, isChar3CurveId } from "./char3";
 import { resolveRouteMetaTags, rewriteHtmlWithMeta } from "./ogMeta";
 import { escapeXml } from "./xml";
 import { resolveSolarThemeFromRequest } from "./solar";
@@ -1326,7 +1327,9 @@ export function createApp(options: AppOptions = {}) {
                 gy0: "0x" + FOURQ_G.y[0].toString(16),
                 gy1: "0x" + FOURQ_G.y[1].toString(16),
               }
-            : customParams
+            : isChar3CurveId(curveMeta.id)
+              ? formatChar3ParametersHex(getChar3Params(curveMeta.id))
+              : customParams
               ? {
                   p: "0x" + customParams.p.toString(16),
                   a: "0x" + customParams.a.toString(16),

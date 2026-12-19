@@ -263,6 +263,9 @@ export function buildLlmsFullTxt(
   const hasSs512Trapdoor = isCurveActiveOnDate("ss-512-trapdoor", utcDate, ignoreStartDate);
   const hasRfc6509 = isCurveActiveOnDate("rfc6509", utcDate, ignoreStartDate);
   const hasCurve125 = isCurveActiveOnDate("curve125", utcDate, ignoreStartDate);
+  const hasChar3 =
+    isCurveActiveOnDate("char3-97", utcDate, ignoreStartDate) ||
+    isCurveActiveOnDate("char3-163", utcDate, ignoreStartDate);
   const sha512EcdsaCurves = [
     ...(hasP521 ? ["`P-521`"] : []),
     ...(hasBls24509 ? ["`BLS24-509`"] : []),
@@ -277,7 +280,12 @@ export function buildLlmsFullTxt(
         ? `, SHA-512 on ${sha512EcdsaCurves[0]}`
         : `, SHA-512 on ${sha512EcdsaCurves.slice(0, -1).join(", ")} and ${sha512EcdsaCurves[sha512EcdsaCurves.length - 1]}`;
   const swCount = activeCurves.filter(
-    (c) => c.id !== "ed25519" && c.id !== "ed448" && c.id !== "fourq"
+    (c) =>
+      c.id !== "ed25519" &&
+      c.id !== "ed448" &&
+      c.id !== "fourq" &&
+      c.id !== "char3-97" &&
+      c.id !== "char3-163"
   ).length;
 
   const auxSentence =
@@ -299,6 +307,11 @@ export function buildLlmsFullTxt(
     ...(hasFourQ
       ? [
           "- **FourQ (`GF((2^127 - 1)^2)`):** Canonical 32-byte Microsoft FourQlib point encoding `LE16(y0) || LE16(y1)` with bit 127 (`bytes[15] & 0x80`) strictly `0`, `y0, y1 < 2^127 - 1`, and bit 255 (`bytes[31] >> 7`) equal to bit 126 of `x0` if `x0 != 0` else bit 126 of `x1` (`x == 0 => sign == 0`). Both `Q` and signature nonce `R` must lie in the prime-order subgroup `E(GF(p^2))[N]` (`[N]P == O`, `[392]P != O`).",
+        ]
+      : []),
+    ...(hasChar3
+      ? [
+          "- **Characteristic-3 supersingular curves (`GF(3^m)`):** Field elements `sum c_i * t^i` pack as big-endian base-3 integers `v = sum c_i * 3^i` in `[0, 3^m - 1]` (`20B` for `char3-97`, `33B` for `char3-163`). Compressed SEC 1 uses `02 || X` when RFC 9380 §4.1 `sgn0(y) == 0` and `03 || X` when `sgn0(y) == 1` (parity of the lowest non-zero trit: `1 -> 1`, `2 -> 0`, `0 -> 0`). Uncompressed `04 || X || Y` is also accepted; ECDSA-SHA256 hashes `x(R)` via `v(x(R)) mod n`.",
         ]
       : []),
   ];
@@ -350,7 +363,9 @@ export function buildLlmsFullTxt(
     "",
     "- **Input message:** `ecdlp.live:v1:round:<round>:<randomness_32B>` (raw 32-byte binary randomness, not ASCII hex)",
     "- **Domain Separation Tag (DST):** `ECDLP.LIVE-V1-with-<SUITE_ID>`",
-    "- **Map:** RFC 9380 random-oracle two-point sum (`hash_to_curve`), zero try-and-increment loops, verified byte-for-byte between Rust (`ecdlp-core`) and TypeScript (`worker/src/crypto.ts`).",
+    hasChar3
+      ? "- **Map:** RFC 9380 random-oracle two-point sum (`hash_to_curve`) across all prime-field and `GF(p^2)` curves, and deterministic RFC 9380 `expand_message_xmd` try-and-increment (`msg || u32_be(counter)`, canonical `sgn0(y) == 0`, cofactor clearing `[h]P`) on characteristic-3 `GF(3^m)` curves."
+      : "- **Map:** RFC 9380 random-oracle two-point sum (`hash_to_curve`), zero try-and-increment loops, verified byte-for-byte between Rust (`ecdlp-core`) and TypeScript (`worker/src/crypto.ts`).",
     "",
     "| Curve | Tier | Bits | Expected Work | RFC 9380 Suite ID | Spec | Map | L | Z |",
     "|---|---|---:|---|---|---|---|---:|---:|",

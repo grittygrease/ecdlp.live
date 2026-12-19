@@ -27,6 +27,7 @@ export type CurveId =
   | "ss-224"
   | "bn-96"
   | "ss-256"
+  | "char3-97"
   | "mnt4-126"
   | "mnt6-124"
   | "ss-320"
@@ -35,6 +36,7 @@ export type CurveId =
   | "ss-384"
   | "bls12-184"
   | "bn-128"
+  | "char3-163"
   | "ss-512"
   | "ss-512-trapdoor"
   | "mnt4-298"
@@ -637,6 +639,29 @@ export const ALL_CURVES: readonly CurveMetadata[] = [
     usageNote: "Supersingular k=2 · 512-bit target field",
   },
   {
+    id: "char3-97",
+    displayName: "Char3-97",
+    alias: "Supersingular GF(3⁹⁷) k=6 (t⁹⁷ + t¹² + 2, h = 7)",
+    track: "pairing",
+    tier: "stepping",
+    belowProductionLine: false,
+    auxiliary: true,
+    startDate: "2026-12-20",
+    bits: 151,
+    effectiveSecurityBits: 50,
+    coordBytes: 20,
+    sigBytes: 38,
+    sigScheme: "ECDSA-SHA256",
+    expectedRhoOps: "~2⁵⁰ QPA",
+    embeddingDegree: 6,
+    fieldBits: 154,
+    targetFieldBits: 922,
+    limitingFront: "GT",
+    browserSolvable: false,
+    webcryptoNative: false,
+    usageNote: "Characteristic-3 supersingular k=6 · 922-bit target field",
+  },
+  {
     id: "mnt4-126",
     displayName: "MNT4-126",
     alias: "Miyaji-Nakabayashi-Takano k=4 (CM D=684811)",
@@ -811,6 +836,29 @@ export const ALL_CURVES: readonly CurveMetadata[] = [
     browserSolvable: false,
     webcryptoNative: false,
     usageNote: "Barreto-Naehrig k=12 · 1,536-bit target field",
+  },
+  {
+    id: "char3-163",
+    displayName: "Char3-163",
+    alias: "Supersingular GF(3¹⁶³) k=6 (t¹⁶³ + 2t⁵⁹ + 1, h = 1)",
+    track: "pairing",
+    tier: "stepping",
+    belowProductionLine: false,
+    auxiliary: true,
+    startDate: "2026-12-20",
+    bits: 259,
+    effectiveSecurityBits: 65,
+    coordBytes: 33,
+    sigBytes: 66,
+    sigScheme: "ECDSA-SHA256",
+    expectedRhoOps: "~2⁶⁵ QPA",
+    embeddingDegree: 6,
+    fieldBits: 259,
+    targetFieldBits: 1550,
+    limitingFront: "GT",
+    browserSolvable: false,
+    webcryptoNative: false,
+    usageNote: "Characteristic-3 supersingular k=6 · 1,550-bit target field",
   },
   {
     id: "ss-512",
@@ -1840,6 +1888,19 @@ export function getPublicKeyEncodingSpec(curveId: AnyCurveId): PublicKeyEncoding
       uncompressedBytes: null,
     };
   }
+  if (curveId === "char3-97" || curveId === "char3-163") {
+    const meta = getCurveMeta(curveId);
+    const compBytes = 1 + meta.coordBytes;
+    const uncompBytes = 1 + 2 * meta.coordBytes;
+    return {
+      standard: "SEC 1 + RFC 9380 §4.1 (GF(3^m) base-3 packing)",
+      shortLabel: `GF(3^m) compressed (${compBytes}B)`,
+      formatFormula: `02/03 || I2OSP(x, ${meta.coordBytes}B BE)`,
+      explanation: `Characteristic-3 point encoding: each GF(3^m) element is packed as sum c_i * 3^i in [0, 3^m - 1] (${meta.coordBytes}B BE), with 02/03 encoding RFC 9380 §4.1 sgn0(y) (lowest non-zero trit mod 2). Uncompressed 04 || X || Y (${uncompBytes}B) is also accepted.`,
+      compressedBytes: compBytes,
+      uncompressedBytes: uncompBytes,
+    };
+  }
   const meta = getCurveMeta(curveId);
   const compBytes = 1 + meta.coordBytes;
   const uncompBytes = 1 + 2 * meta.coordBytes;
@@ -1857,7 +1918,7 @@ export interface Rfc9380SuiteSpec {
   suiteId: string;
   dst: string;
   hash: "SHA-256" | "SHA-384" | "SHA-512" | "SHAKE256";
-  map: "SSWU" | "SSWU + 3-isogeny" | "SSWU + 11-isogeny" | "SVDW" | "Elligator 2";
+  map: "SSWU" | "SSWU + 3-isogeny" | "SSWU + 11-isogeny" | "SVDW" | "Elligator 2" | "Try-and-Increment";
   L: number;
   zSigned: number | string;
   rfcSection: string;
@@ -2108,6 +2169,15 @@ export const RFC9380_SPECS: Record<CurveId, Rfc9380SuiteSpec> = {
     zSigned: -1,
     rfcSection: "RFC 9380 §6.6.1",
   },
+  "char3-97": {
+    suiteId: "CHAR3_97_XMD:SHA-256_TI_RO_",
+    dst: "ECDLP.LIVE-V1-with-CHAR3_97_XMD:SHA-256_TI_RO_",
+    hash: "SHA-256",
+    map: "Try-and-Increment",
+    L: 36,
+    zSigned: "n/a",
+    rfcSection: "RFC 9380 §5.3.1 (XMD)",
+  },
   "mnt4-126": {
     suiteId: "MNT4126G1_XMD:SHA-256_SSWU_RO_",
     dst: "ECDLP.LIVE-V1-with-MNT4126G1_XMD:SHA-256_SSWU_RO_",
@@ -2188,6 +2258,15 @@ export const RFC9380_SPECS: Record<CurveId, Rfc9380SuiteSpec> = {
     L: 32,
     zSigned: 1,
     rfcSection: "RFC 9380 §6.6.1",
+  },
+  "char3-163": {
+    suiteId: "CHAR3_163_XMD:SHA-256_TI_RO_",
+    dst: "ECDLP.LIVE-V1-with-CHAR3_163_XMD:SHA-256_TI_RO_",
+    hash: "SHA-256",
+    map: "Try-and-Increment",
+    L: 49,
+    zSigned: "n/a",
+    rfcSection: "RFC 9380 §5.3.1 (XMD)",
   },
   "ss-512": {
     suiteId: "SS512_XMD:SHA-512_SVDW_RO_",

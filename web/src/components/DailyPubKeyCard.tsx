@@ -47,6 +47,7 @@ export function DailyPubKeyCard({
 
   const isEdwardsNative =
     pk.curveId === "ed25519" || pk.curveId === "ed448" || pk.curveId === "fourq";
+  const isChar3Curve = pk.curveId === "char3-97" || pk.curveId === "char3-163";
   const isOddY = !isEdwardsNative && pk.compressedHex.startsWith("03");
 
   function decodeFourQCoordHex(le32Hex: string): { c0: string; c1: string } | null {
@@ -176,7 +177,16 @@ export function DailyPubKeyCard({
             {!isEdwardsNative && (
               <>
                 {" "}Prefix <code className="font-mono text-ink">{isOddY ? "03" : "02"}</code>{" "}
-                indicates <span className="font-medium text-ink">{isOddY ? "odd y" : "even y"}</span>.
+                indicates{" "}
+                <span className="font-medium text-ink">
+                  {isChar3Curve
+                    ? isOddY
+                      ? "sgn0(y) = 1"
+                      : "sgn0(y) = 0"
+                    : isOddY
+                      ? "odd y"
+                      : "even y"}
+                </span>.
               </>
             )}
           </p>

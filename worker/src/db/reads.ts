@@ -16,6 +16,7 @@ import {
   type CurveId,
 } from "../curves";
 import { FOURQ_COFACTOR, FOURQ_D, FOURQ_G, FOURQ_N, FOURQ_P } from "../fourq";
+import { formatChar3ParametersHex, getChar3Params, isChar3CurveId } from "../char3";
 import { derivePublicKey, type DerivedPublicKey, type VerifiedBeacon } from "../crypto";
 import {
   beaconRowToVerified,
@@ -426,7 +427,9 @@ export async function getCurveDetailData(
           gy0: "0x" + FOURQ_G.y[0].toString(16),
           gy1: "0x" + FOURQ_G.y[1].toString(16),
         }
-      : customParams
+      : isChar3CurveId(curveId)
+        ? formatChar3ParametersHex(getChar3Params(curveId))
+        : customParams
         ? {
             p: "0x" + customParams.p.toString(16),
             a: "0x" + customParams.a.toString(16),

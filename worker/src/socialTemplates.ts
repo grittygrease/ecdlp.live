@@ -69,6 +69,10 @@ export const CURVE_HISTORICAL_BENCHMARKS: Partial<Record<CurveId, HistoricalBenc
     benchmarkNote: "Same 256-bit key size as Bitcoin, yet its pairing structure opens a shortcut that makes it crackable today.",
     shortBenchmark: "Bitcoin-sized key weakened by pairing shortcuts",
   },
+  "char3-97": {
+    benchmarkNote: "A classic characteristic-3 pairing curve whose small base prime lets specialized attacks bypass its 151-bit group size.",
+    shortBenchmark: "classic characteristic-3 pairing benchmark",
+  },
   "mnt4-126": {
     benchmarkNote: "A smaller cousin of the pairing curves built for recursive zero-knowledge proofs.",
     shortBenchmark: "mini cousin of recursive-ZK pairing curves",
@@ -100,6 +104,10 @@ export const CURVE_HISTORICAL_BENCHMARKS: Partial<Record<CurveId, HistoricalBenc
   "bn-128": {
     benchmarkNote: "A half-size cousin of Ethereum's BN254 pairing curve, sitting well past the last public pairing record from 2017.",
     shortBenchmark: "half-size cousin of Ethereum's BN254, past 2017's pairing record",
+  },
+  "char3-163": {
+    benchmarkNote: "Its 259-bit group is larger than Bitcoin's curve, yet characteristic-3 pairing shortcuts sharply cut its security.",
+    shortBenchmark: "259-bit characteristic-3 pairing curve, bigger group than Bitcoin's",
   },
   "ss-512": {
     benchmarkNote: "A 512-bit pairing curve from early identity-based encryption, showing how pairing shortcuts shrink large keys.",

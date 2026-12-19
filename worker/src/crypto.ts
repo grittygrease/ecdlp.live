@@ -27,6 +27,17 @@ import {
   isInFourQPrimeSubgroup,
   verifySchnorrQStrict,
 } from "./fourq";
+import {
+  decodeChar3PointStrict,
+  encodeChar3Coord,
+  encodeChar3PointCompressed,
+  encodeChar3PointUncompressed,
+  getChar3Params,
+  hashToCurveChar3,
+  isChar3CurveId,
+  isInChar3PrimeSubgroup,
+  verifyChar3EcdsaStrict,
+} from "./char3";
 export { verifyDrandQuicknetBeacon } from "./drandVerify";
 
 export interface VerifiedBeacon {
@@ -64,6 +75,7 @@ export interface VerificationResult<T extends AnyCurveId = AnyCurveId> {
     | "noble-secp256k1"
     | "bigint-weierstrass"
     | "bigint-fourq"
+    | "bigint-char3"
     | "noble-ed25519"
     | "noble-ed448";
   error?: string;
@@ -575,6 +587,22 @@ export function derivePublicKey(
     };
   }
 
+  if (isChar3CurveId(curveId)) {
+    const c = getChar3Params(curveId);
+    const { point: q, counter } = hashToCurveChar3(msg, c);
+    return {
+      curveId,
+      round,
+      derivationVersion: H2C_DERIVATION_VERSION,
+      counter,
+      compressedHex: bytesToHex(encodeChar3PointCompressed(q, c)),
+      uncompressedHex: bytesToHex(encodeChar3PointUncompressed(q, c)),
+      xHex: bytesToHex(encodeChar3Coord(q.x, c)),
+      yHex: bytesToHex(encodeChar3Coord(q.y, c)),
+      x25519UHex: null,
+    };
+  }
+
   if (curveId === "fourq") {
     // RFC 9380 §6.7.1 FOURQ_XMD:SHA-512_ELL2_RO_ over GF(p^2) with [392]P cofactor clearing
     const q = hashToCurveFourQ(msg, spec.dst);
@@ -776,6 +804,24 @@ export function parsePublicKeyHex<T extends AnyCurveId>(
       uncompressedHex: uncompHex,
       xHex: uncompHex.slice(2, 2 + coordHexLen),
       yHex: uncompHex.slice(2 + coordHexLen, 2 + coordHexLen * 2),
+      x25519UHex: null,
+    };
+  }
+
+  if (isChar3CurveId(curveId)) {
+    const c = getChar3Params(curveId);
+    const pt = decodeChar3PointStrict(bytes, c);
+    if (!isInChar3PrimeSubgroup(pt, c)) {
+      throw new Error(`${curveId} public key must be a non-identity prime-order subgroup point ([n]Q == O)`);
+    }
+    return {
+      curveId,
+      round,
+      counter: 0,
+      compressedHex: bytesToHex(encodeChar3PointCompressed(pt, c)),
+      uncompressedHex: bytesToHex(encodeChar3PointUncompressed(pt, c)),
+      xHex: bytesToHex(encodeChar3Coord(pt.x, c)),
+      yHex: bytesToHex(encodeChar3Coord(pt.y, c)),
       x25519UHex: null,
     };
   }
@@ -1299,6 +1345,23 @@ export async function verifySignatureWithPublicKey<T extends AnyCurveId>(
         error: valid ? undefined : `${namedCurve} ECDSA verification failed`,
       };
     }
+  }
+
+  if (isChar3CurveId(curveId)) {
+    const c = getChar3Params(curveId);
+    const pubPt = decodeChar3PointStrict(new Uint8Array(hexToBytes(pk.compressedHex)), c);
+    const check = verifyChar3EcdsaStrict(c, pubPt, msgBytes, sigBytes);
+    return {
+      valid: check.valid,
+      curveId,
+      round,
+      handle,
+      message,
+      normalizedSignatureHex: bytesToHex(sigBytes),
+      publicKey: pk,
+      verifiedBy: "bigint-char3",
+      error: check.valid ? undefined : check.error,
+    };
   }
 
   if (curveId === "fourq") {
